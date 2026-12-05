@@ -5,3 +5,8 @@ tmp/
 /.claude/settings.local.json
 /.claude/worktrees/
 /.claude/.cc-writes/
+# OpenTofu and Terragrunt working files. State lives outside the repo (ADR 0001), and
+# *.auto.tfvars hold values such as the alert address. The provider lock file is tracked (K04).
+.terragrunt-cache/
+.terraform/
+*.auto.tfvars

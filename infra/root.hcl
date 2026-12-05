@@ -1,0 +1,87 @@
+# The one Terragrunt root every unit includes (ADR 0001). It generates, next to each unit's module
+# copy, the local backend, the state and plan encryption and the AWS provider.
+#
+# Vendor formats were checked against Terragrunt v1.2.3 (docs/src/data/hcl: generate, get_env,
+# path_relative_to_include, read_terragrunt_config) and OpenTofu v1.11.6
+# (website/docs/language/state/encryption.mdx, settings/backends/local.mdx).
+
+locals {
+  # Each account folder holds a tracked account.hcl that names its repo-chosen AWS profile. The
+  # profile name is not confidential (the owner defines it in the local AWS config), so a fresh
+  # clone plans without an untracked file.
+  account = read_terragrunt_config(find_in_parent_folders("account.hcl"))
+
+  # State lives outside the repo, in the owner's XDG state directory, so `git clean` cannot
+  # destroy it. The key is the unit's path relative to this file, which is the same in the main
+  # checkout and in every linked worktree, so all of them see one state.
+  state_root = "${get_env("XDG_STATE_HOME", "${get_env("HOME")}/.local/state")}/k8s-hardening-test"
+  unit       = path_relative_to_include()
+}
+
+generate "backend" {
+  path      = "backend.tf"
+  if_exists = "overwrite_terragrunt"
+  contents  = <<-HCL
+    terraform {
+      backend "local" {
+        path = "${local.state_root}/${local.unit}/terraform.tfstate"
+      }
+    }
+  HCL
+}
+
+# Terragrunt's own `remote_state { encryption }` takes one key provider and cannot chain
+# `external` into `pbkdf2`, so the block is generated here. The names below end up in the state
+# metadata: renaming them later needs a `fallback`, not a rename.
+generate "encryption" {
+  path      = "encryption.tf"
+  if_exists = "overwrite_terragrunt"
+  contents  = <<-HCL
+    terraform {
+      encryption {
+        # The passphrase script is addressed by absolute path, because tofu runs inside
+        # .terragrunt-cache.
+        key_provider "external" "passphrase" {
+          command = ["${get_repo_root()}/scripts/state-passphrase.sh"]
+        }
+        key_provider "pbkdf2" "state" {
+          chain = key_provider.external.passphrase
+        }
+        method "aes_gcm" "state" {
+          keys = key_provider.pbkdf2.state
+        }
+        # enforced makes tofu fail rather than write unencrypted state or plans.
+        state {
+          method   = method.aes_gcm.state
+          enforced = true
+        }
+        plan {
+          method   = method.aes_gcm.state
+          enforced = true
+        }
+      }
+    }
+  HCL
+}
+
+# One provider for the account. Resources that live in another Region (the us-east-1 alerts) set
+# the per-resource `region` argument of AWS provider v6 instead of using a second provider alias
+# (hashicorp/terraform-provider-aws v6.75.0, guides/enhanced-region-support). `unit` tags
+# everything so the orphan check can find leftovers.
+generate "provider" {
+  path      = "provider.tf"
+  if_exists = "overwrite_terragrunt"
+  contents  = <<-HCL
+    provider "aws" {
+      profile = "${local.account.locals.profile}"
+      region  = "eu-central-1"
+
+      default_tags {
+        tags = {
+          project = "k8s-hardening-test"
+          unit    = "${local.unit}"
+        }
+      }
+    }
+  HCL
+}

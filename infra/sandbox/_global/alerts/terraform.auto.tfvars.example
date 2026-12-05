@@ -1,0 +1,2 @@
+# Copy to terraform.auto.tfvars (untracked) and set the address that receives the alerts.
+alert_email = "alerts@example.com"
