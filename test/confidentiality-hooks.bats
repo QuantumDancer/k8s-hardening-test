@@ -91,6 +91,26 @@ Sign in at https://<identity-center-id>.awsapps.com/start, then open grafana.<te
   ((status == 0))
 }
 
+@test "a placeholder passes even when a short value occurs inside it" {
+  # A value as short as a word of a placeholder's key, such as an account named after its role.
+  echo "account-name=sandbox" >>confidential-values
+  stage notes.md "Admin role: arn:aws:iam::<sandbox-account-id>:role/admin."
+
+  run git commit --quiet --message "docs: name the role in <sandbox-account-id>"
+
+  echo "$output"
+  ((status == 0))
+}
+
+@test "a short value next to a placeholder still blocks" {
+  echo "account-name=sandbox" >>confidential-values
+  stage notes.md "The account <sandbox-account-id> is named sandbox."
+
+  run git commit --quiet --message "docs: add notes"
+
+  assert_blocked_naming "notes.md" "<account-name>"
+}
+
 # The generic patterns catch values the owner never listed, such as the management account's ID.
 
 @test "an ARN carrying an account ID blocks, though the values file lacks it" {

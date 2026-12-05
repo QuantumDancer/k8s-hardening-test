@@ -49,10 +49,23 @@ done <"$values_file"
 ((${#keys[@]} > 0)) || refuse "$values_file is empty"
 
 # --- Literal values ----------------------------------------------------------------------------
+# Placeholders are blanked out first, so that a short value occurring inside one, such as a value
+# `sandbox` inside `<sandbox-account-id>`, does not block the placeholder. A placeholder is an
+# angle-bracketed key: a lowercase letter, then lowercase letters, digits and hyphens. Each is
+# replaced by a space, not removed, so that text on either side cannot join into a value. The
+# trade-off: a value made only of lowercase letters, digits and hyphens now passes when it is
+# written inside angle brackets, as `<value>` or `<some-value-here>`, because that is exactly
+# how a placeholder is written. The same value anywhere outside the brackets still blocks, and
+# the generic patterns still scan the text as it was. LC_ALL=C keeps [a-z] to ASCII and passes
+# bytes that are not valid text through unchanged.
+blanked=$(mktemp)
+trap 'rm -f "$text" "$blanked"' EXIT
+LC_ALL=C sed -E 's/<[a-z][a-z0-9-]*>/ /g' "$text" >"$blanked"
+
 # Matching is fixed-string and case-insensitive, since domain names are, and a case-only variant
 # is still the same leak.
 for i in "${!keys[@]}"; do
-  if grep --quiet --text --ignore-case --fixed-strings --regexp="${values[i]}" -- "$text"; then
+  if grep --quiet --text --ignore-case --fixed-strings --regexp="${values[i]}" -- "$blanked"; then
     block "contains the value of <${keys[i]}> from $values_file"
   fi
 done
