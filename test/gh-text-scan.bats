@@ -1,0 +1,78 @@
+#!/usr/bin/env bats
+# The Claude Code hook .claude/hooks/scan-gh-text.sh, driven as Claude Code drives it: the
+# PreToolUse JSON on stdin, from a throwaway repository holding a fixture values file. Exit 2
+# blocks the tool call; exit 0 lets it through.
+
+FAKE_DOMAIN="example.test"
+
+setup() {
+  HOOK="$BATS_TEST_DIRNAME/../.claude/hooks/scan-gh-text.sh"
+  export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+  git init --quiet "$BATS_TEST_TMPDIR/repo"
+  cd "$BATS_TEST_TMPDIR/repo" || return
+  echo "test-domain=$FAKE_DOMAIN" >confidential-values
+  mkdir tmp
+}
+
+# Runs the hook on a Bash tool call with the command $1, from the test repository.
+run_hook_on() {
+  local input
+  input=$(jq -n --arg command "$1" --arg cwd "$PWD" '{tool_name: "Bash", cwd: $cwd, tool_input: {command: $command}}')
+  run "$HOOK" <<<"$input"
+  echo "$output"
+}
+
+@test "a body file with a value blocks, naming the file but not the value" {
+  echo "Grafana answers on grafana.$FAKE_DOMAIN." >tmp/comment.md
+
+  run_hook_on "gh issue comment 45 --body-file tmp/comment.md"
+
+  ((status == 2))
+  [[ "$output" == *"tmp/comment.md"* && "$output" == *"<test-domain>"* ]]
+  [[ "$output" != *"$FAKE_DOMAIN"* ]]
+}
+
+@test "a clean body file passes, in any of the flag's spellings" {
+  echo "Grafana answers on grafana.<test-domain>." >tmp/comment.md
+
+  run_hook_on "gh pr create --title 'docs: add notes' --body-file=tmp/comment.md"
+  ((status == 0))
+  run_hook_on "gh issue comment 45 -F \"tmp/comment.md\""
+  ((status == 0))
+}
+
+@test "an inline title or body with a value blocks" {
+  run_hook_on "gh issue create --title 'Expose grafana.$FAKE_DOMAIN' --body x"
+
+  ((status == 2))
+  [[ "$output" == *"gh command line"* ]]
+}
+
+@test "gh later in a chain is scanned too" {
+  echo "grafana.$FAKE_DOMAIN" >tmp/comment.md
+
+  run_hook_on "cd . && gh issue comment 45 --body-file tmp/comment.md"
+
+  ((status == 2))
+}
+
+@test "a gh api field flag that names no file passes" {
+  run_hook_on "gh api repos/o/r/issues -F per_page=100"
+
+  ((status == 0))
+}
+
+@test "a command without gh passes, whatever it contains" {
+  run_hook_on "grep -r $FAKE_DOMAIN tmp"
+
+  ((status == 0))
+}
+
+@test "a missing values file blocks every gh command" {
+  rm confidential-values
+
+  run_hook_on "gh issue view 45"
+
+  ((status == 2))
+  [[ "$output" == *"confidential-values is missing"* ]]
+}
