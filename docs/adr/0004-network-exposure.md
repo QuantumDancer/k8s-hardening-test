@@ -10,14 +10,14 @@ sign-in with MFA for the same reason.
 The VPC spans 2 AZs, the minimum EKS accepts; nothing here needs a quorum across 3. Nodes run only
 in private subnets without public IPs (`CIS-EKSAM-1.1.0 5.4.3`), pinned there by the NodeClass. Egress goes
 through one NAT gateway in one AZ, plus the free S3 gateway endpoint. Egress is restricted inside
-the cluster by FQDN network policies, decided with pod-to-pod segmentation, not at the network
+the cluster by FQDN network policies (ADR 0011), not at the network
 edge.
 
 Nothing in AWS accepts inbound traffic from the internet. Published applications are reached
 only through a Cloudflare Tunnel on the owner's test domain: `cloudflared` makes outbound
 connections to Cloudflare's edge, which terminates visitor TLS and enforces a Cloudflare Access
 policy (one-time PIN to the owner's email, and the workstation IP). The tunnel forwards to one
-platform-owned Gateway API gateway, where product teams attach `HTTPRoute`s for their own hostnames
+platform-owned Gateway API gateway, Istio's own implementation (ADR 0011), where product teams attach `HTTPRoute`s for their own hostnames
 only; they may not create `LoadBalancer` Services, Ingresses or Gateways. `cloudflared` is a plain
 Deployment that Flux reconciles; OpenTofu creates the tunnel, its routing rules, the DNS record and
 the Access application per session, with a scoped Cloudflare API token that never enters the

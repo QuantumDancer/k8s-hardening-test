@@ -1,0 +1,115 @@
+# Pod traffic is segmented in layers: Auto Mode network policy first, Istio ambient on top
+
+Pod-to-pod traffic is controlled by three layers of the built-in Auto Mode network policy, with Istio
+ambient as a fourth layer for identity and encryption. Network policy stays the fail-closed control
+for L3/L4 and FQDN egress (`CIS-EKSAM-1.1.0 4.3.1`, `CIS-EKSAM-1.1.0 4.3.2`, `OWASP-K8S-2025 K07`).
+The mesh adds mTLS and authorization by workload identity.
+
+## Network policy
+
+- **Safety net.** Both NodeClasses set `networkPolicy: DefaultDeny`, so a pod that no policy selects
+  can send and receive nothing. They also set `networkPolicyEventLogs: Enabled`. The decisions are
+  logged on the node only.
+- **Platform rules teams cannot override.** These are Admin-tier `ClusterNetworkPolicy`s. Teams
+  cannot write the kind, and their namespaced policies cannot undo the tier:
+  - **DNS:** `Accept` from every pod to the node DNS address.
+  - **Pod Identity:** `Accept` to the Pod Identity agent, only from namespaces the platform has opted
+    in.
+  - **Platform namespaces:** `Deny` from team namespaces to every platform namespace.
+  - **Everything else:** `Pass` to the namespaced policies.
+
+  The rules get priorities that stay correct whether the agent orders rules by priority alone or
+  evaluates `Deny` before `Accept`. Which of the two it does is unverified.
+- **Bootstrap.** The bootstrap-critical policies come from OpenTofu in the `flux` unit, before Flux
+  starts: DNS, Flux's egress to GitHub and the API server, and the Kyverno webhook's ingress.
+  Otherwise Flux could not fetch the policies that let it run. Every other platform component brings
+  its own namespaced policies, written in that component's own implementation session.
+- **Team defaults.** Flux writes two `NetworkPolicy`s into each team namespace at onboarding:
+  `platform-default-deny` (ADR 0006) and `platform-mesh-probes`, which admits the mesh's probe
+  source address. They are kept as the standard kind so scanners recognise them. The probe
+  allowance cannot be a `ClusterNetworkPolicy`, which takes no CIDRs on ingress.
+- **Team policies.** Teams write only `ApplicationNetworkPolicy`. It is `NetworkPolicy` plus FQDN
+  egress, so one kind covers everything a team may open. Kyverno checks its shape where network
+  policy cannot express the contract:
+  - **No `ipBlock`.** Bare-IP internet egress, other nodes, and the control-plane ENIs are
+    unreachable by construction.
+  - **Domain names.** FQDNs are exact hosts or a `*.` prefix on a registrable domain. `*.com` and
+    `*` are rejected.
+  - **AWS endpoints.** No `amazonaws.com` name unless the namespace is opted in to Pod Identity, and
+    then exact service hosts only (`OWASP-K8S-2025 K08`).
+  - **Names.** No `platform-` prefix: an `ApplicationNetworkPolicy` and a `NetworkPolicy` with the
+    same name in one namespace corrupt each other's rules.
+- **`cloudflared`.** Flux gives it an egress allow on TCP and UDP 7844 to Cloudflare's tunnel edge
+  hosts.
+
+## Istio ambient
+
+Istio ambient runs from the upstream Helm charts through Flux, with no platform overrides.
+
+- **Enrolled namespaces.** The two team namespaces, `gateway` and `cloudflared`'s namespace. The
+  path from `cloudflared` through the Gateway to the app is therefore mTLS, as ADR 0004 says.
+  Platform namespaces stay out: the API server, which calls Kyverno's webhook, cannot speak mesh
+  mTLS.
+- **Enforcement.** Flux sets the enrollment label on each namespace. Kyverno rejects team pods that
+  opt out.
+- **Mesh-wide defaults.**
+  - A mesh-wide `PeerAuthentication` in `istio-system` sets `STRICT`, so a meshed pod accepts no
+    plaintext.
+  - Flux writes an allow-nothing `AuthorizationPolicy` into each team namespace.
+  - Teams open ingress with their own `AuthorizationPolicy` by service-account principal. The kind
+    joins the AppProject allowlist.
+- **Port 15008.** Meshed traffic travels between pods as HBONE on port 15008. Network policy
+  therefore still sees which pods talk, but not the app port. Teams list 15008 next to the app port,
+  and the app-port check moves to the callee's `AuthorizationPolicy`.
+- **What a cross-team call needs.** Four things: the caller's egress policy, the callee's ingress
+  policy, the callee's `AuthorizationPolicy`, and a valid mesh identity.
+- **The Gateway.** The shared Gateway is Istio's own Gateway API implementation, in the enrolled
+  `gateway` namespace.
+- **L7 demonstration.** One waypoint stands in front of `payments`. The platform grants it at
+  onboarding like publishing, because teams cannot create Gateways. `payments` restricts by method
+  and path which of `storefront`'s calls it accepts.
+- **New nodes.** Pods that start before istio-cni is ready bypass ztunnel. istio-cni's built-in
+  repair catches them; the exposure is mTLS and authorization only, since network policy already
+  applies.
+
+## Exceptions, partials and evidence
+
+- **Exception:** Istio on Auto Mode. AWS demonstrates it but does not support it.
+- **Exception:** DNS exfiltration. The node DNS proxy never blocks queries, and closing it would
+  need Route 53 Resolver DNS Firewall with an allowlist that duplicates every FQDN policy.
+- **Exception, under ADR 0004's data perimeter:** the S3 gateway endpoint policy stays open.
+  Scoping it to the sandbox account must exempt AWS's ECR layer bucket, or image pulls break.
+- **Partial:** pod to its own node. The policy agent always accepts it so kubelet probes work, even
+  against an Admin deny. Team pods cannot use `hostNetwork`, and the kubelet requires
+  authentication.
+- **Partial:** the new-node race described above.
+- **AWS-managed:** IMDS. Auto Mode fixes the hop limit at 1, so pods cannot reach it.
+- **Evidence.** `mise run evidence` (ADR 0010) starts a probe pod in a team namespace. The probe
+  tries a cross-team call, IMDS, a platform namespace and a non-allowlisted FQDN, and records each
+  failure next to the node's `DENY` lines.
+- **First-session checks.** These are unverified today:
+  - probes under `DefaultDeny` and under the allow-nothing `AuthorizationPolicy`
+  - Pod Identity credentials from an ambient pod
+  - FQDN policies alongside ztunnel's DNS capture
+  - SELinux on Bottlerocket with the chart defaults
+  - the Admin `Deny`/`Accept` ordering
+  - the CPU cost of event logs on a node
+
+## Considered Options
+
+- **Network policy alone, with mTLS and L7 authorization as exceptions.** No privileged mesh
+  namespace and one node cheaper (about $0.46 a session), but the hop from `cloudflared` to the app
+  would travel in plaintext.
+- **A Baseline-tier deny-all instead of the namespaced default deny.** It duplicates what Flux
+  already writes, and scanners do not recognise the kind.
+- **One blanket Admin `Accept` for platform namespaces** (AWS's pattern). Simple, but platform
+  traffic would not be segmented at all.
+- **`DefaultDeny` on the product pool only.** Platform DaemonSets run on product nodes too, so the
+  split would not hold.
+- **An Admin `Accept` on 15008 between enrolled namespaces.** Teams would not need to know about the
+  port, but network policy would stop enforcing "both sides must allow" for meshed traffic.
+- **Envoy Gateway.** One more component, outside the mesh.
+- **`startupTaints` plus an untaint controller against the node race.** No AWS page confirms that
+  Auto Mode honours `startupTaints`.
+- **An Admin `Deny` to IMDS.** CIDR denies are unverified on this agent, and the rule would add
+  nothing for ordinary pods.

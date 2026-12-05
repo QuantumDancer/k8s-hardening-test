@@ -17,8 +17,8 @@ onto the platform pool, and no service account token unless the team's own `Serv
 in. Allowed registries and immutable image references wait for the image provenance decision.
 
 Argo CD admits only an allowlist of namespaced kinds (`Deployment`, `StatefulSet`, `Job`,
-`CronJob`, `Service`, `ConfigMap`, `ServiceAccount`, `NetworkPolicy`, `HTTPRoute`,
-`HorizontalPodAutoscaler`, `PodDisruptionBudget`) and no cluster-scoped kinds. RBAC objects,
+`CronJob`, `Service`, `ConfigMap`, `ServiceAccount`, `ApplicationNetworkPolicy`, `HTTPRoute`,
+`HorizontalPodAutoscaler`, `PodDisruptionBudget`, Istio `AuthorizationPolicy`) and no cluster-scoped kinds. RBAC objects,
 `PolicyException`, Argo CD objects and `Secret` are left out: the repo is public, and how teams
 get secrets is decided with secrets management, which adds its own kind. AppProjects cannot
 restrict a path inside a repository, so teams never write `Application`s: Flux writes one per team
@@ -33,9 +33,8 @@ APIs by FQDN. Traffic between two teams needs both to allow it: the caller's egr
 callee's ingress, each in its own namespace, so `payments` is unreachable unless it says so (OWASP
 K07). Teams cannot override the platform's rules: no IMDS, no node or control-plane addresses, no
 platform namespaces except DNS and ingress from the Gateway, no AWS service endpoints unless the
-platform has given the workload AWS access (below), no catch-all or bare-IP internet egress. FQDN rules name exact hosts or one-label wildcards. How
-these are built (policy kinds, the NodeClass default) is decided with pod-to-pod network
-segmentation.
+platform has given the workload AWS access (below), no catch-all or bare-IP internet egress. FQDN rules name exact hosts or a wildcard prefix
+on a registrable domain. ADR 0011 says how these are built.
 
 Publishing and cloud access are opt-in, granted by the platform per team. A team that publishes
 gets one hostname, `<team>.<test-domain>`, as its own listener on the shared Gateway, whose
