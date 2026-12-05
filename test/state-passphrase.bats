@@ -5,7 +5,8 @@
 # script finds the passphrase.
 #
 # Protocol source: OpenTofu v1.11.6, website/docs/language/state/encryption.mdx ("external") and
-# internal/encryption/keyprovider/external/protocol.
+# internal/encryption/keyprovider/external/protocol; the script's output was run end to end
+# against the pinned v1.13.10, see the script's header.
 
 bats_require_minimum_version 1.5.0
 

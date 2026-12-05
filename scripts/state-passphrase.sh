@@ -4,8 +4,10 @@
 # ever holds it, and prints it in the provider's protocol. root.hcl chains the result into the
 # `pbkdf2` key provider, which derives the AES key from it.
 #
-# Protocol, checked against OpenTofu v1.11.6 (website/docs/language/state/encryption.mdx and
-# internal/encryption/keyprovider/external/):
+# Protocol, first read from OpenTofu v1.11.6 (website/docs/language/state/encryption.mdx and
+# internal/encryption/keyprovider/external/) and re-checked by running this script as the key
+# provider of the pinned v1.13.10: init, apply, an encrypted state, a re-plan with no changes and
+# a destroy all pass:
 #   1. stdout: one header line.
 #   2. stdin: tofu sends the stored metadata, `{"external_data":null}` on a first save and
 #      `{"external_data":{}}` on a read. Nothing is stored here, so it is drained and ignored.

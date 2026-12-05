@@ -5,6 +5,12 @@
 # Reviewed false positives: the `secret-tool store --label=... project ... purpose tofu-state`
 # command line, in the passphrase script and the runbook. The passphrase is typed at a prompt and
 # is in no file. These entries omit the commit, so they hold after a squash merge too.
-scripts/state-passphrase.sh:generic-api-key:18
-scripts/state-passphrase.sh:generic-api-key:33
+#
+# They are tied to line numbers: editing above these lines in either file moves the finding and
+# `mise run check:secrets` fails until the number here follows it. An inline `gitleaks:allow`
+# comment would not need the number, but it cannot go on these lines: one sits in a heredoc that
+# is printed to the user, one in a Markdown code block the owner copies, and appending text to
+# either changes the command or message.
+scripts/state-passphrase.sh:generic-api-key:20
+scripts/state-passphrase.sh:generic-api-key:35
 docs/account-bootstrap.md:generic-api-key:37
