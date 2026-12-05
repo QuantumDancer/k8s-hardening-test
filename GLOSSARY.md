@@ -20,6 +20,11 @@ A control the blueprint consciously does not implement, recorded with the reason
 ephemeral cluster, requires a multi-account organization).
 _Avoid_: waiver, gap, skip
 
+**Policy exemption**:
+A named carve-out that excuses one resource from one admission policy, granted to a platform
+workload that cannot comply; distinct from an **exception**, which concerns a whole control.
+_Avoid_: exception, waiver, allowlist entry
+
 **Evidence**:
 Scan or test output that demonstrates a control's status against a running cluster, as opposed to
 the claim in the coverage matrix.
