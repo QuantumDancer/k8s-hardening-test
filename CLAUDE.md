@@ -45,3 +45,8 @@ The five default label names: `needs-triage`, `needs-info`, `ready-for-agent`, `
 ### Domain docs
 
 Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root, created when first needed. See `docs/agents/domain.md`.
+
+### Worktree subagents
+
+Spawning a subagent with `isolation: worktree`, or running as one: see `docs/agents/worktree-agents.md`
+first, and point each such subagent's brief at it.
