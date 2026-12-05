@@ -41,7 +41,7 @@ only and is not reproduced here.
 | `OWASP-K8S-2025 K01` | Insecure Workload Configurations | planned | | | |
 | `OWASP-K8S-2025 K02` | Overly Permissive Authorization Configurations | planned | | | |
 | `OWASP-K8S-2025 K03` | Secrets Management Failures | planned | | | |
-| `OWASP-K8S-2025 K04` | Lack Of Cluster Level Policy Enforcement | planned | | | Aspects: <br>CI supply chain, open: pinned actions, locked tools, gitleaks, Scorecard, Renovate and the `main` ruleset (ADR 0008, #41, #44, #45, #47). <br>Image attestation, open: ADR 0012, increment 7 (#36). <br>Platform delivery, open: ADR 0007 and ADR 0008 (`main` ruleset, #47), partial by design. |
+| `OWASP-K8S-2025 K04` | Lack Of Cluster Level Policy Enforcement | planned | | | Aspects: <br>CI supply chain, done: SHA-pinned actions, checksum-locked tools, gitleaks, Scorecard and the `main` ruleset, verified by the [`check` job on `main`](https://github.com/QuantumDancer/k8s-hardening-test/actions/workflows/check.yml?query=branch%3Amain) (ADR 0008, #41, #44, #47). Renovate open: waits on SHA-256 support upstream (#45). <br>Image attestation, open: ADR 0012, increment 7 (#36). <br>Platform delivery, open: ADR 0007 and ADR 0008 (`main` ruleset, #47), partial by design. |
 | `OWASP-K8S-2025 K05` | Missing Network Segmentation Controls | planned | | | |
 | `OWASP-K8S-2025 K06` | Overly Exposed Kubernetes Components | planned | | | |
 | `OWASP-K8S-2025 K07` | Misconfigured And Vulnerable Cluster Components | planned | | | |
