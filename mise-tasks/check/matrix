@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+#MISE description="Cross-check control citations against the coverage matrix"
+set -euo pipefail
+
+# The repo root is the default root. The logic is in scripts/ so the bats tests can point it at
+# fixture trees.
+exec "$(dirname "${BASH_SOURCE[0]}")/../../scripts/control-cross-check.sh"

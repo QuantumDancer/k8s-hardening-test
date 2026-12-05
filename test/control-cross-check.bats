@@ -1,0 +1,156 @@
+#!/usr/bin/env bats
+# The control-token cross-check (`check:matrix`), driven as `mise run check` drives it: pointed at
+# a small fixture tree that is a real Git repository, since the check scans `git ls-files`. Tests
+# assert only the exit code and the message naming the file and the offending token.
+
+# Citation tokens are spelled in pieces so that this file passes the cross-check and the
+# confidentiality hooks when it is committed: a literal token here would be a citation.
+OWASP="OWASP-K8S""-2025"
+EKSAM="CIS-EKSAM""-1.1.0"
+EKS="CIS-EKS""-2.1.0"
+BARE_CIS="CI""S 5.4.1"
+
+CHECK="$BATS_TEST_DIRNAME/../scripts/control-cross-check.sh"
+
+setup() {
+  export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+  ROOT="$BATS_TEST_TMPDIR/tree"
+  mkdir -p "$ROOT/docs/adr" "$ROOT/infra" "$ROOT/policies"
+  git init --quiet --initial-branch=main "$ROOT"
+
+  # The passing tree: a partial row linking two files (one with an anchor), an implemented row,
+  # and planned rows with no Where, each cited where its Where says.
+  cat >"$ROOT/docs/coverage-matrix.md" <<MATRIX
+# Coverage matrix
+
+| Field | Value |
+| --- | --- |
+| Evidence date: | |
+
+## OWASP
+
+| Control | Title | Status | Where | Evidence | Notes |
+| --- | --- | --- | --- | --- | --- |
+| \`$OWASP K04\` | Policy | partial | [a](infra/a.tf#L3)<br>[b](infra/b.tf) | | |
+| \`$OWASP K05\` | Other | planned | | | |
+
+## EKSAM
+
+| Control | Title | Status | Where | Evidence | Notes |
+| --- | --- | --- | --- | --- | --- |
+| \`$EKSAM 5.4.1\` | Endpoint | implemented | [a](infra/a.tf) | | |
+
+## Delta
+
+| Control | Title | Status | Where | Evidence | Notes |
+| --- | --- | --- | --- | --- | --- |
+| \`$EKS 2.1.1\` | Audit | planned | | | |
+MATRIX
+  echo "# Controls: $OWASP K04, $EKSAM 5.4.1" >"$ROOT/infra/a.tf"
+  echo "# Controls: $OWASP K04" >"$ROOT/infra/b.tf"
+  echo "A bare $BARE_CIS is discussed here." >"$ROOT/docs/adr/0001-x.md"
+  echo "$BARE_CIS" >"$ROOT/GLOSSARY.md"
+  cat >"$ROOT/policies/ok.yaml" <<POLICY
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: ok
+  annotations:
+    k8s-hardening-test/controls: "$OWASP K04"
+POLICY
+}
+
+# Stages the fixture tree and runs the check against it.
+run_check() {
+  git -C "$ROOT" add -A
+  run "$CHECK" "$ROOT"
+  echo "$output"
+}
+
+# Asserts that the last run failed and that its message contains each argument.
+assert_fails_naming() {
+  ((status != 0))
+  local expected
+  for expected in "$@"; do
+    [[ "$output" == *"$expected"* ]]
+  done
+}
+
+@test "the passing tree passes, with an ADR and the glossary holding bare CIS citations" {
+  run_check
+  ((status == 0))
+}
+
+@test "a cited token with no matrix row fails, naming file and token" {
+  echo "# Controls: $EKSAM 9.9.9" >>"$ROOT/infra/b.tf"
+  run_check
+  assert_fails_naming "infra/b.tf" "$EKSAM 9.9.9"
+}
+
+@test "a token is not satisfied by a row for a longer id" {
+  echo "# Controls: $EKSAM 5.4" >>"$ROOT/infra/b.tf"
+  run_check
+  assert_fails_naming "infra/b.tf" "$EKSAM 5.4"
+}
+
+@test "a new kind of file is scanned by default" {
+  mkdir "$ROOT/novel"
+  echo "$OWASP K99" >"$ROOT/novel/thing.xyz"
+  run_check
+  assert_fails_naming "novel/thing.xyz" "$OWASP K99"
+}
+
+@test "a citation in the matrix without its own row fails" {
+  sed -i "s/| planned | | | |\$/| planned | | | see $OWASP K77 |/" "$ROOT/docs/coverage-matrix.md"
+  run_check
+  assert_fails_naming "docs/coverage-matrix.md" "$OWASP K77"
+}
+
+@test "an implemented row with an empty Where fails" {
+  sed -i "s#| implemented | \[a\](infra/a.tf) |#| implemented | |#" "$ROOT/docs/coverage-matrix.md"
+  run_check
+  assert_fails_naming "docs/coverage-matrix.md" "$EKSAM 5.4.1"
+}
+
+@test "a partial row with a non-existent Where fails" {
+  sed -i "s#\[b\](infra/b.tf)#[b](infra/gone.tf)#" "$ROOT/docs/coverage-matrix.md"
+  run_check
+  assert_fails_naming "infra/gone.tf" "$OWASP K04"
+}
+
+@test "a Where target without the row's token fails" {
+  echo "# nothing cited" >"$ROOT/infra/b.tf"
+  run_check
+  assert_fails_naming "infra/b.tf" "$OWASP K04"
+}
+
+@test "a Where target citing only a longer id does not satisfy the row" {
+  echo "# Controls: $OWASP K04, $EKSAM 5.4.10" >"$ROOT/infra/a.tf"
+  printf '| %s | Longer | planned | | | |\n' "\`$EKSAM 5.4.10\`" >>"$ROOT/docs/coverage-matrix.md"
+  run_check
+  assert_fails_naming "infra/a.tf" "$EKSAM 5.4.1"
+}
+
+@test "a Kyverno policy without the controls annotation fails" {
+  sed -i '/annotations:/,$d' "$ROOT/policies/ok.yaml"
+  run_check
+  assert_fails_naming "policies/ok.yaml" "k8s-hardening-test/controls"
+}
+
+@test "a bare CIS citation in code fails, naming file and token" {
+  echo "# Controls: $BARE_CIS" >>"$ROOT/infra/b.tf"
+  run_check
+  assert_fails_naming "infra/b.tf" "$BARE_CIS"
+}
+
+@test "a benchmark without its edition fails" {
+  echo "# Controls: CIS-EKS""AM 5.4.1" >>"$ROOT/infra/b.tf"
+  run_check
+  assert_fails_naming "infra/b.tf" "CIS-EKS""AM 5.4.1"
+}
+
+@test "an OWASP citation without its edition fails" {
+  echo "# Controls: OWASP-K""8S K04" >>"$ROOT/infra/b.tf"
+  run_check
+  assert_fails_naming "infra/b.tf" "OWASP-K""8S K04"
+}
