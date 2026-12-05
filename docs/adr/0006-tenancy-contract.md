@@ -22,8 +22,8 @@ Argo CD admits only an allowlist of namespaced kinds (`Deployment`, `StatefulSet
 `PolicyException`, Argo CD objects and `Secret` are left out: the repo is public, and how teams
 get secrets is decided with secrets management, which adds its own kind. AppProjects cannot
 restrict a path inside a repository, so teams never write `Application`s: Flux writes one per team
-in the `argocd` namespace, pointing at `teams/<team>/` with the team's namespace as its only
-destination. It syncs automatically with `prune` and `selfHeal`. A commit by one team into another
+in the `argocd` namespace, pointing at `teams/<team>/deploy/` (the team's app code sits beside it
+in `teams/<team>/src/`, out of Argo CD's view) with the team's namespace as its only destination. It syncs automatically with `prune` and `selfHeal`. A commit by one team into another
 team's directory is a matter for Git review, which a one-person repo cannot simulate; the coverage
 matrix records it as an **exception**.
 
