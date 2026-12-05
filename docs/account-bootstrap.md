@@ -2,7 +2,8 @@
 
 The **account bootstrap** is the set of standing Terragrunt units applied once and torn down when
 the experiment ends (see `GLOSSARY.md`). This runbook covers the steps only the owner can do. It
-grows with each unit; today it covers the `alerts`, `provisioner` and `identity` units.
+grows with each unit; today it covers the `alerts`, `provisioner` and `identity` units, the
+one-command apply, teardown and the increment's closing gate.
 
 ## 1. Define the two AWS profiles
 
@@ -258,8 +259,56 @@ The sign-in asks for the password and the MFA code. `list-clusters` returns a (p
 cluster list; `s3 ls` fails with `AccessDenied`. Anything else means the permission set grants
 more, or less, than `eks:DescribeCluster` and `eks:ListClusters`.
 
+## 12. Apply the whole bootstrap with one command
+
+Steps 4, 5 and 8 apply the units one by one, which is how to meet each for the first time. Once
+the profiles, the keyring entry and both tfvars files exist (steps 1, 2, 3 and 8), one command
+applies all three in dependency order, across both accounts, without prompts:
+
+```sh
+aws sso login --profile k8sht-sandbox
+aws sso login --profile k8sht-shared-services
+mise run account-bootstrap
+```
+
+It selects the units in the accounts' `_global` folders only, so the per-session units that come
+later are never part of it. Its arguments replace `apply`: `mise run account-bootstrap plan
+-detailed-exitcode` re-plans all three units, and exit code 0 means none has changes. It is
+separate from `start.sh` and `stop.sh`, because the bootstrap outlives sessions.
+
 ## Teardown
 
-Run `terragrunt run --all --queue-exclude-external destroy` from `infra/` when the experiment
-ends. Destroy needs the keyring entry too, so keep it until then, and both profiles signed in,
-because `identity` reads the sandbox's account ID while it plans the destroy.
+**Warning: this removes the six test users and the provisioner role, and with them the alerts.**
+Anything that signs in as a test user or assumes the provisioner stops working until the next
+`mise run account-bootstrap`; the users then come back without passwords or MFA devices, so
+step 9 repeats.
+
+Teardown is a command, not a task, so that nobody runs it by accident. From `infra/`:
+
+```sh
+cd infra
+terragrunt run --all --non-interactive --filter './*/_global/*' -- destroy
+```
+
+Run it when the experiment ends. Destroy needs the keyring entry too, so keep it until then, and
+both profiles signed in, because `identity` reads the sandbox's account ID while it plans the
+destroy. Dependents go first: `provisioner`, then `alerts`. Repeating it after a partial failure
+is safe.
+
+## Closing gate
+
+The increment is done when all of this holds, with the output redacted as in step 6 before it
+goes into the PR. Run it from the repo root with both profiles signed in.
+
+1. Destroy all three units (the teardown command above). Then confirm that the sandbox has no
+   `k8sht-provisioner` role:
+   `aws iam get-role --profile k8sht-sandbox --role-name k8sht-provisioner` fails with
+   `NoSuchEntity`.
+2. Apply from empty: `mise run account-bootstrap`. Check that the units ran in dependency order:
+   the log lists `alerts` before `provisioner` in its "units will be run" tree. Confirm both
+   `alerts` subscriptions again (step 4), because destroying recreated them.
+3. Re-plan every unit: `mise run account-bootstrap plan -detailed-exitcode`. The exit code must
+   be 0. Check it with `echo $?` right after.
+4. Assume the provisioner and read the record: step 6. The alert email arrives, or, if the
+   organization trail does not feed the sandbox's EventBridge, the exception named in step 6
+   applies and `lookup-events` is the evidence.

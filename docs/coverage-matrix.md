@@ -39,15 +39,15 @@ only and is not reproduced here.
 | Control | Title | Status | Where | Evidence | Notes |
 | --- | --- | --- | --- | --- | --- |
 | `OWASP-K8S-2025 K01` | Insecure Workload Configurations | planned | | | |
-| `OWASP-K8S-2025 K02` | Overly Permissive Authorization Configurations | planned | | | |
+| `OWASP-K8S-2025 K02` | Overly Permissive Authorization Configurations | planned | | | Aspects: <br>AWS provisioner, built and pending live proof: the `k8sht-provisioner` role (ADR 0002) trusts only the sandbox's SSO `AdministratorAccess` role, so nothing else assumes it. Exception: it carries the `AdministratorAccess` managed policy, because the cluster units that set its real needs do not exist yet. Production alternative: a least-privilege policy scoped to what each unit creates. <br>Kubernetes RBAC, open: later increments. |
 | `OWASP-K8S-2025 K03` | Secrets Management Failures | planned | | | |
 | `OWASP-K8S-2025 K04` | Lack Of Cluster Level Policy Enforcement | planned | | | Aspects: <br>CI supply chain, done: SHA-pinned actions, checksum-locked tools, gitleaks, Scorecard and the `main` ruleset, verified by the [`check` job on `main`](https://github.com/QuantumDancer/k8s-hardening-test/actions/workflows/check.yml?query=branch%3Amain) (ADR 0008, #41, #44, #47). Renovate open: waits on SHA-256 support upstream (#45). <br>Image attestation, open: ADR 0012, increment 7 (#36). <br>Platform delivery, open: ADR 0007 and ADR 0008 (`main` ruleset, #47), partial by design. |
 | `OWASP-K8S-2025 K05` | Missing Network Segmentation Controls | planned | | | |
 | `OWASP-K8S-2025 K06` | Overly Exposed Kubernetes Components | planned | | | |
 | `OWASP-K8S-2025 K07` | Misconfigured And Vulnerable Cluster Components | planned | | | |
 | `OWASP-K8S-2025 K08` | Cluster-To-Cloud Lateral Movement | planned | | | |
-| `OWASP-K8S-2025 K09` | Broken Authentication Mechanisms | planned | | | |
-| `OWASP-K8S-2025 K10` | Inadequate Logging And Monitoring | planned | | | |
+| `OWASP-K8S-2025 K09` | Broken Authentication Mechanisms | planned | | | Aspects: <br>Human sign-in, built and pending live proof: the persona permission sets cap sessions at 1 hour (`PT1H`), and the runbook has the owner check that Identity Center prompts for MFA at every sign-in, a console setting the API does not expose (ADR 0002, `docs/account-bootstrap.md` steps 9 and 10). <br>Workload and cluster authentication, open: later increments. |
+| `OWASP-K8S-2025 K10` | Inadequate Logging And Monitoring | planned | | | Aspects: <br>Provisioner alert, built and pending live proof: an EventBridge rule in eu-central-1 and in us-east-1 publishes every assumption of the provisioner to an SNS topic that emails the owner (ADR 0014). Whether the organization trail feeds the sandbox's EventBridge is settled by the runbook's step 6; if it does not, the alert becomes an exception with `lookup-events` as the only record. <br>Cluster audit logging, open: later increments. |
 
 ## CIS-EKSAM-1.1.0 (target benchmark)
 
