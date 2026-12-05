@@ -4,8 +4,9 @@
 # assert only the exit code and the message naming the file and the offending token.
 
 # Citation tokens are spelled in pieces so that this file passes the cross-check and the
-# confidentiality hooks when it is committed: a literal token here would be a citation.
-OWASP="OWASP-K8S""-2025"
+# confidentiality hooks when it is committed: a literal token here would be a citation. For the
+# same reason no variable is named plain `OWASP`, which followed by an id would read as one.
+OWASP_K8S="OWASP-K8S""-2025"
 EKSAM="CIS-EKSAM""-1.1.0"
 EKS="CIS-EKS""-2.1.0"
 BARE_CIS="CI""S 5.4.1"
@@ -31,8 +32,8 @@ setup() {
 
 | Control | Title | Status | Where | Evidence | Notes |
 | --- | --- | --- | --- | --- | --- |
-| \`$OWASP K04\` | Policy | partial | [a](infra/a.tf#L3)<br>[b](infra/b.tf) | | |
-| \`$OWASP K05\` | Other | planned | | | |
+| \`$OWASP_K8S K04\` | Policy | partial | [a](infra/a.tf#L3)<br>[b](infra/b.tf) | | |
+| \`$OWASP_K8S K05\` | Other | planned | | | |
 
 ## EKSAM
 
@@ -46,17 +47,22 @@ setup() {
 | --- | --- | --- | --- | --- | --- |
 | \`$EKS 2.1.1\` | Audit | planned | | | |
 MATRIX
-  echo "# Controls: $OWASP K04, $EKSAM 5.4.1" >"$ROOT/infra/a.tf"
-  echo "# Controls: $OWASP K04" >"$ROOT/infra/b.tf"
+  echo "# Controls: $OWASP_K8S K04, $EKSAM 5.4.1" >"$ROOT/infra/a.tf"
+  echo "# Controls: $OWASP_K8S K04" >"$ROOT/infra/b.tf"
   echo "A bare $BARE_CIS is discussed here." >"$ROOT/docs/adr/0001-x.md"
   echo "$BARE_CIS" >"$ROOT/GLOSSARY.md"
+  # Prose naming a benchmark, even with its edition, but no control id is not a citation.
+  cat >"$ROOT/README.md" <<README
+Benchmarked against the OWASP Kubernetes Top 10 (2025) and the CIS EKS Auto Mode Benchmark.
+The CIS EKS Auto Mode v1.1.0 target comes with a short CIS EKS v2.1.0 delta.
+README
   cat >"$ROOT/policies/ok.yaml" <<POLICY
 apiVersion: kyverno.io/v1
 kind: ClusterPolicy
 metadata:
   name: ok
   annotations:
-    k8s-hardening-test/controls: "$OWASP K04"
+    k8s-hardening-test/controls: "$OWASP_K8S K04"
 POLICY
 }
 
@@ -95,15 +101,15 @@ assert_fails_naming() {
 
 @test "a new kind of file is scanned by default" {
   mkdir "$ROOT/novel"
-  echo "$OWASP K99" >"$ROOT/novel/thing.xyz"
+  echo "$OWASP_K8S K99" >"$ROOT/novel/thing.xyz"
   run_check
-  assert_fails_naming "novel/thing.xyz" "$OWASP K99"
+  assert_fails_naming "novel/thing.xyz" "$OWASP_K8S K99"
 }
 
 @test "a citation in the matrix without its own row fails" {
-  sed -i "s/| planned | | | |\$/| planned | | | see $OWASP K77 |/" "$ROOT/docs/coverage-matrix.md"
+  sed -i "s/| planned | | | |\$/| planned | | | see $OWASP_K8S K77 |/" "$ROOT/docs/coverage-matrix.md"
   run_check
-  assert_fails_naming "docs/coverage-matrix.md" "$OWASP K77"
+  assert_fails_naming "docs/coverage-matrix.md" "$OWASP_K8S K77"
 }
 
 @test "an implemented row with an empty Where fails" {
@@ -115,17 +121,17 @@ assert_fails_naming() {
 @test "a partial row with a non-existent Where fails" {
   sed -i "s#\[b\](infra/b.tf)#[b](infra/gone.tf)#" "$ROOT/docs/coverage-matrix.md"
   run_check
-  assert_fails_naming "infra/gone.tf" "$OWASP K04"
+  assert_fails_naming "infra/gone.tf" "$OWASP_K8S K04"
 }
 
 @test "a Where target without the row's token fails" {
   echo "# nothing cited" >"$ROOT/infra/b.tf"
   run_check
-  assert_fails_naming "infra/b.tf" "$OWASP K04"
+  assert_fails_naming "infra/b.tf" "$OWASP_K8S K04"
 }
 
 @test "a Where target citing only a longer id does not satisfy the row" {
-  echo "# Controls: $OWASP K04, $EKSAM 5.4.10" >"$ROOT/infra/a.tf"
+  echo "# Controls: $OWASP_K8S K04, $EKSAM 5.4.10" >"$ROOT/infra/a.tf"
   printf '| %s | Longer | planned | | | |\n' "\`$EKSAM 5.4.10\`" >>"$ROOT/docs/coverage-matrix.md"
   run_check
   assert_fails_naming "infra/a.tf" "$EKSAM 5.4.1"
@@ -139,7 +145,7 @@ assert_fails_naming() {
 
 @test "a Kyverno policy naming the controls annotation only in a comment fails" {
   sed -i '/annotations:/,$d' "$ROOT/policies/ok.yaml"
-  echo "# k8s-hardening-test/controls: \"$OWASP K04\"" >>"$ROOT/policies/ok.yaml"
+  echo "# k8s-hardening-test/controls: \"$OWASP_K8S K04\"" >>"$ROOT/policies/ok.yaml"
   run_check
   assert_fails_naming "policies/ok.yaml" "k8s-hardening-test/controls"
 }
@@ -166,4 +172,18 @@ assert_fails_naming() {
   echo "# Controls: OWASP-K""8S K04" >>"$ROOT/infra/b.tf"
   run_check
   assert_fails_naming "infra/b.tf" "OWASP-K""8S K04"
+}
+
+@test "a benchmark named with spaces fails" {
+  printf '%s\n' "OWAS""P K04" "OWAS""P K8S 2025 K04" "CI""S EKS 2.1.1" \
+    "CI""S EKS Auto Mode 4.1.1" >>"$ROOT/infra/b.tf"
+  run_check
+  assert_fails_naming "infra/b.tf" "OWAS""P K04" "OWAS""P K8S 2025 K04" "CI""S EKS 2.1.1" \
+    "CI""S EKS Auto Mode 4.1.1"
+}
+
+@test "an edition prefixed with v fails" {
+  printf '%s\n' "CIS-EKS""AM v1.1.0 4.1.1" "CIS-EKS""AM-v1.1.0 4.1.1" >>"$ROOT/infra/b.tf"
+  run_check
+  assert_fails_naming "infra/b.tf" "CIS-EKS""AM v1.1.0 4.1.1" "CIS-EKS""AM-v1.1.0 4.1.1"
 }

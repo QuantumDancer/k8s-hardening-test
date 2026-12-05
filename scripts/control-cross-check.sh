@@ -30,7 +30,17 @@ valid_token='OWASP-K8S-2025 K[0-9]{2}|CIS-EKSAM-1\.1\.0 [0-9]+(\.[0-9]+)*|CIS-EK
 # an id. What it finds is then judged against the accepted forms, so a wrong edition and a
 # missing edition are both malformed without listing each way of getting it wrong. The bare
 # `CIS <id>` is caught separately, because it names no benchmark at all.
-attempt='(OWASP-K8S|CIS-EKSAM|CIS-EKS)(-[0-9][0-9.]*)? +K?[0-9]+(\.[0-9]+)*|(?<![A-Za-z-])CIS +[0-9]+(\.[0-9]+)*'
+#
+# Names and editions are matched loosely, as people write them: hyphens or spaces between the
+# words (`CIS EKS Auto Mode`, `OWASP K8S`, plain `OWASP`), and an edition with or without a `v`.
+# The id is what makes it a citation, so prose naming a benchmark and even its edition (`the CIS
+# EKS Auto Mode Benchmark`, `CIS EKS v2.1.0 delta`) passes. An id ends at a non-alphanumeric
+# character, so `OWASP K8s` is not read as id K8. In prose, an edition after a benchmark name
+# without its `v` is indistinguishable from an id and is flagged, so prose writes the `v`.
+benchmark_name='OWASP(?:[- ]K8S)?|CIS[- ]EKS(?:AM|[- ]Auto[- ]Mode)?'
+edition='(?:[- ]v?[0-9][0-9.]*)?'
+control_id='(?:K[0-9]+|[0-9]+(?:\.[0-9]+)*)(?![A-Za-z0-9])'
+attempt="(?:$benchmark_name)$edition +$control_id"'|(?<![A-Za-z-])CIS +[0-9]+(\.[0-9]+)*'
 
 # A pattern matching the token as a whole: a row for id 5.4.1 must not be satisfied by a citation
 # of id 5.4.10.
