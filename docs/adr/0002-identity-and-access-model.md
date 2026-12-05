@@ -9,7 +9,9 @@ scope) is the **provisioner**. The
 provisioner is a project-scoped IAM role that Terragrunt assumes to create the cluster and
 bootstrap Flux. The cluster is created with `bootstrapClusterCreatorAdminPermissions=false`, and
 the provisioner's access entry is declared explicitly. Assuming the provisioner is also the
-**break-glass** path.
+**break-glass** path. `start.sh` and `stop.sh` assume it once, with the session name `start` or
+`stop`, and hand those credentials to Terragrunt; the break-glass runbook uses `break-glass`. Every
+assumption raises an alert (ADR 0014).
 
 OWASP K02 (2025) asks for rights "through a single authorization method". EKS access policies are a
 webhook authorizer that `kubectl auth can-i` and RBAC scanners cannot see. Giving one to the
