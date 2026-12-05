@@ -21,9 +21,20 @@ benchmark**, tracked separately so the standard-EKS view is not lost.
 _Avoid_: diff, extra controls
 
 **Coverage matrix**:
-The document mapping every control to its status in the blueprint (implemented, partial,
-AWS-managed, or exception) with a link to where it is implemented.
+The document mapping every control to its status in the blueprint (planned, implemented, partial,
+AWS-managed, not applicable, or exception) with a link to where it is implemented.
 _Avoid_: compliance report, checklist
+
+**Planned**:
+The status of a control whose area has not been built yet; it may only remain until that area's
+implementation is finished.
+_Avoid_: TODO, open, pending
+
+**Not applicable**:
+The status of a control whose subject does not exist in the blueprint (e.g. a registry control
+when no such registry is used), always recorded with that reason; distinct from an **exception**,
+where the subject exists and is consciously left uncontrolled.
+_Avoid_: N/A, skipped, out of scope
 
 **Exception**:
 A control the blueprint consciously does not implement, recorded with the reason (e.g. cost of an
