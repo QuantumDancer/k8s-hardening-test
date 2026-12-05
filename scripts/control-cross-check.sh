@@ -96,18 +96,45 @@ while IFS= read -r -d '' file; do
   # --- Rule 4: Kyverno policies ----------------------------------------------------------------
   # Per YAML document, since one file can hold several policies. A document is a Kyverno policy
   # when it has a Kyverno apiVersion and a kind ending in Policy (ClusterPolicy, ValidatingPolicy
-  # and so on, but not PolicyException).
+  # and so on, but not PolicyException). The annotation counts only as a key under
+  # metadata.annotations, found by indentation in block-style YAML: the same text in a comment or
+  # a label does not annotate the policy. A flow-style `annotations: {...}` map is not parsed and
+  # so fails, which errs on the side of the check; manifests here are written in block style.
   case "$file" in
   *.yaml | *.yml)
     unannotated=$(awk '
       function judge() {
         if (kyverno && policy && !annotated) bad = 1
         kyverno = policy = annotated = 0
+        in_metadata = in_annotations = 0
+        metadata_indent = -1
       }
+      BEGIN { metadata_indent = -1 }
       /^---/ { judge(); next }
+      # Blank and comment lines carry no structure, and a comment never annotates.
+      /^[ \t]*(#|$)/ { next }
+      {
+        match($0, /^ */)
+        indent = RLENGTH
+      }
+      # Each top-level key opens metadata or closes it.
+      indent == 0 {
+        in_metadata = ($0 ~ /^metadata:[ \t]*$/)
+        in_annotations = 0
+        metadata_indent = -1
+      }
       /^apiVersion:.*kyverno\.io/ { kyverno = 1 }
       /^kind:[ \t]*[A-Za-z]*Policy[ \t]*$/ { policy = 1 }
-      /k8s-hardening-test\/controls/ { annotated = 1 }
+      in_metadata && indent > 0 {
+        # The first key under metadata sets the indent of its direct children, such as labels
+        # and annotations; anything deeper belongs to the last of them.
+        if (metadata_indent < 0) metadata_indent = indent
+        if (indent == metadata_indent) {
+          in_annotations = ($0 ~ /^ *annotations:[ \t]*$/)
+        } else if (in_annotations && $0 ~ /^ *["\047]?k8s-hardening-test\/controls["\047]?[ \t]*:/) {
+          annotated = 1
+        }
+      }
       END { judge(); if (bad) print "unannotated" }
     ' "$root/$file")
     [[ -z "$unannotated" ]] || fail "$file" "Kyverno policy lacks the k8s-hardening-test/controls annotation"

@@ -137,6 +137,19 @@ assert_fails_naming() {
   assert_fails_naming "policies/ok.yaml" "k8s-hardening-test/controls"
 }
 
+@test "a Kyverno policy naming the controls annotation only in a comment fails" {
+  sed -i '/annotations:/,$d' "$ROOT/policies/ok.yaml"
+  echo "# k8s-hardening-test/controls: \"$OWASP K04\"" >>"$ROOT/policies/ok.yaml"
+  run_check
+  assert_fails_naming "policies/ok.yaml" "k8s-hardening-test/controls"
+}
+
+@test "a Kyverno policy carrying the controls key only as a label fails" {
+  sed -i 's/annotations:/labels:/' "$ROOT/policies/ok.yaml"
+  run_check
+  assert_fails_naming "policies/ok.yaml" "k8s-hardening-test/controls"
+}
+
 @test "a bare CIS citation in code fails, naming file and token" {
   echo "# Controls: $BARE_CIS" >>"$ROOT/infra/b.tf"
   run_check
