@@ -1,6 +1,9 @@
 # Every CLI tool is pinned to an exact version and checksum-locked in mise.lock (linux-x64 only,
 # the platform of the workstation and of CI). After changing a version, run `mise lock`. CI
-# installs with the lock enforced (ADR 0008).
+# installs with the lock enforced (ADR 0008). Part of K04's CI supply-chain aspect: CI runs only
+# binaries whose checksums are committed.
+#
+# Controls: OWASP-K8S-2025 K04
 [tools]
 zizmor = "1.33.1"
 gitleaks = "8.30.1"

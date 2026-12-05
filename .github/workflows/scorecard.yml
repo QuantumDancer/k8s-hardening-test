@@ -1,7 +1,10 @@
 name: scorecard
 
 # A workflow of its own with no other tool (ADR 0008): the published result rests on an
-# OIDC-attested run, and the Scorecard service rejects a workflow that runs anything else.
+# OIDC-attested run, and the Scorecard service rejects a workflow that runs anything else. Part
+# of K04's CI supply-chain aspect: an outside assessment of the repo's practices.
+#
+# Controls: OWASP-K8S-2025 K04
 on:
   schedule:
     - cron: "17 4 * * 1"

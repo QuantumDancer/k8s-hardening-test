@@ -1,5 +1,8 @@
 // Renovate (hosted app) holds every update for 7 days (ADR 0008), the window in which supply-chain
-// compromises of actions and tools have so far been detected.
+// compromises of actions and tools have so far been detected. Part of K04's CI supply-chain
+// aspect.
+//
+// Controls: OWASP-K8S-2025 K04
 {
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
   extends: ["config:recommended"],

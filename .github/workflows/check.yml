@@ -1,3 +1,8 @@
+# The gate every change to `main` passes: `mise run check` with SHA-pinned actions, tools from
+# the checksum-locked mise.lock, and no write token or persisted credentials (ADR 0008). Part of
+# K04's CI supply-chain aspect.
+#
+# Controls: OWASP-K8S-2025 K04
 name: check
 
 on:
