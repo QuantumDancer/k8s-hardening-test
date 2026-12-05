@@ -7,8 +7,18 @@ the CIS Amazon EKS Benchmark, shared by simulated product teams.
 
 **Control**:
 A single numbered requirement from a benchmark (an OWASP Kubernetes Top 10 item or a CIS EKS
-recommendation), cited by its ID wherever the blueprint implements it.
+recommendation), cited by its benchmark, edition and ID wherever the blueprint implements it.
 _Avoid_: check, rule, requirement
+
+**Target benchmark**:
+The CIS benchmark edition the blueprint is measured against: the CIS EKS Auto Mode Benchmark, since
+the cluster runs on Auto Mode.
+_Avoid_: the CIS benchmark, CIS EKS (unqualified)
+
+**Benchmark delta**:
+The controls of the standard CIS EKS Benchmark that differ from, or are missing in, the **target
+benchmark**, tracked separately so the standard-EKS view is not lost.
+_Avoid_: diff, extra controls
 
 **Coverage matrix**:
 The document mapping every control to its status in the blueprint (implemented, partial,

@@ -2,13 +2,13 @@
 
 The EKS API endpoint is public and private, with the public side limited to the **workstation**'s
 egress IP (`publicAccessCidrs`, looked up at apply time, never committed). Nodes use the private
-endpoint. This implements CIS EKS 5.4.1; 5.4.2 (private-only endpoint) is an **exception**: a real
+endpoint. This implements `CIS-EKSAM-1.1.0 5.4.1`; 5.4.2 (private-only endpoint) is an **exception**: a real
 company would reach a private endpoint over VPN or Direct Connect, and this experiment has no such
 network. The managed Argo CD capability keeps its public hosted endpoint behind Identity Center
 sign-in with MFA for the same reason.
 
 The VPC spans 2 AZs, the minimum EKS accepts; nothing here needs a quorum across 3. Nodes run only
-in private subnets without public IPs (CIS 5.4.3), pinned there by the NodeClass. Egress goes
+in private subnets without public IPs (`CIS-EKSAM-1.1.0 5.4.3`), pinned there by the NodeClass. Egress goes
 through one NAT gateway in one AZ, plus the free S3 gateway endpoint. Egress is restricted inside
 the cluster by FQDN network policies, decided with pod-to-pod segmentation, not at the network
 edge.
@@ -21,7 +21,7 @@ platform-owned Gateway API gateway, where product teams attach `HTTPRoute`s for 
 only; they may not create `LoadBalancer` Services, Ingresses or Gateways. `cloudflared` is a plain
 Deployment that Flux reconciles; OpenTofu creates the tunnel, its routing rules, the DNS record and
 the Access application per session, with a scoped Cloudflare API token that never enters the
-cluster. CIS 5.4.4 (TLS on load balancer listeners) becomes an exception, because there are no
+cluster. `CIS-EKSAM-1.1.0 5.4.4` (TLS on load balancer listeners) becomes an exception, because there are no
 AWS load balancers. Cloudflare sees traffic in plaintext; the hop from `cloudflared` to the app is
 encrypted by the service mesh, not by the tunnel.
 
@@ -38,7 +38,7 @@ encrypted by the service mesh, not by the tunnel.
   (cluster-to-cloud lateral movement): the strongest option, recorded as a cost exception, like AWS
   Network Firewall.
 - **One shared, internet-facing ALB through Auto Mode's Gateway API**, restricted to the
-  workstation IP: exercises CIS 5.4.4 with an ACM certificate, but needs a public listener in the
+  workstation IP: exercises `CIS-EKSAM-1.1.0 5.4.4` with an ACM certificate, but needs a public listener in the
   VPC and a hosted zone and certificate in AWS. The tunnel leaves nothing in AWS listening.
 - **A load balancer per product team**: twice the cost, and teams would own AWS-facing
   configuration.

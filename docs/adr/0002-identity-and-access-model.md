@@ -16,15 +16,15 @@ webhook authorizer that `kubectl auth can-i` and RBAC scanners cannot see. Givin
 platform admin, as the research suggested, would have put the most powerful human outside the
 scans. Some access policy is unavoidable, though: access-entry groups cannot start with `system:`,
 and RBAC exists only after Flux reconciles. So the policy goes to the one non-human role that
-bootstraps Flux. That satisfies CIS EKS Auto Mode v1.1.0 4.1.1 (cluster admin policy only on a
+bootstraps Flux. That satisfies `CIS-EKSAM-1.1.0 4.1.1` (cluster admin policy only on a
 documented administrator), and the matrix marks K02 as partial with `list-associated-access-policies`
 evidence. AWS recommends access policies "for most" principals. Every persona here needs a rule set
 no managed policy offers (reads without Secrets, rollout restart without exec, scoped
-impersonation), which is the case CIS 4.1.1/5.5.1 reserve RBAC for.
+impersonation), which is the case `CIS-EKSAM-1.1.0` 4.1.1 and 5.5.1 reserve RBAC for.
 
 The platform engineering team holds least-privilege everyday rights and **elevates** by
 impersonating one `platform-elevated` user/group bound to `cluster-admin`. Its `impersonate` grant
-is limited to those resource names (K02's pattern, CIS 4.1.8). Just-in-time access with approval is
+is limited to those resource names (K02's pattern, `CIS-EKSAM-1.1.0 4.1.8`). Just-in-time access with approval is
 an **exception**: a one-person experiment has no one to approve.
 
 Identity Center lives in the management account. Its administration is delegated to the
