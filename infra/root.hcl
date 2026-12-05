@@ -18,6 +18,10 @@ locals {
   # checkout and in every linked worktree, so all of them see one state.
   state_root = "${get_env("XDG_STATE_HOME", "${get_env("HOME")}/.local/state")}/k8s-hardening-test"
   unit       = path_relative_to_include()
+
+  # The cluster Region, and the one every account's provider uses. Units that need it read it
+  # through `include.root.locals.region`; the alerts module takes it from its provider.
+  region = "eu-central-1"
 }
 
 generate "backend" {
@@ -76,7 +80,7 @@ generate "provider" {
   contents  = <<-HCL
     provider "aws" {
       profile = "${local.account.locals.profile}"
-      region  = "eu-central-1"
+      region  = "${local.region}"
 
       default_tags {
         tags = {

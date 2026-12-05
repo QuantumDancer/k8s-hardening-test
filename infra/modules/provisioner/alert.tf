@@ -15,7 +15,8 @@
 # Controls: OWASP-K8S-2025 K10
 
 locals {
-  regions = toset(["eu-central-1", "us-east-1"])
+  # The alerts unit decides which Regions have a topic, so a rule exists exactly where a topic does.
+  regions = toset(keys(var.alert_topic_arns))
 }
 
 # `AssumeRole` is a read-only management event (`readOnly: true`), and only a rule in state

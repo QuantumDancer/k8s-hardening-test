@@ -18,8 +18,12 @@ terraform {
   }
 }
 
+# The two alert Regions, defined only here: the provider's own Region (the cluster Region, set in
+# root.hcl) and us-east-1. The provisioner unit takes its rule Regions from this unit's outputs.
+data "aws_region" "current" {}
+
 locals {
-  regions = toset(["eu-central-1", "us-east-1"])
+  regions = toset([data.aws_region.current.region, "us-east-1"])
 }
 
 # Unencrypted on purpose. EventBridge cannot publish to a topic encrypted with the AWS managed

@@ -9,7 +9,8 @@
 # terraform.auto.tfvars in this folder, see terraform.auto.tfvars.example.
 
 include "root" {
-  path = find_in_parent_folders("root.hcl")
+  path   = find_in_parent_folders("root.hcl")
+  expose = true
 }
 
 terraform {
@@ -33,7 +34,7 @@ generate "sandbox_provider" {
     provider "aws" {
       alias   = "sandbox"
       profile = "${local.sandbox.locals.profile}"
-      region  = "eu-central-1"
+      region  = "${include.root.locals.region}"
     }
   HCL
 }

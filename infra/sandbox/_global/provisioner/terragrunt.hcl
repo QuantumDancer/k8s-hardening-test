@@ -4,7 +4,8 @@
 # Controls: OWASP-K8S-2025 K02, OWASP-K8S-2025 K10, CIS-EKSAM-1.1.0 4.1.1
 
 include "root" {
-  path = find_in_parent_folders("root.hcl")
+  path   = find_in_parent_folders("root.hcl")
+  expose = true
 }
 
 terraform {
@@ -25,8 +26,8 @@ dependency "alerts" {
   # with mocks passes and no 12-digit number trips the confidentiality hook.
   mock_outputs = {
     topic_arns = {
-      "eu-central-1" = "arn:aws:sns:eu-central-1::k8sht-alerts"
-      "us-east-1"    = "arn:aws:sns:us-east-1::k8sht-alerts"
+      (include.root.locals.region) = "arn:aws:sns:${include.root.locals.region}::k8sht-alerts"
+      "us-east-1"                  = "arn:aws:sns:us-east-1::k8sht-alerts"
     }
   }
   mock_outputs_allowed_terraform_commands = ["validate", "plan", "destroy"]
