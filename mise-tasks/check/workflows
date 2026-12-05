@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+#MISE description="Audit GitHub workflows with zizmor, online audits included"
+set -euo pipefail
+
+# zizmor's online audits (impostor-commit among them) need a GitHub token. Without one it
+# silently drops to offline mode, which passes a weaker run, so a missing token is an error.
+# CI provides GH_TOKEN; on the workstation it comes from the logged-in `gh`.
+if [[ -z "${GH_TOKEN:-}" ]]; then
+  # `gh auth token` alone is no login check: it can still return a keyring token while
+  # `gh auth status` reports no login, so ask status first.
+  if ! gh auth status >/dev/null 2>&1 || ! GH_TOKEN=$(gh auth token) || [[ -z "$GH_TOKEN" ]]; then
+    echo "check:workflows: zizmor needs a GitHub token for its online audits, and gh is not logged in." >&2
+    echo "check:workflows: run 'gh auth login' or set GH_TOKEN." >&2
+    exit 1
+  fi
+  export GH_TOKEN
+fi
+
+exec zizmor --no-progress .github/workflows

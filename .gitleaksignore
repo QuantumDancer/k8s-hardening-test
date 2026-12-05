@@ -1,0 +1,3 @@
+# Reviewed false positive: a `secret-tool store` command line naming the key
+# `tofu-state-passphrase`, in a research note later removed from the tree. No value is in it.
+849238ccf0e3c68f2aa528512e439df8ceffc517fce946e24c34caceca1dc6f0:docs/research/agent-secrets.md:generic-api-key:230

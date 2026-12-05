@@ -1,0 +1,21 @@
+# Every CLI tool is pinned to an exact version and checksum-locked in mise.lock (linux-x64 only,
+# the platform of the workstation and of CI). After changing a version, run `mise lock`. CI
+# installs with the lock enforced (ADR 0008).
+[tools]
+zizmor = "1.33.1"
+gitleaks = "8.30.1"
+shellcheck = "0.11.0"
+jq = "1.8.2"
+# Pinned and locked now, but no `check:` task uses it until increment 1 gives it a target.
+trivy = "0.76.2"
+
+[settings]
+lockfile = true
+lockfile_platforms = ["linux-x64"]
+
+# File tasks live in mise-tasks/ (`mise-tasks/check/workflows` is `check:workflows`). `check` is
+# the one command the workstation and CI both run. It depends on every `check:*` task, so a new
+# file task in mise-tasks/check/ joins it without editing this file.
+[tasks.check]
+description = "Run every check, as CI does"
+depends = ["check:*"]
