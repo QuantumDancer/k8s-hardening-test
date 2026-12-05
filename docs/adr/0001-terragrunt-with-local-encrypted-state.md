@@ -14,6 +14,15 @@ start/stop scripts and coding agents read it through the same path. Linux cannot
 passphrase from a same-user agent, but that agent already holds live AWS credentials, while the
 passphrase only protects a file at rest.
 
+## State location
+
+State is a local backend file under the owner's XDG state directory
+(`${XDG_STATE_HOME:-~/.local/state}/k8s-hardening-test/<unit path>/terraform.tfstate`), keyed by
+the unit's path relative to `infra/root.hcl`. It is outside the repo so that `git clean` cannot
+destroy it, and the path is absolute and independent of the checkout, so a linked worktree (where
+coding agents work) sees the same state as the main checkout and never plans to re-create resources
+that exist. Encrypted state is still a JSON envelope (`encrypted_data` instead of `resources`).
+
 ## Considered Options
 
 - **S3 backend with SSE-KMS and versioning**: the production answer. Rejected for an ephemeral,
