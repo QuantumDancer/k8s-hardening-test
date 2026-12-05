@@ -7,7 +7,10 @@ pinned with checksums in `mise.lock`, and the checks are one mise `check` task t
 `jdx/mise-action` and the first-party `actions/*`, each pinned to a commit SHA. A vendor setup
 action pinned by SHA can still download an unpinned binary when it runs, and vendor action tags
 have been hijacked (tj-actions/changed-files in 2025); mise pins the binary itself and
-puts one tool installer in place of seven vendors. Renovate holds every update (actions, mise
+puts one tool installer in place of seven vendors. Two actions are excepted because what they do
+cannot be done from a mise-installed binary: `ossf/scorecard-action`, whose published results rest
+on an OIDC-attested run, and `github/codeql-action/upload-sarif` for code scanning. Each is
+SHA-pinned and runs in a workflow of its own with no other tool. Renovate holds every update (actions, mise
 tools, providers, Helm charts) for 7 days, the window in which such compromises have so far been
 detected.
 

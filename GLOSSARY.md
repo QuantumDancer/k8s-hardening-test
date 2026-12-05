@@ -119,3 +119,11 @@ _Avoid_: sudo, escalation, admin mode
 Cluster access through the **provisioner** when every normal path (including **elevation**) is
 broken, used only in emergencies and following a written runbook.
 _Avoid_: emergency account, root access
+
+## Confidentiality
+
+**Confidential value**:
+An account-specific value (account ID, test domain, workstation IP, SSO names) that is not a
+credential but must not appear in the public repo or its issues; replaced by a named placeholder
+such as `<sandbox-account-id>`. Distinct from a secret, which grants access.
+_Avoid_: secret, sensitive data, PII
