@@ -3,6 +3,8 @@
 # lives in shared-services and is applied with its profile, so the sandbox, where agents run,
 # cannot grant itself access elsewhere.
 #
+# Controls: OWASP-K8S-2025 K02, OWASP-K8S-2025 K09
+#
 # The test users' emails and the Identity Center home Region come from an untracked
 # terraform.auto.tfvars in this folder, see terraform.auto.tfvars.example.
 

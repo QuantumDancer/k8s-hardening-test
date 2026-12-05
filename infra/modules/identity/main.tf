@@ -6,7 +6,10 @@
 # guides/enhanced-region-support), because Identity Center is administered there, while the
 # generated provider points at the cluster Region.
 #
-# Controls: OWASP-K8S-2025 K09
+# Controls: OWASP-K8S-2025 K02, OWASP-K8S-2025 K09
+#
+# K02: the personas' IAM is limited to describe and list, and every Kubernetes right comes from
+# RBAC (ADR 0002). K09: the sessions are short and the users sign in through Identity Center.
 
 terraform {
   required_version = ">= 1.11"

@@ -5,6 +5,8 @@
 #
 # Every resource sets `region` (AWS provider v6, guides/enhanced-region-support) instead of using a
 # second provider alias.
+#
+# Controls: OWASP-K8S-2025 K10 (the topics deliver the provisioner alert)
 
 terraform {
   required_version = ">= 1.11"
