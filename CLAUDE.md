@@ -1,3 +1,22 @@
+## Goal
+
+A personal learning project: a security-hardened EKS blueprint, benchmarked against the OWASP Kubernetes Top 10 (2025) and
+CIS EKS Auto Mode v1.1.0, with a short CIS EKS v2.1.0 delta. The stack is OpenTofu with Terragrunt
+for base infra, Flux for the platform, and managed Argo CD for two simulated product teams, all in
+one monorepo. Every control ends up either implemented and cited by ID in a `# Controls:` comment,
+or recorded as an exception with a reason. Both kinds go in the coverage matrix, backed by evidence
+from scans of a running cluster. The cluster is ephemeral: it is built per session in a single
+sandbox account and torn down afterwards. Learning that transfers to the owner's workplace
+(Terragrunt, for example) is a goal alongside the blueprint itself.
+
+The blueprint deliberately differs from production where cost or complexity outweighs what the
+lesson would gain. Examples are one account instead of an AWS organization, local state instead of
+S3/KMS, and no AWS load balancers. Each such shortcut names the production-grade alternative,
+either as an exception in the coverage matrix or in an ADR, so it is clear what a real setup would do.
+
+The route and an index of every decision live in issue #1 (the Wayfinder map). The reasoning behind
+the decisions is in `docs/adr/`.
+
 ## Confidentiality
 
 This repo and its GitHub issues are public. Keep account-specific details out of both: AWS account
