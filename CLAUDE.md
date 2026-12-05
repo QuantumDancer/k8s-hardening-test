@@ -2,10 +2,11 @@
 
 This repo and its GitHub issues are public. Keep account-specific details out of both: AWS account
 IDs and names, email addresses, the Identity Center start URL and instance ID, SSO profile and
-session names, and ARNs that contain any of them. They live in untracked `*.auto.tfvars` or the
-local AWS config; code looks them up at apply time. In issues, comments and commits, write a role
-("the management account", "the sandbox account", "the operator's SSO profile") or a placeholder
-(`<sandbox-account-id>`) instead. When command output is pasted into an issue, redact it first.
+session names, the test domain, Cloudflare account and zone IDs, and ARNs that contain any of them.
+They live in untracked `*.auto.tfvars` or the local AWS config; code looks them up at apply time.
+In issues, comments and commits, write a role ("the management account", "the sandbox account",
+"the owner's SSO profile") or a placeholder (`<sandbox-account-id>`, `<test-domain>`) instead.
+When command output is pasted into an issue, redact it first.
 
 CIS Benchmark PDFs are licensed for the owner's private use only. Never commit them, or text
 extracted from them, to the repo; local extracts go in the gitignored `tmp/`. Issues, ADRs, code

@@ -57,11 +57,22 @@ _Avoid_: tenant model, onboarding
 
 ## Access
 
-**Operator**:
+**Provisioner**:
 The dedicated, non-human identity that provisions the **platform**'s base infrastructure and creates
 the cluster; never used for everyday work. The only identity whose cluster rights bypass in-cluster
 RBAC.
-_Avoid_: admin, cluster creator, deployer, pipeline role
+_Avoid_: operator, admin, cluster creator, deployer, pipeline role
+
+**Workstation**:
+The single machine outside AWS from which the blueprint is provisioned and administered; its egress
+IP is the only source allowed to reach the cluster's public API endpoint and the published
+applications.
+_Avoid_: laptop, client, bastion
+
+**Kubernetes operator**:
+A controller that reconciles custom resources inside the cluster; always written in full, never as
+bare "operator".
+_Avoid_: operator
 
 **Elevation**:
 A **platform engineering team** member temporarily acting with full cluster rights on top of their
@@ -69,6 +80,6 @@ least-privilege everyday rights, recorded in the audit log under their own name.
 _Avoid_: sudo, escalation, admin mode
 
 **Break-glass access**:
-Cluster access through the **operator** when every normal path (including **elevation**) is broken,
-used only in emergencies and following a written runbook.
+Cluster access through the **provisioner** when every normal path (including **elevation**) is
+broken, used only in emergencies and following a written runbook.
 _Avoid_: emergency account, root access
