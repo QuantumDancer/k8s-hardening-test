@@ -1,0 +1,37 @@
+// Renovate (hosted app) holds every update for 7 days (ADR 0008), the window in which supply-chain
+// compromises of actions and tools have so far been detected.
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  extends: ["config:recommended"],
+
+  // "strict" opens no branch until a release is 7 days old; the held updates are listed on the
+  // dashboard under "Pending Status Checks". It is Renovate's default, set so the hold does not
+  // depend on a default.
+  minimumReleaseAge: "7 days",
+  internalChecksFilter: "strict",
+
+  dependencyDashboard: { enabled: true },
+
+  // No automerge: every update passes review. Set explicitly, as `config:recommended` may change.
+  automerge: false,
+
+  // Vulnerability alerts are left at Renovate's default, which sets `minimumReleaseAge: null` so a
+  // security fix is not held for 7 days. They depend on Dependabot alerts being enabled on the repo.
+
+  // Providers, Helm charts and Terragrunt sources add their groups in the increments that
+  // introduce them.
+  packageRules: [
+    {
+      description: "GitHub Actions, SHA-pinned",
+      matchManagers: ["github-actions"],
+      groupName: "github actions",
+      pinDigests: true,
+    },
+    {
+      // Renovate's mise manager does not pin digests; the checksums live in mise.lock.
+      description: "mise tools",
+      matchManagers: ["mise"],
+      groupName: "mise tools",
+    },
+  ],
+}
