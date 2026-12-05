@@ -1,10 +1,11 @@
-# Humans authorize through RBAC; only the provisioner holds an EKS access policy
+# Humans authorize through RBAC; only the provisioner and Argo CD hold EKS access policies
 
 Every human signs in through IAM Identity Center: one group and one permission set per persona,
 with 1-hour sessions and MFA at every sign-in. Each persona's `AWSReservedSSO_*` role gets an EKS
 access entry (`authenticationMode=API`) that carries **only Kubernetes group names**, bound by
-Flux-managed RBAC. The platform engineering team is included. The only principal with an EKS
-access policy (`AmazonEKSClusterAdminPolicy`, cluster scope) is the **provisioner**. The
+Flux-managed RBAC. The platform engineering team is included. Apart from the Argo CD capability
+(below), the only principal with an EKS access policy (`AmazonEKSClusterAdminPolicy`, cluster
+scope) is the **provisioner**. The
 provisioner is a project-scoped IAM role that Terragrunt assumes to create the cluster and
 bootstrap Flux. The cluster is created with `bootstrapClusterCreatorAdminPermissions=false`, and
 the provisioner's access entry is declared explicitly. Assuming the provisioner is also the
@@ -36,6 +37,15 @@ change, recorded in the AWS organization's own repo, per its ADR on organization
 Argo CD is the managed EKS capability, with native Identity Center sign-in. No identity holds a
 standing Argo CD ADMIN: AppProjects and Applications change only through Git.
 
+The capability is the second holder of EKS access policies. EKS creates its access entry itself,
+with `AmazonEKSArgoCDClusterPolicy` and `AmazonEKSArgoCDPolicy`, which cover Argo CD's own objects
+and can create namespaces and CRDs. Those policies stay if AWS needs them; implementation checks
+whether they can be removed. Anything they don't cover, which is all deploying, goes through
+Kubernetes groups on the same entry, bound by Flux-managed RBAC: read across the cluster, write
+only the tenancy contract's allowed kinds in team namespaces (ADR 0006). The AppProject is the
+first limit and RBAC the second, so a wrong AppProject cannot write outside team namespaces. The
+matrix marks K02 as partial for this too.
+
 ## Considered Options
 
 - **Access policy for the platform admin, RBAC for the rest** (the research's suggestion): rejected
@@ -54,4 +64,8 @@ standing Argo CD ADMIN: AppProjects and Applications change only through Git.
   first opens a path from the sandbox to every account, the second puts organization-wide
   credentials in this repo.
 - **Self-hosted Argo CD via Dex** (SAML connector unmaintained, or GitHub as a second identity
-  store): rejected in favour of the managed capability.
+  store): rejected in favour of the managed capability. Installed by Flux, it would be authorized
+  by RBAC alone and make K02 fully implemented. That is not worth a weaker sign-in path and an
+  Argo CD to run and harden.
+- **Namespace-scoped `AmazonEKSEditPolicy` for the Argo CD capability**: a further access policy
+  that scans cannot see, and it includes Secrets.
