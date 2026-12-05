@@ -1,0 +1,117 @@
+# Coverage matrix
+
+Every control the blueprint is measured against, in three sections. A control ends up either
+implemented and cited by ID in a `# Controls:` comment, or recorded as an exception with a reason
+(see `CLAUDE.md`). This document is parsed by the control-token cross-check, so the table format
+below is a contract: keep the columns, and keep each Control cell exactly the citation token.
+
+## Header
+
+| Field | Value |
+| --- | --- |
+| OWASP Kubernetes Top 10, 2025 edition | [`0c37b0cc638ee0471481a4a736ebeb32d2640788`](https://github.com/OWASP/www-project-kubernetes-top-ten/tree/0c37b0cc638ee0471481a4a736ebeb32d2640788/2025/en/src) of `OWASP/www-project-kubernetes-top-ten` |
+| CIS Amazon EKS Auto Mode Benchmark | v1.1.0, the target benchmark (ADR 0009) |
+| CIS Amazon EKS Benchmark | v2.1.0, the benchmark delta only (ADR 0009) |
+| Evidence date: | |
+| Commit SHA: | |
+
+The v1.8.0 crosswalk, from kube-bench's open-source `eks-1.8.0` config, arrives with the first
+evidence in increment 2.
+
+Statuses:
+
+- `planned`: not yet built or assessed.
+- `implemented`: built, cited by ID in code, and backed by evidence.
+- `partial`: built for part of the control, with the gap named in Notes.
+- `AWS-managed`: AWS operates the control; the claim is defended with evidence.
+- `not applicable`: the control does not apply to this blueprint, with the reason in Notes.
+- `exception`: deliberately not implemented, with the reason and the production-grade alternative
+  in Notes.
+
+Where holds zero or more repo-relative Markdown links separated by `<br>`. The cross-check reads
+only the path, not any `#anchor`.
+
+Control titles are the benchmarks' own. CIS text beyond IDs and titles is licensed for private use
+only and is not reproduced here.
+
+## OWASP Kubernetes Top 10 2025
+
+| Control | Title | Status | Where | Evidence | Notes |
+| --- | --- | --- | --- | --- | --- |
+| `OWASP-K8S-2025 K01` | Insecure Workload Configurations | planned | | | |
+| `OWASP-K8S-2025 K02` | Overly Permissive Authorization Configurations | planned | | | |
+| `OWASP-K8S-2025 K03` | Secrets Management Failures | planned | | | |
+| `OWASP-K8S-2025 K04` | Lack Of Cluster Level Policy Enforcement | planned | | | Aspects: <br>CI supply chain, done: the [`check` job on `main`](https://github.com/QuantumDancer/k8s-hardening-test/actions?query=branch%3Amain) (ADR 0008, #41, #44). <br>Image attestation, open: ADR 0012, increment 7 (#36). <br>Platform delivery, open: ADR 0007 and ADR 0008 (`main` ruleset, #47), partial by design. |
+| `OWASP-K8S-2025 K05` | Missing Network Segmentation Controls | planned | | | |
+| `OWASP-K8S-2025 K06` | Overly Exposed Kubernetes Components | planned | | | |
+| `OWASP-K8S-2025 K07` | Misconfigured And Vulnerable Cluster Components | planned | | | |
+| `OWASP-K8S-2025 K08` | Cluster-To-Cloud Lateral Movement | planned | | | |
+| `OWASP-K8S-2025 K09` | Broken Authentication Mechanisms | planned | | | |
+| `OWASP-K8S-2025 K10` | Inadequate Logging And Monitoring | planned | | | |
+
+## CIS-EKSAM-1.1.0 (target benchmark)
+
+CIS Amazon Elastic Kubernetes Service (EKS) Auto Mode Benchmark v1.1.0.
+
+| Control | Title | Status | Where | Evidence | Notes |
+| --- | --- | --- | --- | --- | --- |
+| `CIS-EKSAM-1.1.0 4.1.1` | Grant AmazonEKSClusterAdminPolicy only where full cluster administration is required | planned | | | |
+| `CIS-EKSAM-1.1.0 4.1.2` | Ensure access to Secrets is minimized and granted only where required | planned | | | |
+| `CIS-EKSAM-1.1.0 4.1.3` | Minimize wildcard use in Roles and ClusterRoles | planned | | | |
+| `CIS-EKSAM-1.1.0 4.1.4` | Minimize access to create pods | planned | | | |
+| `CIS-EKSAM-1.1.0 4.1.5` | Ensure that default service accounts are not actively used | planned | | | |
+| `CIS-EKSAM-1.1.0 4.1.6` | Ensure that Service Account Tokens are only mounted where necessary | planned | | | |
+| `CIS-EKSAM-1.1.0 4.1.7` | Standardize EKS cluster access by using access entries, policies, and permissions | planned | | | |
+| `CIS-EKSAM-1.1.0 4.1.8` | Limit use of the Bind, Impersonate and Escalate permissions in the Kubernetes cluster | planned | | | |
+| `CIS-EKSAM-1.1.0 4.1.9` | Grant persistent storage provisioning access only where StorageClasses and PersistentVolumeClaims are required | planned | | | |
+| `CIS-EKSAM-1.1.0 4.1.10` | Grant nodes/proxy access only to approved identities that require node-level access | planned | | | |
+| `CIS-EKSAM-1.1.0 4.1.11` | Restrict webhook configuration access to approved identities | planned | | | |
+| `CIS-EKSAM-1.1.0 4.1.12` | Minimize access to the service account token creation | planned | | | |
+| `CIS-EKSAM-1.1.0 4.2.1` | Prevent workloads from running privileged containers | planned | | | |
+| `CIS-EKSAM-1.1.0 4.2.2` | Prevent pods from sharing the host process ID namespace | planned | | | |
+| `CIS-EKSAM-1.1.0 4.2.3` | Require workload pods to run with hostIPC set to false | planned | | | |
+| `CIS-EKSAM-1.1.0 4.2.4` | Require workload pods to run with hostNetwork set to false | planned | | | |
+| `CIS-EKSAM-1.1.0 4.2.5` | Require workload containers to set allowPrivilegeEscalation to false | planned | | | |
+| `CIS-EKSAM-1.1.0 4.3.1` | Enable Network Policy enforcement for EKS Auto Mode | planned | | | |
+| `CIS-EKSAM-1.1.0 4.3.2` | Restrict workload traffic with Kubernetes Network Policies | planned | | | |
+| `CIS-EKSAM-1.1.0 4.4.1` | Mount secrets as files instead of environment variables | planned | | | |
+| `CIS-EKSAM-1.1.0 4.4.2` | Use external secret storage for sensitive values | planned | | | |
+| `CIS-EKSAM-1.1.0 4.5.1` | Use dedicated namespaces to separate workload boundaries | planned | | | |
+| `CIS-EKSAM-1.1.0 4.5.2` | Avoid deploying workloads in the default namespace | planned | | | |
+| `CIS-EKSAM-1.1.0 5.1.1` | Enable ECR enhanced scanning for EKS Auto Mode workload images | planned | | | |
+| `CIS-EKSAM-1.1.0 5.1.2` | Enforce least privilege for ECR repositories storing EKS Auto Mode workload images | planned | | | |
+| `CIS-EKSAM-1.1.0 5.1.3` | Restrict EKS Auto Mode Node IAM role to ECR pull-only permissions | planned | | | |
+| `CIS-EKSAM-1.1.0 5.1.4` | Restrict EKS Auto Mode workload images to approved registries | planned | | | |
+| `CIS-EKSAM-1.1.0 5.2.1` | Use dedicated service accounts for EKS Auto Mode workload identities | planned | | | |
+| `CIS-EKSAM-1.1.0 5.3.1` | Encrypt EKS API data with customer managed KMS keys | planned | | | |
+| `CIS-EKSAM-1.1.0 5.4.1` | Enable private EKS API access and restrict public access to approved CIDRs | planned | | | |
+| `CIS-EKSAM-1.1.0 5.4.2` | Enable private only EKS API access and disable public endpoint access | planned | | | |
+| `CIS-EKSAM-1.1.0 5.4.3` | Deploy EKS Auto Mode nodes only in private subnets | planned | | | |
+| `CIS-EKSAM-1.1.0 5.4.4` | Use TLS certificates for EKS Auto Mode load balancer listeners | planned | | | |
+| `CIS-EKSAM-1.1.0 5.5.1` | Use EKS access entries for IAM principal Kubernetes access | planned | | | |
+
+## CIS-EKS-2.1.0 benchmark delta
+
+CIS Amazon Elastic Kubernetes Service (EKS) Benchmark v2.1.0, only the rows where it asks for
+something the Auto Mode benchmark does not (ADR 0009).
+
+| Control | Title | Status | Where | Evidence | Notes |
+| --- | --- | --- | --- | --- | --- |
+| `CIS-EKS-2.1.0 2.1.1` | Enable EKS control plane logging | planned | | | |
+| `CIS-EKS-2.1.0 3.1.1` | Ensure that the kubeconfig file permissions are set to 644 or more restrictive | planned | | | |
+| `CIS-EKS-2.1.0 3.1.2` | Ensure that the kubeconfig file ownership is set to root:root | planned | | | |
+| `CIS-EKS-2.1.0 3.1.3` | Ensure that the kubelet configuration file has permissions set to 644 or more restrictive | planned | | | |
+| `CIS-EKS-2.1.0 3.1.4` | Ensure that the kubelet configuration file ownership is set to root:root | planned | | | |
+| `CIS-EKS-2.1.0 3.2.1` | Ensure kubelet anonymous authentication is disabled | planned | | | |
+| `CIS-EKS-2.1.0 3.2.2` | Ensure kubelet authorization mode is set to Webhook | planned | | | |
+| `CIS-EKS-2.1.0 3.2.3` | Ensure the kubelet X.509 client CA file is configured | planned | | | |
+| `CIS-EKS-2.1.0 3.2.4` | Ensure the kubelet read-only port is disabled | planned | | | |
+| `CIS-EKS-2.1.0 3.2.5` | Ensure the kubelet iptables utility chains are enabled | planned | | | |
+| `CIS-EKS-2.1.0 3.2.6` | Ensure the kubelet event recording QPS is set to an appropriate value | planned | | | |
+| `CIS-EKS-2.1.0 3.2.7` | Ensure the kubelet client certificate rotation is enabled when client certificates are used | planned | | | |
+| `CIS-EKS-2.1.0 3.2.8` | Ensure serverTLSBootstrap and RotateKubeletServerCertificate are enabled | planned | | | |
+| `CIS-EKS-2.1.0 4.1.1` | Ensure that the cluster-admin role is only used where required | planned | | | |
+| `CIS-EKS-2.1.0 4.1.9` | Minimize access to create persistent volumes | planned | | | |
+| `CIS-EKS-2.1.0 4.1.10` | Minimize access to the proxy sub-resource of nodes | planned | | | |
+| `CIS-EKS-2.1.0 4.1.11` | Minimize access to webhook configuration objects | planned | | | |
+| `CIS-EKS-2.1.0 4.3.1` | Ensure VPC CNI network policy support is enabled | planned | | | |
