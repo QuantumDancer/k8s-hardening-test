@@ -19,13 +19,12 @@ the decisions is in `docs/adr/`.
 
 ## Confidentiality
 
-This repo and its GitHub issues are public. Keep account-specific details out of both: AWS account
-IDs and names, email addresses, the Identity Center start URL and instance ID, SSO profile and
-session names, the test domain, Cloudflare account and zone IDs, and ARNs that contain any of them.
-They live in untracked `*.auto.tfvars` or the local AWS config; code looks them up at apply time.
-In issues, comments and commits, write a role ("the management account", "the sandbox account",
-"the owner's SSO profile") or a placeholder (`<sandbox-account-id>`, `<test-domain>`) instead.
-When command output is pasted into an issue, redact it first.
+This repo and its GitHub issues are public. Keep account-specific details out of both: every kind
+of value keyed in `confidential-values.example`, and ARNs that contain one. They live in untracked
+`*.auto.tfvars` or the local AWS config; code looks them up at apply time. In issues, comments and
+commits, write a role ("the management account", "the owner's SSO profile") or a placeholder
+(`<sandbox-account-id>`, `<test-domain>`) instead, and redact pasted command output first. The Git
+hooks and a Claude Code hook on `gh` block the values they know, but not paraphrases of them.
 
 CIS Benchmark PDFs are licensed for the owner's private use only. Never commit them, or text
 extracted from them, to the repo; local extracts go in the gitignored `tmp/`. Issues, ADRs, code
@@ -45,3 +44,12 @@ The five default label names: `needs-triage`, `needs-info`, `ready-for-agent`, `
 ### Domain docs
 
 Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root, created when first needed. See `docs/agents/domain.md`.
+
+### Pull requests
+
+Write every PR description with the `mattpocock-skills:pr` skill.
+
+### Worktree subagents
+
+Spawning a subagent with `isolation: worktree`, or running as one: see `docs/agents/worktree-agents.md`
+first, and point each such subagent's brief at it.

@@ -1,0 +1,28 @@
+# Working in an agent worktree
+
+A subagent spawned with `isolation: worktree` runs in `.claude/worktrees/agent-<id>/`, a linked Git
+worktree. It branches from the spawning session's current HEAD (`worktree.baseRef: "head"` in
+`.claude/settings.json`), so an orchestrator switches to the integration branch before spawning, and
+the worktree starts on its tip.
+
+## Plain commands
+
+Claude Code refuses any Bash command it cannot prove stays inside the worktree. In increment 0 that
+cost about 25 retries across eight subagents. Refused were heredocs, `for` loops, `cd`, `env`
+prefixes, Git with `-C`, `-c` or `GIT_CONFIG_*`, and any chain that contains Git. Plain commands
+pass:
+
+- **Commands:** one simple command per Bash call, run from the worktree root. A pipe into a filter
+  passes (`mise run check 2>&1 | tail -15`); Git always runs alone (`git log -1`, not
+  `mise run check; git log -1`).
+- **Files:** read with Read, create with Write and change with Edit, not `cat`, `sed -i` or
+  `python3 - <<EOF`.
+- **Commits:** write the message to `tmp/<name>.txt` with Write, then run
+  `git commit -F tmp/<name>.txt` as its own call. The commit-msg hook checks the message format.
+- **Git experiments:** anything that needs a throwaway repository or its own Git config goes in a
+  bats test under `test/`, run with `mise exec -- bats test/<file>.bats`.
+
+## Hooks
+
+The Git hooks and the Claude Code `gh` scan read `confidential-values` from the main worktree, so a
+worktree needs no copy of it. A blocked commit or `gh` call names the placeholder to write instead.

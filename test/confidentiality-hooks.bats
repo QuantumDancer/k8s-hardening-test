@@ -198,3 +198,33 @@ Sign in at https://<identity-center-id>.awsapps.com/start, then open grafana.<te
   echo "$output"
   ((status == 0))
 }
+
+# Agent worktrees are linked worktrees of the owner's clone. The untracked values file exists only
+# in the main worktree, and the hooks there must still find it.
+
+# Moves into a linked worktree of the test repository, which has no values file of its own.
+enter_linked_worktree() {
+  git commit --quiet --allow-empty --message "chore: start the history"
+  git worktree add --quiet "$BATS_TEST_TMPDIR/linked"
+  cd "$BATS_TEST_TMPDIR/linked" || return
+  [[ ! -e confidential-values ]]
+}
+
+@test "a clean commit in a linked worktree passes, using the main worktree's values file" {
+  enter_linked_worktree
+  stage notes.md "Grafana answers on grafana.<test-domain>."
+
+  run git commit --quiet --message "docs: add notes"
+
+  echo "$output"
+  ((status == 0))
+}
+
+@test "a literal value blocks in a linked worktree too" {
+  enter_linked_worktree
+  stage notes.md "Grafana answers on grafana.$FAKE_DOMAIN."
+
+  run git commit --quiet --message "docs: add notes"
+
+  assert_blocked_naming "notes.md" "<test-domain>"
+}

@@ -1,3 +1,7 @@
 tmp/
 # The confidential values file (see confidential-values.example). Never commit it.
 /confidential-values
+# Claude Code's per-machine files; settings.json and hooks/ are shared and tracked.
+/.claude/settings.local.json
+/.claude/worktrees/
+/.claude/.cc-writes/

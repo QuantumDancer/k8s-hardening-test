@@ -1,14 +1,56 @@
 #!/usr/bin/env bash
-# Blocks a commit whose message contains a confidential value: the message is as public as the
-# content. Activated by `mise run setup`.
+# Blocks a commit whose message leaks a confidential value or breaks the message format: a
+# Conventional Commits subject of at most 72 characters, a blank second line, and body prose
+# wrapped at 72. Activated by `mise run setup`.
 set -euo pipefail
 
 scanner="$(dirname "${BASH_SOURCE[0]}")/../scripts/confidentiality-scan.sh"
-values_file="$(git rev-parse --show-toplevel)/confidential-values"
+# The values file is untracked, so only the main worktree has it. Every linked worktree (agent
+# worktrees included) reads that one copy through the shared Git directory, rather than holding a
+# copy of its own: one file to fill, and the secrets stay in one place.
+values_file="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/confidential-values"
 
 # Git hands this hook the raw editor buffer. With `git commit --verbose`, it ends in the staged
 # diff below a scissors line, which Git drops from the message. That diff's removed lines would
 # otherwise block the very commit that removes a value; its added lines are the pre-commit hook's
 # to scan. Only the default comment character is recognised: with a custom one the diff stays
 # in the scan, which can block but never leak.
-sed '/^# -\{24\} >8 -\{24\}$/,$d' "$1" | "$scanner" "$values_file" "commit message"
+message=$(sed '/^# -\{24\} >8 -\{24\}$/,$d' "$1")
+
+# --- Confidential values -----------------------------------------------------------------------
+status=0
+printf '%s\n' "$message" | "$scanner" "$values_file" "commit message" || status=1
+
+# --- Format ------------------------------------------------------------------------------------
+# Checked on the message as Git will store it: comment lines and surrounding blank lines gone.
+# Problems name the line number and length, never the line itself, so a line that also leaks a
+# value is not repeated in the terminal.
+message=$(printf '%s\n' "$message" | git stripspace --strip-comments)
+subject=${message%%$'\n'*}
+problem() {
+  echo "commit-msg: $1" >&2
+  status=1
+}
+
+# Git's own subjects for merges, reverts and autosquash markers keep their fixed form. They never
+# reach `main` as subjects, since the ruleset squash-merges with the PR title.
+if [[ -n "$message" && ! "$subject" =~ ^(Merge\ |Revert\ \"|fixup!\ |squash!\ |amend!\ ) ]]; then
+  # Conventional Commits 1.0.0 allows any type, so only the shape is checked, not a type list.
+  [[ "$subject" =~ ^[a-z]+(\([^()]+\))?!?:\ [^[:space:]] ]] ||
+    problem "the subject is not '<type>[(<scope>)][!]: <description>' (Conventional Commits)"
+  ((${#subject} <= 72)) || problem "the subject is ${#subject} characters long; at most 72"
+
+  line_number=0
+  while IFS= read -r line; do
+    line_number=$((line_number + 1))
+    if ((line_number == 2)); then
+      [[ -z "$line" ]] || problem "line 2 must be blank, to separate the subject from the body"
+    elif ((line_number > 2 && ${#line} > 72)); then
+      # Indented lines are code blocks, kept verbatim, and a URL cannot be wrapped.
+      [[ "$line" =~ ^(\ {4}|$'\t') || "$line" == *://* ]] ||
+        problem "line $line_number is ${#line} characters long; wrap body prose at 72"
+    fi
+  done <<<"$message"
+fi
+
+exit "$status"

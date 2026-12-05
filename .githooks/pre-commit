@@ -3,7 +3,10 @@
 set -euo pipefail
 
 scanner="$(dirname "${BASH_SOURCE[0]}")/../scripts/confidentiality-scan.sh"
-values_file="$(git rev-parse --show-toplevel)/confidential-values"
+# The values file is untracked, so only the main worktree has it. Every linked worktree (agent
+# worktrees included) reads that one copy through the shared Git directory, rather than holding a
+# copy of its own: one file to fill, and the secrets stay in one place.
+values_file="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/confidential-values"
 
 # Scanning no text only checks the values file, so a missing or empty one is reported once
 # rather than once per staged file.
