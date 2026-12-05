@@ -14,7 +14,8 @@ Kyverno policy requires explicit CPU and memory requests and a memory limit. CPU
 required: they throttle without isolating anything the requests and the quota don't already
 isolate. Further Kyverno rules on team pods: no toleration of the `platform` taint or scheduling
 onto the platform pool, and no service account token unless the team's own `ServiceAccount` opts
-in. Allowed registries and immutable image references wait for the image provenance decision.
+in. Team images come only from the team's own GHCR path, by digest, with the attestations
+ADR 0012 requires.
 
 Argo CD admits only an allowlist of namespaced kinds (`Deployment`, `StatefulSet`, `Job`,
 `CronJob`, `Service`, `ConfigMap`, `ServiceAccount`, `ApplicationNetworkPolicy`, `HTTPRoute`,

@@ -51,6 +51,11 @@ Scan or test output that demonstrates a control's status against a running clust
 the claim in the coverage matrix.
 _Avoid_: proof, audit
 
+**Attestation**:
+A signed statement the pipeline makes about one image (its provenance, SBOM, vulnerability scan or
+test result), checked at admission; distinct from **evidence**, which is about a running cluster.
+_Avoid_: signature, certificate, scan report
+
 ## Ownership
 
 **Platform**:

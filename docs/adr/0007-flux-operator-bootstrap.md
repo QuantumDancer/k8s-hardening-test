@@ -21,6 +21,8 @@ Flux applies the platform in layers. `access` (human RBAC) depends on nothing, s
 the cluster even when Kyverno is broken; RBAC objects are not pods and give Kyverno nothing to
 judge. Then come `kyverno`, `policies` (ADR 0005), `platform-services`, and last `tenants`.
 `start.sh` waits until `access` is Ready and reports `tenants` without waiting on it.
+Flux is at least 2.8, and every chart comes through an `OCIRepository` that verifies the
+upstream signature where one exists (ADR 0012).
 
 `stop.sh` deletes the cluster without uninstalling Flux first; the `flux` unit is removed from
 state instead of destroyed. Nothing in the cluster creates AWS resources (there are no load

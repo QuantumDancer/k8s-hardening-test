@@ -18,9 +18,11 @@ scanning: the blocking check there is `kyverno apply` of our own policies, which
 against both teams' and the platform's manifests with the policy exemptions included. A generic
 scanner would mostly repeat those policies or flag rules we chose not to enforce.
 
-Only a dedicated publish job holds `packages: write` and `id-token: write` (GHCR push and keyless
-cosign signing). It runs after the scan and test jobs pass and never runs a scanner, so a
-compromised tool cannot sign an image. Every other job starts from `permissions: {}`.
+Only a dedicated publish job holds `packages: write`, `id-token: write`, `attestations: write` and
+`artifact-metadata: write` (GHCR push and keyless signing of the image attestations, ADR 0012). It
+runs after the scan and test jobs pass and never runs a scanner, so a compromised tool cannot sign
+an image. A weekly scheduled run rescans the newest team images and re-attests the passing ones.
+Every other job starts from `permissions: {}`.
 
 ## Considered Options
 
