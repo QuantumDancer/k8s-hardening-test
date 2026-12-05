@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+#MISE description="Scan the OpenTofu modules with Trivy and check OpenTofu and Terragrunt formatting"
+set -euo pipefail
+
+# Controls: OWASP-K8S-2025 K04
+#
+# CI runs this without AWS and without downloading providers, so there is no `tofu init` or
+# `validate` here. Flags (Trivy v0.76.2, docs/guide/scanner/misconfiguration):
+#   --exit-code 1        without it Trivy exits 0 on findings.
+#   --skip-check-update  use the checks embedded in the pinned binary, so the result is
+#                        reproducible and needs no network.
+#   --skip-version-check and --disable-telemetry stop Trivy calling home.
+#   --quiet              hides the "falling back to embedded checks" error that the skip causes.
+# Scanning infra/modules/ avoids the module copies in .terragrunt-cache under the unit folders.
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
+
+trivy config --skip-check-update --skip-version-check --disable-telemetry --quiet \
+  --exit-code 1 infra/modules ||
+  {
+    echo "check:iac: Trivy found misconfigurations in infra/modules. Fix them, or add a" \
+      "#trivy:ignore:<id> line above the resource with the reason." >&2
+    exit 1
+  }
+
+tofu fmt -check -recursive infra ||
+  {
+    echo "check:iac: unformatted OpenTofu files. Run: tofu fmt -recursive infra" >&2
+    exit 1
+  }
+
+# `hcl fmt` also formats the root and account files, which tofu fmt does not see.
+(cd infra && terragrunt hcl fmt --check) ||
+  {
+    echo "check:iac: unformatted Terragrunt files. Run: cd infra && terragrunt hcl fmt" >&2
+    exit 1
+  }
