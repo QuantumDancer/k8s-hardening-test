@@ -56,6 +56,11 @@ A signed statement the pipeline makes about one image (its provenance, SBOM, vul
 test result), checked at admission; distinct from **evidence**, which is about a running cluster.
 _Avoid_: signature, certificate, scan report
 
+**Toolbox**:
+An attested **product team** image holding shell tools, attached to a running workload only to
+produce **evidence**; never deployed as a workload of its own.
+_Avoid_: debug image, attacker pod, sidecar
+
 ## Ownership
 
 **Platform**:
