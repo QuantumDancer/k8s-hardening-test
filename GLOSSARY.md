@@ -54,3 +54,21 @@ _Avoid_: owner, maintainer, engineer
 What a product team is given (namespaces, Argo CD project, access) and what the platform enforces
 on it.
 _Avoid_: tenant model, onboarding
+
+## Access
+
+**Operator**:
+The dedicated, non-human identity that provisions the **platform**'s base infrastructure and creates
+the cluster; never used for everyday work. The only identity whose cluster rights bypass in-cluster
+RBAC.
+_Avoid_: admin, cluster creator, deployer, pipeline role
+
+**Elevation**:
+A **platform engineering team** member temporarily acting with full cluster rights on top of their
+least-privilege everyday rights, recorded in the audit log under their own name.
+_Avoid_: sudo, escalation, admin mode
+
+**Break-glass access**:
+Cluster access through the **operator** when every normal path (including **elevation**) is broken,
+used only in emergencies and following a written runbook.
+_Avoid_: emergency account, root access
