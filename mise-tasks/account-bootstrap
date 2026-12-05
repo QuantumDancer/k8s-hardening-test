@@ -2,8 +2,6 @@
 #MISE description="Apply the account bootstrap units (alerts, provisioner, identity) in dependency order"
 set -euo pipefail
 
-# Controls: OWASP-K8S-2025 K02, OWASP-K8S-2025 K09, OWASP-K8S-2025 K10
-#
 # Separate from start.sh and stop.sh: the account bootstrap is applied once and outlives sessions.
 #
 # The units live under two account folders, so the run starts at infra/ and is narrowed by a
@@ -16,13 +14,36 @@ set -euo pipefail
 # outside the selection stays out of the run, destroy included: Terragrunt 1.2.3 excludes
 # external dependencies by default and deprecates --queue-exclude-external (seen in its warning).
 #
-# Arguments replace `apply`, so the closing gate's re-plan is
-# `mise run account-bootstrap plan -detailed-exitcode` (exit 0 means no changes, 2 pending ones).
+# The filter syntax is from the Terragrunt v1.2.3 docs, run.mdx ("Filtering Units") and the Filters
+# feature page 03-features/08-filter/03-path.mdx: a relative path glob where a single `*` matches
+# one path segment, so `./*/_global/*` is exactly `<account>/_global/<unit>`. Checked with
+# `terragrunt find --filter './*/_global/*'`, which lists alerts, provisioner and identity.
+#
+# Only `apply` (the default) and `plan` are allowed. Teardown of the identities is a documented
+# command, not a task, so a session cannot destroy them by accident. Extra flags pass through for
+# `plan` only: the closing gate's re-plan is `mise run account-bootstrap plan -detailed-exitcode`
+# (exit 0 means no changes, 2 pending ones).
 cd "$(dirname "${BASH_SOURCE[0]}")/../infra"
 
-if (($# == 0)); then
-  set -- apply
+command="${1:-apply}"
+if (($# > 0)); then
+  shift
 fi
 
+case "$command" in
+  apply)
+    if (($# > 0)); then
+      echo "account-bootstrap: apply takes no flags" >&2
+      exit 2
+    fi
+    ;;
+  plan) ;;
+  *)
+    echo "account-bootstrap: only 'apply' (the default) and 'plan' are allowed, not '$command'." >&2
+    echo "Teardown is a documented command, see the runbook." >&2
+    exit 2
+    ;;
+esac
+
 exec terragrunt run --all --non-interactive \
-  --filter './*/_global/*' -- "$@"
+  --filter './*/_global/*' -- "$command" "$@"

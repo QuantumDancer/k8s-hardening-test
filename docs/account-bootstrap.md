@@ -272,9 +272,10 @@ mise run account-bootstrap
 ```
 
 It selects the units in the accounts' `_global` folders only, so the per-session units that come
-later are never part of it. Its arguments replace `apply`: `mise run account-bootstrap plan
--detailed-exitcode` re-plans all three units, and exit code 0 means none has changes. It is
-separate from `start.sh` and `stop.sh`, because the bootstrap outlives sessions.
+later are never part of it. It accepts only `apply` (the default) and `plan`: `mise run
+account-bootstrap plan -detailed-exitcode` re-plans all three units, and exit code 0 means none
+has changes. Anything else, `destroy` included, is refused (see Teardown). It is separate from
+`start.sh` and `stop.sh`, because the bootstrap outlives sessions.
 
 ## Teardown
 
@@ -283,7 +284,8 @@ Anything that signs in as a test user or assumes the provisioner stops working u
 `mise run account-bootstrap`; the users then come back without passwords or MFA devices, so
 step 9 repeats.
 
-Teardown is a command, not a task, so that nobody runs it by accident. From `infra/`:
+Teardown is a command, not a task, so that nobody runs it by accident: `mise run
+account-bootstrap destroy` is refused. From `infra/`:
 
 ```sh
 cd infra

@@ -39,9 +39,25 @@ call() { cat "$TERRAGRUNT_CALLS"; }
   [[ "$(call)" == *"--filter ./*/_global/*"* ]]
 }
 
-@test "takes another Terragrunt command in place of apply" {
+@test "re-plans with plan, passing its flags through" {
   run "$SCRIPT" plan -detailed-exitcode
+  ((status == 0))
   [[ "$(call)" == *"-- plan -detailed-exitcode" ]]
+}
+
+@test "refuses destroy, so a session never destroys the identities by accident" {
+  run "$SCRIPT" destroy
+  ((status != 0))
+  [[ "$output" == *"apply"* && "$output" == *"plan"* ]]
+  [[ ! -s "$TERRAGRUNT_CALLS" ]]
+}
+
+@test "refuses any other command, and flags on apply" {
+  run "$SCRIPT" import
+  ((status != 0))
+  run "$SCRIPT" apply -destroy
+  ((status != 0))
+  [[ ! -s "$TERRAGRUNT_CALLS" ]]
 }
 
 @test "fails when Terragrunt fails" {
