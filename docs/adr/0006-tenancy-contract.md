@@ -20,8 +20,8 @@ ADR 0012 requires.
 Argo CD admits only an allowlist of namespaced kinds (`Deployment`, `StatefulSet`, `Job`,
 `CronJob`, `Service`, `ConfigMap`, `ServiceAccount`, `ApplicationNetworkPolicy`, `HTTPRoute`,
 `HorizontalPodAutoscaler`, `PodDisruptionBudget`, Istio `AuthorizationPolicy`) and no cluster-scoped kinds. RBAC objects,
-`PolicyException`, Argo CD objects and `Secret` are left out: the repo is public, and how teams
-get secrets is decided with secrets management, which adds its own kind. AppProjects cannot
+`PolicyException`, Argo CD objects and `Secret` are left out: the repo is public, and teams
+need no secrets (ADR 0013); if ASCP is ever built, `SecretProviderClass` joins the list. AppProjects cannot
 restrict a path inside a repository, so teams never write `Application`s: Flux writes one per team
 in the `argocd` namespace, pointing at `teams/<team>/deploy/` (the team's app code sits beside it
 in `teams/<team>/src/`, out of Argo CD's view) with the team's namespace as its only destination. It syncs automatically with `prune` and `selfHeal`. A commit by one team into another
