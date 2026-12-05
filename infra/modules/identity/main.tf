@@ -65,6 +65,9 @@ data "aws_ssoadmin_instances" "this" {
 # Groups and test users
 # ---------------------------------------------------------------------------------------------
 
+# Limit: `aws_identitystore_*` resources take no tags, so the provider's default_tags never reach
+# the groups, users or memberships, and a later orphan check cannot find them by tag. The `k8sht-`
+# name prefix is the only handle (docs/account-bootstrap.md, step 8).
 resource "aws_identitystore_group" "persona" {
   for_each = local.persona_of_group
 

@@ -200,6 +200,11 @@ terragrunt plan -detailed-exitcode
 
 The re-plan's exit code 0 means no changes.
 
+**The orphan check cannot find these by tag.** The `aws_identitystore_*` resources (groups, users,
+memberships) take no tags, so the provider's `default_tags` never reach them. A later check for
+leftovers by the `project` tag misses them. Look for them by name instead: the groups and users
+are the ones named `k8sht-*`.
+
 ## 9. Give each test user a password and an MFA device
 
 Users created through the Identity Store API have no password and get no invitation email. Either
