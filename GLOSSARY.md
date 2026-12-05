@@ -1,0 +1,56 @@
+# k8s-hardening-test
+
+A blueprint for a security-hardened EKS cluster, benchmarked against the OWASP Kubernetes Top 10 and
+the CIS Amazon EKS Benchmark, shared by simulated product teams.
+
+## Benchmarking
+
+**Control**:
+A single numbered requirement from a benchmark (an OWASP Kubernetes Top 10 item or a CIS EKS
+recommendation), cited by its ID wherever the blueprint implements it.
+_Avoid_: check, rule, requirement
+
+**Coverage matrix**:
+The document mapping every control to its status in the blueprint (implemented, partial,
+AWS-managed, or exception) with a link to where it is implemented.
+_Avoid_: compliance report, checklist
+
+**Exception**:
+A control the blueprint consciously does not implement, recorded with the reason (e.g. cost of an
+ephemeral cluster, requires a multi-account organization).
+_Avoid_: waiver, gap, skip
+
+**Evidence**:
+Scan or test output that demonstrates a control's status against a running cluster, as opposed to
+the claim in the coverage matrix.
+_Avoid_: proof, audit
+
+## Ownership
+
+**Platform**:
+Everything the platform owner provides and reconciles: base infrastructure and cluster-wide
+services, delivered through OpenTofu and Flux.
+_Avoid_: infra, base layer
+
+**Product team**:
+A simulated tenant that deploys its own applications to the cluster through Argo CD, within the
+boundaries the platform enforces.
+_Avoid_: tenant team, app team, customer
+
+**Platform engineering team**:
+The central team that owns and administers the platform, cluster-wide.
+_Avoid_: ops, admins, SRE
+
+**IT security team**:
+The central team with cluster-wide read-only access for audit and review.
+_Avoid_: auditors, SecOps
+
+**Team lead** / **Developer**:
+The two roles within each product team; the team lead holds more authority over the team's own
+namespaces and Argo CD project than a developer.
+_Avoid_: owner, maintainer, engineer
+
+**Tenancy contract**:
+What a product team is given (namespaces, Argo CD project, access) and what the platform enforces
+on it.
+_Avoid_: tenant model, onboarding
