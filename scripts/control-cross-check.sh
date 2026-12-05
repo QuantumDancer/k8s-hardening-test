@@ -26,10 +26,10 @@ fail() {
 # --- Token forms -------------------------------------------------------------------------------
 # The accepted citation forms, with the editions pinned in the matrix header.
 valid_token='OWASP-K8S-2025 K[0-9]{2}|CIS-EKSAM-1\.1\.0 [0-9]+(\.[0-9]+)*|CIS-EKS-2\.1\.0 [0-9]+(\.[0-9]+)*'
-# Anything that looks like an attempt at a citation: a benchmark name, an optional edition, then
-# an id. What it finds is then judged against the accepted forms, so a wrong edition and a
-# missing edition are both malformed without listing each way of getting it wrong. The bare
-# `CIS <id>` is caught separately, because it names no benchmark at all.
+# Citation-like text, valid or not: a benchmark name, an optional edition, then an id. What it
+# finds is then judged against the accepted forms, so a wrong edition and a missing edition are
+# both malformed without listing each way of getting it wrong. The bare `CIS <id>` is caught
+# separately, because it names no benchmark at all.
 #
 # Names and editions are matched loosely, as people write them: hyphens or spaces between the
 # words (`CIS EKS Auto Mode`, `OWASP K8S`, plain `OWASP`), and an edition with or without a `v`.
@@ -40,7 +40,7 @@ valid_token='OWASP-K8S-2025 K[0-9]{2}|CIS-EKSAM-1\.1\.0 [0-9]+(\.[0-9]+)*|CIS-EK
 benchmark_name='OWASP(?:[- ]K8S)?|CIS[- ]EKS(?:AM|[- ]Auto[- ]Mode)?'
 edition='(?:[- ]v?[0-9][0-9.]*)?'
 control_id='(?:K[0-9]+|[0-9]+(?:\.[0-9]+)*)(?![A-Za-z0-9])'
-attempt="(?:$benchmark_name)$edition +$control_id"'|(?<![A-Za-z-])CIS +[0-9]+(\.[0-9]+)*'
+citation_like="(?:$benchmark_name)$edition +$control_id"'|(?<![A-Za-z-])CIS +[0-9]+(\.[0-9]+)*'
 
 # A pattern matching the token as a whole: a row for id 5.4.1 must not be satisfied by a citation
 # of id 5.4.10.
@@ -101,7 +101,7 @@ while IFS= read -r -d '' file; do
     else
       fail "$file" "malformed citation $cited: name the benchmark and its edition, as in the matrix header"
     fi
-  done < <(grep -IoP -- "$attempt" "$root/$file" | sort -u || true)
+  done < <(grep -IoP -- "$citation_like" "$root/$file" | sort -u || true)
 
   # --- Rule 4: Kyverno policies ----------------------------------------------------------------
   # Per YAML document, since one file can hold several policies. A document is a Kyverno policy
@@ -110,11 +110,12 @@ while IFS= read -r -d '' file; do
   # metadata.annotations, found by indentation in block-style YAML: the same text in a comment or
   # a label does not annotate the policy. A flow-style `annotations: {...}` map is not parsed and
   # so fails, which errs on the side of the check; manifests here are written in block style.
+  # awk exits 1 when any policy in the file is unannotated; an awk error fails the same way.
   case "$file" in
   *.yaml | *.yml)
-    unannotated=$(awk '
+    if ! awk '
       function judge() {
-        if (kyverno && policy && !annotated) bad = 1
+        if (kyverno && policy && !annotated) unannotated = 1
         kyverno = policy = annotated = 0
         in_metadata = in_annotations = 0
         metadata_indent = -1
@@ -145,9 +146,10 @@ while IFS= read -r -d '' file; do
           annotated = 1
         }
       }
-      END { judge(); if (bad) print "unannotated" }
-    ' "$root/$file")
-    [[ -z "$unannotated" ]] || fail "$file" "Kyverno policy lacks the k8s-hardening-test/controls annotation"
+      END { judge(); exit unannotated }
+    ' "$root/$file"; then
+      fail "$file" "Kyverno policy lacks the k8s-hardening-test/controls annotation"
+    fi
     ;;
   esac
 done < <(git -C "$root" ls-files -z)
