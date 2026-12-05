@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+#MISE description="Apply the account bootstrap units (alerts, provisioner, identity) in dependency order"
+set -euo pipefail
+
+# Controls: OWASP-K8S-2025 K02, OWASP-K8S-2025 K09, OWASP-K8S-2025 K10
+#
+# Separate from start.sh and stop.sh: the account bootstrap is applied once and outlives sessions.
+#
+# The units live under two account folders, so the run starts at infra/ and is narrowed by a
+# filter. Standing units sit in an account's `_global` folder by convention; per-session units
+# will not, so the filter never picks them up. `run --all` orders the selected units by their
+# `dependency` blocks, so `provisioner` follows `alerts` without this script knowing.
+#
+# --non-interactive answers every prompt yes, so nothing waits for input. For apply, `run --all`
+# adds -auto-approve itself (Terragrunt v1.2.3, docs/src/data/commands/run.mdx). A dependency
+# outside the selection stays out of the run, destroy included: Terragrunt 1.2.3 excludes
+# external dependencies by default and deprecates --queue-exclude-external (seen in its warning).
+#
+# Arguments replace `apply`, so the closing gate's re-plan is
+# `mise run account-bootstrap plan -detailed-exitcode` (exit 0 means no changes, 2 pending ones).
+cd "$(dirname "${BASH_SOURCE[0]}")/../infra"
+
+if (($# == 0)); then
+  set -- apply
+fi
+
+exec terragrunt run --all --non-interactive \
+  --filter './*/_global/*' -- "$@"
