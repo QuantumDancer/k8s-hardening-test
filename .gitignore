@@ -1,1 +1,3 @@
 tmp/
+# The confidential values file (see confidential-values.example). Never commit it.
+/confidential-values

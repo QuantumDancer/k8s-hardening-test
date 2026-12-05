@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Blocks a commit whose message contains a confidential value: the message is as public as the
+# content. Activated by `mise run setup`.
+set -euo pipefail
+
+scanner="$(dirname "${BASH_SOURCE[0]}")/../scripts/confidentiality-scan.sh"
+values_file="$(git rev-parse --show-toplevel)/confidential-values"
+
+# Git hands this hook the raw editor buffer. With `git commit --verbose`, it ends in the staged
+# diff below a scissors line, which Git drops from the message. That diff's removed lines would
+# otherwise block the very commit that removes a value; its added lines are the pre-commit hook's
+# to scan. Only the default comment character is recognised: with a custom one the diff stays
+# in the scan, which can block but never leak.
+sed '/^# -\{24\} >8 -\{24\}$/,$d' "$1" | "$scanner" "$values_file" "commit message"

@@ -4,11 +4,13 @@ set -euo pipefail
 
 # Files are discovered, not listed, so scripts and hooks added later are covered without editing
 # this task: every file Git knows about (tracked, or new and not ignored) that has a shell
-# shebang or a .sh extension. File tasks are covered through their shebang.
+# shebang or a .sh extension. File tasks are covered through their shebang. bats tests are shell
+# too, and shellcheck reads their dialect from the bats shebang.
 files=()
 while IFS= read -r -d '' file; do
   [[ -f "$file" && ! -L "$file" ]] || continue
-  if [[ "$file" == *.sh ]] || head -n 1 "$file" | grep -Eq '^#!.*\b(ba|da|k|z)?sh\b'; then
+  if [[ "$file" == *.sh || "$file" == *.bats ]] ||
+    head -n 1 "$file" | grep -Eq '^#!.*\b((ba|da|k|z)?sh|bats)\b'; then
     files+=("$file")
   fi
 done < <(git ls-files -z --cached --others --exclude-standard)

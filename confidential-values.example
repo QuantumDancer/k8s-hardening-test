@@ -1,0 +1,23 @@
+# The keys of the confidential values file (see "Confidential value" in GLOSSARY.md). Copy this
+# file to `confidential-values` at the repo root, which is gitignored, and fill in each value:
+#
+#   cp confidential-values.example confidential-values
+#
+# One `<placeholder>=<value>` pair per line; the key is the placeholder's name without the angle
+# brackets. The confidentiality hooks block any commit whose added lines or message contain a
+# value, ignoring case. They also block every commit while the file is missing, empty or has a
+# key without a value: delete the line of a value you do not have. Later, the evidence task reads
+# the same file to redact its output (ADR 0010).
+sandbox-account-id=
+management-account-id=
+sandbox-account-name=
+management-account-name=
+owner-email=
+identity-center-start-url=
+identity-center-instance-id=
+sso-profile=
+sso-session=
+test-domain=
+workstation-ip=
+cloudflare-account-id=
+cloudflare-zone-id=

@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Blocks a commit whose staged changes contain a confidential value. Activated by `mise run setup`.
+set -euo pipefail
+
+scanner="$(dirname "${BASH_SOURCE[0]}")/../scripts/confidentiality-scan.sh"
+values_file="$(git rev-parse --show-toplevel)/confidential-values"
+
+# Scanning no text only checks the values file, so a missing or empty one is reported once
+# rather than once per staged file.
+"$scanner" "$values_file" "values file" </dev/null
+
+# Each staged file is scanned on its own, so a block message can name the file to fix. Deleted
+# files are skipped: removing a value must stay possible.
+status=0
+while IFS= read -r -d '' path; do
+  # The path is committed too. It is scanned first under a neutral label, and a file whose path
+  # leaks is not scanned further, since that scan's message would print the path.
+  if ! printf '%s\n' "$path" | "$scanner" "$values_file" "the path of a staged file"; then
+    status=1
+    continue
+  fi
+
+  # Only the added lines of the staged diff, without its header and hunk lines. --text scans
+  # binary files too, --no-textconv and --no-ext-diff keep a configured diff driver from hiding
+  # content, and --literal-pathspecs keeps a `*` in a file name from matching other files.
+  git --literal-pathspecs diff --cached --unified=0 --text --no-textconv --no-ext-diff --no-color -- "$path" |
+    awk '/^@@/ { in_hunk = 1; next } in_hunk && /^\+/ { print substr($0, 2) }' |
+    "$scanner" "$values_file" "$path" || status=1
+done < <(git diff --cached --name-only -z --diff-filter=d)
+# A failure to list the staged files would otherwise look like nothing staged and pass.
+wait "$!" || status=1
+
+exit "$status"

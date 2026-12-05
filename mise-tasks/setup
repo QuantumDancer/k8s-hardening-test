@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+#MISE description="Activate the tracked Git hooks in this clone"
+set -euo pipefail
+
+# Relative, so that Git resolves it against the top of whichever worktree runs a hook, and each
+# worktree runs the hooks of its own checkout.
+git config core.hooksPath .githooks
+echo "setup: Git hooks activated from .githooks/"
+
+# The hooks block every commit until the values file exists, so say so now rather than at the
+# first commit.
+if [[ ! -s confidential-values ]]; then
+  echo "setup: create confidential-values before committing:" >&2
+  echo "setup:   cp confidential-values.example confidential-values, then fill in every value." >&2
+fi

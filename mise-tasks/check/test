@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+#MISE description="Run every bats test"
+set -euo pipefail
+
+# --recursive, so a test file added in a subdirectory of test/ runs without editing this task.
+exec bats --recursive test
