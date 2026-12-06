@@ -129,10 +129,21 @@ kubescape_controls_version=v2.0.39
 # reporthandling/results/v1/reportsummary (`summaryDetails.controls` keyed by control ID,
 # `statusInfo.{status, info}`, `ResourceCounters`) and resourcesresults (`results[].resourceID`,
 # `results[].controls[].status.status`).
-kubescape_report=$(mktemp)
+#
+# The file name ends in `.json` because Kubescape appends the extension to an --output path that
+# lacks it (seen live with v4.0.21 on 2026-12-06): with a bare mktemp name it wrote the report next
+# to the file it was given, the trim read an empty file, and the evidence came out empty.
+kubescape_report=$(mktemp --suffix=.json)
 cleanup_files+=("$kubescape_report")
 kubescape scan framework cis-eks-t1.8.0 --kube-context k8sht --keep-local \
   --controls-version "$kubescape_controls_version" --format json --output "$kubescape_report"
+# A scan can exit 0 having scanned nothing ("Kubescape did not scan any resources", seen live on
+# 2026-12-06), and then the report holds no framework. The trim would turn that into an empty
+# file, so it is refused here instead of committed as evidence.
+if ! jq -e '.summaryDetails.frameworks[]? | select(.name == "cis-eks-t1.8.0")' "$kubescape_report" >/dev/null; then
+  echo "evidence.sh: the Kubescape report holds no cis-eks-t1.8.0 results; the scan did not run. Nothing was written for it." >&2
+  exit 1
+fi
 jq '([.results[]? | .resourceID as $resource | .controls[]? | select(.status.status == "failed")
       | {controlID, $resource}] | group_by(.controlID)
       | map({key: .[0].controlID, value: (map(.resource) | sort)}) | from_entries) as $failed

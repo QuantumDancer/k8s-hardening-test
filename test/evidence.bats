@@ -98,6 +98,8 @@ STUB
   # `summaryDetails.frameworks[]`, `summaryDetails.controls` keyed by control ID with `statusInfo`
   # and `ResourceCounters`, and `results[]` with `resourceID`, `controls[].status.status` and a
   # `rawResource` dump. `version --format json` prints `{"version": ...}` (cmd/version/version.go).
+  # Like the real v4.0.21, it appends `.json` to an output path that lacks the extension (seen live
+  # on 2026-12-06: `--output /tmp/tmp.X` logged `Scan results saved ... /tmp/tmp.X.json`).
   canned_kubescape
   export KUBESCAPE_CALLS="$BATS_TEST_TMPDIR/kubescape-calls"
   cat >"$BATS_TEST_TMPDIR/bin/kubescape" <<'STUB'
@@ -106,7 +108,12 @@ printf '%s\n' "$*" >>"$KUBESCAPE_CALLS"
 [[ "$1" == version ]] && { echo '{"version":"v4.0.21","commit":"abc","date":"2026-11-30"}'; exit 0; }
 [[ -n "${STUB_FAIL:-}" && "kubescape" == "$STUB_FAIL" ]] && { echo "failed to load framework" >&2; exit 1; }
 while (($#)); do
-  [[ "$1" == --output ]] && { cp "$CANNED/kubescape.json" "$2"; exit 0; }
+  if [[ "$1" == --output ]]; then
+    out=$2
+    [[ "$out" == *.json ]] || out=$out.json
+    cp "${STUB_KUBESCAPE_REPORT:-$CANNED/kubescape.json}" "$out"
+    exit 0
+  fi
   shift
 done
 echo "kubescape stub: no --output" >&2
@@ -322,8 +329,9 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
   ((status == 0))
   grep -q -F "| Evidence date: | $(date -u +%Y-%m-%d) |" "$REPO/docs/coverage-matrix.md"
   grep -q -F "| Commit SHA: | \`$(git -C "$REPO" rev-parse HEAD)\` |" "$REPO/docs/coverage-matrix.md"
-  # Only the header changed.
-  [[ "$(git -C "$REPO" diff --numstat docs/coverage-matrix.md)" == $'2\t2\tdocs/coverage-matrix.md' ]]
+  # Only the header changed. The committed matrix may already hold today's date, so the date line
+  # may or may not change; every changed line must be one of the two.
+  run ! bash -c "git -C '$REPO' diff -U0 docs/coverage-matrix.md | grep -E '^[-+]' | grep -v -E '^(\+\+\+|---) ' | grep -v -E '^[-+]\| (Evidence date|Commit SHA): \|'"
 }
 
 @test "a re-run overwrites the same paths, so a diff shows only what changed" {
@@ -423,6 +431,16 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
   STUB_FAIL=kubescape run "$EVIDENCE"
   ((status != 0))
   [[ "$output" == *"failed to load framework"* ]]
+  [[ ! -e "$REPO/evidence/kubescape/cis-eks-t1.8.0.json" ]]
+}
+
+# Seen live on 2026-12-06: a scan that exits 0 but reports "Kubescape did not scan any resources",
+# with no framework in the report.
+@test "a Kubescape report without the framework's results fails the run and writes no scan file" {
+  echo '{"summaryDetails":{"frameworks":[],"controls":{}},"results":[]}' >"$BATS_TEST_TMPDIR/empty-scan.json"
+  STUB_KUBESCAPE_REPORT="$BATS_TEST_TMPDIR/empty-scan.json" run "$EVIDENCE"
+  ((status != 0))
+  [[ "$output" == *"cis-eks-t1.8.0"* ]]
   [[ ! -e "$REPO/evidence/kubescape/cis-eks-t1.8.0.json" ]]
 }
 
