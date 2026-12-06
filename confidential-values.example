@@ -7,9 +7,12 @@
 # brackets. The confidentiality hooks block any commit whose added lines or message contain a
 # value, ignoring case. They also block every commit while the file is missing, empty or has a
 # key without a value: delete the line of a value you do not have. Later, the evidence task reads
-# the same file to redact its output (ADR 0010).
+# the same file to redact its output (ADR 0010). Every Terragrunt unit also reads its account's
+# ID from here at plan time and refuses to plan when its AWS profile signs into another account
+# (infra/root.hcl): the sandbox and shared-services IDs must be correct, not just present.
 sandbox-account-id=
 management-account-id=
+shared-services-account-id=
 sandbox-account-name=
 management-account-name=
 owner-email=

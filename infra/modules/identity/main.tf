@@ -175,29 +175,19 @@ resource "aws_ssoadmin_permission_set_inline_policy" "persona" {
 # the sandbox's profile. The ID is never written down, and this unit does not depend on
 # `provisioner` for it.
 #
-# Because nothing written down confirms the ID, the postcondition rejects the two wrong accounts
-# a misconfigured profile can plausibly reach: shared-services (this unit's own account, when
-# both profiles carry the same sso_account_id) and the management account. Identity Center
-# refuses a delegated administrator's assignment to the management account anyway, but only at
-# apply, after the groups, users and permission sets already exist; the check fails the plan.
-# root.hcl's account guard covers the units that apply in the sandbox itself.
-data "aws_caller_identity" "shared_services" {}
-
-data "aws_organizations_organization" "this" {
-  return_organization_only = true
-}
-
+# The postcondition compares the account this provider really signs into with the sandbox ID
+# from the confidential values file, which Terragrunt passes in. Any other account, shared-services
+# (this unit's own, when both profiles carry the same sso_account_id) or the management account
+# included, fails the plan. Identity Center would refuse an assignment to the management account
+# too, but only at apply, after the groups, users and permission sets already exist. root.hcl's
+# account guard checks the same way for the provider it generates; this provider is not that one.
 data "aws_caller_identity" "sandbox" {
   provider = aws.sandbox
 
   lifecycle {
     postcondition {
-      condition     = self.account_id != data.aws_caller_identity.shared_services.account_id
-      error_message = "The sandbox profile signs into shared-services, so the personas would be assigned there. Fix the sandbox profile's sso_account_id in the local AWS config (docs/account-bootstrap.md, step 1)."
-    }
-    postcondition {
-      condition     = self.account_id != data.aws_organizations_organization.this.master_account_id
-      error_message = "The sandbox profile signs into the organization's management account, so the personas would be assigned there. Fix its sso_account_id in the local AWS config (docs/account-bootstrap.md, step 1)."
+      condition     = self.account_id == var.expected_sandbox_account_id
+      error_message = "The sandbox profile does not sign into the account that <sandbox-account-id> names in confidential-values, so the personas would be assigned to the wrong account. Fix the profile's sso_account_id in the local AWS config, or the value in confidential-values (docs/account-bootstrap.md, step 1)."
     }
   }
 }

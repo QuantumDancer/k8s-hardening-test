@@ -28,6 +28,13 @@ region = eu-central-1
 Sign in with `aws sso login --profile k8sht-sandbox`. The shared-services profile is first used by
 the `identity` unit.
 
+Every unit checks its profile against `confidential-values` at plan time: the account the profile
+signs into must equal the ID in `sandbox-account-id` or `shared-services-account-id`, whichever
+its account folder names, so a profile pointed at the management account fails too. A wrong
+account, a missing file or a missing key fails the plan; the error names the key, never the ID.
+Fill in the three account IDs (sandbox, shared-services, management) in `confidential-values`
+(see `confidential-values.example`) before the first plan.
+
 ## 2. Store the state passphrase
 
 State and plan encryption reads one passphrase, for every unit in both accounts, from GNOME

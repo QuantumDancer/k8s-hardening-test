@@ -27,6 +27,15 @@ locals {
 # account ID. The profile name comes from the sandbox's account.hcl, so it is spelled in one place.
 # This provider only feeds `aws_caller_identity`: nothing is created in the sandbox with it, so it
 # carries no default_tags.
+#
+# The assignments go to whatever account this provider signs into, and root.hcl's account guard
+# covers only the provider it generates. The module therefore gets the sandbox's expected ID as an
+# input and checks this provider's account against it, the same way the guard does: the ID comes
+# from the confidential-values key the sandbox's account.hcl names, read at plan time and failing
+# closed. Passing it as an input keeps the ID out of the module's tracked code.
+inputs = {
+  expected_sandbox_account_id = run_cmd("--terragrunt-quiet", "${get_repo_root()}/scripts/confidential-value.sh", local.sandbox.locals.account_id_key)
+}
 generate "sandbox_provider" {
   path      = "sandbox_provider.tf"
   if_exists = "overwrite_terragrunt"
