@@ -1,0 +1,57 @@
+# shellcheck shell=bash
+# What start.sh and stop.sh share before they touch anything: the credential lifetime guard, the
+# provisioner credential cache and the session name (docs/session.md). Sourced, not run.
+
+# The provisioner credential cache that scripts/provisioner-credentials.sh keeps.
+provisioner_cache() {
+  printf '%s/k8sht-provisioner-credentials.json' "${XDG_RUNTIME_DIR:?XDG_RUNTIME_DIR must name the per-user runtime directory}"
+}
+
+# ── Credential lifetime guard ───────────────────────────────────────────────────────────────────
+# Usage: session_guard <script name> <expected minutes>
+#
+# The provisioner's credentials are renewed from the owner's sandbox SSO session while it lives
+# (scripts/provisioner-credentials.sh), so a run outlasting the SSO token dies halfway: a teardown
+# would strand the cluster and the VPC. The guard refuses up front instead, when the token expires
+# sooner than the run is expected to take. Any failure to find or read the token is a refusal too,
+# so a check that did not run is never taken for one that passed.
+#
+# Where the token lives, read from botocore (the AWS CLI v2.42.5's, utils.py `SSOTokenLoader` and
+# tokens.py `SSOTokenProvider`): ~/.aws/sso/cache/<SHA-1 hex of the profile's sso_session>.json,
+# with an ISO 8601 `expiresAt`. The CLI refreshes the access token with its refresh token once fewer
+# than 15 minutes remain, so `expiresAt` moves on while the Identity Center session lives; the
+# session's own end is not in the cache. The guard therefore errs towards refusing: it can refuse a
+# run that a refresh would have carried, never pass one that the token cannot cover.
+session_guard() {
+  local script=$1 expected_minutes=$2
+  local refusal="$script: Nothing was changed."
+  local fix="Sign in again with: aws sso login --profile k8sht-sandbox"
+
+  local sso_session token expires_at expires_epoch minutes_left
+  if ! sso_session=$(aws configure get sso_session --profile k8sht-sandbox) || [[ -z "$sso_session" ]]; then
+    echo "$refusal The k8sht-sandbox profile names no sso_session in the local AWS config (docs/account-bootstrap.md). $fix" >&2
+    return 1
+  fi
+  token="$HOME/.aws/sso/cache/$(printf '%s' "$sso_session" | sha1sum | cut -d' ' -f1).json"
+  if ! expires_at=$(jq -er '.expiresAt' "$token" 2>/dev/null) ||
+    ! expires_epoch=$(date -d "$expires_at" +%s 2>/dev/null); then
+    echo "$refusal Could not read the SSO token's expiry for sso_session $sso_session. $fix" >&2
+    return 1
+  fi
+  minutes_left=$(((expires_epoch - $(date +%s)) / 60))
+  if ((minutes_left < expected_minutes)); then
+    echo "$refusal The SSO token expires in $minutes_left minutes, and $script is expected to take up to $expected_minutes. $fix" >&2
+    return 1
+  fi
+}
+
+# ── Session start ───────────────────────────────────────────────────────────────────────────────
+# Usage: session_begin <session name>
+#
+# The cache is cleared so that the run makes its own assumption, named after it in the alert email
+# (ADR 0014), with a full hour of credentials ahead. The name reaches the credential process, which
+# Terragrunt's OpenTofu and the AWS CLI start, through the environment.
+session_begin() {
+  rm -f "$(provisioner_cache)"
+  export K8SHT_PROVISIONER_SESSION=$1
+}

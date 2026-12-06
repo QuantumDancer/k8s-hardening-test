@@ -1,0 +1,234 @@
+#!/usr/bin/env bats
+# scripts/start.sh and scripts/stop.sh, run as the owner runs them. `terragrunt` and `aws` are stubs
+# on PATH, so nothing is planned, applied or destroyed. The terragrunt stub records its working
+# directory, its arguments, the provisioner session name it was given and whether the provisioner
+# credential cache existed when it ran. HOME points into the test's directory, which moves the AWS
+# CLI's SSO token cache (~/.aws/sso/cache) there too, and so does $XDG_RUNTIME_DIR.
+#
+# SSO token cache layout, read from botocore (the system copy, /usr/lib/python3.14, matching the AWS
+# CLI v2.42.5's): utils.py `SSOTokenLoader` keys the file by the SHA-1 hex digest of the profile's
+# `sso_session` name, tokens.py `SSOTokenProvider` keeps it in ~/.aws/sso/cache/<key>.json, and the
+# token carries an ISO 8601 `expiresAt`.
+
+bats_require_minimum_version 1.5.0
+
+START="$BATS_TEST_DIRNAME/../scripts/start.sh"
+STOP="$BATS_TEST_DIRNAME/../scripts/stop.sh"
+REGION_FOLDER=$(realpath "$BATS_TEST_DIRNAME/../infra/sandbox/eu-central-1")
+
+setup() {
+  export HOME="$BATS_TEST_TMPDIR/home"
+  export STUB_SSO_SESSION="example-sso"
+  TOKEN="$HOME/.aws/sso/cache/$(printf '%s' "$STUB_SSO_SESSION" | sha1sum | cut -d' ' -f1).json"
+  mkdir -p "$(dirname "$TOKEN")"
+  write_token "$(in_minutes 120)"
+
+  export XDG_RUNTIME_DIR="$BATS_TEST_TMPDIR/runtime"
+  mkdir -p "$XDG_RUNTIME_DIR"
+  export CACHE="$XDG_RUNTIME_DIR/k8sht-provisioner-credentials.json"
+  # A cache an earlier `apply` left behind, which each script must not reuse.
+  echo '{"Version":1}' >"$CACHE"
+
+  # Neither override may leak in from the developer's shell.
+  unset K8SHT_START_EXPECTED_MINUTES K8SHT_STOP_EXPECTED_MINUTES K8SHT_PROVISIONER_SESSION
+
+  mkdir -p "$BATS_TEST_TMPDIR/bin"
+  export TERRAGRUNT_CALLS="$BATS_TEST_TMPDIR/terragrunt-calls"
+  : >"$TERRAGRUNT_CALLS"
+  # The stub can also leave a fresh cache behind, as a real run's credential_process would.
+  cat >"$BATS_TEST_TMPDIR/bin/terragrunt" <<'STUB'
+#!/usr/bin/env bash
+cache=absent
+[[ -e "$CACHE" ]] && cache=present
+printf '%s|%s|session=%s|cache=%s\n' "$PWD" "$*" "${K8SHT_PROVISIONER_SESSION:-}" "$cache" >>"$TERRAGRUNT_CALLS"
+echo '{"Version":1}' >"$CACHE"
+exit "${STUB_TERRAGRUNT_EXIT:-0}"
+STUB
+  # `aws configure get` prints the value, or exits 1 silently when it is not set. The orphan check's
+  # searches find an empty account, unless STUB_LEFTOVER names an ARN for the tagging API to list.
+  # The kubeconfig update is recorded and succeeds.
+  export K8SHT_ORPHAN_CHECK_WAIT_SECONDS=0
+  unset STUB_LEFTOVER
+  export AWS_CALLS="$BATS_TEST_TMPDIR/aws-calls"
+  : >"$AWS_CALLS"
+  cat >"$BATS_TEST_TMPDIR/bin/aws" <<'STUB'
+#!/usr/bin/env bash
+if [[ "$1 $2" == "configure get" ]]; then
+  if [[ "$*" == "configure get sso_session --profile k8sht-sandbox" && -n "$STUB_SSO_SESSION" ]]; then
+    printf '%s\n' "$STUB_SSO_SESSION"
+    exit 0
+  fi
+  exit 1
+fi
+case "$1 $2" in
+  "eks update-kubeconfig") printf '%s\n' "$*" >>"$AWS_CALLS" && exit 0 ;;
+  "resourcegroupstaggingapi get-resources")
+    if [[ -n "${STUB_LEFTOVER:-}" ]]; then
+      jq -n --arg arn "$STUB_LEFTOVER" '{ResourceTagMappingList: [{ResourceARN: $arn, Tags: []}]}'
+    else
+      echo '{"ResourceTagMappingList":[]}'
+    fi
+    exit 0
+    ;;
+  "logs describe-log-groups") echo '{"logGroups":[]}' && exit 0 ;;
+  "iam list-roles") echo '{"Roles":[]}' && exit 0 ;;
+esac
+exit 1
+STUB
+  chmod +x "$BATS_TEST_TMPDIR/bin/terragrunt" "$BATS_TEST_TMPDIR/bin/aws"
+  PATH="$BATS_TEST_TMPDIR/bin:$PATH"
+}
+
+# An ISO 8601 UTC time the given number of minutes from now, as botocore writes `expiresAt`.
+in_minutes() {
+  date -u -d "$1 minutes" +%Y-%m-%dT%H:%M:%SZ
+}
+
+write_token() {
+  printf '{"accessToken":"example-token","expiresAt":"%s"}\n' "$1" >"$TOKEN"
+}
+
+call() { cat "$TERRAGRUNT_CALLS"; }
+
+# A refusal: non-zero, the fix and the reassurance in what the person reads, and nothing touched.
+assert_refused() {
+  ((status != 0))
+  [[ "$output" == *"aws sso login --profile k8sht-sandbox"* ]]
+  [[ "$output" == *"Nothing was changed"* ]]
+  [[ ! -s "$TERRAGRUNT_CALLS" ]]
+  [[ -e "$CACHE" ]]
+}
+
+# --- Credential lifetime guard ----------------------------------------------------------------
+
+@test "start refuses when the SSO token expires before a start is expected to finish" {
+  write_token "$(in_minutes 30)"
+  run "$START"
+  assert_refused
+  [[ "$output" == *"29 minutes"* || "$output" == *"30 minutes"* ]]
+}
+
+@test "stop refuses when the SSO token expires before a stop is expected to finish" {
+  write_token "$(in_minutes 20)"
+  run "$STOP"
+  assert_refused
+}
+
+@test "stop runs on a token that is too short for a start but long enough for a stop" {
+  write_token "$(in_minutes 40)"
+  run "$STOP"
+  ((status == 0))
+  [[ -s "$TERRAGRUNT_CALLS" ]]
+}
+
+@test "the expected durations can be overridden by environment variable" {
+  write_token "$(in_minutes 40)"
+  K8SHT_START_EXPECTED_MINUTES=35 run "$START"
+  ((status == 0))
+  K8SHT_STOP_EXPECTED_MINUTES=50 run "$STOP"
+  ((status != 0))
+}
+
+@test "a missing token is refused" {
+  rm "$TOKEN"
+  run "$START"
+  assert_refused
+}
+
+@test "a token without a readable expiry is refused" {
+  echo '{"accessToken":"example-token"}' >"$TOKEN"
+  run "$START"
+  assert_refused
+  echo 'not json' >"$TOKEN"
+  run "$STOP"
+  assert_refused
+}
+
+@test "a sandbox profile without an sso_session is refused" {
+  STUB_SSO_SESSION="" run "$START"
+  assert_refused
+}
+
+# --- Session ----------------------------------------------------------------------------------
+
+@test "start clears the credential cache and names the session start" {
+  run "$START"
+  ((status == 0))
+  [[ "$(call)" == *"|session=start|cache=absent" ]]
+}
+
+@test "stop clears the credential cache, names the session stop, and clears the cache at the end" {
+  run "$STOP"
+  ((status == 0))
+  [[ "$(call)" == *"|session=stop|cache=absent" ]]
+  [[ ! -e "$CACHE" ]]
+}
+
+@test "start applies every unit of the Region folder, and only those, in one non-interactive run" {
+  run "$START"
+  [[ "$(wc -l <"$TERRAGRUNT_CALLS")" -eq 1 ]]
+  [[ "$(call)" == "$REGION_FOLDER|run --all --non-interactive -- apply|"* ]]
+}
+
+@test "stop destroys every unit of the Region folder, and only those, in one non-interactive run" {
+  run "$STOP"
+  [[ "$(wc -l <"$TERRAGRUNT_CALLS")" -eq 1 ]]
+  [[ "$(call)" == "$REGION_FOLDER|run --all --non-interactive -- destroy|"* ]]
+}
+
+# --- Kubeconfig -------------------------------------------------------------------------------
+
+# update-kubeconfig writes the `--profile` it was called with into the user's exec env as
+# AWS_PROFILE (aws-cli v2, awscli/customizations/eks/update_kubeconfig.py), so the context then
+# authenticates through the provisioner profile whatever profile the shell has selected.
+@test "start leaves a kubeconfig context for the cluster that authenticates as the provisioner" {
+  run "$START"
+  ((status == 0))
+  [[ "$(wc -l <"$AWS_CALLS")" -eq 1 ]]
+  local update
+  update=$(cat "$AWS_CALLS")
+  [[ "$update" == "eks update-kubeconfig "* ]]
+  [[ " $update " == *" --name k8sht "* ]]
+  [[ " $update " == *" --alias k8sht "* ]]
+  [[ " $update " == *" --profile k8sht-provisioner "* ]]
+  [[ " $update " == *" --region eu-central-1 "* ]]
+  [[ "$output" == *"kubectl"*"k8sht"* ]]
+}
+
+# --- Failure ----------------------------------------------------------------------------------
+
+@test "a failed start exits non-zero and advises re-running start or running stop" {
+  STUB_TERRAGRUNT_EXIT=1 run "$START"
+  ((status != 0))
+  [[ "$output" == *"scripts/start.sh"* && "$output" == *"scripts/stop.sh"* ]]
+  [[ "$(wc -l <"$TERRAGRUNT_CALLS")" -eq 1 ]]
+}
+
+@test "a failed start writes no kubeconfig context" {
+  STUB_TERRAGRUNT_EXIT=1 run "$START"
+  ((status != 0))
+  [[ ! -s "$AWS_CALLS" ]]
+}
+
+@test "a failed stop exits non-zero and still clears the cache" {
+  STUB_TERRAGRUNT_EXIT=1 run "$STOP"
+  ((status != 0))
+  [[ ! -e "$CACHE" ]]
+}
+
+# --- Orphan check -----------------------------------------------------------------------------
+
+LEFTOVER="arn:aws:sns:eu-central-1:fake-account:k8sht-stray"
+
+@test "stop runs the orphan check after a failed destroy" {
+  STUB_TERRAGRUNT_EXIT=1 STUB_LEFTOVER="$LEFTOVER" run "$STOP"
+  ((status != 0))
+  [[ "$output" == *"$LEFTOVER"* ]]
+}
+
+@test "a stop whose destroy succeeds still fails when the orphan check finds a leftover" {
+  STUB_LEFTOVER="$LEFTOVER" run "$STOP"
+  ((status != 0))
+  [[ "$output" == *"$LEFTOVER"* ]]
+  [[ ! -e "$CACHE" ]]
+}

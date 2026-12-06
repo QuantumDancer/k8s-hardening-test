@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Starts a session: builds every per-session unit in the cluster Region folder (docs/session.md).
+#
+# One Terragrunt run applies them all; their `dependency` blocks order the run, so this script
+# never lists units. Starting at infra/sandbox/eu-central-1 confines the run to that folder: the
+# account bootstrap under `_global/` is never touched, and a dependency outside the folder stays
+# out of the run (Terragrunt 1.2.3 excludes external dependencies by default). --non-interactive
+# answers every prompt yes, and `run --all` adds -auto-approve to apply itself (Terragrunt v1.2.3,
+# docs/src/data/commands/run.mdx).
+#
+# A re-run converges whatever is already there, so a failed start is fixed by running it again.
+# It never tears down by itself: a half-built session stays for inspection until stop.sh.
+#
+# It ends by writing a kubeconfig context for the cluster that authenticates as the provisioner.
+set -euo pipefail
+
+script_dir=$(dirname "${BASH_SOURCE[0]}")
+# shellcheck source=scripts/session-lib.sh
+source "$script_dir/session-lib.sh"
+
+# The expected duration the guard compares the SSO token with.
+# Measured so far: network and cluster from empty, about 12 minutes (network 2, cluster 10).
+# TODO: replace the default with the time measured at increment 2's closing gate, with the cluster.
+session_guard start.sh "${K8SHT_START_EXPECTED_MINUTES:-45}"
+session_begin start
+
+cd "$script_dir/../infra/sandbox/eu-central-1"
+if ! terragrunt run --all --non-interactive -- apply; then
+  echo "start.sh failed; nothing was torn down. Re-run scripts/start.sh to converge what is there," \
+    "or run scripts/stop.sh to remove it." >&2
+  exit 1
+fi
+
+# ── Kubeconfig ──────────────────────────────────────────────────────────────────────────────────
+# The cluster name is the `cluster_name` local of infra/root.hcl. `--profile` does double duty: the
+# CLI reads the cluster through it, and writes it into the context's exec env as AWS_PROFILE
+# (aws-cli 2.42.5, awscli/customizations/eks/update_kubeconfig.py, `get_user_entry`), so kubectl
+# authenticates as the provisioner whatever profile the shell has selected. The alias replaces the
+# default context name, the cluster ARN, which would put the account ID into every prompt.
+if ! aws eks update-kubeconfig --name k8sht --alias k8sht \
+  --profile k8sht-provisioner --region eu-central-1; then
+  echo "start.sh: the session is up, but writing the kubeconfig context failed. Re-run scripts/start.sh." >&2
+  exit 1
+fi
+echo "start.sh: the session is up. Use it with: kubectl --context k8sht get nodes"

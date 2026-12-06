@@ -1,0 +1,132 @@
+# Session runbook
+
+A **session** builds the per-session units at its start and tears them down at its end (see
+`GLOSSARY.md`). This runbook covers the setup only the owner can do. It grows with each piece of
+the session lifecycle; today it covers the provisioner profile, the start and stop scripts and evidence collection. It assumes the account bootstrap
+stands (`docs/account-bootstrap.md`).
+
+## 1. Define the provisioner profile
+
+The per-session units, kubectl, `start.sh` and `stop.sh` all act as the **provisioner** (ADR
+0002), through one local AWS profile. Its `credential_process` is
+`scripts/provisioner-credentials.sh`, which assumes the provisioner from the `k8sht-sandbox`
+profile and caches the credentials, so every unit and command of the next hour reuses one
+assumption. Every assumption sends an alert email (ADR 0014); the cache is what keeps that to
+about one email per hour of work.
+
+Add the profile to `~/.aws/config`, next to the two from the account bootstrap. Point it at the
+main checkout, not at a linked worktree, which may be deleted:
+
+```ini
+[profile k8sht-provisioner]
+credential_process = <repo-path>/scripts/provisioner-credentials.sh
+region = eu-central-1
+```
+
+The profile holds no account ID: the script builds the role ARN from `sandbox-account-id` in
+`confidential-values`, as the account guard does. Units under a Region folder
+(`infra/<account>/<region>/`) use this profile; units under `_global/` keep their account's SSO
+profile (`infra/root.hcl`).
+
+How it behaves:
+
+- **Sign-in.** The script assumes the role with the `k8sht-sandbox` SSO profile, so that profile's
+  sign-in must be fresh: `aws sso login --profile k8sht-sandbox`. When it has expired, the script
+  fails and says so.
+- **Session name.** Each assumption carries the session name from `K8SHT_PROVISIONER_SESSION`,
+  `apply` by default. `start.sh` and `stop.sh` set `start` and `stop`, and the break-glass runbook
+  `break-glass`. The alert email shows it.
+- **Cache.** One file, `$XDG_RUNTIME_DIR/k8sht-provisioner-credentials.json`, mode 0600, on the
+  per-user tmpfs that is cleared at logout. Cached credentials are reused while more than 10
+  minutes remain; after that the next call assumes again. The cache is reused whatever session
+  name made it. To force a fresh assumption with a new name, delete the file first:
+
+  ```sh
+  rm -f "$XDG_RUNTIME_DIR/k8sht-provisioner-credentials.json"
+  ```
+
+## 2. Check the profile
+
+Run it from the repo root. Call STS twice through the profile, then look for the assumptions
+CloudTrail recorded:
+
+```sh
+rm -f "$XDG_RUNTIME_DIR/k8sht-provisioner-credentials.json"
+aws sts get-caller-identity --profile k8sht-provisioner --query Arn --output text
+aws sts get-caller-identity --profile k8sht-provisioner --query Arn --output text
+```
+
+Both print `arn:aws:sts::<sandbox-account-id>:assumed-role/k8sht-provisioner/apply`. After a few
+minutes, the `lookup-events` command of `docs/account-bootstrap.md` step 6 lists one `AssumeRole`
+with `roleSessionName` `apply` for the two calls, and one alert email arrives.
+
+Redact the account ID before pasting any of it, as in that step.
+
+## 3. Start and stop a session
+
+From the repo root:
+
+```sh
+scripts/start.sh   # builds every unit under infra/sandbox/eu-central-1/
+scripts/stop.sh    # destroys them again
+```
+
+Both first check that the `k8sht-sandbox` SSO token outlasts the run: 45 minutes for a start and
+30 for a stop, overridable with `K8SHT_START_EXPECTED_MINUTES` and `K8SHT_STOP_EXPECTED_MINUTES`.
+When it does not, or the token cannot be read, they change nothing and name the
+`aws sso login --profile k8sht-sandbox` that fixes it. They then delete the provisioner cache, so
+that each makes its own assumption, named `start` or `stop`; `stop.sh` deletes it again at the end.
+
+A failed `start.sh` leaves what it built: run it again to converge, or run `stop.sh`. `stop.sh`
+with nothing to destroy succeeds.
+
+A successful `start.sh` ends by writing the kubeconfig context `k8sht` and making it current. It
+authenticates as the provisioner, through the `k8sht-provisioner` profile, whatever `AWS_PROFILE`
+the shell has:
+
+```sh
+kubectl --context k8sht get nodes
+```
+
+The cluster's public endpoint admits only the workstation's egress IP. The apply looks the IP up
+and stops, naming the `workstation-ip` key, when it differs from that value in
+`confidential-values`. Update the value there and re-run `start.sh`.
+
+## 4. Check for leftovers
+
+After the destroy, failed or not, `stop.sh` runs the **orphan check**, `scripts/orphan-check.sh`,
+and fails when it does. Run it on its own at any time, signed in to `k8sht-sandbox`:
+
+```sh
+scripts/orphan-check.sh
+```
+
+It searches eu-central-1 and us-east-1 for anything tagged `project=k8s-hardening-test` or with
+the cluster-name tags EKS and Auto Mode set to `k8sht`, the IAM roles on the `/k8sht-session/`
+path, and the log groups under `/k8sht-session/` and `/aws/eks/k8sht/`. It ignores the account
+bootstrap (a `unit` tag under `_global/`), KMS keys in `PendingDeletion`, which stay listed for
+their 7-day window (ADR 0013), and EC2 resources that EC2 itself reports gone, deleted or
+terminated, which the tagging API keeps listing long after a destroy. It looks again for about two minutes while anything remains, since the tagging API lists a
+resource for a while after its deletion. Then it prints each leftover's ARN and exits 1; delete
+those by hand. Exit 2 means it could not search, for example after the sign-in expired. The
+script's header names the resource types it cannot see.
+
+## 5. Collect evidence
+
+In any session that changes a control, collect the **evidence** before `stop.sh` (ADR 0010):
+
+```sh
+mise run evidence
+```
+
+It reads the running cluster as the provisioner, through the `k8sht` kubeconfig context that
+`start.sh` writes, and overwrites the files under `evidence/`, `evidence/manifest.json` and the
+date and commit SHA in the coverage matrix header. Besides the AWS exports it runs Kubescape's
+`cis-eks-t1.8.0` scan, exports the NodeClass and NodePools, and probes one node per pool: it
+starts a pod on each pool in the namespace `k8sht-evidence-probe`, waits up to ten minutes for
+Auto Mode to launch the nodes, records their subnets and network interfaces, and deletes the
+namespace again, also when the run fails. If a run is killed hard, delete it yourself with
+`kubectl --context k8sht delete namespace k8sht-evidence-probe`. Every file is
+redacted with the values in `confidential-values` first; a run whose output still holds a
+confidential value fails and writes nothing for that file. Review the diff, then commit it. A
+failed run may leave a mix of new and old files: run it again, or `git restore evidence`.

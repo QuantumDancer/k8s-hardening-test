@@ -1,0 +1,435 @@
+#!/usr/bin/env bats
+# scripts/evidence.sh, the body of `mise run evidence` (ADR 0010), run as the owner runs it from the
+# repo root. Each test builds a throwaway repo with a copy of the coverage matrix and a fake
+# confidential-values file, and `aws` is a stub on PATH that serves canned answers in the shapes of
+# the AWS CLI command reference (eks describe-cluster, list-access-entries,
+# list-associated-access-policies; iam list-attached-role-policies, list-role-policies; ec2
+# describe-flow-logs). Every canned answer carries the fake account ID or workstation IP where the
+# real one would, so the tests see whether redaction reached every file.
+
+bats_require_minimum_version 1.5.0
+
+EVIDENCE="$BATS_TEST_DIRNAME/../scripts/evidence.sh"
+# Spelled in pieces so that this file passes the confidentiality hooks (confidentiality-hooks.bats).
+ACCOUNT="1111""2222""3333"
+IP=203.0.113.7
+
+setup() {
+  REPO="$BATS_TEST_TMPDIR/repo"
+  mkdir -p "$REPO/docs"
+  cp "$BATS_TEST_DIRNAME/../docs/coverage-matrix.md" "$REPO/docs/"
+  printf 'sandbox-account-id=%s\nworkstation-ip=%s\nsso-session=Example-SSO\n' "$ACCOUNT" "$IP" \
+    >"$REPO/confidential-values"
+  git init --quiet "$REPO"
+  git -C "$REPO" add docs
+  git -C "$REPO" -c user.name=t -c user.email=t@example.com commit --quiet -m init
+  cd "$REPO" || exit
+
+  export CANNED="$BATS_TEST_TMPDIR/canned"
+  mkdir -p "$CANNED"
+  canned_cluster
+  cat >"$CANNED/list-access-entries.json" <<JSON
+{"accessEntries": [
+  "arn:aws:iam::$ACCOUNT:role/k8sht-provisioner",
+  "arn:aws:iam::$ACCOUNT:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_k8sht-it-security_0123abcd"
+]}
+JSON
+  cat >"$CANNED/policies-k8sht-provisioner.json" <<JSON
+{"clusterName": "k8sht", "principalArn": "arn:aws:iam::$ACCOUNT:role/k8sht-provisioner",
+ "associatedAccessPolicies": [{"policyArn": "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy",
+   "accessScope": {"type": "cluster", "namespaces": []},
+   "associatedAt": "2026-12-06T09:00:00+00:00", "modifiedAt": "2026-12-06T09:00:00+00:00"}]}
+JSON
+  cat >"$CANNED/policies-AWSReservedSSO_k8sht-it-security_0123abcd.json" <<JSON
+{"clusterName": "k8sht", "principalArn": "arn:aws:iam::$ACCOUNT:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_k8sht-it-security_0123abcd",
+ "associatedAccessPolicies": []}
+JSON
+  cat >"$CANNED/list-attached-role-policies.json" <<'JSON'
+{"AttachedPolicies": [
+  {"PolicyName": "AmazonEKSWorkerNodeMinimalPolicy", "PolicyArn": "arn:aws:iam::aws:policy/AmazonEKSWorkerNodeMinimalPolicy"},
+  {"PolicyName": "AmazonEC2ContainerRegistryPullOnly", "PolicyArn": "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryPullOnly"}
+]}
+JSON
+  echo '{"PolicyNames": []}' >"$CANNED/list-role-policies.json"
+  cat >"$CANNED/describe-flow-logs.json" <<JSON
+{"FlowLogs": [{"FlowLogId": "fl-0a1b2c3d", "ResourceId": "vpc-0a1b2c3d", "TrafficType": "ALL",
+  "LogDestinationType": "cloud-watch-logs", "LogGroupName": "/k8sht-session/vpc-flow-logs",
+  "LogDestination": "arn:aws:logs:eu-central-1:$ACCOUNT:log-group:/k8sht-session/vpc-flow-logs",
+  "DeliverLogsPermissionArn": "arn:aws:iam::$ACCOUNT:role/k8sht-session/k8sht-vpc-flow-logs",
+  "FlowLogStatus": "ACTIVE", "DeliverLogsStatus": "SUCCESS", "MaxAggregationInterval": 600,
+  "CreationTime": "2026-12-06T09:00:00+00:00"}]}
+JSON
+
+  export AWS_CALLS="$BATS_TEST_TMPDIR/aws-calls"
+  : >"$AWS_CALLS"
+  mkdir -p "$BATS_TEST_TMPDIR/bin"
+  cat >"$BATS_TEST_TMPDIR/bin/aws" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$AWS_CALLS"
+arg() {
+  local flag=$1
+  shift
+  while (($#)); do
+    [[ "$1" == "$flag" ]] && { printf '%s' "$2"; return; }
+    shift
+  done
+}
+[[ "$1" == --version ]] && { echo "aws-cli/2.42.5 Python/3.13.11 Linux/7.3.3 exe/x86_64.fedora.44"; exit 0; }
+[[ -n "${STUB_FAIL:-}" && "$1 $2" == "$STUB_FAIL" ]] && { echo "An error occurred (AccessDenied)" >&2; exit 254; }
+case "$1 $2" in
+  "eks describe-cluster") cat "$CANNED/describe-cluster.json" ;;
+  "eks list-access-entries") cat "$CANNED/list-access-entries.json" ;;
+  "eks list-associated-access-policies")
+    principal=$(arg --principal-arn "$@")
+    cat "$CANNED/policies-${principal##*/}.json"
+    ;;
+  "iam list-attached-role-policies") cat "$CANNED/list-attached-role-policies.json" ;;
+  "iam list-role-policies") cat "$CANNED/list-role-policies.json" ;;
+  "ec2 describe-flow-logs") cat "$CANNED/describe-flow-logs.json" ;;
+  "ec2 describe-instances") cat "$CANNED/instance-$(arg --instance-ids "$@").json" ;;
+  "ec2 describe-subnets") cat "$CANNED/subnet-$(arg --subnet-ids "$@").json" ;;
+  *) echo "aws stub: unexpected call: $*" >&2; exit 1 ;;
+esac
+STUB
+  chmod +x "$BATS_TEST_TMPDIR/bin/aws"
+
+  # Kubescape: `scan framework <name> ... --format json --output <file>` writes a posture report in
+  # the shape of kubescape/opa-utils (reporthandling/results/v1/reportsummary and resourcesresults):
+  # `summaryDetails.frameworks[]`, `summaryDetails.controls` keyed by control ID with `statusInfo`
+  # and `ResourceCounters`, and `results[]` with `resourceID`, `controls[].status.status` and a
+  # `rawResource` dump. `version --format json` prints `{"version": ...}` (cmd/version/version.go).
+  canned_kubescape
+  export KUBESCAPE_CALLS="$BATS_TEST_TMPDIR/kubescape-calls"
+  cat >"$BATS_TEST_TMPDIR/bin/kubescape" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$KUBESCAPE_CALLS"
+[[ "$1" == version ]] && { echo '{"version":"v4.0.21","commit":"abc","date":"2026-11-30"}'; exit 0; }
+[[ -n "${STUB_FAIL:-}" && "kubescape" == "$STUB_FAIL" ]] && { echo "failed to load framework" >&2; exit 1; }
+while (($#)); do
+  [[ "$1" == --output ]] && { cp "$CANNED/kubescape.json" "$2"; exit 0; }
+  shift
+done
+echo "kubescape stub: no --output" >&2
+exit 1
+STUB
+  chmod +x "$BATS_TEST_TMPDIR/bin/kubescape"
+
+  # kubectl keeps the objects the probe applies in $KSTATE, one file per object, so a test sees
+  # what a run leaves behind in the cluster. Deleting a namespace takes its pods with it, as the
+  # API server does. `get` serves the NodeClass and NodePool lists and the probe's nodes from
+  # canned answers in the shape of `kubectl get -o json`.
+  export KSTATE="$BATS_TEST_TMPDIR/cluster" KUBECTL_CALLS="$BATS_TEST_TMPDIR/kubectl-calls"
+  export KUBECTL_APPLIED="$BATS_TEST_TMPDIR/kubectl-applied"
+  mkdir -p "$KSTATE"
+  : >"$KUBECTL_APPLIED"
+  canned_nodes
+  cat >"$BATS_TEST_TMPDIR/bin/kubectl" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$KUBECTL_CALLS"
+[[ "$1 $2" == "version --client" ]] && { echo '{"clientVersion":{"gitVersion":"v1.37.3"}}'; exit 0; }
+[[ "$1 $2" == "--context k8sht" ]] || { echo "kubectl stub: not the k8sht context: $*" >&2; exit 1; }
+shift 2
+[[ -n "${STUB_FAIL:-}" && "kubectl $1" == "$STUB_FAIL" ]] && { echo "error: timed out waiting for the condition" >&2; exit 1; }
+case "$1" in
+  apply)
+    input=$(cat)
+    printf '%s\n' "$input" >>"$KUBECTL_APPLIED"
+    jq -c '.items[]' <<<"$input" | while read -r object; do
+      printf '%s\n' "$object" >"$KSTATE/$(jq -r '"\(.kind)-\(.metadata.name)"' <<<"$object").json"
+    done
+    ;;
+  wait) ;;
+  get)
+    case "$2" in
+      nodeclasses.eks.amazonaws.com) cat "$CANNED/nodeclasses.json" ;;
+      nodepools.karpenter.sh) cat "$CANNED/nodepools.json" ;;
+      pod) jq '.spec.nodeName = "i-0" + .spec.nodeSelector["karpenter.sh/nodepool"]' "$KSTATE/Pod-$3.json" ;;
+      node) cat "$CANNED/node-$3.json" ;;
+      *) echo "kubectl stub: unexpected get: $*" >&2; exit 1 ;;
+    esac
+    ;;
+  delete)
+    [[ "$2" == namespace ]] || { echo "kubectl stub: unexpected delete: $*" >&2; exit 1; }
+    for object in "$KSTATE"/*.json; do
+      [[ -e "$object" ]] || continue
+      if jq -e --arg ns "$3" '(.kind == "Namespace" and .metadata.name == $ns) or .metadata.namespace == $ns' "$object" >/dev/null; then
+        rm "$object"
+      fi
+    done
+    ;;
+  *) echo "kubectl stub: unexpected call: $*" >&2; exit 1 ;;
+esac
+STUB
+  chmod +x "$BATS_TEST_TMPDIR/bin/kubectl"
+  PATH="$BATS_TEST_TMPDIR/bin:$PATH"
+}
+
+canned_kubescape() {
+  cat >"$CANNED/kubescape.json" <<JSON
+{"clusterName": "arn:aws:eks:eu-central-1:$ACCOUNT:cluster/k8sht", "reportDate": "2026-12-06T09:00:00Z",
+ "summaryDetails": {
+  "frameworks": [{"name": "cis-eks-t1.8.0", "version": "v1.0.0", "complianceScore": 71.5, "controls": {}}],
+  "controls": {
+   "C-0229": {"controlID": "C-0229", "name": "CIS-5.4.3 Ensure clusters are created with Private Nodes",
+     "status": "passed", "statusInfo": {"status": "passed"},
+     "ResourceCounters": {"passedResources": 1, "failedResources": 0, "skippedResources": 0, "excludedResources": 0}, "score": 100, "scoreFactor": 8},
+   "C-0172": {"controlID": "C-0172", "name": "CIS-3.2.1 Ensure that the Anonymous Auth is Not Enabled",
+     "status": "skipped", "statusInfo": {"status": "skipped", "info": "This control is scanned exclusively by the Kubescape operator, not the Kubescape CLI."},
+     "ResourceCounters": {"passedResources": 0, "failedResources": 0, "skippedResources": 0, "excludedResources": 0}, "score": 0, "scoreFactor": 7},
+   "C-0228": {"controlID": "C-0228", "name": "CIS-5.4.2 Ensure clusters are created with Private Endpoint Enabled and Public Access Disabled",
+     "status": "failed", "statusInfo": {"status": "failed"},
+     "ResourceCounters": {"passedResources": 0, "failedResources": 1, "skippedResources": 0, "excludedResources": 0}, "score": 0, "scoreFactor": 8}
+  }},
+ "results": [
+  {"resourceID": "eks.amazonaws.com/eu-central-1/ClusterDescribe/arn:aws:eks:eu-central-1:$ACCOUNT:cluster/k8sht",
+   "controls": [{"controlID": "C-0228", "name": "x", "status": {"status": "failed"}},
+                {"controlID": "C-0229", "name": "x", "status": {"status": "passed"}}],
+   "rawResource": {"publicAccessCidrs": ["$IP/32"], "huge": "RAWDUMP"}}
+ ],
+ "resources": [{"resourceID": "x", "object": {"huge": "RAWDUMP"}}]
+}
+JSON
+}
+
+# The probe's two nodes, one per pool, and their EC2 instances and subnets, in the shapes of
+# `kubectl get node -o json` (`spec.providerID` is `aws:///<az>/<instance-id>`) and the AWS CLI's
+# ec2 describe-instances and describe-subnets. EC2 omits PublicIpAddress when there is none.
+canned_nodes() {
+  local pool az
+  for pool in platform product; do
+    if [[ "$pool" == platform ]]; then az=a; else az=b; fi
+    cat >"$CANNED/node-i-0$pool.json" <<JSON
+{"kind": "Node", "metadata": {"name": "i-0$pool", "labels": {"karpenter.sh/nodepool": "$pool"}},
+ "spec": {"providerID": "aws:///eu-central-1$az/i-0$pool"},
+ "status": {"addresses": [{"type": "InternalIP", "address": "10.0.1$az.5"}, {"type": "Hostname", "address": "i-0$pool.eu-central-1.compute.internal"}]}}
+JSON
+    cat >"$CANNED/instance-i-0$pool.json" <<JSON
+{"Reservations": [{"OwnerId": "$ACCOUNT", "Instances": [{"InstanceId": "i-0$pool", "SubnetId": "subnet-0$az",
+  "PrivateIpAddress": "10.0.1$az.5",
+  "NetworkInterfaces": [{"NetworkInterfaceId": "eni-0$pool", "SubnetId": "subnet-0$az", "OwnerId": "$ACCOUNT", "PrivateIpAddress": "10.0.1$az.5"}]}]}]}
+JSON
+    cat >"$CANNED/subnet-subnet-0$az.json" <<JSON
+{"Subnets": [{"SubnetId": "subnet-0$az", "OwnerId": "$ACCOUNT", "MapPublicIpOnLaunch": false,
+  "Tags": [{"Key": "Name", "Value": "k8sht-session-private-$az"}, {"Key": "kubernetes.io/role/internal-elb", "Value": "1"}]}]}
+JSON
+  done
+  cat >"$CANNED/nodeclasses.json" <<JSON
+{"apiVersion": "v1", "kind": "List", "items": [
+ {"apiVersion": "eks.amazonaws.com/v1", "kind": "NodeClass",
+  "metadata": {"name": "k8sht", "uid": "0a1b", "resourceVersion": "42", "managedFields": [{"manager": "tofu"}]},
+  "spec": {"role": "k8sht-eks-node", "ephemeralStorage": {"kmsKeyID": "arn:aws:kms:eu-central-1:$ACCOUNT:key/11111111-aaaa-4bbb-8ccc-000000000002"},
+    "subnetSelectorTerms": [{"id": "subnet-0a"}, {"id": "subnet-0b"}]},
+  "status": {"conditions": [{"type": "Ready", "status": "True"}]}}]}
+JSON
+  cat >"$CANNED/nodepools.json" <<'JSON'
+{"apiVersion": "v1", "kind": "List", "items": [
+ {"apiVersion": "karpenter.sh/v1", "kind": "NodePool", "metadata": {"name": "product", "uid": "1"},
+  "spec": {"template": {"spec": {"nodeClassRef": {"group": "eks.amazonaws.com", "kind": "NodeClass", "name": "k8sht"}}}},
+  "status": {"resources": {"cpu": "2"}}},
+ {"apiVersion": "karpenter.sh/v1", "kind": "NodePool", "metadata": {"name": "platform", "uid": "2"},
+  "spec": {"template": {"spec": {"taints": [{"key": "k8s-hardening-test/pool", "value": "platform", "effect": "NoSchedule"}],
+    "nodeClassRef": {"group": "eks.amazonaws.com", "kind": "NodeClass", "name": "k8sht"}}}},
+  "status": {"resources": {"cpu": "2"}}}]}
+JSON
+}
+
+# Usage: canned_cluster [<enabled log types as a JSON array>]
+canned_cluster() {
+  local log_types=${1:-'["api", "audit", "authenticator", "controllerManager", "scheduler"]'}
+  cat >"$CANNED/describe-cluster.json" <<JSON
+{"cluster": {
+  "name": "k8sht", "arn": "arn:aws:eks:eu-central-1:$ACCOUNT:cluster/k8sht", "version": "1.37",
+  "createdAt": "2026-12-06T09:00:00+00:00", "endpoint": "https://EXAMPLE.gr7.eu-central-1.eks.amazonaws.com",
+  "roleArn": "arn:aws:iam::$ACCOUNT:role/k8sht-session/k8sht-eks-cluster",
+  "resourcesVpcConfig": {"subnetIds": ["subnet-0a", "subnet-0b"], "vpcId": "vpc-0a1b2c3d",
+    "clusterSecurityGroupId": "sg-0a1b2c3d", "endpointPublicAccess": true, "endpointPrivateAccess": true,
+    "publicAccessCidrs": ["$IP/32"]},
+  "logging": {"clusterLogging": [{"types": $log_types, "enabled": true}]},
+  "encryptionConfig": [{"resources": ["secrets"], "provider": {"keyArn": "arn:aws:kms:eu-central-1:$ACCOUNT:key/11111111-aaaa-4bbb-8ccc-000000000001"}}],
+  "accessConfig": {"authenticationMode": "API"},
+  "computeConfig": {"enabled": true, "nodePools": ["system"], "nodeRoleArn": "arn:aws:iam::$ACCOUNT:role/k8sht-session/k8sht-eks-node"},
+  "certificateAuthority": {"data": "EXAMPLE"}, "status": "ACTIVE"
+}}
+JSON
+}
+
+files() { (cd "$REPO" && find evidence -type f | sort); }
+
+@test "every evidence file is written redacted: no account ID or workstation IP is left" {
+  run "$EVIDENCE"
+  ((status == 0))
+  [[ -n "$(files)" ]]
+  run ! grep -r -e "$ACCOUNT" -e "$IP" "$REPO/evidence"
+  "$BATS_TEST_DIRNAME/../scripts/confidentiality-scan.sh" "$REPO/confidential-values" evidence \
+    < <(cat "$REPO"/evidence/*/* "$REPO/evidence/manifest.json")
+}
+
+@test "the cluster export holds the endpoint configuration, encryptionConfig and logging" {
+  run "$EVIDENCE"
+  ((status == 0))
+  local cluster="$REPO/evidence/aws/eks-cluster.json"
+  [[ "$(jq -c .endpointAccess "$cluster")" == '{"endpointPrivateAccess":true,"endpointPublicAccess":true,"publicAccessCidrs":["<workstation-ip>/32"]}' ]]
+  [[ "$(jq -r '.encryptionConfig[0].provider.keyArn' "$cluster")" == "arn:aws:kms:eu-central-1:<sandbox-account-id>:key/"* ]]
+  [[ "$(jq -c '.logging.clusterLogging[0].types' "$cluster")" == '["api","audit","authenticator","controllerManager","scheduler"]' ]]
+  # Trimmed: what changes every session without a control changing stays out.
+  [[ "$(jq -r '.. | strings' "$cluster")" != *vpc-0a1b2c3d* ]]
+  [[ "$(jq -r '.. | strings' "$cluster")" != *EXAMPLE* ]]
+}
+
+@test "the access entries export pairs each principal with its associated access policies" {
+  run "$EVIDENCE"
+  ((status == 0))
+  local entries="$REPO/evidence/aws/eks-access-entries.json"
+  [[ "$(jq -r '.[] | select(.principalArn | endswith("/k8sht-provisioner")) | .associatedAccessPolicies[] | "\(.policyArn) \(.accessScope.type)"' "$entries")" == \
+    "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy cluster" ]]
+  [[ "$(jq '.[] | select(.principalArn | contains("k8sht-it-security")) | .associatedAccessPolicies | length' "$entries")" -eq 0 ]]
+  [[ "$(jq -r '.. | strings' "$entries")" != *associatedAt* && "$(cat "$entries")" != *2026-12-06T09* ]]
+}
+
+@test "the node role export lists its attached and inline policies" {
+  run "$EVIDENCE"
+  ((status == 0))
+  local role="$REPO/evidence/aws/eks-node-role-policies.json"
+  [[ "$(jq -r '.roleName' "$role")" == k8sht-eks-node ]]
+  [[ "$(jq -c '[.attachedPolicies[].PolicyName]' "$role")" == '["AmazonEC2ContainerRegistryPullOnly","AmazonEKSWorkerNodeMinimalPolicy"]' ]]
+  [[ "$(jq -c '.inlinePolicyNames' "$role")" == '[]' ]]
+  grep -q -- "--role-name k8sht-eks-node" "$AWS_CALLS"
+}
+
+@test "the flow-log export holds the configuration of the cluster VPC's flow logs" {
+  run "$EVIDENCE"
+  ((status == 0))
+  grep -q -- "--filter Name=resource-id,Values=vpc-0a1b2c3d" "$AWS_CALLS"
+  [[ "$(jq -c '.[0] | {TrafficType, LogDestinationType, LogGroupName, FlowLogStatus}' "$REPO/evidence/aws/vpc-flow-logs.json")" == \
+    '{"TrafficType":"ALL","LogDestinationType":"cloud-watch-logs","LogGroupName":"/k8sht-session/vpc-flow-logs","FlowLogStatus":"ACTIVE"}' ]]
+}
+
+@test "the manifest records the collection date, the commit SHA, the Kubernetes version and the tool versions" {
+  run "$EVIDENCE"
+  ((status == 0))
+  local manifest="$REPO/evidence/manifest.json"
+  [[ "$(jq -r .collectionDate "$manifest")" == "$(date -u +%Y-%m-%d)" ]]
+  [[ "$(jq -r .commit "$manifest")" == "$(git -C "$REPO" rev-parse HEAD)" ]]
+  [[ "$(jq -r .kubernetesVersion "$manifest")" == 1.37 ]]
+  [[ "$(jq -r '.tools["aws-cli"]' "$manifest")" == 2.42.5 ]]
+  [[ "$(jq -r '.tools.jq' "$manifest")" == "$(jq --version | sed 's/^jq-//')" ]]
+  [[ "$(jq -r '.tools.kubescape' "$manifest")" == 4.0.21 ]]
+  [[ "$(jq -r '.tools.kubectl' "$manifest")" == 1.37.3 ]]
+}
+
+@test "the matrix header repeats the evidence date and the commit SHA" {
+  run "$EVIDENCE"
+  ((status == 0))
+  grep -q -F "| Evidence date: | $(date -u +%Y-%m-%d) |" "$REPO/docs/coverage-matrix.md"
+  grep -q -F "| Commit SHA: | \`$(git -C "$REPO" rev-parse HEAD)\` |" "$REPO/docs/coverage-matrix.md"
+  # Only the header changed.
+  [[ "$(git -C "$REPO" diff --numstat docs/coverage-matrix.md)" == $'2\t2\tdocs/coverage-matrix.md' ]]
+}
+
+@test "a re-run overwrites the same paths, so a diff shows only what changed" {
+  run "$EVIDENCE"
+  ((status == 0))
+  git -C "$REPO" add evidence docs
+  git -C "$REPO" -c user.name=t -c user.email=t@example.com commit --quiet -m evidence
+  local first
+  first=$(files)
+  # Between sessions two control plane log types were switched off, and nothing else changed.
+  canned_cluster '["api", "audit"]'
+  run "$EVIDENCE"
+  ((status == 0))
+  [[ "$(files)" == "$first" ]]
+  # The commit SHA moved (one commit later), and the cluster's logging changed.
+  [[ "$(git -C "$REPO" diff --name-only)" == $'docs/coverage-matrix.md\nevidence/aws/eks-cluster.json\nevidence/manifest.json' ]]
+}
+
+@test "a failed AWS call fails the run and says so" {
+  STUB_FAIL="eks list-access-entries" run "$EVIDENCE"
+  ((status != 0))
+  [[ "$output" == *"AccessDenied"* ]]
+  [[ "$output" == *"evidence"*"failed"* ]]
+}
+
+@test "the Kubescape export keeps per-control results under the tool's own IDs, without resource dumps" {
+  run "$EVIDENCE"
+  ((status == 0))
+  grep -q -E "^scan framework cis-eks-t1.8.0 .*--kube-context k8sht" "$KUBESCAPE_CALLS"
+  grep -q -- "--keep-local" "$KUBESCAPE_CALLS"
+  grep -q -E -- "--controls-version v[0-9]+\.[0-9]+\.[0-9]+" "$KUBESCAPE_CALLS"
+  local scan="$REPO/evidence/kubescape/cis-eks-t1.8.0.json"
+  [[ "$(jq -c .framework "$scan")" == '{"name":"cis-eks-t1.8.0","version":"v1.0.0","complianceScore":71.5}' ]]
+  [[ "$(jq -r '.controls[] | "\(.controlID) \(.status)"' "$scan")" == $'C-0172 skipped\nC-0228 failed\nC-0229 passed' ]]
+  [[ "$(jq -r '.controls[] | select(.controlID == "C-0172") | .name' "$scan")" == "CIS-3.2.1 "* ]]
+  [[ "$(jq -r '.controls[] | select(.controlID == "C-0172") | .info' "$scan")" == *"Kubescape operator"* ]]
+  [[ "$(jq -r '.controls[] | select(.controlID == "C-0228") | .failedResources[]' "$scan")" == *"ClusterDescribe"*"<sandbox-account-id>"* ]]
+  [[ "$(jq '.controls[] | select(.controlID == "C-0229") | .failedResources | length' "$scan")" -eq 0 ]]
+  run ! grep -q RAWDUMP "$scan"
+}
+
+@test "the NodeClass and NodePool exports hold each object's spec, not its status or metadata noise" {
+  run "$EVIDENCE"
+  ((status == 0))
+  grep -q -- "--context k8sht get nodeclasses.eks.amazonaws.com -o json" "$KUBECTL_CALLS"
+  grep -q -- "--context k8sht get nodepools.karpenter.sh -o json" "$KUBECTL_CALLS"
+  local classes="$REPO/evidence/kubectl/nodeclasses.json" pools="$REPO/evidence/kubectl/nodepools.json"
+  [[ "$(jq -r '.[] | "\(.apiVersion) \(.kind) \(.name)"' "$classes")" == "eks.amazonaws.com/v1 NodeClass k8sht" ]]
+  [[ "$(jq -r '.[0].spec.ephemeralStorage.kmsKeyID' "$classes")" == "arn:aws:kms:eu-central-1:<sandbox-account-id>:key/"* ]]
+  [[ "$(jq -r '.[] | .name' "$pools")" == $'platform\nproduct' ]]
+  [[ "$(jq -c '.[] | select(.name == "platform") | .spec.template.spec.taints' "$pools")" == \
+    '[{"key":"k8s-hardening-test/pool","value":"platform","effect":"NoSchedule"}]' ]]
+  run ! grep -q -e status -e uid -e managedFields -e resourceVersion "$classes" "$pools"
+}
+
+@test "the node probe records each pool's node: its private subnet, network interface and no public IP" {
+  run "$EVIDENCE"
+  ((status == 0))
+  local probe="$REPO/evidence/node-probe/nodes.json"
+  [[ "$(jq -r '.[] | "\(.pool) \(.nodePool) \(.subnet.name) \(.subnet.mapPublicIpOnLaunch) \(.publicIp)"' "$probe")" == \
+    $'platform platform k8sht-session-private-a false null\nproduct product k8sht-session-private-b false null' ]]
+  [[ "$(jq -c '[.[] | .networkInterfaces[] | {networkInterfaceId, subnetId, publicIp}]' "$probe")" == \
+    '[{"networkInterfaceId":"eni-0platform","subnetId":"subnet-0a","publicIp":null},{"networkInterfaceId":"eni-0product","subnetId":"subnet-0b","publicIp":null}]' ]]
+  [[ "$(jq -c '[.[] | .nodeExternalIps]' "$probe")" == '[[],[]]' ]]
+  grep -q -- "--instance-ids i-0platform" "$AWS_CALLS"
+}
+
+@test "the probe pods meet PSA restricted, run an image pinned by digest and tolerate the platform taint only where needed" {
+  run "$EVIDENCE"
+  ((status == 0))
+  local applied
+  applied=$(jq -c '.items[]' "$KUBECTL_APPLIED")
+  [[ "$(jq -r 'select(.kind == "Namespace") | .metadata.labels["pod-security.kubernetes.io/enforce"]' <<<"$applied")" == restricted ]]
+  local pods
+  pods=$(jq -c 'select(.kind == "Pod")' <<<"$applied")
+  [[ "$(jq -r '.spec.nodeSelector["karpenter.sh/nodepool"]' <<<"$pods")" == $'platform\nproduct' ]]
+  [[ "$(jq -c 'select(.spec.nodeSelector["karpenter.sh/nodepool"] == "platform") | .spec.tolerations' <<<"$pods")" == \
+    '[{"key":"k8s-hardening-test/pool","operator":"Equal","value":"platform","effect":"NoSchedule"}]' ]]
+  [[ "$(jq -c 'select(.spec.nodeSelector["karpenter.sh/nodepool"] == "product") | .spec.tolerations // []' <<<"$pods")" == '[]' ]]
+  # The restricted profile's pod and container fields (kubernetes.io, Pod Security Standards).
+  jq -e -s 'all(.[];
+      .spec.securityContext.runAsNonRoot == true
+      and .spec.securityContext.seccompProfile.type == "RuntimeDefault"
+      and all(.spec.containers[];
+        (.image | test("@sha256:[0-9a-f]{64}$"))
+        and .securityContext.allowPrivilegeEscalation == false
+        and .securityContext.capabilities.drop == ["ALL"]))' <<<"$pods"
+}
+
+@test "the probe leaves no namespace or pod behind" {
+  run "$EVIDENCE"
+  ((status == 0))
+  [[ -z "$(ls "$KSTATE")" ]]
+}
+
+@test "a failed Kubescape scan fails the run and writes no scan file" {
+  STUB_FAIL=kubescape run "$EVIDENCE"
+  ((status != 0))
+  [[ "$output" == *"failed to load framework"* ]]
+  [[ ! -e "$REPO/evidence/kubescape/cis-eks-t1.8.0.json" ]]
+}
+
+@test "a failed probe still deletes its pods and namespace, and fails the run" {
+  STUB_FAIL="kubectl wait" run "$EVIDENCE"
+  ((status != 0))
+  [[ "$output" == *"timed out waiting"* ]]
+  [[ "$output" == *"evidence"*"failed"* ]]
+  [[ -z "$(ls "$KSTATE")" ]]
+}
