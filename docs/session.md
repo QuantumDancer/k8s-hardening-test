@@ -2,7 +2,7 @@
 
 A **session** builds the per-session units at its start and tears them down at its end (see
 `GLOSSARY.md`). This runbook covers the setup only the owner can do. It grows with each piece of
-the session lifecycle; today it covers the provisioner profile and the start and stop scripts. It assumes the account bootstrap
+the session lifecycle; today it covers the provisioner profile, the start and stop scripts and evidence collection. It assumes the account bootstrap
 stands (`docs/account-bootstrap.md`).
 
 ## 1. Define the provisioner profile
@@ -109,3 +109,17 @@ under `_global/`) and KMS keys in `PendingDeletion`, which stay listed for their
 resource for a while after its deletion. Then it prints each leftover's ARN and exits 1; delete
 those by hand. Exit 2 means it could not search, for example after the sign-in expired. The
 script's header names the resource types it cannot see.
+
+## 5. Collect evidence
+
+In any session that changes a control, collect the **evidence** before `stop.sh` (ADR 0010):
+
+```sh
+mise run evidence
+```
+
+It reads the running cluster as the provisioner and overwrites the files under `evidence/`,
+`evidence/manifest.json` and the date and commit SHA in the coverage matrix header. Every file is
+redacted with the values in `confidential-values` first; a run whose output still holds a
+confidential value fails and writes nothing for that file. Review the diff, then commit it. A
+failed run may leave a mix of new and old files: run it again, or `git restore evidence`.
