@@ -1,10 +1,24 @@
 # shellcheck shell=bash
-# What start.sh and stop.sh share before they touch anything: the credential lifetime guard, the
-# provisioner credential cache and the session name (docs/session.md). Sourced, not run.
+# What the session scripts share: the session's names, the credential lifetime guard and the
+# provisioner credential cache (docs/session.md). Sourced, not run, by start.sh, stop.sh,
+# evidence.sh, orphan-check.sh and provisioner-credentials.sh.
+
+# ── Session constants ───────────────────────────────────────────────────────────────────────────
+# The shell's one copy of the names the session is built on. HCL cannot source shell, so
+# infra/root.hcl keeps its own copy of the cluster name, the Region, the provisioner profile and
+# the IAM path (`cluster_name`, `region`, `profile`, `session_iam_path`); change both together.
+# Sourcing scripts use these variables, though not every one needs all of them.
+# shellcheck disable=SC2034
+{
+  session_cluster=k8sht
+  session_region=eu-central-1
+  session_provisioner_profile=k8sht-provisioner
+  session_iam_path=/k8sht-session/
+}
 
 # The provisioner credential cache that scripts/provisioner-credentials.sh keeps.
 provisioner_cache() {
-  printf '%s/k8sht-provisioner-credentials.json' "${XDG_RUNTIME_DIR:?XDG_RUNTIME_DIR must name the per-user runtime directory}"
+  printf '%s/%s-credentials.json' "${XDG_RUNTIME_DIR:?XDG_RUNTIME_DIR must name the per-user runtime directory}" "$session_provisioner_profile"
 }
 
 # ── Credential lifetime guard ───────────────────────────────────────────────────────────────────

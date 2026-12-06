@@ -23,7 +23,10 @@ set -euo pipefail
   echo "provisioner-credentials: XDG_RUNTIME_DIR is not set; it must name the per-user runtime directory." >&2
   exit 1
 }
-cache="$XDG_RUNTIME_DIR/k8sht-provisioner-credentials.json"
+script_dir=$(dirname "${BASH_SOURCE[0]}")
+# shellcheck source=scripts/session-lib.sh
+source "$script_dir/session-lib.sh"
+cache=$(provisioner_cache)
 
 # Cached credentials are handed out while more than 10 minutes remain. botocore refreshes
 # credentials on every call once fewer than 10 minutes are left (its mandatory refresh window), so
@@ -56,7 +59,6 @@ fi
 # and a credential_process runs in its caller's directory, so it runs from this script's directory.
 # The role name is fixed by infra/modules/provisioner. The role is assumed from the sandbox SSO
 # profile (infra/sandbox/account.hcl), whose sign-in the owner keeps fresh.
-script_dir=$(dirname "${BASH_SOURCE[0]}")
 account_id=$(cd "$script_dir" && ./confidential-value.sh sandbox-account-id)
 role_arn="arn:aws:iam::${account_id}:role/k8sht-provisioner"
 

@@ -37,10 +37,12 @@
 # yield the same ARN for one log group; DescribeKey returns `KeyMetadata.KeyState`.
 set -euo pipefail
 
-regions=(eu-central-1 us-east-1)
-session_iam_path=/k8sht-session/
-# The session's one cluster: `cluster_name` in infra/root.hcl.
-cluster_name=k8sht
+# The session's Region, IAM path and cluster come from session-lib.sh, the shell's copy of infra/root.hcl's.
+script_dir=$(dirname "${BASH_SOURCE[0]}")
+# shellcheck source=scripts/session-lib.sh
+source "$script_dir/session-lib.sh"
+regions=("$session_region" us-east-1)
+cluster_name=$session_cluster
 
 # Every `aws` call below checks its own exit status. Inside a command substitution, Bash does not
 # stop at a failed command, so without the checks a call that failed (an expired sign-in, say)
@@ -57,7 +59,7 @@ find_resources() {
         --tag-filters "$filter" --output json) || return
       jq -c '.ResourceTagMappingList[] | {arn: .ResourceARN, tags: .Tags}' <<<"$answer" || return
     done
-    for prefix in /k8sht-session/ "/aws/eks/$cluster_name/"; do
+    for prefix in "$session_iam_path" "/aws/eks/$cluster_name/"; do
       answer=$(aws logs describe-log-groups --profile k8sht-sandbox --region "$region" \
         --log-group-name-prefix "$prefix" --output json) || return
       jq -c '.logGroups[] | {arn: .logGroupArn, tags: []}' <<<"$answer" || return

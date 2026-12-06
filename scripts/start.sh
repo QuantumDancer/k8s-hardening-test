@@ -35,7 +35,8 @@ if ! terragrunt run --all --non-interactive -- apply; then
 fi
 
 # ── Kubeconfig ──────────────────────────────────────────────────────────────────────────────────
-# The cluster name is the `cluster_name` local of infra/root.hcl. `--profile` does double duty: the
+# The cluster name is `session_cluster` (session-lib.sh), the shell's copy of the `cluster_name`
+# local of infra/root.hcl. `--profile` does double duty: the
 # CLI reads the cluster through it, and writes it into the context's exec env as AWS_PROFILE
 # (aws-cli 2.42.5, awscli/customizations/eks/update_kubeconfig.py, `get_user_entry`), so kubectl
 # authenticates as the provisioner whatever profile the shell has selected. The alias replaces the
@@ -43,9 +44,9 @@ fi
 # --user-alias does the same for the kubeconfig user, which is otherwise also named after the
 # cluster ARN and so shared by every context for this cluster: a persona's update-kubeconfig
 # replaced it, and `--context k8sht` then authenticated as the persona (seen live on 2026-12-06).
-if ! aws eks update-kubeconfig --name k8sht --alias k8sht --user-alias k8sht \
-  --profile k8sht-provisioner --region eu-central-1; then
+if ! aws eks update-kubeconfig --name "$session_cluster" --alias "$session_cluster" --user-alias "$session_cluster" \
+  --profile "$session_provisioner_profile" --region "$session_region"; then
   echo "start.sh: the session is up, but writing the kubeconfig context failed. Re-run scripts/start.sh." >&2
   exit 1
 fi
-echo "start.sh: the session is up. Use it with: kubectl --context k8sht get nodes"
+echo "start.sh: the session is up. Use it with: kubectl --context $session_cluster get nodes"

@@ -31,6 +31,8 @@ set -euo pipefail
 script_dir=$(dirname "${BASH_SOURCE[0]}")
 # shellcheck source=scripts/evidence-lib.sh
 source "$script_dir/evidence-lib.sh"
+# shellcheck source=scripts/session-lib.sh
+source "$script_dir/session-lib.sh"
 repo_root=$(dirname "$evidence_root")
 
 # ── Exit ────────────────────────────────────────────────────────────────────────────────────────
@@ -44,7 +46,7 @@ on_exit() {
   local status=$?
   rm -f "${cleanup_files[@]}"
   if [[ -n "$probe_started" ]] && ! delete_probe_namespace; then
-    echo "evidence.sh: the node probe's namespaces may be left behind; delete them with: kubectl --context k8sht delete namespace $probe_namespace_name $kube_bench_namespace" >&2
+    echo "evidence.sh: the node probe's namespaces may be left behind; delete them with: kubectl --context $session_cluster delete namespace $probe_namespace_name $kube_bench_namespace" >&2
     status=1
   fi
   ((status == 0)) || echo "evidence.sh: collection failed (see above); evidence/ may mix this run with the last. Fix the cause and run it again, or git restore evidence." >&2
@@ -53,10 +55,10 @@ on_exit() {
 trap on_exit EXIT
 trap 'exit 130' INT TERM
 
-# The cluster is the `cluster_name` local of infra/root.hcl, in its `region`, as in start.sh.
-cluster=k8sht
+# The cluster, its Region and the provisioner profile are session-lib.sh's constants, as in start.sh.
+cluster=$session_cluster
 aws_provisioner() {
-  aws "$@" --profile k8sht-provisioner --region eu-central-1 --output json
+  aws "$@" --profile "$session_provisioner_profile" --region "$session_region" --output json
 }
 
 # ── AWS exports ─────────────────────────────────────────────────────────────────────────────────
@@ -117,7 +119,7 @@ jq '[.FlowLogs[] | {TrafficType, LogDestinationType, LogGroupName, DeliverLogsPe
 # `eks.amazonaws.com/v1`, NodePool `karpenter.sh/v1`. The trim keeps the spec and drops status and
 # server-set metadata.
 kubectl_session() {
-  kubectl --context k8sht "$@"
+  kubectl --context "$session_cluster" "$@"
 }
 for resource in nodeclasses.eks.amazonaws.com nodepools.karpenter.sh; do
   objects_json=$(kubectl_session get "$resource" -o json)
@@ -261,8 +263,8 @@ cleanup_files+=("$kubescape_report")
 # skipped those controls as `cloud-describe-unavailable`. AWS_PROFILE hands it the provisioner.
 # The cost, measured on 2026-12-06: about eight minutes of IAM calls (ListEntitiesForPolicies,
 # PolicyVersion) per scan, during which the probe's nodes keep standing.
-AWS_PROFILE=k8sht-provisioner AWS_REGION=eu-central-1 \
-  kubescape scan framework cis-eks-t1.8.0 --kube-context k8sht --keep-local \
+AWS_PROFILE=$session_provisioner_profile AWS_REGION=$session_region \
+  kubescape scan framework cis-eks-t1.8.0 --kube-context "$session_cluster" --keep-local \
   --exclude-namespaces "$probe_namespace_name" \
   --controls-version "$kubescape_controls_version" --format json --output "$kubescape_report"
 # A scan can exit 0 having scanned nothing ("Kubescape did not scan any resources", seen live on

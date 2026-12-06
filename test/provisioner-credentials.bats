@@ -6,7 +6,8 @@
 #
 # The script reads the sandbox account ID through scripts/confidential-value.sh, which finds the
 # confidential values file through the shared Git directory. So each test copies both scripts into
-# a throwaway repo that holds a fake values file, and runs the copy from outside that repo.
+# a throwaway repo that holds a fake values file, and runs the copy from outside that repo. The
+# script sources scripts/session-lib.sh for the cache path, so that is copied too.
 #
 # Output format source: botocore 1.44.4 (the AWS CLI v2.42.5's), credentials.py `ProcessProvider`,
 # which requires `Version` 1 and reads `AccessKeyId`, `SecretAccessKey`, `SessionToken` and
@@ -22,7 +23,7 @@ setup() {
   git init --quiet "$repo"
   mkdir -p "$repo/scripts"
   cp "$BATS_TEST_DIRNAME/../scripts/provisioner-credentials.sh" \
-    "$BATS_TEST_DIRNAME/../scripts/confidential-value.sh" "$repo/scripts/"
+    "$BATS_TEST_DIRNAME/../scripts/confidential-value.sh" "$BATS_TEST_DIRNAME/../scripts/session-lib.sh" "$repo/scripts/"
   printf 'sandbox-account-id=%s\n' "$FAKE_ACCOUNT_ID" >"$repo/confidential-values"
   SCRIPT="$repo/scripts/provisioner-credentials.sh"
 

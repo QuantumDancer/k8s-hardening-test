@@ -37,8 +37,10 @@ locals {
   # modules as the `session_iam_path` input.
   session_iam_path = "/k8sht-session/"
 
-  # The session's one EKS cluster. scripts/start.sh repeats the name for its kubeconfig context,
-  # and EKS derives the control plane log group from it (`/aws/eks/<name>/cluster`).
+  # The session's one EKS cluster. EKS derives the control plane log group from it
+  # (`/aws/eks/<name>/cluster`). HCL cannot source shell, so the session scripts keep their own
+  # copy of this name, the Region, the provisioner profile and the IAM path above in
+  # scripts/session-lib.sh; change both together.
   cluster_name = "k8sht"
 }
 
