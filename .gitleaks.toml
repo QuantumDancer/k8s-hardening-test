@@ -1,0 +1,25 @@
+# gitleaks configuration, read from the repo root by `gitleaks git` and `gitleaks dir`.
+# The full-history scan that uses it is mise-tasks/check/secrets.
+
+[extend]
+useDefault = true
+
+# Reviewed false positive: the `secret-tool store --label=... project k8s-hardening-test purpose
+# tofu-state` command line, in the passphrase script, the runbook and an earlier research note.
+# `generic-api-key` reads `tofu-state` next to `secret-tool` as a key and value. No secret is in
+# the line: the passphrase is typed at the prompt that `secret-tool store` opens and is in no file.
+#
+# The allowlist matches the line's content, not its number or file, so moving the line needs no
+# new entry and the scan of history still passes. An inline `gitleaks:allow` comment cannot go on
+# these lines: one sits in a heredoc that is printed to the user and one in a Markdown code block
+# the owner copies, and appending text to either changes the command or message. The regex is
+# anchored on the whole command, so a real secret on any other line still fires.
+[[rules]]
+id = "generic-api-key"
+
+  [[rules.allowlists]]
+  description = "secret-tool store command naming the tofu-state keyring entry"
+  regexTarget = "line"
+  regexes = [
+    '''secret-tool store --label='[^']*' project k8s-hardening-test purpose tofu-state\s*$''',
+  ]
