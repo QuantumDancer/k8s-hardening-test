@@ -36,6 +36,24 @@ scan() {
   [ "$status" -eq 1 ]
 }
 
+@test "a key placed before the secret-tool command on the same line is still reported" {
+  printf '%s %s\n' "$KEY_LINE" "$STORE_LINE" >"$BATS_TEST_TMPDIR/scan/notes.md"
+  scan
+  [ "$status" -eq 1 ]
+}
+
+@test "a key inside the label is still reported" {
+  printf '%s\n' "${STORE_LINE/state\'/state $KEY_LINE\'}" >"$BATS_TEST_TMPDIR/scan/notes.md"
+  scan
+  [ "$status" -eq 1 ]
+}
+
+@test "the command passes indented and behind a comment marker, as in the real files" {
+  printf '  %s\n# %s\n#   %s\n' "$STORE_LINE" "$STORE_LINE" "$STORE_LINE" >"$BATS_TEST_TMPDIR/scan/notes.md"
+  scan
+  [ "$status" -eq 0 ]
+}
+
 @test "the secret-tool store line alone passes" {
   printf '%s\n' "$STORE_LINE" >"$BATS_TEST_TMPDIR/scan/notes.md"
   scan

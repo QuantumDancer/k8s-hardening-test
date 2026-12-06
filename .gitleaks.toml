@@ -1,5 +1,11 @@
 # gitleaks configuration, read from the repo root by `gitleaks git` and `gitleaks dir`.
 # The full-history scan that uses it is mise-tasks/check/secrets.
+#
+# Format: the Configuration section of the gitleaks README (v8.30.1, the version in mise.toml).
+# `[extend] useDefault = true` extends the built-in rules. A `[[rules]]` entry with a default
+# rule's `id` overrides only the attributes it sets and inherits the rest. `[[rules.allowlists]]`
+# ignores a finding when any of the rule's allowlists matches, and `regexTarget = "line"` matches
+# its `regexes` against the whole line of the finding, where the default is the secret alone.
 
 [extend]
 useDefault = true
@@ -13,7 +19,9 @@ useDefault = true
 # new entry and the scan of history still passes. An inline `gitleaks:allow` comment cannot go on
 # these lines: one sits in a heredoc that is printed to the user and one in a Markdown code block
 # the owner copies, and appending text to either changes the command or message. The regex is
-# anchored on the whole command, so a real secret on any other line still fires.
+# anchored at both ends of the line and pins the label, so the line may carry only leading
+# whitespace, an optional `#` comment marker and exactly this command: a key before, inside or
+# after it, and a real secret on any other line, still fire.
 [[rules]]
 id = "generic-api-key"
 
@@ -21,5 +29,5 @@ id = "generic-api-key"
   description = "secret-tool store command naming the tofu-state keyring entry"
   regexTarget = "line"
   regexes = [
-    '''secret-tool store --label='[^']*' project k8s-hardening-test purpose tofu-state\s*$''',
+    '''^\s*(#\s*)?secret-tool store --label='k8s-hardening-test state' project k8s-hardening-test purpose tofu-state\s*$''',
   ]
