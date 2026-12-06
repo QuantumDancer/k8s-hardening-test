@@ -77,29 +77,54 @@ resource "aws_cloudwatch_log_group" "control_plane" {
 }
 
 # ---------------------------------------------------------------------------------------------
-# Envelope encryption key: eks-secrets
+# KMS keys: eks-secrets and node-storage
 # ---------------------------------------------------------------------------------------------
 
-# The key EKS envelope-encrypts all Kubernetes API data with (KMS v2; EKS user guide,
-# envelope-encryption), created per session and scheduled for deletion at teardown with the
+# Two per-session keys, each created per session and scheduled for deletion at teardown with the
 # shortest window, 7 days (ADR 0013). #62 showed that the orphan check can tell a pending key
-# apart, so the AWS-owned fallback is not needed.
+# apart. They are separate so that the grants Auto Mode and EC2 need for the nodes' volumes never
+# land on the key that protects the cluster's Secrets.
 #
-# The key policy holds two statements and nothing else:
-# - The account may administer the key through IAM, so the provisioner (and the owner's SSO admin
-#   when the provisioner is broken) can manage, tag and delete it. The actions are listed, rather
-#   than the usual `kms:*` or `Create*`, so that no IAM policy can grant using the key: `Create*`
-#   would include kms:CreateGrant.
-# - The provisioner, which calls CreateCluster, may describe the key and create the grant EKS
-#   uses it through: "make sure that the kms:DescribeKey and kms:CreateGrant actions are permitted
-#   on the policy for the principal that calls the create-cluster API" (EKS user guide,
-#   enable-kms). The same page says `kms:GrantIsForAWSResource` is not supported for CreateCluster,
-#   so the grant is not narrowed by it.
-# Neither EKS nor the cluster role needs a statement of its own: the cluster works through that
-# grant.
-#
-# TODO(#69): the `node-storage` key for the NodeClass's ephemeral storage joins this section, with
-# its own policy for Auto Mode and EC2, so their grants never land on this key.
+# Both policies open with the same statement: the account may administer the key through IAM, so
+# the provisioner (and the owner's SSO admin when the provisioner is broken) can manage, tag and
+# delete it. The actions are listed, rather than the usual `kms:*` or `Create*`, so that no IAM
+# policy can grant using the key: `Create*` would include kms:CreateGrant.
+locals {
+  kms_account_administers_through_iam = {
+    Sid       = "AccountAdministersThroughIam"
+    Effect    = "Allow"
+    Principal = { AWS = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:root" }
+    Action = [
+      "kms:DescribeKey",
+      "kms:GetKeyPolicy",
+      "kms:GetKeyRotationStatus",
+      "kms:ListGrants",
+      "kms:ListKeyPolicies",
+      "kms:ListResourceTags",
+      "kms:PutKeyPolicy",
+      "kms:EnableKeyRotation",
+      "kms:DisableKeyRotation",
+      "kms:UpdateKeyDescription",
+      "kms:TagResource",
+      "kms:UntagResource",
+      "kms:EnableKey",
+      "kms:DisableKey",
+      "kms:RevokeGrant",
+      "kms:ScheduleKeyDeletion",
+      "kms:CancelKeyDeletion",
+    ]
+    Resource = "*"
+  }
+}
+
+# eks-secrets: the key EKS envelope-encrypts all Kubernetes API data with (KMS v2; EKS user guide,
+# envelope-encryption). Besides the administration statement, its policy holds one statement: the
+# provisioner, which calls CreateCluster, may describe the key and create the grant EKS uses it
+# through: "make sure that the kms:DescribeKey and kms:CreateGrant actions are permitted on the
+# policy for the principal that calls the create-cluster API" (EKS user guide, enable-kms). The
+# same page says `kms:GrantIsForAWSResource` is not supported for CreateCluster, so the grant is
+# not narrowed by it. Neither EKS nor the cluster role needs a statement of its own: the cluster
+# works through that grant.
 resource "aws_kms_key" "eks_secrets" {
   description             = "k8sht eks-secrets: envelope encryption of the session cluster's API data"
   deletion_window_in_days = 7
@@ -108,37 +133,56 @@ resource "aws_kms_key" "eks_secrets" {
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
-      {
-        Sid       = "AccountAdministersThroughIam"
-        Effect    = "Allow"
-        Principal = { AWS = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:root" }
-        Action = [
-          "kms:DescribeKey",
-          "kms:GetKeyPolicy",
-          "kms:GetKeyRotationStatus",
-          "kms:ListGrants",
-          "kms:ListKeyPolicies",
-          "kms:ListResourceTags",
-          "kms:PutKeyPolicy",
-          "kms:EnableKeyRotation",
-          "kms:DisableKeyRotation",
-          "kms:UpdateKeyDescription",
-          "kms:TagResource",
-          "kms:UntagResource",
-          "kms:EnableKey",
-          "kms:DisableKey",
-          "kms:RevokeGrant",
-          "kms:ScheduleKeyDeletion",
-          "kms:CancelKeyDeletion",
-        ]
-        Resource = "*"
-      },
+      local.kms_account_administers_through_iam,
       {
         Sid       = "ProvisionerCreatesTheClusterGrant"
         Effect    = "Allow"
         Principal = { AWS = data.aws_iam_role.provisioner.arn }
         Action    = ["kms:DescribeKey", "kms:CreateGrant"]
         Resource  = "*"
+      },
+    ]
+  })
+}
+
+# node-storage: the key the NodeClass encrypts every node's root and data volumes with (node-pools
+# unit, ADR 0003). Auto Mode launches the instances under the cluster role, so the policy is the
+# one the EKS user guide gives for that, verbatim but for the principal (auto-kms, "Step 1:
+# Configure the key policy", December 2026):
+# - the cluster role may use the key for encryption, so it can launch encrypted volumes;
+# - the cluster role may create, list and revoke grants, but only for an AWS resource
+#   (`kms:GrantIsForAWSResource`), which is how EBS and EC2 come to decrypt the volume of a
+#   running instance.
+# The provisioner gets nothing beyond the administration statement: it never launches a node.
+resource "aws_kms_key" "node_storage" {
+  description             = "k8sht node-storage: ephemeral storage of the session's Auto Mode nodes"
+  deletion_window_in_days = 7
+  enable_key_rotation     = true
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      local.kms_account_administers_through_iam,
+      {
+        Sid       = "AutoModeUsesTheKey"
+        Effect    = "Allow"
+        Principal = { AWS = aws_iam_role.cluster.arn }
+        Action = [
+          "kms:Encrypt",
+          "kms:Decrypt",
+          "kms:ReEncrypt*",
+          "kms:GenerateDataKey*",
+          "kms:DescribeKey",
+        ]
+        Resource = "*"
+      },
+      {
+        Sid       = "AutoModeGrantsToAwsResources"
+        Effect    = "Allow"
+        Principal = { AWS = aws_iam_role.cluster.arn }
+        Action    = ["kms:CreateGrant", "kms:ListGrants", "kms:RevokeGrant"]
+        Resource  = "*"
+        Condition = { Bool = { "kms:GrantIsForAWSResource" = "true" } }
       },
     ]
   })
@@ -175,6 +219,70 @@ resource "aws_iam_role_policy_attachment" "cluster" {
 
   role       = aws_iam_role.cluster.name
   policy_arn = "arn:aws:iam::aws:policy/${each.key}"
+}
+
+# The managed policies do not let Auto Mode put user-defined tags on what it launches, so the
+# NodeClass's `project` and `unit` tags (node-pools unit), which the orphan check finds instances,
+# volumes and network interfaces by, need this policy. It is the EKS user guide's example
+# (auto-cluster-iam-role, "Custom AWS tags for EKS Auto resources", December 2026) cut to the
+# statements for what a NodeClass launches: instances, volumes and network interfaces. The load
+# balancer and Shield statements are left out, because ADR 0004 creates no AWS load balancer. Every
+# statement is limited to requests and resources that carry this cluster's `eks:eks-cluster-name`
+# tag, matched against the same tag on the role's session.
+#
+# The guide adds that changing or removing a tag after launch needs the CreateTags and DeleteTags
+# statement too; it is kept for EC2 so that a changed tag value updates running nodes rather than
+# failing with an authorization error.
+resource "aws_iam_role_policy" "cluster_tags_auto_mode_resources" {
+  name = "tag-auto-mode-resources"
+  role = aws_iam_role.cluster.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Sid      = "Compute"
+        Effect   = "Allow"
+        Action   = ["ec2:CreateFleet", "ec2:RunInstances", "ec2:CreateLaunchTemplate"]
+        Resource = "*"
+        Condition = {
+          StringEquals = { "aws:RequestTag/eks:eks-cluster-name" = "$${aws:PrincipalTag/eks:eks-cluster-name}" }
+          StringLike = {
+            "aws:RequestTag/eks:kubernetes-node-class-name" = "*"
+            "aws:RequestTag/eks:kubernetes-node-pool-name"  = "*"
+          }
+        }
+      },
+      {
+        Sid      = "Storage"
+        Effect   = "Allow"
+        Action   = ["ec2:CreateVolume", "ec2:CreateSnapshot"]
+        Resource = ["arn:aws:ec2:*:*:volume/*", "arn:aws:ec2:*:*:snapshot/*"]
+        Condition = {
+          StringEquals = { "aws:RequestTag/eks:eks-cluster-name" = "$${aws:PrincipalTag/eks:eks-cluster-name}" }
+        }
+      },
+      {
+        Sid      = "Networking"
+        Effect   = "Allow"
+        Action   = "ec2:CreateNetworkInterface"
+        Resource = "*"
+        Condition = {
+          StringEquals = { "aws:RequestTag/eks:eks-cluster-name" = "$${aws:PrincipalTag/eks:eks-cluster-name}" }
+          StringLike   = { "aws:RequestTag/eks:kubernetes-cni-node-name" = "*" }
+        }
+      },
+      {
+        Sid      = "ModifyTagsOnClusterResources"
+        Effect   = "Allow"
+        Action   = ["ec2:CreateTags", "ec2:DeleteTags"]
+        Resource = "*"
+        Condition = {
+          StringEquals = { "aws:ResourceTag/eks:eks-cluster-name" = "$${aws:PrincipalTag/eks:eks-cluster-name}" }
+        }
+      },
+    ]
+  })
 }
 
 # The node role holds exactly the minimal worker node policy and ECR pull-only, the two the

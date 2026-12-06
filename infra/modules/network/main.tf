@@ -102,9 +102,9 @@ resource "aws_nat_gateway" "session" {
 # ---------------------------------------------------------------------------------------------
 
 # `kubernetes.io/role/internal-elb` is the tag EKS Auto Mode documents for private subnets (EKS
-# user guide, automode/tag-subnets-auto.adoc), and the one its NodeClass examples select node
-# subnets by (automode/create-node-class.adoc). The NodeClass selects on it, so it is what keeps
-# every node private. `map_public_ip_on_launch` stays at its default, false.
+# user guide, automode/tag-subnets-auto.adoc). The NodeClass (node-pools unit) selects these
+# subnets by ID, which is what keeps every node private, and turns public IPs off itself.
+# `map_public_ip_on_launch` stays at its default, false.
 resource "aws_subnet" "private" {
   for_each = local.azs
 

@@ -23,7 +23,16 @@ output "private_subnet_ids" {
   value       = var.private_subnet_ids
 }
 
+output "node_storage_key_arn" {
+  description = "ARN of the `node-storage` KMS key, which the NodeClass encrypts ephemeral storage with."
+  value       = aws_kms_key.node_storage.arn
+}
+
 output "node_role_name" {
-  description = "Name of the Auto Mode node role, which the NodeClass's `role` takes."
-  value       = aws_iam_role.node.name
+  description = "The Auto Mode node role as the NodeClass's `role` takes it: its path, without the leading slash, then its name."
+  # With the bare name, the NodeClass stays unready with `UnauthorizedNodeRole` ("Role
+  # k8sht-eks-node is unauthorized to join nodes to the cluster"), because the node role's access
+  # entry names the role on its path. The `default` NodeClass that EKS writes itself names it as
+  # `k8sht-session/k8sht-eks-node` (seen live in #69).
+  value = trimprefix("${aws_iam_role.node.path}${aws_iam_role.node.name}", "/")
 }
