@@ -81,6 +81,15 @@ VALUES
   [[ "$output" == '{"arn": "arn:aws:ecr:eu-central-1:<account-id>:repository/x", "AccountId": "<account-id>"}' ]]
 }
 
+# A commit SHA or a resource ID is hex, so a run of 12 digits inside one is not an account ID.
+# Redacting it corrupted evidence/manifest.json's `commit` and a security group ID (seen on 2026-12-06).
+@test "a 12-digit run inside a hex or alphanumeric string is not an account ID" {
+  local raw="{\"commit\": \"ab${UNLISTED_ACCOUNT}cd01\", \"sg\": \"sg-${UNLISTED_ACCOUNT}abcde\", \"eni\": \"eni-0${UNLISTED_ACCOUNT}\"}"
+  run --separate-stderr "$REDACT" "$VALUES" <<<"$raw"
+  ((status == 0))
+  [[ "$output" == "$raw" ]]
+}
+
 @test "a value that contains another value is replaced whole" {
   # The account ID is a substring of a longer listed value: the longer one must win.
   printf 'sandbox-account-id=%s\nsso-profile=k8sht-%s-admin\n' "$ACCOUNT" "$ACCOUNT" >"$VALUES"
