@@ -3,7 +3,9 @@
 #
 # Prints the value of one key of the confidential values file (see GLOSSARY.md), for Terragrunt's
 # `run_cmd`. Fails closed: a missing file, a missing key or an empty value is an error that names
-# the key, never a value, so the account guard cannot silently compare against nothing.
+# the key, never a value, so the account guard cannot silently compare against nothing. Only this
+# script's own errors are value-free: OpenTofu's diagnostic for a failed account guard shows the
+# compared IDs.
 set -euo pipefail
 
 key=${1:?usage: confidential-value.sh <key>}

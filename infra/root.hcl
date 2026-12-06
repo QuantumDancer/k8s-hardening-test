@@ -103,8 +103,12 @@ generate "provider" {
 # by scripts/confidential-value.sh, which finds the file through the shared Git directory, so a
 # linked worktree sees it too. It fails closed: a missing file, key or value fails the plan with
 # a message that names the key, and an unchecked account is never planned. `--terragrunt-quiet`
-# keeps the ID out of Terragrunt's output. The ID is written into the generated account_guard.tf
-# inside the untracked .terragrunt-cache, and the error message below never repeats it.
+# keeps the ID out of Terragrunt's own output (run_cmd docs: "Doesn't print the output. The
+# function still returns it."); the docs add that OpenTofu still prints such a value unless it is
+# a sensitive variable. Here it is not: the ID is written into the generated account_guard.tf
+# inside the untracked .terragrunt-cache, and OpenTofu's postcondition diagnostic shows both IDs
+# it compared when the check fails (seen live). The error_message below names the key, but the
+# diagnostic around it does not hide the IDs, so redact output before pasting it anywhere public.
 #
 # An exact match also covers the management account, which no unit of this repo belongs in (that
 # is the organization repo's job), so no DescribeOrganization call is needed.

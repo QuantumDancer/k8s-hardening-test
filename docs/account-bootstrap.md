@@ -31,7 +31,9 @@ the `identity` unit.
 Every unit checks its profile against `confidential-values` at plan time: the account the profile
 signs into must equal the ID in `sandbox-account-id` or `shared-services-account-id`, whichever
 its account folder names, so a profile pointed at the management account fails too. A wrong
-account, a missing file or a missing key fails the plan; the error names the key, never the ID.
+account, a missing file or a missing key fails the plan. The error message names the key, but for
+a wrong account the OpenTofu diagnostic around it shows the two IDs it compared, so redact it
+before pasting it anywhere public, as for all output.
 Fill in the three account IDs (sandbox, shared-services, management) in `confidential-values`
 (see `confidential-values.example`) before the first plan.
 

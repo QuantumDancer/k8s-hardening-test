@@ -172,13 +172,14 @@ resource "aws_ssoadmin_permission_set_inline_policy" "persona" {
 # ---------------------------------------------------------------------------------------------
 
 # The sandbox's account ID, read through the unit's `aws.sandbox` provider, which signs in with
-# the sandbox's profile. The ID is never written down, and this unit does not depend on
-# `provisioner` for it.
+# the sandbox's profile. The ID is not written in the
+# tracked code, and this unit does not depend on `provisioner` for it.
 #
 # The postcondition compares the account this provider really signs into with the sandbox ID
-# from the confidential values file, which Terragrunt passes in. Any other account, shared-services
-# (this unit's own, when both profiles carry the same sso_account_id) or the management account
-# included, fails the plan. Identity Center would refuse an assignment to the management account
+# from the confidential values file, which Terragrunt passes in. Its error_message names the key,
+# but OpenTofu's diagnostic shows both compared IDs, so redact it before pasting it anywhere
+# public. Any other account, shared-services (this unit's own, when both profiles carry the same
+# sso_account_id) or the management account included, fails the plan. Identity Center would refuse an assignment to the management account
 # too, but only at apply, after the groups, users and permission sets already exist. root.hcl's
 # account guard checks the same way for the provider it generates; this provider is not that one.
 data "aws_caller_identity" "sandbox" {
