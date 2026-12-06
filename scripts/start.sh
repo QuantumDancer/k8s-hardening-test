@@ -11,8 +11,7 @@
 # A re-run converges whatever is already there, so a failed start is fixed by running it again.
 # It never tears down by itself: a half-built session stays for inspection until stop.sh.
 #
-# TODO: write the kubeconfig context for the cluster, through the provisioner profile, once the
-# cluster unit exists.
+# It ends by writing a kubeconfig context for the cluster that authenticates as the provisioner.
 set -euo pipefail
 
 script_dir=$(dirname "${BASH_SOURCE[0]}")
@@ -20,7 +19,7 @@ script_dir=$(dirname "${BASH_SOURCE[0]}")
 source "$script_dir/session-lib.sh"
 
 # The expected duration the guard compares the SSO token with.
-# Measured so far: the network unit alone, about 2 minutes from empty and seconds on a re-run.
+# Measured so far: network and cluster from empty, about 12 minutes (network 2, cluster 10).
 # TODO: replace the default with the time measured at increment 2's closing gate, with the cluster.
 session_guard start.sh "${K8SHT_START_EXPECTED_MINUTES:-45}"
 session_begin start
@@ -31,3 +30,16 @@ if ! terragrunt run --all --non-interactive -- apply; then
     "or run scripts/stop.sh to remove it." >&2
   exit 1
 fi
+
+# ── Kubeconfig ──────────────────────────────────────────────────────────────────────────────────
+# The cluster name is the `cluster_name` local of infra/root.hcl. `--profile` does double duty: the
+# CLI reads the cluster through it, and writes it into the context's exec env as AWS_PROFILE
+# (aws-cli 2.42.5, awscli/customizations/eks/update_kubeconfig.py, `get_user_entry`), so kubectl
+# authenticates as the provisioner whatever profile the shell has selected. The alias replaces the
+# default context name, the cluster ARN, which would put the account ID into every prompt.
+if ! aws eks update-kubeconfig --name k8sht --alias k8sht \
+  --profile k8sht-provisioner --region eu-central-1; then
+  echo "start.sh: the session is up, but writing the kubeconfig context failed. Re-run scripts/start.sh." >&2
+  exit 1
+fi
+echo "start.sh: the session is up. Use it with: kubectl --context k8sht get nodes"

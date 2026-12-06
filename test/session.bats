@@ -44,14 +44,20 @@ printf '%s|%s|session=%s|cache=%s\n' "$PWD" "$*" "${K8SHT_PROVISIONER_SESSION:-}
 echo '{"Version":1}' >"$CACHE"
 exit "${STUB_TERRAGRUNT_EXIT:-0}"
 STUB
-  # `aws configure get` prints the value, or exits 1 silently when it is not set.
+  # `aws configure get` prints the value, or exits 1 silently when it is not set. Every other call
+  # (the kubeconfig update) is recorded and succeeds.
+  export AWS_CALLS="$BATS_TEST_TMPDIR/aws-calls"
+  : >"$AWS_CALLS"
   cat >"$BATS_TEST_TMPDIR/bin/aws" <<'STUB'
 #!/usr/bin/env bash
-if [[ "$*" == "configure get sso_session --profile k8sht-sandbox" && -n "$STUB_SSO_SESSION" ]]; then
-  printf '%s\n' "$STUB_SSO_SESSION"
-  exit 0
+if [[ "$1 $2" == "configure get" ]]; then
+  if [[ "$*" == "configure get sso_session --profile k8sht-sandbox" && -n "$STUB_SSO_SESSION" ]]; then
+    printf '%s\n' "$STUB_SSO_SESSION"
+    exit 0
+  fi
+  exit 1
 fi
-exit 1
+printf '%s\n' "$*" >>"$AWS_CALLS"
 STUB
   chmod +x "$BATS_TEST_TMPDIR/bin/terragrunt" "$BATS_TEST_TMPDIR/bin/aws"
   PATH="$BATS_TEST_TMPDIR/bin:$PATH"
@@ -154,6 +160,25 @@ assert_refused() {
   [[ "$(call)" == "$REGION_FOLDER|run --all --non-interactive -- destroy|"* ]]
 }
 
+# --- Kubeconfig -------------------------------------------------------------------------------
+
+# update-kubeconfig writes the `--profile` it was called with into the user's exec env as
+# AWS_PROFILE (aws-cli v2, awscli/customizations/eks/update_kubeconfig.py), so the context then
+# authenticates through the provisioner profile whatever profile the shell has selected.
+@test "start leaves a kubeconfig context for the cluster that authenticates as the provisioner" {
+  run "$START"
+  ((status == 0))
+  [[ "$(wc -l <"$AWS_CALLS")" -eq 1 ]]
+  local update
+  update=$(cat "$AWS_CALLS")
+  [[ "$update" == "eks update-kubeconfig "* ]]
+  [[ " $update " == *" --name k8sht "* ]]
+  [[ " $update " == *" --alias k8sht "* ]]
+  [[ " $update " == *" --profile k8sht-provisioner "* ]]
+  [[ " $update " == *" --region eu-central-1 "* ]]
+  [[ "$output" == *"kubectl"*"k8sht"* ]]
+}
+
 # --- Failure ----------------------------------------------------------------------------------
 
 @test "a failed start exits non-zero and advises re-running start or running stop" {
@@ -161,6 +186,12 @@ assert_refused() {
   ((status != 0))
   [[ "$output" == *"scripts/start.sh"* && "$output" == *"scripts/stop.sh"* ]]
   [[ "$(wc -l <"$TERRAGRUNT_CALLS")" -eq 1 ]]
+}
+
+@test "a failed start writes no kubeconfig context" {
+  STUB_TERRAGRUNT_EXIT=1 run "$START"
+  ((status != 0))
+  [[ ! -s "$AWS_CALLS" ]]
 }
 
 @test "a failed stop exits non-zero and still clears the cache" {

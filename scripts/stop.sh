@@ -15,7 +15,8 @@ script_dir=$(dirname "${BASH_SOURCE[0]}")
 source "$script_dir/session-lib.sh"
 
 # The expected duration the guard compares the SSO token with.
-# Measured so far: the network unit alone, about 1 minute, and seconds with nothing to destroy.
+# Measured so far: network and cluster, about 5 minutes (cluster 3.5, network 1), and seconds with
+# nothing to destroy.
 # TODO: replace the default with the time measured at increment 2's closing gate, with the cluster.
 session_guard stop.sh "${K8SHT_STOP_EXPECTED_MINUTES:-30}"
 session_begin stop

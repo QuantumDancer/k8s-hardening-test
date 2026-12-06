@@ -36,6 +36,10 @@ locals {
   # rather than rely on tags, which the tagging API does not report for IAM. Units pass it to their
   # modules as the `session_iam_path` input.
   session_iam_path = "/k8sht-session/"
+
+  # The session's one EKS cluster. scripts/start.sh repeats the name for its kubeconfig context,
+  # and EKS derives the control plane log group from it (`/aws/eks/<name>/cluster`).
+  cluster_name = "k8sht"
 }
 
 generate "backend" {

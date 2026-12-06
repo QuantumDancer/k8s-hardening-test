@@ -79,3 +79,15 @@ that each makes its own assumption, named `start` or `stop`; `stop.sh` deletes i
 
 A failed `start.sh` leaves what it built: run it again to converge, or run `stop.sh`. `stop.sh`
 with nothing to destroy succeeds.
+
+A successful `start.sh` ends by writing the kubeconfig context `k8sht` and making it current. It
+authenticates as the provisioner, through the `k8sht-provisioner` profile, whatever `AWS_PROFILE`
+the shell has:
+
+```sh
+kubectl --context k8sht get nodes
+```
+
+The cluster's public endpoint admits only the workstation's egress IP. The apply looks the IP up
+and stops, naming the `workstation-ip` key, when it differs from that value in
+`confidential-values`. Update the value there and re-run `start.sh`.
