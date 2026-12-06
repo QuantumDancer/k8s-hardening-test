@@ -2,7 +2,7 @@
 
 A **session** builds the per-session units at its start and tears them down at its end (see
 `GLOSSARY.md`). This runbook covers the setup only the owner can do. It grows with each piece of
-the session lifecycle; today it covers the provisioner profile and the start and stop scripts. It assumes the account bootstrap
+the session lifecycle; today it covers the provisioner profile, the start and stop scripts and evidence collection. It assumes the account bootstrap
 stands (`docs/account-bootstrap.md`).
 
 ## 1. Define the provisioner profile
@@ -102,10 +102,31 @@ scripts/orphan-check.sh
 ```
 
 It searches eu-central-1 and us-east-1 for anything tagged `project=k8s-hardening-test` or with
-the cluster-name tags EKS and Auto Mode set, the IAM roles on the `/k8sht-session/` path, and the
-log groups under `/k8sht-session/` and `/aws/eks/`. It ignores the account bootstrap (a `unit` tag
-under `_global/`) and KMS keys in `PendingDeletion`, which stay listed for their 7-day window (ADR
-0013). It looks again for about two minutes while anything remains, since the tagging API lists a
+the cluster-name tags EKS and Auto Mode set to `k8sht`, the IAM roles on the `/k8sht-session/`
+path, and the log groups under `/k8sht-session/` and `/aws/eks/k8sht/`. It ignores the account
+bootstrap (a `unit` tag under `_global/`), KMS keys in `PendingDeletion`, which stay listed for
+their 7-day window (ADR 0013), and EC2 resources that EC2 itself reports gone, deleted or
+terminated, which the tagging API keeps listing long after a destroy. It looks again for about two minutes while anything remains, since the tagging API lists a
 resource for a while after its deletion. Then it prints each leftover's ARN and exits 1; delete
 those by hand. Exit 2 means it could not search, for example after the sign-in expired. The
 script's header names the resource types it cannot see.
+
+## 5. Collect evidence
+
+In any session that changes a control, collect the **evidence** before `stop.sh` (ADR 0010):
+
+```sh
+mise run evidence
+```
+
+It reads the running cluster as the provisioner, through the `k8sht` kubeconfig context that
+`start.sh` writes, and overwrites the files under `evidence/`, `evidence/manifest.json` and the
+date and commit SHA in the coverage matrix header. Besides the AWS exports it runs Kubescape's
+`cis-eks-t1.8.0` scan, exports the NodeClass and NodePools, and probes one node per pool: it
+starts a pod on each pool in the namespace `k8sht-evidence-probe`, waits up to ten minutes for
+Auto Mode to launch the nodes, records their subnets and network interfaces, and deletes the
+namespace again, also when the run fails. If a run is killed hard, delete it yourself with
+`kubectl --context k8sht delete namespace k8sht-evidence-probe`. Every file is
+redacted with the values in `confidential-values` first; a run whose output still holds a
+confidential value fails and writes nothing for that file. Review the diff, then commit it. A
+failed run may leave a mix of new and old files: run it again, or `git restore evidence`.

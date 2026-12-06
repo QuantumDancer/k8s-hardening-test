@@ -15,8 +15,25 @@ below is a contract: keep the columns, and keep each Control cell exactly the ci
 | Evidence date: | |
 | Commit SHA: | |
 
-The v1.8.0 crosswalk, from kube-bench's open-source `eks-1.8.0` config, arrives with the first
-evidence in increment 2.
+### v1.8.0 crosswalk
+
+Kubescape's `cis-eks-t1.8.0` framework checks CIS Amazon EKS Benchmark v1.8.0, and its evidence
+keeps that edition's IDs (ADR 0010). Each control's name starts with its v1.8.0 ID, as in
+`C-0172` `CIS-3.2.1 ...`. A v1.8.0 ID maps to the row with the same ID: the `CIS-EKS-2.1.0` delta
+row where one exists, otherwise the `CIS-EKSAM-1.1.0` row. Only the IDs where that rule does not
+hold are listed. Sources: the control names in kubescape/regolibrary
+`frameworks/cis-eks-t1.8.0.json` at the release pinned in `scripts/evidence.sh` (`v2.0.39`), and
+kube-bench's `cfg/eks-1.8.0`, which numbers §3 the same way, compared by title with the rows below.
+
+| v1.8.0 ID | Kubescape control | Target row | Why |
+| --- | --- | --- | --- |
+| 3.2.5 | `C-0176` | none | Streaming connection idle timeout; v2.1.0 has no such control, and the Auto Mode benchmark has no kubelet section. |
+| 3.2.6 | `C-0178` | `CIS-EKS-2.1.0 3.2.5` | iptables utility chains; renumbered. |
+| 3.2.7 | `C-0180` | `CIS-EKS-2.1.0 3.2.6` | Event recording QPS; renumbered. |
+| 3.2.8 | `C-0181` | `CIS-EKS-2.1.0 3.2.7` | Client certificate rotation; renumbered. |
+| 3.2.9 | `C-0183` | `CIS-EKS-2.1.0 3.2.8` | Kubelet server certificate rotation; renumbered, and v2.1.0 adds serverTLSBootstrap to it. |
+| 5.4.4 | `C-0230` | `CIS-EKSAM-1.1.0 4.3.1` | Network policy enforcement moved to section 4; 5.4.4 is now the load balancer TLS control. |
+| 5.4.5 | `C-0231` | `CIS-EKSAM-1.1.0 5.4.4` | TLS on load balancer listeners; renumbered. |
 
 Statuses:
 

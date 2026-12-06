@@ -2,6 +2,17 @@
 
 lockfile_version = 3
 
+[[tools."aqua:kubescape/kubescape"]]
+version = "4.0.21"
+backend = "aqua:kubescape/kubescape"
+specifiers = ["4.0.21"]
+
+[tools."aqua:kubescape/kubescape"."platforms.linux-x64"]
+checksum = "sha256:f901b27b3143441eff8a1c57216794b0765df6e322fd62fb82f81c1c314086ae"
+url = "https://github.com/kubescape/kubescape/releases/download/v4.0.21/kubescape_4.0.21_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/kubescape/kubescape/releases/assets/743900175"
+provenance = "github-attestations"
+
 [[tools.bats]]
 version = "1.14.0"
 backend = "aqua:bats-core/bats-core"
@@ -33,6 +44,15 @@ checksum = "sha256:b1c22172dd303f3be49e935aa56aa48a8b7a46e0bc838b4997d3bb4514958
 url = "https://github.com/jqlang/jq/releases/download/jq-1.8.2/jq-linux-amd64"
 url_api = "https://api.github.com/repos/jqlang/jq/releases/assets/453012752"
 provenance = "github-attestations"
+
+[[tools.kubectl]]
+version = "1.37.3"
+backend = "aqua:kubernetes/kubernetes/kubectl"
+specifiers = ["1.37.3"]
+
+[tools.kubectl."platforms.linux-x64"]
+checksum = "sha256:9a1b55af2795b25dd288dbef62387db9b5530087ab918d28c6ad067f2e3cb07c"
+url = "https://dl.k8s.io/v1.37.3/bin/linux/amd64/kubectl"
 
 [[tools.opentofu]]
 version = "1.13.10"

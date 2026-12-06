@@ -6,8 +6,8 @@
 # One `<placeholder>=<value>` pair per line; the key is the placeholder's name without the angle
 # brackets. The confidentiality hooks block any commit whose added lines or message contain a
 # value, ignoring case. They also block every commit while the file is missing, empty or has a
-# key without a value: delete the line of a value you do not have. Later, the evidence task reads
-# the same file to redact its output (ADR 0010). Every Terragrunt unit also reads its account's
+# key without a value: delete the line of a value you do not have. The evidence task reads the
+# same file to redact its output (scripts/redact.sh, ADR 0010). Every Terragrunt unit also reads its account's
 # ID from here at plan time and refuses to plan when its AWS profile signs into another account
 # (infra/root.hcl): the sandbox and shared-services IDs must be correct, not just present.
 sandbox-account-id=
