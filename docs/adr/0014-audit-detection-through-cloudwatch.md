@@ -25,9 +25,12 @@ and an alarm would need a per-identity allowlist that rots.
 Assuming the **provisioner** outside a session is the one event worth catching while no cluster
 exists, so its rule is **standing**, in `infra/sandbox/_global/` next to the role. An EventBridge
 rule with `ENABLED_WITH_ALL_CLOUDTRAIL_MANAGEMENT_EVENTS` (`AssumeRole` is a read-only event)
-matches the role's ARN in the cluster Region and in us-east-1, for the global STS endpoint. It
-targets a standing SNS topic with one email subscription, the address in untracked tfvars. The
-audit alarms publish to the same topic.
+matches the role's ARN in the cluster Region and in us-east-1, for the global STS endpoint. Each
+rule targets a standing SNS topic in its own Region, so delivery needs no cross-Region forwarding.
+Each topic has one email subscription, the address in untracked tfvars, and they live in their own
+`alerts` unit. The topics are unencrypted, because EventBridge cannot publish to an `aws/sns`
+topic; a customer-managed KMS key is the production alternative. The audit alarms publish to the
+eu-central-1 topic.
 
 Every assumption alerts. `start.sh` and `stop.sh` assume the role once each (ADR 0002), so a
 session costs about two emails, and the session name only labels them. Filtering on it would be

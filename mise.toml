@@ -11,8 +11,11 @@ shellcheck = "0.11.0"
 jq = "1.8.2"
 # bats-core, run by `check:test`.
 bats = "1.14.0"
-# Pinned and locked now, but no `check:` task uses it until increment 1 gives it a target.
+# Scans the OpenTofu modules in `check:iac`.
 trivy = "0.76.2"
+# OpenTofu 1.13.x needs Terragrunt 1.2.0 or later (docs.terragrunt.com/api/v1/compatibility/opentofu).
+opentofu = "1.13.10"
+terragrunt = "1.2.3"
 
 [settings]
 lockfile = true

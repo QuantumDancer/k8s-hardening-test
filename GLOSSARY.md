@@ -99,6 +99,12 @@ the cluster; never used for everyday work. The only identity whose cluster right
 RBAC.
 _Avoid_: operator, admin, cluster creator, deployer, pipeline role
 
+**Account bootstrap**:
+The standing part of the **platform** that outlives every session: the Identity Center groups,
+users and permission sets, the **provisioner**, and the alert topics. Created once and torn down
+only when the experiment ends; distinct from the Flux bootstrap, which is per session.
+_Avoid_: bootstrap (unqualified), `_global`, base infra
+
 **Workstation**:
 The single machine outside AWS from which the blueprint is provisioned and administered; its egress
 IP is the only source allowed to reach the cluster's public API endpoint and the published

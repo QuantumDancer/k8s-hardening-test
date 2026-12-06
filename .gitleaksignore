@@ -1,3 +1,17 @@
 # Reviewed false positive: a `secret-tool store` command line naming the key
 # `tofu-state-passphrase`, in a research note later removed from the tree. No value is in it.
 849238ccf0e3c68f2aa528512e439df8ceffc517fce946e24c34caceca1dc6f0:docs/research/agent-secrets.md:generic-api-key:230
+
+# Reviewed false positives: the `secret-tool store --label=... project ... purpose tofu-state`
+# command line, in the passphrase script and the runbook. The passphrase is typed at a prompt and
+# is in no file. These entries omit the commit, so they hold after a squash merge too.
+#
+# They are tied to line numbers, and the scan covers history: moving these lines in either file
+# needs a new entry, and the old one stays for the commits that had them there. Keep the lines
+# where they are by editing around them. An inline `gitleaks:allow` comment would not need the
+# number, but it cannot go on these lines: one sits in a heredoc that is printed to the user, one
+# in a Markdown code block the owner copies, and appending text to either changes the command or
+# message.
+scripts/state-passphrase.sh:generic-api-key:18
+scripts/state-passphrase.sh:generic-api-key:33
+docs/account-bootstrap.md:generic-api-key:37

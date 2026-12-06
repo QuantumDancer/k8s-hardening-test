@@ -1,0 +1,16 @@
+# Copy to terraform.auto.tfvars (untracked) and fill in.
+
+# The Region the organization's Identity Center instance was enabled in (its home Region). See
+# docs/account-bootstrap.md for how to find it.
+identity_center_region = "eu-central-1"
+
+# One test user per group. Each address must be unique in the identity store; plus-addresses of
+# one mailbox work.
+test_user_emails = {
+  "k8sht-platform-engineer"    = "owner+platform-engineer@example.com"
+  "k8sht-it-security"          = "owner+it-security@example.com"
+  "k8sht-storefront-lead"      = "owner+storefront-lead@example.com"
+  "k8sht-storefront-developer" = "owner+storefront-developer@example.com"
+  "k8sht-payments-lead"        = "owner+payments-lead@example.com"
+  "k8sht-payments-developer"   = "owner+payments-developer@example.com"
+}
