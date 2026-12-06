@@ -128,6 +128,12 @@ resource "aws_identitystore_group_membership" "test" {
 #
 # A 1-hour session bounds how long stolen portal credentials stay useful (K09). PT1H is the
 # provider default, but it is written out so that the control does not rest on a default.
+#
+# The resource is still named `persona` although there is now one set per group, not per persona.
+# The name stays on purpose: renaming a resource changes its address, so every set, and each
+# resource that references it, would need a `moved` block or be destroyed and recreated, which for
+# a permission set of the same name could race (see the `moved` blocks below). Not worth it for a
+# label.
 resource "aws_ssoadmin_permission_set" "persona" {
   for_each = local.persona_of_group
 
