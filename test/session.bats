@@ -90,7 +90,17 @@ case "$1 $2" in
 esac
 exit 1
 STUB
-  chmod +x "$BATS_TEST_TMPDIR/bin/terragrunt" "$BATS_TEST_TMPDIR/bin/aws"
+  # kubectl only records the kubeconfig edits stop.sh asks for; STUB_KUBECTL_EXIT stands for a
+  # kubeconfig that no longer holds the context.
+  export KUBECTL_CALLS="$BATS_TEST_TMPDIR/kubectl-calls"
+  : >"$KUBECTL_CALLS"
+  unset STUB_KUBECTL_EXIT
+  cat >"$BATS_TEST_TMPDIR/bin/kubectl" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$KUBECTL_CALLS"
+exit "${STUB_KUBECTL_EXIT:-0}"
+STUB
+  chmod +x "$BATS_TEST_TMPDIR/bin/terragrunt" "$BATS_TEST_TMPDIR/bin/aws" "$BATS_TEST_TMPDIR/bin/kubectl"
   PATH="$BATS_TEST_TMPDIR/bin:$PATH"
 }
 
@@ -232,6 +242,24 @@ assert_refused() {
   [[ " $update " == *" --profile k8sht-provisioner "* ]]
   [[ " $update " == *" --region eu-central-1 "* ]]
   [[ "$output" == *"kubectl"*"k8sht"* ]]
+}
+
+# start.sh made the context and its user; once the cluster is gone they only point at nothing.
+@test "a successful stop removes the kubeconfig context and user that start made" {
+  run "$STOP"
+  ((status == 0))
+  [[ "$(cat "$KUBECTL_CALLS")" == $'config delete-context k8sht\nconfig delete-user k8sht' ]]
+}
+
+@test "a stop still succeeds when the kubeconfig no longer holds the context" {
+  STUB_KUBECTL_EXIT=1 run "$STOP"
+  ((status == 0))
+}
+
+@test "a failed destroy leaves the kubeconfig context in place" {
+  STUB_TERRAGRUNT_EXIT=1 run "$STOP"
+  ((status != 0))
+  [[ ! -s "$KUBECTL_CALLS" ]]
 }
 
 # --- Failure ----------------------------------------------------------------------------------

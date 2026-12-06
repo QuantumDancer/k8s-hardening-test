@@ -80,7 +80,9 @@ When it does not, or the token cannot be read, they change nothing and name the
 that each makes its own assumption, named `start` or `stop`; `stop.sh` deletes it again at the end.
 
 A failed `start.sh` leaves what it built: run it again to converge, or run `stop.sh`. `stop.sh`
-with nothing to destroy succeeds.
+with nothing to destroy succeeds. After a successful destroy, `stop.sh` also removes the `k8sht`
+kubeconfig context and user that `start.sh` made; after a failed one they stay, since the cluster
+may still be there. A persona's own context and user (below) are yours to remove.
 
 A successful `start.sh` ends by writing the kubeconfig context `k8sht` and making it current. It
 authenticates as the provisioner, through the `k8sht-provisioner` profile, whatever `AWS_PROFILE`

@@ -36,6 +36,16 @@ orphan_status=0
 # No provisioner credentials outlive the session, whatever failed.
 rm -f "$(provisioner_cache)"
 
+# start.sh's kubeconfig context and user point at a cluster that no longer exists once the destroy
+# succeeds, and a stale `kubectl --context k8sht` would only fail slowly against a dead endpoint.
+# After a failed destroy the cluster may still be there, so they stay. The cluster entry is left:
+# it is named by the cluster ARN, which the next session reuses. A kubeconfig that no longer holds
+# them (deleted by hand, say) is not a failed stop, so the commands' status is ignored.
+if ((status == 0)); then
+  kubectl config delete-context "$session_cluster" >/dev/null 2>&1 || true
+  kubectl config delete-user "$session_cluster" >/dev/null 2>&1 || true
+fi
+
 if ((status == 0 && orphan_status != 0)); then
   status=$orphan_status
 fi
