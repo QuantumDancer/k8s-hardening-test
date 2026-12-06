@@ -192,8 +192,13 @@ resource "aws_kms_key" "node_storage" {
 # IAM roles, on the per-session path
 # ---------------------------------------------------------------------------------------------
 
-# The cluster role and its five managed policies, as in the provider's Auto Mode example: Auto
-# Mode runs compute, block storage, load balancing and networking under this role.
+# The cluster role and its five managed policies: Auto Mode runs compute, block storage, load
+# balancing and networking under this role. The set is the EKS user guide's (auto-cluster-iam-role,
+# "Amazon EKS Auto Mode cluster IAM role", checked December 2026), which names
+# `AmazonEKSBlockStoragePolicyV2`. Increment 2 first attached the first-generation
+# `AmazonEKSBlockStoragePolicy`, following the provider's Auto Mode example, which the guide's list
+# no longer names. The V2 attachment has not been applied to a live cluster yet; the first session
+# that does so is its test.
 resource "aws_iam_role" "cluster" {
   name = "k8sht-eks-cluster"
   path = var.session_iam_path
@@ -212,7 +217,7 @@ resource "aws_iam_role_policy_attachment" "cluster" {
   for_each = toset([
     "AmazonEKSClusterPolicy",
     "AmazonEKSComputePolicy",
-    "AmazonEKSBlockStoragePolicy",
+    "AmazonEKSBlockStoragePolicyV2",
     "AmazonEKSLoadBalancingPolicy",
     "AmazonEKSNetworkingPolicy",
   ])
