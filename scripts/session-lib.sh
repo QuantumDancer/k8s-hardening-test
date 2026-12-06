@@ -41,6 +41,16 @@ provisioner_cache() {
 # start.sh and stop.sh are measured times with margin, kept well under the hour. It errs towards
 # refusing: it can refuse a run that a refresh would have carried, never pass one that the token
 # cannot cover.
+#
+# So that it sees a refresh the CLI would do anyway, the guard first makes one cheap call through
+# the profile (`sts get-caller-identity`) and only then reads `expiresAt`. This helps only partly:
+# the CLI refreshes only under 15 minutes left, and the default expected duration is 20, so a token
+# with 15 to 20 minutes left is still refused without the call having changed it.
+#
+# HYPOTHESIS, not verified: a login that reuses a browser's open access-portal session can get a
+# token capped at that session's end. Seen live: a token that expired 23 minutes after the login.
+# The refusal below advises `--no-browser` in a private window, where the login starts a session
+# of its own; if a capped token still shows up that way, the hypothesis is wrong.
 session_guard() {
   local script=$1 expected_minutes=$2
   local refusal="$script: Nothing was changed."
@@ -51,6 +61,9 @@ session_guard() {
     echo "$refusal The k8sht-sandbox profile names no sso_session in the local AWS config (docs/account-bootstrap.md). $fix" >&2
     return 1
   fi
+  # Output and failure are ignored: an expired sign-in fails the call, and the expiry read below
+  # then refuses with the fix.
+  aws sts get-caller-identity --profile k8sht-sandbox >/dev/null 2>&1 || true
   token="$HOME/.aws/sso/cache/$(printf '%s' "$sso_session" | sha1sum | cut -d' ' -f1).json"
   if ! expires_at=$(jq -er '.expiresAt' "$token" 2>/dev/null) ||
     ! expires_epoch=$(date -d "$expires_at" +%s 2>/dev/null); then
@@ -59,7 +72,9 @@ session_guard() {
   fi
   minutes_left=$(((expires_epoch - $(date +%s)) / 60))
   if ((minutes_left < expected_minutes)); then
-    echo "$refusal The SSO token expires in $minutes_left minutes, and $script is expected to take up to $expected_minutes. $fix" >&2
+    echo "$refusal The SSO token expires in $minutes_left minutes, and $script is expected to take up to $expected_minutes. $fix" \
+      "If the token is shorter than an hour, the login may have reused an open access-portal session in the browser and been capped at that session's end:" \
+      "sign in with --no-browser, opening the printed URL in a private window." >&2
     return 1
   fi
 }

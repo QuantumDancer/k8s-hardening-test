@@ -51,6 +51,11 @@ STUB
   unset STUB_LEFTOVER
   export AWS_CALLS="$BATS_TEST_TMPDIR/aws-calls"
   : >"$AWS_CALLS"
+  # The guard's call through the SSO profile is recorded apart, so it is not taken for a session call.
+  export SSO_CALLS="$BATS_TEST_TMPDIR/sso-calls"
+  : >"$SSO_CALLS"
+  export TOKEN
+  unset STUB_REFRESH_TO
   cat >"$BATS_TEST_TMPDIR/bin/aws" <<'STUB'
 #!/usr/bin/env bash
 if [[ "$1 $2" == "configure get" ]]; then
@@ -61,6 +66,16 @@ if [[ "$1 $2" == "configure get" ]]; then
   exit 1
 fi
 case "$1 $2" in
+  "sts get-caller-identity")
+    # A call through the SSO profile makes the CLI refresh a token with under 15 minutes left;
+    # STUB_REFRESH_TO stands for that, as the new `expiresAt` it writes.
+    printf '%s\n' "$*" >>"$SSO_CALLS"
+    if [[ -n "${STUB_REFRESH_TO:-}" ]]; then
+      printf '{"accessToken":"example-token","expiresAt":"%s"}\n' "$STUB_REFRESH_TO" >"$TOKEN"
+    fi
+    echo '{"Account":"fake-account"}'
+    exit 0
+    ;;
   "eks update-kubeconfig") printf '%s\n' "$*" >>"$AWS_CALLS" && exit 0 ;;
   "resourcegroupstaggingapi get-resources")
     if [[ -n "${STUB_LEFTOVER:-}" ]]; then
@@ -106,6 +121,22 @@ assert_refused() {
   run "$START"
   assert_refused
   [[ "$output" == *"14 minutes"* || "$output" == *"15 minutes"* ]]
+}
+
+# The CLI refreshes a token with under 15 minutes left when it makes a call through the profile, so
+# the guard makes one before it reads the expiry (it helps only partly: the default is 20 minutes).
+@test "the guard makes a call through the sandbox profile first, so a refresh is seen" {
+  write_token "$(in_minutes 10)"
+  STUB_REFRESH_TO="$(in_minutes 60)" run "$START"
+  ((status == 0))
+  [[ "$(cat "$SSO_CALLS")" == "sts get-caller-identity --profile k8sht-sandbox"* ]]
+}
+
+@test "a refusal for an expiring token advises signing in without the browser's open session" {
+  write_token "$(in_minutes 15)"
+  run "$START"
+  assert_refused
+  [[ "$output" == *"--no-browser"* && "$output" == *"private window"* ]]
 }
 
 @test "stop refuses when the SSO token expires before a stop is expected to finish" {
