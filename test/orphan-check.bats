@@ -78,6 +78,21 @@ case "$1 $2" in
     fi
     jq -n --arg arn "$key_id" --arg state "$(<"$state_file")" '{KeyMetadata: {Arn: $arn, KeyState: $state}}'
     ;;
+  "ec2 describe-fleets")
+    # DescribeFleets has no ID filter: it takes the ID in --fleet-ids, and answers an ID it does
+    # not know with an error (checked live on 2026-12-06). ec2/<fleet id> holds the state,
+    # <fleet id>.instances its instance IDs, <fleet id>.type its type (instant when absent).
+    id=$(arg --fleet-ids "$@")
+    if [[ ! -e "$CANNED/ec2/$id" ]]; then
+      echo "An error occurred (InvalidFleetId.NotFound) when calling the DescribeFleets operation" >&2
+      exit 254
+    fi
+    instances=$(cat "$CANNED/ec2/$id.instances" 2>/dev/null || true)
+    type=$(cat "$CANNED/ec2/$id.type" 2>/dev/null || echo instant)
+    jq -n --arg id "$id" --arg state "$(<"$CANNED/ec2/$id")" --arg type "$type" --arg instances "$instances" \
+      '{Fleets: [{FleetId: $id, FleetState: $state, Type: $type,
+        Instances: [{InstanceIds: ($instances | split(" ") | map(select(. != "")))}]}]}'
+    ;;
   "ec2 describe-"*)
     case "$2" in
       describe-nat-gateways | describe-flow-logs) filter=$(arg --filter "$@") ;;
@@ -99,6 +114,7 @@ case "$1 $2" in
       describe-vpcs) template='{Vpcs: [{VpcId: $id, State: $state}]}' empty='{Vpcs: []}' ;;
       describe-volumes) template='{Volumes: [{VolumeId: $id, State: $state}]}' empty='{Volumes: []}' ;;
       describe-security-groups) template='{SecurityGroups: [{GroupId: $id}]}' empty='{SecurityGroups: []}' ;;
+      describe-spot-instance-requests) template='{SpotInstanceRequests: [{SpotInstanceRequestId: $id, State: $state}]}' empty='{SpotInstanceRequests: []}' ;;
       *) echo "aws stub: unexpected call: $*" >&2 && exit 1 ;;
     esac
     if [[ -n "$state" ]]; then jq -n --arg id "$id" --arg state "$state" "$template"; else jq -n "$empty"; fi
@@ -255,6 +271,52 @@ log_group() {
   [[ "$output" == *"$live_subnet"* && "$output" == *"$live_nat"* && "$output" == *"$live_flow_log"* ]]
   [[ "$output" != *"$gone_subnet"* && "$output" != *"$deleted_nat"* && "$output" != *"$deleted_endpoint"* ]]
   [[ "$output" != *"$gone_flow_log"* && "$output" != *"$terminated"* ]]
+}
+
+@test "spot requests Auto Mode made are leftovers only while open or active" {
+  local closed="arn:aws:ec2:eu-central-1:$ACCOUNT:spot-instances-request/sir-0000000a"
+  local cancelled="arn:aws:ec2:eu-central-1:$ACCOUNT:spot-instances-request/sir-0000000b"
+  local purged="arn:aws:ec2:eu-central-1:$ACCOUNT:spot-instances-request/sir-0000000c"
+  local active="arn:aws:ec2:eu-central-1:$ACCOUNT:spot-instances-request/sir-0000000d"
+  local arn
+  for arn in "$closed" "$cancelled" "$purged" "$active"; do
+    tagged eu-central-1 eks:eks-cluster-name "$arn" eks:eks-cluster-name=k8sht
+  done
+  echo closed >"$CANNED/ec2/sir-0000000a"
+  echo cancelled >"$CANNED/ec2/sir-0000000b"
+  echo active >"$CANNED/ec2/sir-0000000d"
+  run "$CHECK"
+  ((status == 1))
+  [[ "$output" == *"$active"* ]]
+  [[ "$output" != *"$closed"* && "$output" != *"$cancelled"* && "$output" != *"$purged"* ]]
+}
+
+# Seen live on 2026-12-06: after a full stop.sh, the tagging API listed fourteen instant fleets
+# that EC2 still reported `active`, each with one instance EC2 no longer listed.
+@test "an instant fleet is a leftover only while one of its instances is" {
+  local spent="arn:aws:ec2:eu-central-1:$ACCOUNT:fleet/fleet-0000000a"
+  local running="arn:aws:ec2:eu-central-1:$ACCOUNT:fleet/fleet-0000000b"
+  local unknown="arn:aws:ec2:eu-central-1:$ACCOUNT:fleet/fleet-0000000c"
+  local deleted="arn:aws:ec2:eu-central-1:$ACCOUNT:fleet/fleet-0000000d"
+  local maintained="arn:aws:ec2:eu-central-1:$ACCOUNT:fleet/fleet-0000000e"
+  local arn
+  for arn in "$spent" "$running" "$unknown" "$deleted" "$maintained"; do
+    tagged eu-central-1 eks:eks-cluster-name "$arn" eks:eks-cluster-name=k8sht
+  done
+  echo active >"$CANNED/ec2/fleet-0000000a"
+  echo "i-000000000000000a1 i-000000000000000a2" >"$CANNED/ec2/fleet-0000000a.instances"
+  echo terminated >"$CANNED/ec2/i-000000000000000a2"
+  echo active >"$CANNED/ec2/fleet-0000000b"
+  echo "i-000000000000000b1 i-000000000000000b2" >"$CANNED/ec2/fleet-0000000b.instances"
+  echo running >"$CANNED/ec2/i-000000000000000b2"
+  echo deleted >"$CANNED/ec2/fleet-0000000d"
+  # A fleet of another type keeps requesting capacity while active, with or without instances.
+  echo active >"$CANNED/ec2/fleet-0000000e"
+  echo maintain >"$CANNED/ec2/fleet-0000000e.type"
+  run "$CHECK"
+  ((status == 1))
+  [[ "$output" == *"$running"* && "$output" == *"$maintained"* ]]
+  [[ "$output" != *"$spent"* && "$output" != *"$unknown"* && "$output" != *"$deleted"* ]]
 }
 
 @test "an EC2 resource of a type the check cannot describe stays a leftover" {

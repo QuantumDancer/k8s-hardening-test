@@ -90,6 +90,38 @@ ec2_gone() {
   resource=$(cut -d: -f6- <<<"$arn")
   type=${resource%%/*}
   id=${resource#*/}
+
+  # Auto Mode launches each node through an EC2 Fleet of type `instant`, which stays `active` and
+  # is never deleted: after a stop.sh the tagging API listed fourteen, each with one instance EC2
+  # had already purged (seen live on 2026-12-06). An instant fleet holds no capacity of its own,
+  # so it is gone when every instance it launched is; a fleet of another type keeps requesting
+  # capacity while active and is gone only once deleted or failed. DescribeFleets has no ID
+  # filter, and the `--fleet-ids` it takes instead must name instant fleets to list them at all
+  # (botocore's EC2 model); an ID EC2 has forgotten answers `InvalidFleetId.NotFound` (checked
+  # live), the one error that means gone.
+  if [[ "$type" == fleet ]]; then
+    local answer fleet_instance
+    if ! answer=$(aws ec2 describe-fleets --profile k8sht-sandbox --region "$region" --fleet-ids "$id" \
+      --output json 2>&1); then
+      [[ "$answer" == *InvalidFleetId.NotFound* ]] && return 0
+      echo "$answer" >&2
+      return 1
+    fi
+    state=$(jq -r '.Fleets[] | .FleetState + " " + .Type' <<<"$answer") || return 1
+    case "$state" in
+      deleted\ * | failed\ *) return 0 ;;
+      *\ instant) ;;
+      *) return 1 ;;
+    esac
+    for fleet_instance in $(jq -r '.Fleets[].Instances[]?.InstanceIds[]?' <<<"$answer"); do
+      ec2_gone "arn:aws:ec2:$region:$(cut -d: -f5 <<<"$arn"):instance/$fleet_instance" || return 1
+    done
+    return 0
+  fi
+
+  # Spot requests end `closed`, `cancelled` or `failed` (botocore's SpotInstanceState) and stay
+  # listed for a while after; `disabled` is a persistent request whose instance is stopped.
+  local gone_states="deleted terminated"
   case "$type" in
     instance) operation=describe-instances filter=instance-id query='.Reservations[].Instances[].State.Name' ;;
     volume) operation=describe-volumes filter=volume-id query='.Volumes[].State' ;;
@@ -103,11 +135,15 @@ ec2_gone() {
     internet-gateway) operation=describe-internet-gateways filter=internet-gateway-id query='.InternetGateways[] | "present"' ;;
     security-group) operation=describe-security-groups filter=group-id query='.SecurityGroups[] | "present"' ;;
     elastic-ip) operation=describe-addresses filter=allocation-id query='.Addresses[] | "present"' ;;
+    spot-instances-request)
+      operation=describe-spot-instance-requests filter=spot-instance-request-id query='.SpotInstanceRequests[].State'
+      gone_states="closed cancelled failed"
+      ;;
     *) return 1 ;;
   esac
   state=$(aws ec2 "$operation" --profile k8sht-sandbox --region "$region" \
     "$filter_flag" "Name=$filter,Values=$id" --output json | jq -r "$query | ascii_downcase") || return 1
-  [[ -z "$state" || "$state" == deleted || "$state" == terminated ]]
+  [[ -z "$state" || " $gone_states " == *" $state "* ]]
 }
 
 # Prints the ARN of every leftover, one per line, after dropping the expected ones:
