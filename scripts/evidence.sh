@@ -108,57 +108,6 @@ flow_logs_json=$(aws_provisioner ec2 describe-flow-logs --filter "Name=resource-
 jq '[.FlowLogs[] | {TrafficType, LogDestinationType, LogGroupName, DeliverLogsPermissionArn, FlowLogStatus, DeliverLogsStatus, MaxAggregationInterval}]
     | sort_by(.LogGroupName)' <<<"$flow_logs_json" | evidence_write aws/vpc-flow-logs.json
 
-# ── Kubescape ───────────────────────────────────────────────────────────────────────────────────
-# The main CIS evidence (ADR 0010): the `cis-eks-t1.8.0` framework (kubescape/regolibrary,
-# frameworks/cis-eks-t1.8.0.json), scanned from the workstation through the `k8sht` context that
-# start.sh writes. --keep-local keeps the results off Kubescape's SaaS backend. Without a threshold
-# flag Kubescape's exit status does not depend on failed controls, so a non-zero exit is a scan
-# that did not run (kubescape docs/cli-reference.md, `kubescape scan framework --help` of v4.0.21).
-#
-# The controls are pinned like the binary (ADR 0008): without --controls-version Kubescape
-# downloads the newest regolibrary release at every run, so the same cluster could get a different
-# verdict between sessions with nothing changed. Bump the tag deliberately, next to the binary,
-# and re-check the matrix header's crosswalk against its frameworks/cis-eks-t1.8.0.json.
-kubescape_controls_version=v2.0.39
-#
-# The raw report goes to a private temporary file, never under evidence/, because it holds
-# unredacted resource dumps. The trim keeps one entry per control under Kubescape's own IDs and
-# names (`C-0xxx`, `CIS-<v1.8.0 id> <title>`): its status, the reason a skipped control was not
-# evaluated, the resource counters and the IDs of the resources that failed it. The matrix
-# header's crosswalk translates the IDs. Report shape: kubescape/opa-utils
-# reporthandling/results/v1/reportsummary (`summaryDetails.controls` keyed by control ID,
-# `statusInfo.{status, info}`, `ResourceCounters`) and resourcesresults (`results[].resourceID`,
-# `results[].controls[].status.status`).
-#
-# The file name ends in `.json` because Kubescape appends the extension to an --output path that
-# lacks it (seen live with v4.0.21 on 2026-12-06): with a bare mktemp name it wrote the report next
-# to the file it was given, the trim read an empty file, and the evidence came out empty.
-kubescape_report=$(mktemp --suffix=.json)
-cleanup_files+=("$kubescape_report")
-kubescape scan framework cis-eks-t1.8.0 --kube-context k8sht --keep-local \
-  --controls-version "$kubescape_controls_version" --format json --output "$kubescape_report"
-# A scan can exit 0 having scanned nothing ("Kubescape did not scan any resources", seen live on
-# 2026-12-06), and then the report holds no framework. The trim would turn that into an empty
-# file, so it is refused here instead of committed as evidence.
-if ! jq -e '.summaryDetails.frameworks[]? | select(.name == "cis-eks-t1.8.0")' "$kubescape_report" >/dev/null; then
-  echo "evidence.sh: the Kubescape report holds no cis-eks-t1.8.0 results; the scan did not run. Nothing was written for it." >&2
-  exit 1
-fi
-jq '([.results[]? | .resourceID as $resource | .controls[]? | select(.status.status == "failed")
-      | {controlID, $resource}] | group_by(.controlID)
-      | map({key: .[0].controlID, value: (map(.resource) | sort)}) | from_entries) as $failed
-    | {
-        framework: (.summaryDetails.frameworks[] | select(.name == "cis-eks-t1.8.0") | {name, version, complianceScore}),
-        controls: ([.summaryDetails.controls[] | {
-          controlID,
-          name,
-          status: (.statusInfo.status // .status),
-          info: (.statusInfo.info // null),
-          resourceCounters: (.ResourceCounters | {passed: .passedResources, failed: .failedResources, skipped: .skippedResources}),
-          failedResources: ($failed[.controlID] // [])
-        }] | sort_by(.controlID))
-      }' "$kubescape_report" | evidence_write kubescape/cis-eks-t1.8.0.json
-
 # ── NodeClass and NodePools ─────────────────────────────────────────────────────────────────────
 # The node settings as configured (ADR 0003): the NodeClass's private subnets, ephemeral-storage
 # key and node role, and each NodePool's taint, capacity types, requirements and limits. Auto
@@ -178,8 +127,7 @@ done
 # ── Node probe ──────────────────────────────────────────────────────────────────────────────────
 # CIS-EKSAM-1.1.0 5.4.3 evidenced by real nodes, not only by configuration: one pod per pool makes
 # Auto Mode launch a node there, and the node's EC2 instance shows its subnet, its network
-# interfaces and that it has no public IP. It runs after the Kubescape scan, so the probe never
-# appears in the scan.
+# interfaces and that it has no public IP. Its nodes also carry the Kubescape scan below.
 #
 # The pods meet the PSA `restricted` profile (Pod Security Standards, kubernetes.io), enforced on
 # their own namespace, so they keep working when increment 3 enforces admission cluster-wide. The
@@ -260,6 +208,64 @@ for pool in "${probe_pools[@]}"; do
       }')")
 done
 printf '%s\n' "${probe_nodes[@]}" | jq -s 'sort_by(.pool)' | evidence_write node-probe/nodes.json
+
+# ── Kubescape ───────────────────────────────────────────────────────────────────────────────────
+# The main CIS evidence (ADR 0010): the `cis-eks-t1.8.0` framework (kubescape/regolibrary,
+# frameworks/cis-eks-t1.8.0.json), scanned from the workstation through the `k8sht` context that
+# start.sh writes. --keep-local keeps the results off Kubescape's SaaS backend. Without a threshold
+# flag Kubescape's exit status does not depend on failed controls, so a non-zero exit is a scan
+# that did not run (kubescape docs/cli-reference.md, `kubescape scan framework --help` of v4.0.21).
+#
+# It runs while the probe's nodes stand, because it needs a node: Kubescape learns the cloud
+# provider from the nodes' providerID (core/pkg/resourcehandler/k8sresources.go), and on a cluster
+# without nodes it skipped the whole EKS framework (seen live on 2026-12-06). Auto Mode runs no
+# node until a pod needs one, and consolidates the probe's nodes about 100 s after the pods go.
+# --exclude-namespaces keeps the probe itself out of the results.
+#
+# The controls are pinned like the binary (ADR 0008): without --controls-version Kubescape
+# downloads the newest regolibrary release at every run, so the same cluster could get a different
+# verdict between sessions with nothing changed. Bump the tag deliberately, next to the binary,
+# and re-check the matrix header's crosswalk against its frameworks/cis-eks-t1.8.0.json.
+kubescape_controls_version=v2.0.39
+#
+# The raw report goes to a private temporary file, never under evidence/, because it holds
+# unredacted resource dumps. The trim keeps one entry per control under Kubescape's own IDs and
+# names (`C-0xxx`, `CIS-<v1.8.0 id> <title>`): its status, the reason a skipped control was not
+# evaluated, the resource counters and the IDs of the resources that failed it. The matrix
+# header's crosswalk translates the IDs. Report shape: kubescape/opa-utils
+# reporthandling/results/v1/reportsummary (`summaryDetails.controls` keyed by control ID,
+# `statusInfo.{status, info}`, `ResourceCounters`) and resourcesresults (`results[].resourceID`,
+# `results[].controls[].status.status`).
+#
+# The file name ends in `.json` because Kubescape appends the extension to an --output path that
+# lacks it (seen live with v4.0.21 on 2026-12-06): with a bare mktemp name it wrote the report next
+# to the file it was given, the trim read an empty file, and the evidence came out empty.
+kubescape_report=$(mktemp --suffix=.json)
+cleanup_files+=("$kubescape_report")
+kubescape scan framework cis-eks-t1.8.0 --kube-context k8sht --keep-local \
+  --exclude-namespaces "$probe_namespace_name" \
+  --controls-version "$kubescape_controls_version" --format json --output "$kubescape_report"
+# A scan can exit 0 having scanned nothing ("Kubescape did not scan any resources", seen live on
+# 2026-12-06), and then the report holds no framework. The trim would turn that into an empty
+# file, so it is refused here instead of committed as evidence.
+if ! jq -e '.summaryDetails.frameworks[]? | select(.name == "cis-eks-t1.8.0")' "$kubescape_report" >/dev/null; then
+  echo "evidence.sh: the Kubescape report holds no cis-eks-t1.8.0 results; the scan did not run. Nothing was written for it." >&2
+  exit 1
+fi
+jq '([.results[]? | .resourceID as $resource | .controls[]? | select(.status.status == "failed")
+      | {controlID, $resource}] | group_by(.controlID)
+      | map({key: .[0].controlID, value: (map(.resource) | sort)}) | from_entries) as $failed
+    | {
+        framework: (.summaryDetails.frameworks[] | select(.name == "cis-eks-t1.8.0") | {name, version, complianceScore}),
+        controls: ([.summaryDetails.controls[] | {
+          controlID,
+          name,
+          status: (.statusInfo.status // .status),
+          info: (.statusInfo.info // null),
+          resourceCounters: (.ResourceCounters | {passed: .passedResources, failed: .failedResources, skipped: .skippedResources}),
+          failedResources: ($failed[.controlID] // [])
+        }] | sort_by(.controlID))
+      }' "$kubescape_report" | evidence_write kubescape/cis-eks-t1.8.0.json
 
 delete_probe_namespace
 probe_started=

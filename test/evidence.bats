@@ -105,6 +105,8 @@ STUB
   cat >"$BATS_TEST_TMPDIR/bin/kubescape" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >>"$KUBESCAPE_CALLS"
+# How many probe pods stand when the scan runs: the real scan needs a node (see the test).
+[[ "$1" == scan ]] && find "$KSTATE" -name 'Pod-probe-*.json' | wc -l >"$BATS_TEST_TMPDIR/pods-at-scan"
 [[ "$1" == version ]] && { echo '{"version":"v4.0.21","commit":"abc","date":"2026-11-30"}'; exit 0; }
 [[ -n "${STUB_FAIL:-}" && "kubescape" == "$STUB_FAIL" ]] && { echo "failed to load framework" >&2; exit 1; }
 while (($#)); do
@@ -432,6 +434,16 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
   ((status != 0))
   [[ "$output" == *"failed to load framework"* ]]
   [[ ! -e "$REPO/evidence/kubescape/cis-eks-t1.8.0.json" ]]
+}
+
+# Kubescape v4.0.21 learns the cloud provider from the nodes' providerID, and on a cluster without
+# nodes it skips the whole EKS framework (seen live on 2026-12-06). Auto Mode runs no node until a
+# pod needs one, so the scan runs while the probe's nodes stand, with the probe left out of it.
+@test "the scan runs while the probe pods stand, and leaves the probe's namespace out" {
+  run "$EVIDENCE"
+  ((status == 0))
+  [[ "$(cat "$BATS_TEST_TMPDIR/pods-at-scan")" -eq 2 ]]
+  grep -q -E -- "^scan framework .*--exclude-namespaces k8sht-evidence-probe( |$)" "$KUBESCAPE_CALLS"
 }
 
 # Seen live on 2026-12-06: a scan that exits 0 but reports "Kubescape did not scan any resources",
