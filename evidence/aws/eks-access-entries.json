@@ -1,26 +1,26 @@
 [
   {
-    "principalArn": "arn:aws:iam::<sandbox-account-id>:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_k8sht-it-security_b1358da36da3faf9",
+    "principalArn": "arn:aws:iam::<sandbox-account-id>:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_k8sht-it-security_<sso-role-suffix>",
     "associatedAccessPolicies": []
   },
   {
-    "principalArn": "arn:aws:iam::<sandbox-account-id>:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_k8sht-payments-developer_be4972d3e5c99cb2",
+    "principalArn": "arn:aws:iam::<sandbox-account-id>:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_k8sht-payments-developer_<sso-role-suffix>",
     "associatedAccessPolicies": []
   },
   {
-    "principalArn": "arn:aws:iam::<sandbox-account-id>:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_k8sht-payments-lead_0da7431789345cc3",
+    "principalArn": "arn:aws:iam::<sandbox-account-id>:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_k8sht-payments-lead_<sso-role-suffix>",
     "associatedAccessPolicies": []
   },
   {
-    "principalArn": "arn:aws:iam::<sandbox-account-id>:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_k8sht-platform-engineer_61d66cc1b8391810",
+    "principalArn": "arn:aws:iam::<sandbox-account-id>:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_k8sht-platform-engineer_<sso-role-suffix>",
     "associatedAccessPolicies": []
   },
   {
-    "principalArn": "arn:aws:iam::<sandbox-account-id>:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_k8sht-storefront-developer_8e8a4d533eac9121",
+    "principalArn": "arn:aws:iam::<sandbox-account-id>:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_k8sht-storefront-developer_<sso-role-suffix>",
     "associatedAccessPolicies": []
   },
   {
-    "principalArn": "arn:aws:iam::<sandbox-account-id>:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_k8sht-storefront-lead_76425a073bfbd46d",
+    "principalArn": "arn:aws:iam::<sandbox-account-id>:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_k8sht-storefront-lead_<sso-role-suffix>",
     "associatedAccessPolicies": []
   },
   {
