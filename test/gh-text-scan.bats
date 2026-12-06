@@ -68,6 +68,31 @@ run_hook_on() {
   ((status == 0))
 }
 
+@test "view --comments without --json blocks, naming the --json form" {
+  run_hook_on "gh issue view 30 --comments"
+  ((status == 2))
+  [[ "$output" == *"--json number,title,body,labels,comments"* ]]
+
+  run_hook_on "gh pr view 56 --comments"
+  ((status == 2))
+}
+
+@test "view with --json, or without --comments, passes" {
+  run_hook_on "gh issue view 30 --json comments"
+  ((status == 0))
+  run_hook_on "gh issue view 30 --comments --json comments"
+  ((status == 0))
+  run_hook_on "gh issue view 30"
+  ((status == 0))
+}
+
+@test "--comments outside gh view passes" {
+  run_hook_on "grep -r -- --comments docs"
+  ((status == 0))
+  run_hook_on "gh issue list --search comments"
+  ((status == 0))
+}
+
 @test "a missing values file blocks every gh command" {
   rm confidential-values
 

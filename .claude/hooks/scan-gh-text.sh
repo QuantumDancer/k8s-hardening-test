@@ -19,6 +19,18 @@ block() {
   exit 2
 }
 
+# Off a TTY, `gh issue view --comments` and `gh pr view --comments` print only the comments, not the
+# title or body, and print nothing at all on a thread without comments, while exiting 0. Agents
+# kept running it, reading the empty output as "no such issue", and retrying. The `--json` form in
+# docs/agents/issue-tracker.md returns everything in one call. A pattern check on the whole command
+# line is enough: it can misfire on a chain that mentions `--json` for another `gh` call, which
+# only lets the bad form through, never blocks a good one.
+if [[ "$command" =~ (^|[^[:alnum:]_./-])gh[[:space:]]+(issue|pr)[[:space:]]+view[[:space:]] &&
+  "$command" =~ (^|[[:space:]])--comments([[:space:]=]|$) &&
+  "$command" != *--json* ]]; then
+  block "off a TTY, \`gh issue view --comments\` and \`gh pr view --comments\` print only the comments, and nothing on a thread without any. Use \`gh issue view <number> --json number,title,body,labels,comments\` (\`gh pr view\` takes the same flag), as docs/agents/issue-tracker.md says"
+fi
+
 # The values file sits in the main worktree, found the way the Git hooks find it, so this works
 # from an agent worktree too. Fails closed, as the Git hooks do: no values, no publishing.
 cd "$cwd" || block "cannot enter $cwd to find the values file"
