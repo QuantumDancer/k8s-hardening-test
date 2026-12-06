@@ -92,28 +92,35 @@ generate "provider" {
   HCL
 }
 
-# The account's profile is the only thing that decides where a unit applies, and the repo cannot
-# check its account ID against anything, because no ID is written down. One wrong value in the
-# local AWS config once pointed the sandbox profile at the management account, and alerts and
-# provisioner were applied there. No unit of this repo belongs in the management account (that is
-# the organization repo's job), so every unit refuses to plan when its profile signs in there.
+# The account's profile is the only thing that decides where a unit applies. One wrong value in
+# the local AWS config once pointed the sandbox profile at the management account, and alerts and
+# provisioner were applied there. A "not the management account" check would still let a profile
+# pointed at another member account (shared-services, say) plan and apply in the wrong place, so
+# every unit compares the profile's real account with the exact ID its account folder expects.
 #
-# Any member account may call DescribeOrganization. `return_organization_only` keeps the data
-# source from also calling ListAccounts and the other APIs only the management account or a
-# delegated administrator may call (terraform-provider-aws v6, d/organizations_organization).
+# The expected ID is the one the owner already keeps in the untracked `confidential-values` file
+# (see confidential-values.example), under the key `account.hcl` names. It is read at plan time
+# by scripts/confidential-value.sh, which finds the file through the shared Git directory, so a
+# linked worktree sees it too. It fails closed: a missing file, key or value fails the plan with
+# a message that names the key, and an unchecked account is never planned. `--terragrunt-quiet`
+# keeps the ID out of Terragrunt's own output (run_cmd docs: "Doesn't print the output. The
+# function still returns it."); the docs add that OpenTofu still prints such a value unless it is
+# a sensitive variable. Here it is not: the ID is written into the generated account_guard.tf
+# inside the untracked .terragrunt-cache, and OpenTofu's postcondition diagnostic shows both IDs
+# it compared when the check fails (seen live). The error_message below names the key, but the
+# diagnostic around it does not hide the IDs, so redact output before pasting it anywhere public.
+#
+# An exact match also covers the management account, which no unit of this repo belongs in (that
+# is the organization repo's job), so no DescribeOrganization call is needed.
 generate "account_guard" {
   path      = "account_guard.tf"
   if_exists = "overwrite_terragrunt"
   contents  = <<-HCL
-    data "aws_organizations_organization" "account_guard" {
-      return_organization_only = true
-    }
-
     data "aws_caller_identity" "account_guard" {
       lifecycle {
         postcondition {
-          condition     = self.account_id != data.aws_organizations_organization.account_guard.master_account_id
-          error_message = "Profile ${local.account.locals.profile} signs into the organization's management account. Fix its sso_account_id in the local AWS config (docs/account-bootstrap.md, step 1)."
+          condition     = self.account_id == "${run_cmd("--terragrunt-quiet", "${get_repo_root()}/scripts/confidential-value.sh", local.account.locals.account_id_key)}"
+          error_message = "Profile ${local.account.locals.profile} does not sign into the account that <${local.account.locals.account_id_key}> names in confidential-values. Fix the profile's sso_account_id in the local AWS config, or the value in confidential-values (docs/account-bootstrap.md, step 1)."
         }
       }
     }
