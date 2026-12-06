@@ -8,7 +8,7 @@
 # policies, and the arguments below) and the EKS user guide (control-plane-logs, envelope-encryption,
 # enable-kms, access-policy-permissions).
 #
-# Controls: CIS-EKSAM-1.1.0 4.1.1, CIS-EKSAM-1.1.0 4.1.7, CIS-EKSAM-1.1.0 5.1.3, CIS-EKSAM-1.1.0 5.3.1, CIS-EKSAM-1.1.0 5.4.1, CIS-EKSAM-1.1.0 5.5.1, CIS-EKS-2.1.0 2.1.1
+# Controls: OWASP-K8S-2025 K02, CIS-EKSAM-1.1.0 4.1.1, CIS-EKSAM-1.1.0 4.1.7, CIS-EKSAM-1.1.0 5.1.3, CIS-EKSAM-1.1.0 5.3.1, CIS-EKSAM-1.1.0 5.4.1, CIS-EKSAM-1.1.0 5.5.1, CIS-EKS-2.1.0 2.1.1
 
 terraform {
   required_version = ">= 1.11"
@@ -296,9 +296,6 @@ resource "aws_eks_cluster" "session" {
 # The provisioner is the only principal with an EKS access policy, AmazonEKSClusterAdminPolicy at
 # cluster scope (CIS-EKSAM-1.1.0 4.1.1, ADR 0002): it bootstraps Flux before any RBAC exists and is
 # the break-glass path. Policy ARN from the EKS user guide, access-policy-permissions.
-#
-# TODO(#68): the persona entries join this section, one STANDARD entry per Identity Center group
-# role with exactly one Kubernetes group and no access policy.
 resource "aws_eks_access_entry" "provisioner" {
   cluster_name  = aws_eks_cluster.session.name
   principal_arn = data.aws_iam_role.provisioner.arn
@@ -313,4 +310,58 @@ resource "aws_eks_access_policy_association" "provisioner_cluster_admin" {
   access_scope {
     type = "cluster"
   }
+}
+
+# Each Identity Center group's Kubernetes group (ADR 0002). The keys are the identity unit's group
+# names, which are also its permission set names; the values are what RBAC binds to in increment 3.
+# Until then, these entries authenticate but grant nothing.
+locals {
+  kubernetes_group_of_group = {
+    "k8sht-platform-engineer"    = "k8sht:platform-engineer"
+    "k8sht-it-security"          = "k8sht:it-security"
+    "k8sht-storefront-lead"      = "k8sht:storefront:lead"
+    "k8sht-storefront-developer" = "k8sht:storefront:developer"
+    "k8sht-payments-lead"        = "k8sht:payments:lead"
+    "k8sht-payments-developer"   = "k8sht:payments:developer"
+  }
+}
+
+# The role Identity Center created in this account for each group's permission set, found by name
+# at plan time so that no suffix or account ID is written down. Identity Center names it
+# `AWSReservedSSO_<permission set name>_<suffix>` (IAM Identity Center user guide, "Referencing
+# permission sets in resource policies") under the `/aws-reserved/sso.amazonaws.com/` path, which
+# the provider's own example filters on (terraform-provider-aws v6.75.0, d/iam_roles, "Roles
+# provisioned by AWS SSO"). The regex is anchored, and the suffix may not contain `_`, so that one
+# group's pattern can never match another group's role.
+#
+# Exactly one role must match. None means the identity unit has not assigned the group's permission
+# set to this account; more than one means a second role of that name, for example under a Region
+# path, which would leave it open which role the entry admits.
+data "aws_iam_roles" "persona" {
+  for_each = local.kubernetes_group_of_group
+
+  name_regex  = "^AWSReservedSSO_${each.key}_[^_]+$"
+  path_prefix = "/aws-reserved/sso.amazonaws.com/"
+
+  lifecycle {
+    postcondition {
+      condition     = length(self.arns) == 1
+      error_message = "Expected one IAM Identity Center role for the ${each.key} group, found ${length(self.arns)}. Its access entry needs exactly one: check the group's permission set and its assignment to the sandbox in the identity unit (docs/account-bootstrap.md)."
+    }
+  }
+}
+
+# One STANDARD entry per persona role, with exactly one Kubernetes group and no access policy, so
+# every right the persona gets comes from RBAC (ADR 0002, CIS-EKSAM-1.1.0 4.1.1 and 5.5.1). The
+# username is left unset: EKS then uses the assumed-role ARN with `{{SessionName}}`, which for an
+# Identity Center role is the user's name, so the audit log names the person (ADR 0014). EKS
+# accepts the role's path in the principal ARN and drops it from that username (EKS user guide,
+# creating-access-entries).
+resource "aws_eks_access_entry" "persona" {
+  for_each = local.kubernetes_group_of_group
+
+  cluster_name      = aws_eks_cluster.session.name
+  principal_arn     = one(data.aws_iam_roles.persona[each.key].arns)
+  type              = "STANDARD"
+  kubernetes_groups = [each.value]
 }
