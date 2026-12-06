@@ -126,9 +126,12 @@ It reads the running cluster as the provisioner, through the `k8sht` kubeconfig 
 date and commit SHA in the coverage matrix header. Besides the AWS exports it runs Kubescape's
 `cis-eks-t1.8.0` scan, exports the NodeClass and NodePools, and probes one node per pool: it
 starts a pod on each pool in the namespace `k8sht-evidence-probe`, waits up to ten minutes for
-Auto Mode to launch the nodes, records their subnets and network interfaces, and deletes the
-namespace again, also when the run fails. If a run is killed hard, delete it yourself with
-`kubectl --context k8sht delete namespace k8sht-evidence-probe`. Every file is
+Auto Mode to launch the nodes, and records their subnets and network interfaces. While those
+nodes stand it runs the Kubescape scan, which needs a node, and kube-bench's `eks-1.8.0` node
+checks as a Job in the namespace `k8sht-evidence-kube-bench`, with the kubelet's config beside
+them. Then it deletes both namespaces, also when the run fails. If a run is killed hard, delete
+them yourself with
+`kubectl --context k8sht delete namespace k8sht-evidence-probe k8sht-evidence-kube-bench`. Every file is
 redacted with the values in `confidential-values` first; a run whose output still holds a
 confidential value fails and writes nothing for that file. Review the diff, then commit it. A
 failed run may leave a mix of new and old files: run it again, or `git restore evidence`.

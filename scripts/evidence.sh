@@ -9,13 +9,14 @@
 # - `evidence/kubescape/`: the Kubescape `cis-eks-t1.8.0` results, one entry per control;
 # - `evidence/kubectl/`: the NodeClass and NodePool specs;
 # - `evidence/node-probe/`: the subnet, network interfaces and public IP of a node in each pool;
+# - `evidence/kube-bench/`: kube-bench's `eks-1.8.0` node checks and the kubelet config they read;
 # - `evidence/manifest.json`: collection date, commit SHA, Kubernetes version, tool versions;
 # - the coverage matrix header's evidence date and commit SHA.
 #
 # It reads as the provisioner, through the `k8sht-provisioner` profile (docs/session.md) and the
 # `k8sht` kubeconfig context that start.sh writes with it, so a run costs at most one assumption.
-# The node probe is its one write: a throwaway namespace with two pods, deleted again even when
-# the run fails. TODO(increment 3 grill): run it as the IT security team persona
+# Its only writes are two throwaway namespaces, the node probe's two pods and the kube-bench Job,
+# deleted again even when the run fails. TODO(increment 3 grill): run it as the IT security team persona
 # instead, once RBAC lets that persona read what Kubescape needs; the grill also decides how to
 # cover the Secret-related checks.
 #
@@ -43,7 +44,7 @@ on_exit() {
   local status=$?
   rm -f "${cleanup_files[@]}"
   if [[ -n "$probe_started" ]] && ! delete_probe_namespace; then
-    echo "evidence.sh: the node probe's namespace may be left behind; delete it with: kubectl --context k8sht delete namespace $probe_namespace_name" >&2
+    echo "evidence.sh: the node probe's namespaces may be left behind; delete them with: kubectl --context k8sht delete namespace $probe_namespace_name $kube_bench_namespace" >&2
     status=1
   fi
   ((status == 0)) || echo "evidence.sh: collection failed (see above); evidence/ may mix this run with the last. Fix the cause and run it again, or git restore evidence." >&2
@@ -142,8 +143,12 @@ done
 probe_namespace_name=k8sht-evidence-probe
 probe_image=registry.k8s.io/pause:3.10.1@sha256:278fb9dbcca9518083ad1e11276933a2e96f23de604a3a08cc3c80002767d24c
 probe_pools=(platform product)
+# kube-bench (below) runs in a namespace of its own while the probe's nodes stand; the same
+# cleanup takes both namespaces.
+kube_bench_namespace=k8sht-evidence-kube-bench
 delete_probe_namespace() {
-  kubectl_session delete namespace "$probe_namespace_name" --ignore-not-found --wait=true --timeout=5m
+  kubectl_session delete namespace "$probe_namespace_name" "$kube_bench_namespace" \
+    --ignore-not-found --wait=true --timeout=5m
 }
 
 probe_started=1
@@ -231,7 +236,9 @@ kubescape_controls_version=v2.0.39
 # The raw report goes to a private temporary file, never under evidence/, because it holds
 # unredacted resource dumps. The trim keeps one entry per control under Kubescape's own IDs and
 # names (`C-0xxx`, `CIS-<v1.8.0 id> <title>`): its status, the reason a skipped control was not
-# evaluated, the resource counters and the IDs of the resources that failed it. The matrix
+# evaluated, the resource counters and the IDs of the resources that failed it. The framework's
+# compliance score is rounded to two decimals: two scans of an unchanged cluster differed in its
+# sixth significant digit (2026-12-06), which is float noise, not a change. The matrix
 # header's crosswalk translates the IDs. Report shape: kubescape/opa-utils
 # reporthandling/results/v1/reportsummary (`summaryDetails.controls` keyed by control ID,
 # `statusInfo.{status, info}`, `ResourceCounters`) and resourcesresults (`results[].resourceID`,
@@ -242,7 +249,14 @@ kubescape_controls_version=v2.0.39
 # to the file it was given, the trim read an empty file, and the evidence came out empty.
 kubescape_report=$(mktemp --suffix=.json)
 cleanup_files+=("$kubescape_report")
-kubescape scan framework cis-eks-t1.8.0 --kube-context k8sht --keep-local \
+#
+# The controls that read the cluster's AWS description (C-0227, C-0228, C-0229, C-0285 and the
+# ECR ones) need AWS credentials, which Kubescape takes from the SDK's defaults: without them it
+# skipped those controls as `cloud-describe-unavailable`. AWS_PROFILE hands it the provisioner.
+# The cost, measured on 2026-12-06: about eight minutes of IAM calls (ListEntitiesForPolicies,
+# PolicyVersion) per scan, during which the probe's nodes keep standing.
+AWS_PROFILE=k8sht-provisioner AWS_REGION=eu-central-1 \
+  kubescape scan framework cis-eks-t1.8.0 --kube-context k8sht --keep-local \
   --exclude-namespaces "$probe_namespace_name" \
   --controls-version "$kubescape_controls_version" --format json --output "$kubescape_report"
 # A scan can exit 0 having scanned nothing ("Kubescape did not scan any resources", seen live on
@@ -256,7 +270,8 @@ jq '([.results[]? | .resourceID as $resource | .controls[]? | select(.status.sta
       | {controlID, $resource}] | group_by(.controlID)
       | map({key: .[0].controlID, value: (map(.resource) | sort)}) | from_entries) as $failed
     | {
-        framework: (.summaryDetails.frameworks[] | select(.name == "cis-eks-t1.8.0") | {name, version, complianceScore}),
+        framework: (.summaryDetails.frameworks[] | select(.name == "cis-eks-t1.8.0")
+          | {name, version, complianceScore: (.complianceScore * 100 | round / 100)}),
         controls: ([.summaryDetails.controls[] | {
           controlID,
           name,
@@ -266,6 +281,84 @@ jq '([.results[]? | .resourceID as $resource | .controls[]? | select(.status.sta
           failedResources: ($failed[.controlID] // [])
         }] | sort_by(.controlID))
       }' "$kubescape_report" | evidence_write kubescape/cis-eks-t1.8.0.json
+
+# ── kube-bench ──────────────────────────────────────────────────────────────────────────────────
+# The `CIS-EKS-2.1.0` §3 kubelet rows' evidence. Kubescape skips them from the workstation (its
+# host data comes only from the in-cluster operator), so kube-bench checks them on a real node:
+# its `eks-1.8.0` node checks, which number §3 as the matrix header's crosswalk does. ADR 0010
+# planned it as a one-off; it runs on every collection instead, because a per-session cluster
+# gets a fresh node image each time, and the evidence should say what that image does.
+#
+# It runs here, inside the collection, rather than as a task of its own: the probe has just made
+# Auto Mode start nodes, the cleanup already covers its namespace, and the manifest's commit and
+# date then hold for every file. It runs on the `product` probe node; both pools share one
+# NodeClass and so one node image and kubelet config.
+#
+# The Job follows kube-bench v0.17.0's job-eks.yaml: hostPID and the kubelet's files mounted
+# read-only. That needs the PSA `privileged` level, so it gets a namespace of its own, and the
+# probe's namespace stays `restricted`. The image is pinned by digest (ADR 0008): the index
+# docker.io served for aquasec/kube-bench:v0.17.0 on 2026-12-06. --json gives per-check results;
+# the trim keeps each check's ID, title, status, whether it is scored and what it expected, and
+# drops the remediation text and `actual_value`, which is the node's whole kubelet config,
+# providerID included. The config itself is exported beside it, from the API.
+kube_bench_version=0.17.0
+kube_bench_image=docker.io/aquasec/kube-bench:v$kube_bench_version@sha256:6ec44f70a156bc2b622a421c6848b280bfd514fd28ae198d8e78ea1c943984ea
+kube_bench_node=$(kubectl_session get pod probe-product -n "$probe_namespace_name" -o json | jq -er '.spec.nodeName')
+jq -n --arg namespace "$kube_bench_namespace" --arg image "$kube_bench_image" --arg node "$kube_bench_node" '{
+    apiVersion: "v1",
+    kind: "List",
+    items: [{
+      apiVersion: "v1",
+      kind: "Namespace",
+      metadata: {name: $namespace, labels: {"pod-security.kubernetes.io/enforce": "privileged"}}
+    }, {
+      apiVersion: "batch/v1",
+      kind: "Job",
+      metadata: {name: "kube-bench", namespace: $namespace},
+      spec: {
+        backoffLimit: 0,
+        template: {spec: {
+          hostPID: true,
+          automountServiceAccountToken: false,
+          nodeSelector: {"kubernetes.io/hostname": $node},
+          restartPolicy: "Never",
+          containers: [{
+            name: "kube-bench",
+            image: $image,
+            command: ["kube-bench", "run", "--targets", "node", "--benchmark", "eks-1.8.0", "--json"],
+            volumeMounts: [
+              {name: "var-lib-kubelet", mountPath: "/var/lib/kubelet", readOnly: true},
+              {name: "etc-systemd", mountPath: "/etc/systemd", readOnly: true},
+              {name: "etc-kubernetes", mountPath: "/etc/kubernetes", readOnly: true}
+            ]
+          }],
+          volumes: [
+            {name: "var-lib-kubelet", hostPath: {path: "/var/lib/kubelet"}},
+            {name: "etc-systemd", hostPath: {path: "/etc/systemd"}},
+            {name: "etc-kubernetes", hostPath: {path: "/etc/kubernetes"}}
+          ]
+        }}
+      }
+    }]
+  }' | kubectl_session apply -f -
+kubectl_session wait --for=condition=Complete job/kube-bench -n "$kube_bench_namespace" --timeout=5m
+kube_bench_json=$(kubectl_session logs job/kube-bench -n "$kube_bench_namespace")
+jq -e '[.Controls[]?.tests[]?.results[]?] | length > 0' <<<"$kube_bench_json" >/dev/null ||
+  { echo "evidence.sh: kube-bench reported no checks; nothing was written for it." >&2; exit 1; }
+jq '{
+    benchmark: (.Controls[0] | {id, version, text}),
+    totals: .Totals,
+    checks: [.Controls[].tests[].results[] | {id: .test_number, title: .test_desc, status, scored, expected: .expected_result}]
+  }' <<<"$kube_bench_json" | evidence_write kube-bench/eks-1.8.0-node.json
+
+# The kubelet's live configuration, from the API server's node proxy (`/configz`), as the proof
+# behind kube-bench's verdicts, and against its 3.2.9 false positive: kube-bench wants the
+# RotateKubeletServerCertificate feature gate set explicitly, while the kubelet has it on by
+# default and the config sets serverTLSBootstrap. Dropped: the node's providerID, and maxPods and
+# kubeReserved, which follow the instance type Auto Mode happened to pick.
+kubelet_config_json=$(kubectl_session get --raw "/api/v1/nodes/$kube_bench_node/proxy/configz")
+jq '.kubeletconfig | del(.providerID, .maxPods, .kubeReserved)' <<<"$kubelet_config_json" |
+  evidence_write kube-bench/kubelet-config.json
 
 delete_probe_namespace
 probe_started=
@@ -286,11 +379,12 @@ kubectl_version=$(kubectl version --client -o json | jq -r '.clientVersion.gitVe
 jq -n --arg date "$collection_date" --arg commit "$commit" \
   --arg kubernetes "$(jq -r '.cluster.version' <<<"$cluster_json")" \
   --arg aws "$aws_version" --arg jq "$jq_version" \
-  --arg kubescape "$kubescape_version" --arg kubectl "$kubectl_version" '{
+  --arg kubescape "$kubescape_version" --arg kubectl "$kubectl_version" \
+  --arg kube_bench "$kube_bench_version" '{
     collectionDate: $date,
     commit: $commit,
     kubernetesVersion: $kubernetes,
-    tools: {"aws-cli": $aws, jq: $jq, kubescape: $kubescape, kubectl: $kubectl}
+    tools: {"aws-cli": $aws, jq: $jq, kubescape: $kubescape, kubectl: $kubectl, "kube-bench": $kube_bench}
   }' | evidence_write manifest.json
 
 # ── Matrix header ───────────────────────────────────────────────────────────────────────────────

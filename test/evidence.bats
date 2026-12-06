@@ -107,6 +107,7 @@ STUB
 printf '%s\n' "$*" >>"$KUBESCAPE_CALLS"
 # How many probe pods stand when the scan runs: the real scan needs a node (see the test).
 [[ "$1" == scan ]] && find "$KSTATE" -name 'Pod-probe-*.json' | wc -l >"$BATS_TEST_TMPDIR/pods-at-scan"
+[[ "$1" == scan ]] && printf '%s %s\n' "${AWS_PROFILE:-}" "${AWS_REGION:-}" >"$BATS_TEST_TMPDIR/aws-at-scan"
 [[ "$1" == version ]] && { echo '{"version":"v4.0.21","commit":"abc","date":"2026-11-30"}'; exit 0; }
 [[ -n "${STUB_FAIL:-}" && "kubescape" == "$STUB_FAIL" ]] && { echo "failed to load framework" >&2; exit 1; }
 while (($#)); do
@@ -132,6 +133,7 @@ STUB
   mkdir -p "$KSTATE"
   : >"$KUBECTL_APPLIED"
   canned_nodes
+  canned_kube_bench
   cat >"$BATS_TEST_TMPDIR/bin/kubectl" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >>"$KUBECTL_CALLS"
@@ -154,16 +156,22 @@ case "$1" in
       nodepools.karpenter.sh) cat "$CANNED/nodepools.json" ;;
       pod) jq '.spec.nodeName = "i-0" + .spec.nodeSelector["karpenter.sh/nodepool"]' "$KSTATE/Pod-$3.json" ;;
       node) cat "$CANNED/node-$3.json" ;;
+      --raw) [[ "$3" == /api/v1/nodes/i-0product/proxy/configz ]] && cat "$CANNED/configz.json" ;;
       *) echo "kubectl stub: unexpected get: $*" >&2; exit 1 ;;
     esac
     ;;
+  logs) cat "$CANNED/kube-bench.json" ;;
   delete)
     [[ "$2" == namespace ]] || { echo "kubectl stub: unexpected delete: $*" >&2; exit 1; }
-    for object in "$KSTATE"/*.json; do
-      [[ -e "$object" ]] || continue
-      if jq -e --arg ns "$3" '(.kind == "Namespace" and .metadata.name == $ns) or .metadata.namespace == $ns' "$object" >/dev/null; then
-        rm "$object"
-      fi
+    shift 2
+    for namespace in "$@"; do
+      [[ "$namespace" == --* ]] && break
+      for object in "$KSTATE"/*.json; do
+        [[ -e "$object" ]] || continue
+        if jq -e --arg ns "$namespace" '(.kind == "Namespace" and .metadata.name == $ns) or .metadata.namespace == $ns' "$object" >/dev/null; then
+          rm "$object"
+        fi
+      done
     done
     ;;
   *) echo "kubectl stub: unexpected call: $*" >&2; exit 1 ;;
@@ -177,7 +185,7 @@ canned_kubescape() {
   cat >"$CANNED/kubescape.json" <<JSON
 {"clusterName": "arn:aws:eks:eu-central-1:$ACCOUNT:cluster/k8sht", "reportDate": "2026-12-06T09:00:00Z",
  "summaryDetails": {
-  "frameworks": [{"name": "cis-eks-t1.8.0", "version": "v1.0.0", "complianceScore": 71.5, "controls": {}}],
+  "frameworks": [{"name": "cis-eks-t1.8.0", "version": "v1.0.0", "complianceScore": 71.523339, "controls": {}}],
   "controls": {
    "C-0229": {"controlID": "C-0229", "name": "CIS-5.4.3 Ensure clusters are created with Private Nodes",
      "status": "passed", "statusInfo": {"status": "passed"},
@@ -239,6 +247,35 @@ JSON
   "spec": {"template": {"spec": {"taints": [{"key": "k8s-hardening-test/pool", "value": "platform", "effect": "NoSchedule"}],
     "nodeClassRef": {"group": "eks.amazonaws.com", "kind": "NodeClass", "name": "k8sht"}}}},
   "status": {"resources": {"cpu": "2"}}}]}
+JSON
+}
+
+# kube-bench v0.17.0 `run --json`, as seen live on 2026-12-06: `Controls[].tests[].results[]` with
+# `test_number`, `test_desc`, `status`, `scored`, `expected_result`, and the remediation and the
+# whole kubelet config (with the node's providerID) in `remediation` and `actual_value`. The
+# kubelet's `/configz` answer wraps its KubeletConfiguration in `kubeletconfig`.
+canned_kube_bench() {
+  cat >"$CANNED/kube-bench.json" <<JSON
+{"Controls": [{"id": "3", "version": "eks-1.8.0", "detected_version": "", "text": "Worker Node Security Configuration",
+  "node_type": "node", "tests": [
+  {"section": "3.1", "desc": "Worker Node Configuration Files", "results": [
+    {"test_number": "3.1.1", "test_desc": "Ensure that the kubeconfig file permissions are set to 644 or more restrictive (Automated)",
+     "audit": "stat", "status": "PASS", "scored": true, "expected_result": "permissions has permissions 600, expected 644 or more restrictive",
+     "actual_value": "permissions=600", "remediation": "chmod 644"}]},
+  {"section": "3.2", "desc": "Kubelet", "results": [
+    {"test_number": "3.2.9", "test_desc": "Ensure that the RotateKubeletServerCertificate argument is set to true (Automated)",
+     "audit": "/bin/ps -fC kubelet", "status": "FAIL", "scored": true,
+     "expected_result": "'{.featureGates.RotateKubeletServerCertificate}' is present",
+     "actual_value": "providerID: aws:///eu-central-1b/i-0product\nserverTLSBootstrap: true\nclusterName: arn:aws:eks:eu-central-1:$ACCOUNT:cluster/k8sht",
+     "remediation": "Remediation Method 1: ..."}]}],
+  "total_pass": 1, "total_fail": 1, "total_warn": 0, "total_info": 0}],
+ "Totals": {"total_pass": 1, "total_fail": 1, "total_warn": 0, "total_info": 0}}
+JSON
+  cat >"$CANNED/configz.json" <<JSON
+{"kubeletconfig": {"kind": "KubeletConfiguration", "authentication": {"anonymous": {"enabled": false}},
+  "authorization": {"mode": "Webhook"}, "serverTLSBootstrap": true, "featureGates": {"DynamicResourceAllocation": true},
+  "providerID": "aws:///eu-central-1b/i-0product", "maxPods": 29, "kubeReserved": {"cpu": "70m"},
+  "staticPodPath": "/etc/kubernetes/static-pods/$ACCOUNT"}}
 JSON
 }
 
@@ -324,6 +361,7 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
   [[ "$(jq -r '.tools.jq' "$manifest")" == "$(jq --version | sed 's/^jq-//')" ]]
   [[ "$(jq -r '.tools.kubescape' "$manifest")" == 4.0.21 ]]
   [[ "$(jq -r '.tools.kubectl' "$manifest")" == 1.37.3 ]]
+  [[ "$(jq -r '.tools["kube-bench"]' "$manifest")" == 0.17.0 ]]
 }
 
 @test "the matrix header repeats the evidence date and the commit SHA" {
@@ -366,7 +404,7 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
   grep -q -- "--keep-local" "$KUBESCAPE_CALLS"
   grep -q -E -- "--controls-version v[0-9]+\.[0-9]+\.[0-9]+" "$KUBESCAPE_CALLS"
   local scan="$REPO/evidence/kubescape/cis-eks-t1.8.0.json"
-  [[ "$(jq -c .framework "$scan")" == '{"name":"cis-eks-t1.8.0","version":"v1.0.0","complianceScore":71.5}' ]]
+  [[ "$(jq -c .framework "$scan")" == '{"name":"cis-eks-t1.8.0","version":"v1.0.0","complianceScore":71.52}' ]]
   [[ "$(jq -r '.controls[] | "\(.controlID) \(.status)"' "$scan")" == $'C-0172 skipped\nC-0228 failed\nC-0229 passed' ]]
   [[ "$(jq -r '.controls[] | select(.controlID == "C-0172") | .name' "$scan")" == "CIS-3.2.1 "* ]]
   [[ "$(jq -r '.controls[] | select(.controlID == "C-0172") | .info' "$scan")" == *"Kubescape operator"* ]]
@@ -406,7 +444,7 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
   ((status == 0))
   local applied
   applied=$(jq -c '.items[]' "$KUBECTL_APPLIED")
-  [[ "$(jq -r 'select(.kind == "Namespace") | .metadata.labels["pod-security.kubernetes.io/enforce"]' <<<"$applied")" == restricted ]]
+  [[ "$(jq -r 'select(.kind == "Namespace" and .metadata.name == "k8sht-evidence-probe") | .metadata.labels["pod-security.kubernetes.io/enforce"]' <<<"$applied")" == restricted ]]
   local pods
   pods=$(jq -c 'select(.kind == "Pod")' <<<"$applied")
   [[ "$(jq -r '.spec.nodeSelector["karpenter.sh/nodepool"]' <<<"$pods")" == $'platform\nproduct' ]]
@@ -446,6 +484,15 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
   grep -q -E -- "^scan framework .*--exclude-namespaces k8sht-evidence-probe( |$)" "$KUBESCAPE_CALLS"
 }
 
+# Kubescape describes the cluster through the AWS SDK's default credentials; without them, the
+# controls that need the description (C-0227, C-0228, C-0229 and others) were skipped live.
+@test "the scan describes the cluster as the provisioner" {
+  unset AWS_PROFILE AWS_REGION
+  run "$EVIDENCE"
+  ((status == 0))
+  [[ "$(cat "$BATS_TEST_TMPDIR/aws-at-scan")" == "k8sht-provisioner eu-central-1" ]]
+}
+
 # Seen live on 2026-12-06: a scan that exits 0 but reports "Kubescape did not scan any resources",
 # with no framework in the report.
 @test "a Kubescape report without the framework's results fails the run and writes no scan file" {
@@ -454,6 +501,52 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
   ((status != 0))
   [[ "$output" == *"cis-eks-t1.8.0"* ]]
   [[ ! -e "$REPO/evidence/kubescape/cis-eks-t1.8.0.json" ]]
+}
+
+# --- kube-bench (CIS-EKS-2.1.0 §3) -------------------------------------------------------------
+
+@test "kube-bench's node checks are written per check, without remediation or the node's config" {
+  run "$EVIDENCE"
+  ((status == 0))
+  local bench="$REPO/evidence/kube-bench/eks-1.8.0-node.json"
+  [[ "$(jq -c .benchmark "$bench")" == '{"id":"3","version":"eks-1.8.0","text":"Worker Node Security Configuration"}' ]]
+  [[ "$(jq -r '.checks[] | "\(.id) \(.status)"' "$bench")" == $'3.1.1 PASS\n3.2.9 FAIL' ]]
+  [[ "$(jq -r '.checks[] | select(.id == "3.2.9") | .expected' "$bench")" == *RotateKubeletServerCertificate* ]]
+  [[ "$(jq -c .totals "$bench")" == '{"total_pass":1,"total_fail":1,"total_warn":0,"total_info":0}' ]]
+  run ! grep -q -e providerID -e Remediation -e "$ACCOUNT" "$bench"
+}
+
+@test "kube-bench runs once, privileged only in its own namespace, on a probe node, from an image pinned by digest" {
+  run "$EVIDENCE"
+  ((status == 0))
+  local applied
+  applied=$(jq -c '.items[]' "$KUBECTL_APPLIED")
+  [[ "$(jq -r 'select(.kind == "Namespace" and .metadata.name == "k8sht-evidence-kube-bench") | .metadata.labels["pod-security.kubernetes.io/enforce"]' <<<"$applied")" == privileged ]]
+  local job
+  job=$(jq -c 'select(.kind == "Job")' <<<"$applied")
+  [[ "$(jq -r .metadata.namespace <<<"$job")" == k8sht-evidence-kube-bench ]]
+  [[ "$(jq -r '.spec.template.spec.nodeSelector["kubernetes.io/hostname"]' <<<"$job")" == i-0product ]]
+  [[ "$(jq -r '.spec.template.spec.containers[0].image' <<<"$job")" == docker.io/aquasec/kube-bench:v0.17.0@sha256:* ]]
+  [[ "$(jq -c '.spec.template.spec.containers[0].command' <<<"$job")" == '["kube-bench","run","--targets","node","--benchmark","eks-1.8.0","--json"]' ]]
+  jq -e 'all(.spec.template.spec.containers[0].volumeMounts[]; .readOnly == true)' <<<"$job" >/dev/null
+  [[ "$(jq -r .spec.backoffLimit <<<"$job")" == 0 ]]
+}
+
+@test "the kubelet config of the kube-bench node is written without what differs per node" {
+  run "$EVIDENCE"
+  ((status == 0))
+  local config="$REPO/evidence/kube-bench/kubelet-config.json"
+  [[ "$(jq -c '{serverTLSBootstrap, featureGates, anonymous: .authentication.anonymous}' "$config")" == \
+    '{"serverTLSBootstrap":true,"featureGates":{"DynamicResourceAllocation":true},"anonymous":{"enabled":false}}' ]]
+  [[ "$(jq -c '[has("providerID"), has("maxPods"), has("kubeReserved")]' "$config")" == '[false,false,false]' ]]
+  run ! grep -q "$ACCOUNT" "$config"
+}
+
+@test "a failed kube-bench run still deletes its namespace and the probe's, and fails the run" {
+  STUB_FAIL="kubectl logs" run "$EVIDENCE"
+  ((status != 0))
+  [[ -z "$(ls "$KSTATE")" ]]
+  [[ ! -e "$REPO/evidence/kube-bench/eks-1.8.0-node.json" ]]
 }
 
 @test "a failed probe still deletes its pods and namespace, and fails the run" {
