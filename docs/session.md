@@ -79,3 +79,21 @@ that each makes its own assumption, named `start` or `stop`; `stop.sh` deletes i
 
 A failed `start.sh` leaves what it built: run it again to converge, or run `stop.sh`. `stop.sh`
 with nothing to destroy succeeds.
+
+## 4. Check for leftovers
+
+After the destroy, failed or not, `stop.sh` runs the **orphan check**, `scripts/orphan-check.sh`,
+and fails when it does. Run it on its own at any time, signed in to `k8sht-sandbox`:
+
+```sh
+scripts/orphan-check.sh
+```
+
+It searches eu-central-1 and us-east-1 for anything tagged `project=k8s-hardening-test` or with
+the cluster-name tags EKS and Auto Mode set, the IAM roles on the `/k8sht-session/` path, and the
+log groups under `/k8sht-session/` and `/aws/eks/`. It ignores the account bootstrap (a `unit` tag
+under `_global/`) and KMS keys in `PendingDeletion`, which stay listed for their 7-day window (ADR
+0013). It looks again for about two minutes while anything remains, since the tagging API lists a
+resource for a while after its deletion. Then it prints each leftover's ARN and exits 1; delete
+those by hand. Exit 2 means it could not search, for example after the sign-in expired. The
+script's header names the resource types it cannot see.
