@@ -195,6 +195,9 @@ assert_refused() {
   [[ "$update" == "eks update-kubeconfig "* ]]
   [[ " $update " == *" --name k8sht "* ]]
   [[ " $update " == *" --alias k8sht "* ]]
+  # Its own kubeconfig user: without --user-alias the user is named after the cluster ARN, and a
+  # persona's update-kubeconfig for the same cluster overwrote it (seen live on 2026-12-06).
+  [[ " $update " == *" --user-alias k8sht "* ]]
   [[ " $update " == *" --profile k8sht-provisioner "* ]]
   [[ " $update " == *" --region eu-central-1 "* ]]
   [[ "$output" == *"kubectl"*"k8sht"* ]]

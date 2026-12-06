@@ -288,8 +288,13 @@ sso_role_name = k8sht-storefront-lead
 region = eu-central-1
 ```
 
+Sign in with `--no-browser`, and open the URL it prints in a private browser window where you
+sign in as the test user. In a browser already signed in as the administrator, the sign-in
+silently reuses that session: the token then reaches only `AdministratorAccess`, and the first
+call fails with `GetRoleCredentials: No access`.
+
 ```sh
-aws sso login --profile <test-user-profile>
+aws sso login --profile <test-user-profile> --no-browser
 aws sts get-caller-identity --profile <test-user-profile> --query Arn --output text
 aws eks list-clusters --profile <test-user-profile>
 aws s3 ls --profile <test-user-profile>

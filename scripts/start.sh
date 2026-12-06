@@ -40,7 +40,10 @@ fi
 # (aws-cli 2.42.5, awscli/customizations/eks/update_kubeconfig.py, `get_user_entry`), so kubectl
 # authenticates as the provisioner whatever profile the shell has selected. The alias replaces the
 # default context name, the cluster ARN, which would put the account ID into every prompt.
-if ! aws eks update-kubeconfig --name k8sht --alias k8sht \
+# --user-alias does the same for the kubeconfig user, which is otherwise also named after the
+# cluster ARN and so shared by every context for this cluster: a persona's update-kubeconfig
+# replaced it, and `--context k8sht` then authenticated as the persona (seen live on 2026-12-06).
+if ! aws eks update-kubeconfig --name k8sht --alias k8sht --user-alias k8sht \
   --profile k8sht-provisioner --region eu-central-1; then
   echo "start.sh: the session is up, but writing the kubeconfig context failed. Re-run scripts/start.sh." >&2
   exit 1

@@ -94,6 +94,20 @@ The cluster's public endpoint admits only the workstation's egress IP. The apply
 and stops, naming the `workstation-ip` key, when it differs from that value in
 `confidential-values`. Update the value there and re-run `start.sh`.
 
+To act in the cluster as a persona, sign in as its test user (`docs/account-bootstrap.md`, step
+11, with `--no-browser` and a private window), then give it a context and a kubeconfig user of
+its own:
+
+```sh
+aws eks update-kubeconfig --name k8sht --alias <persona-alias> --user-alias <persona-alias> \
+  --profile <test-user-profile> --region eu-central-1
+kubectl --context <persona-alias> auth whoami
+```
+
+Without `--user-alias`, the CLI names the kubeconfig user after the cluster ARN, which every
+context for the cluster shares: the persona's entry replaces the provisioner's, and
+`--context k8sht` then authenticates as the persona until the next `start.sh`.
+
 ## 4. Check for leftovers
 
 After the destroy, failed or not, `stop.sh` runs the **orphan check**, `scripts/orphan-check.sh`,
