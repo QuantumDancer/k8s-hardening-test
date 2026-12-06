@@ -309,6 +309,10 @@ jq '([.results[]? | .resourceID as $resource | .controls[]? | select(.status.sta
 # the trim keeps each check's ID, title, status, whether it is scored and what it expected, and
 # drops the remediation text and `actual_value`, which is the node's whole kubelet config,
 # providerID included. The config itself is exported beside it, from the API.
+#
+# Controls: CIS-EKS-2.1.0 3.1.1, CIS-EKS-2.1.0 3.1.2, CIS-EKS-2.1.0 3.1.3, CIS-EKS-2.1.0 3.1.4, CIS-EKS-2.1.0 3.2.1, CIS-EKS-2.1.0 3.2.2, CIS-EKS-2.1.0 3.2.3, CIS-EKS-2.1.0 3.2.4, CIS-EKS-2.1.0 3.2.5, CIS-EKS-2.1.0 3.2.6, CIS-EKS-2.1.0 3.2.7, CIS-EKS-2.1.0 3.2.8
+# (the matrix rows are `AWS-managed`: nothing here implements them, this collects their evidence,
+# so it is their Where)
 kube_bench_version=0.17.0
 kube_bench_image=docker.io/aquasec/kube-bench:v$kube_bench_version@sha256:6ec44f70a156bc2b622a421c6848b280bfd514fd28ae198d8e78ea1c943984ea
 kube_bench_node=$(kubectl_session get pod probe-product -n "$probe_namespace_name" -o json | jq -er '.spec.nodeName')
