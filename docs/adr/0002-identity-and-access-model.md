@@ -1,7 +1,9 @@
 # Humans authorize through RBAC; only the provisioner and Argo CD hold EKS access policies
 
-Every human signs in through IAM Identity Center: one group and one permission set per persona,
-with 1-hour sessions and MFA at every sign-in. Each persona's `AWSReservedSSO_*` role gets an EKS
+Every human signs in through IAM Identity Center: one group and one permission set per persona
+and product team, with 1-hour sessions and MFA at every sign-in. A permission set per persona
+alone would give both teams' leads one IAM role, and so one access entry whose groups RBAC could
+not tell apart. Each group's `AWSReservedSSO_*` role gets an EKS
 access entry (`authenticationMode=API`) that carries **only Kubernetes group names**, bound by
 Flux-managed RBAC. The platform engineering team is included. Apart from the Argo CD capability
 (below), the only principal with an EKS access policy (`AmazonEKSClusterAdminPolicy`, cluster
@@ -9,9 +11,13 @@ scope) is the **provisioner**. The
 provisioner is a project-scoped IAM role that Terragrunt assumes to create the cluster and
 bootstrap Flux. The cluster is created with `bootstrapClusterCreatorAdminPermissions=false`, and
 the provisioner's access entry is declared explicitly. Assuming the provisioner is also the
-**break-glass** path. `start.sh` and `stop.sh` assume it once, with the session name `start` or
-`stop`, and hand those credentials to Terragrunt; the break-glass runbook uses `break-glass`. Every
-assumption raises an alert (ADR 0014).
+**break-glass** path. The per-session units, kubectl and `start.sh`/`stop.sh` all reach it through
+one local AWS profile whose `credential_process` assumes the role and caches the credentials in
+`$XDG_RUNTIME_DIR`, assuming again only when they expire. Applies during a session then cost one
+assumption per hour of work, not one per unit or command. `start.sh` and `stop.sh` clear the
+cache first, so each makes its own assumption with the session name `start` or `stop`, and
+`stop.sh` clears it again at the end. Other callers use `apply`, and the break-glass runbook uses
+`break-glass`. Every assumption raises an alert (ADR 0014).
 
 OWASP K02 (2025) asks for rights "through a single authorization method". EKS access policies are a
 webhook authorizer that `kubectl auth can-i` and RBAC scanners cannot see. Giving one to the
