@@ -115,18 +115,18 @@ something the Auto Mode benchmark does not (ADR 0009).
 | Control | Title | Status | Where | Evidence | Notes |
 | --- | --- | --- | --- | --- | --- |
 | `CIS-EKS-2.1.0 2.1.1` | Enable EKS control plane logging | planned | | | |
-| `CIS-EKS-2.1.0 3.1.1` | Ensure that the kubeconfig file permissions are set to 644 or more restrictive | planned | | | |
-| `CIS-EKS-2.1.0 3.1.2` | Ensure that the kubeconfig file ownership is set to root:root | planned | | | |
-| `CIS-EKS-2.1.0 3.1.3` | Ensure that the kubelet configuration file has permissions set to 644 or more restrictive | planned | | | |
-| `CIS-EKS-2.1.0 3.1.4` | Ensure that the kubelet configuration file ownership is set to root:root | planned | | | |
-| `CIS-EKS-2.1.0 3.2.1` | Ensure kubelet anonymous authentication is disabled | planned | | | |
-| `CIS-EKS-2.1.0 3.2.2` | Ensure kubelet authorization mode is set to Webhook | planned | | | |
-| `CIS-EKS-2.1.0 3.2.3` | Ensure the kubelet X.509 client CA file is configured | planned | | | |
-| `CIS-EKS-2.1.0 3.2.4` | Ensure the kubelet read-only port is disabled | planned | | | |
-| `CIS-EKS-2.1.0 3.2.5` | Ensure the kubelet iptables utility chains are enabled | planned | | | |
-| `CIS-EKS-2.1.0 3.2.6` | Ensure the kubelet event recording QPS is set to an appropriate value | planned | | | |
-| `CIS-EKS-2.1.0 3.2.7` | Ensure the kubelet client certificate rotation is enabled when client certificates are used | planned | | | |
-| `CIS-EKS-2.1.0 3.2.8` | Ensure serverTLSBootstrap and RotateKubeletServerCertificate are enabled | planned | | | |
+| `CIS-EKS-2.1.0 3.1.1` | Ensure that the kubeconfig file permissions are set to 644 or more restrictive | planned | | | Evidence: kube-bench `eks-1.8.0` 3.1.1. Kubescape skips §3 from the CLI (`missing: KubeletInfo`). TODO: reconsider the Kubescape operator (ADR 0010), so that Kubescape assesses §3 itself. |
+| `CIS-EKS-2.1.0 3.1.2` | Ensure that the kubeconfig file ownership is set to root:root | planned | | | Evidence: kube-bench `eks-1.8.0` 3.1.2. TODO: Kubescape operator, as in 3.1.1. |
+| `CIS-EKS-2.1.0 3.1.3` | Ensure that the kubelet configuration file has permissions set to 644 or more restrictive | planned | | | Evidence: kube-bench `eks-1.8.0` 3.1.3. TODO: Kubescape operator, as in 3.1.1. |
+| `CIS-EKS-2.1.0 3.1.4` | Ensure that the kubelet configuration file ownership is set to root:root | planned | | | Evidence: kube-bench `eks-1.8.0` 3.1.4. TODO: Kubescape operator, as in 3.1.1. |
+| `CIS-EKS-2.1.0 3.2.1` | Ensure kubelet anonymous authentication is disabled | planned | | | Evidence: kube-bench `eks-1.8.0` 3.2.1 and the kubelet config. TODO: Kubescape operator, as in 3.1.1. |
+| `CIS-EKS-2.1.0 3.2.2` | Ensure kubelet authorization mode is set to Webhook | planned | | | Evidence: kube-bench `eks-1.8.0` 3.2.2 and the kubelet config. TODO: Kubescape operator, as in 3.1.1. |
+| `CIS-EKS-2.1.0 3.2.3` | Ensure the kubelet X.509 client CA file is configured | planned | | | Evidence: kube-bench `eks-1.8.0` 3.2.3 and the kubelet config. TODO: Kubescape operator, as in 3.1.1. |
+| `CIS-EKS-2.1.0 3.2.4` | Ensure the kubelet read-only port is disabled | planned | | | Evidence: kube-bench `eks-1.8.0` 3.2.4 and the kubelet config. TODO: Kubescape operator, as in 3.1.1. |
+| `CIS-EKS-2.1.0 3.2.5` | Ensure the kubelet iptables utility chains are enabled | planned | | | Evidence: kube-bench `eks-1.8.0` 3.2.6 (crosswalk) and the kubelet config. TODO: Kubescape operator, as in 3.1.1. |
+| `CIS-EKS-2.1.0 3.2.6` | Ensure the kubelet event recording QPS is set to an appropriate value | planned | | | Evidence: kube-bench `eks-1.8.0` 3.2.7 (crosswalk) and the kubelet config. TODO: Kubescape operator, as in 3.1.1. |
+| `CIS-EKS-2.1.0 3.2.7` | Ensure the kubelet client certificate rotation is enabled when client certificates are used | planned | | | Evidence: kube-bench `eks-1.8.0` 3.2.8 (crosswalk). TODO: Kubescape operator, as in 3.1.1. |
+| `CIS-EKS-2.1.0 3.2.8` | Ensure serverTLSBootstrap and RotateKubeletServerCertificate are enabled | planned | | | Evidence: the kubelet config, `serverTLSBootstrap: true` with no feature gate turning RotateKubeletServerCertificate off, which is on by default. kube-bench `eks-1.8.0` 3.2.9 (crosswalk) reports FAIL, a false positive: it expects the feature gate set explicitly. Cross-check only: Bottlerocket's `apiclient report cis-k8s`, run by hand through `kubectl debug node`, passes the same check. TODO: Kubescape operator, as in 3.1.1. |
 | `CIS-EKS-2.1.0 4.1.1` | Ensure that the cluster-admin role is only used where required | planned | | | |
 | `CIS-EKS-2.1.0 4.1.9` | Minimize access to create persistent volumes | planned | | | |
 | `CIS-EKS-2.1.0 4.1.10` | Minimize access to the proxy sub-resource of nodes | planned | | | |
