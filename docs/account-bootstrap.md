@@ -167,16 +167,26 @@ Check both from the shared-services account:
 ```sh
 aws sso login --profile k8sht-shared-services
 aws sso-admin list-instances --region-scope ALL_REGIONS --profile k8sht-shared-services \
-  --query 'Instances[].[PrimaryRegion,Status,OwnerAccountId]' --output text
+  --query 'Instances[].[PrimaryRegion,Status,OwnerAccountId,InstanceArn]' --output text
 ```
 
-Expect one `ACTIVE` line owned by the management account; its first column is the home Region.
-If no line appears and you know the home Region, repeat the call with `--region <home-region>` in
-place of `--region-scope ALL_REGIONS`; no line there either means the delegation is missing. A
-line owned by shared-services itself is an account
-instance, which cannot grant access to other accounts ("Organization and account instances of IAM
-Identity Center" in the IAM Identity Center user guide). The output holds an account ID: redact it
-before pasting it anywhere.
+Expect one `ACTIVE` line owned by the management account; its first column is the home Region
+and its last the instance ARN. If no line appears and you know the home Region, repeat the call
+with `--region <home-region>` in place of `--region-scope ALL_REGIONS`. A line owned by
+shared-services itself is an account instance, which cannot grant access to other accounts
+("Organization and account instances of IAM Identity Center" in the IAM Identity Center user
+guide). The output holds an account ID: redact it before pasting it anywhere.
+
+That line also shows for an account that is not the delegated administrator, so it does not
+prove the delegation. Test that with a call only the delegated administrator may make:
+
+```sh
+aws sso-admin list-permission-sets --instance-arn <instance-arn> --region <home-region> \
+  --profile k8sht-shared-services
+```
+
+Any answer, even an empty list, means the delegation is in place. `AccessDeniedException` means
+it is missing.
 
 Without either prerequisite, the plan stops at the instance lookup with an error naming both.
 
