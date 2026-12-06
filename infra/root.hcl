@@ -91,3 +91,31 @@ generate "provider" {
     }
   HCL
 }
+
+# The account's profile is the only thing that decides where a unit applies, and the repo cannot
+# check its account ID against anything, because no ID is written down. One wrong value in the
+# local AWS config once pointed the sandbox profile at the management account, and alerts and
+# provisioner were applied there. No unit of this repo belongs in the management account (that is
+# the organization repo's job), so every unit refuses to plan when its profile signs in there.
+#
+# Any member account may call DescribeOrganization. `return_organization_only` keeps the data
+# source from also calling ListAccounts and the other APIs only the management account or a
+# delegated administrator may call (terraform-provider-aws v6, d/organizations_organization).
+generate "account_guard" {
+  path      = "account_guard.tf"
+  if_exists = "overwrite_terragrunt"
+  contents  = <<-HCL
+    data "aws_organizations_organization" "account_guard" {
+      return_organization_only = true
+    }
+
+    data "aws_caller_identity" "account_guard" {
+      lifecycle {
+        postcondition {
+          condition     = self.account_id != data.aws_organizations_organization.account_guard.master_account_id
+          error_message = "Profile ${local.account.locals.profile} signs into the organization's management account. Fix its sso_account_id in the local AWS config (docs/account-bootstrap.md, step 1)."
+        }
+      }
+    }
+  HCL
+}

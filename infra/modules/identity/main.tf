@@ -174,8 +174,32 @@ resource "aws_ssoadmin_permission_set_inline_policy" "persona" {
 # The sandbox's account ID, read through the unit's `aws.sandbox` provider, which signs in with
 # the sandbox's profile. The ID is never written down, and this unit does not depend on
 # `provisioner` for it.
+#
+# Because nothing written down confirms the ID, the postcondition rejects the two wrong accounts
+# a misconfigured profile can plausibly reach: shared-services (this unit's own account, when
+# both profiles carry the same sso_account_id) and the management account. Identity Center
+# refuses a delegated administrator's assignment to the management account anyway, but only at
+# apply, after the groups, users and permission sets already exist; the check fails the plan.
+# root.hcl's account guard covers the units that apply in the sandbox itself.
+data "aws_caller_identity" "shared_services" {}
+
+data "aws_organizations_organization" "this" {
+  return_organization_only = true
+}
+
 data "aws_caller_identity" "sandbox" {
   provider = aws.sandbox
+
+  lifecycle {
+    postcondition {
+      condition     = self.account_id != data.aws_caller_identity.shared_services.account_id
+      error_message = "The sandbox profile signs into shared-services, so the personas would be assigned there. Fix the sandbox profile's sso_account_id in the local AWS config (docs/account-bootstrap.md, step 1)."
+    }
+    postcondition {
+      condition     = self.account_id != data.aws_organizations_organization.this.master_account_id
+      error_message = "The sandbox profile signs into the organization's management account, so the personas would be assigned there. Fix its sso_account_id in the local AWS config (docs/account-bootstrap.md, step 1)."
+    }
+  }
 }
 
 # Each group gets its persona's permission set on the sandbox account and on no other account,
