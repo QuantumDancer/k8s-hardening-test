@@ -102,10 +102,11 @@ scripts/orphan-check.sh
 ```
 
 It searches eu-central-1 and us-east-1 for anything tagged `project=k8s-hardening-test` or with
-the cluster-name tags EKS and Auto Mode set, the IAM roles on the `/k8sht-session/` path, and the
-log groups under `/k8sht-session/` and `/aws/eks/`. It ignores the account bootstrap (a `unit` tag
-under `_global/`) and KMS keys in `PendingDeletion`, which stay listed for their 7-day window (ADR
-0013). It looks again for about two minutes while anything remains, since the tagging API lists a
+the cluster-name tags EKS and Auto Mode set to `k8sht`, the IAM roles on the `/k8sht-session/`
+path, and the log groups under `/k8sht-session/` and `/aws/eks/k8sht/`. It ignores the account
+bootstrap (a `unit` tag under `_global/`), KMS keys in `PendingDeletion`, which stay listed for
+their 7-day window (ADR 0013), and EC2 resources that EC2 itself reports gone, deleted or
+terminated, which the tagging API keeps listing long after a destroy. It looks again for about two minutes while anything remains, since the tagging API lists a
 resource for a while after its deletion. Then it prints each leftover's ARN and exits 1; delete
 those by hand. Exit 2 means it could not search, for example after the sign-in expired. The
 script's header names the resource types it cannot see.

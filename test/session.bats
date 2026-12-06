@@ -218,7 +218,7 @@ assert_refused() {
 
 # --- Orphan check -----------------------------------------------------------------------------
 
-LEFTOVER="arn:aws:ec2:eu-central-1:fake-account:natgateway/nat-0a1b2c3d"
+LEFTOVER="arn:aws:sns:eu-central-1:fake-account:k8sht-stray"
 
 @test "stop runs the orphan check after a failed destroy" {
   STUB_TERRAGRUNT_EXIT=1 STUB_LEFTOVER="$LEFTOVER" run "$STOP"

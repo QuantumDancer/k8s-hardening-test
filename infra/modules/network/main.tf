@@ -168,6 +168,14 @@ resource "aws_cloudwatch_log_group" "flow_logs" {
 
 # The role and policy follow terraform-provider-aws v6.75.0, website/docs/r/flow_log.html.markdown,
 # with the resources narrowed to the one log group and a confused-deputy condition on the account.
+#
+# The policy leaves out `logs:CreateLogGroup`, which the VPC user guide lists among the role's
+# permissions (flow-logs-iam-role.html), because the unit creates the group itself. With it, a
+# live stop showed flow-log delivery recreating the group 8 seconds after the destroy deleted it,
+# untagged and without retention, and the orphan check rightly reported it. The guide does not say
+# whether delivery into an existing group needs the permission.
+# TODO: confirm at the next live start that the flow log's delivery status is SUCCESS and records
+# arrive; if they do not, put the permission back and delete the flow log before the group instead.
 resource "aws_iam_role" "flow_logs" {
   name = "k8sht-vpc-flow-logs"
   path = var.session_iam_path
@@ -192,7 +200,6 @@ resource "aws_iam_role_policy" "flow_logs" {
     Statement = [{
       Effect = "Allow"
       Action = [
-        "logs:CreateLogGroup",
         "logs:CreateLogStream",
         "logs:PutLogEvents",
         "logs:DescribeLogGroups",

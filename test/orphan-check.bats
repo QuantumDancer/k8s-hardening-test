@@ -7,8 +7,11 @@
 #   iam-roles.json                   ListRoles (Roles[].Arn), already filtered by path, as IAM does
 #   logs/<region>.json               every log group of the Region; the stub applies the name prefix
 #   kms/<key id>                     the KeyState DescribeKey reports for the key
+#   ec2/<resource id>                the state an EC2 Describe call reports for the resource
 # A missing file is an empty answer, so an empty directory is an empty account. A missing KMS file
-# is a key DescribeKey cannot find.
+# is a key DescribeKey cannot find; a missing EC2 file is a resource the Describe call, filtered by
+# its ID, no longer lists. The EC2 response shapes and the singular `--filter` of DescribeNatGateways
+# and DescribeFlowLogs follow botocore's EC2 service model (2016-11-15).
 #
 # With STUB_TAGGING_LAG set, each tagging file is served once and then gone, as a resource the
 # tagging API still lists for a while after its deletion.
@@ -20,7 +23,7 @@ ACCOUNT="fake-account"
 
 setup() {
   export CANNED="$BATS_TEST_TMPDIR/canned"
-  mkdir -p "$CANNED/tagging/eu-central-1" "$CANNED/tagging/us-east-1" "$CANNED/logs" "$CANNED/kms"
+  mkdir -p "$CANNED/tagging/eu-central-1" "$CANNED/tagging/us-east-1" "$CANNED/logs" "$CANNED/kms" "$CANNED/ec2"
   # Retries happen at once in tests.
   export K8SHT_ORPHAN_CHECK_WAIT_SECONDS=0
   unset STUB_TAGGING_LAG
@@ -45,7 +48,14 @@ case "$1 $2" in
     key=${key%%,*}
     file="$CANNED/tagging/$region/$key.json"
     if [[ -e "$file" ]]; then
-      cat "$file"
+      # A filter with values keeps the resources whose tag has one of them (GetResources).
+      if [[ "$filter" == *,Values=* ]]; then
+        jq --arg key "$key" --arg values "${filter#*,Values=}" \
+          '.ResourceTagMappingList |= map(select(any(.Tags[]; .Key == $key and (.Value | IN($values | split(",")[])))))' \
+          "$file"
+      else
+        cat "$file"
+      fi
       if [[ -n "${STUB_TAGGING_LAG:-}" ]]; then rm "$file"; fi
     else
       echo '{"ResourceTagMappingList":[]}'
@@ -67,6 +77,31 @@ case "$1 $2" in
       exit 254
     fi
     jq -n --arg arn "$key_id" --arg state "$(<"$state_file")" '{KeyMetadata: {Arn: $arn, KeyState: $state}}'
+    ;;
+  "ec2 describe-"*)
+    case "$2" in
+      describe-nat-gateways | describe-flow-logs) filter=$(arg --filter "$@") ;;
+      *) filter=$(arg --filters "$@") ;;
+    esac
+    if [[ -z "$filter" ]]; then
+      echo "aws stub: $2 called without its ID filter: $*" >&2
+      exit 252
+    fi
+    id=${filter##*Values=}
+    state=""
+    [[ -e "$CANNED/ec2/$id" ]] && state=$(<"$CANNED/ec2/$id")
+    case "$2" in
+      describe-instances) template='{Reservations: [{Instances: [{InstanceId: $id, State: {Name: $state}}]}]}' empty='{Reservations: []}' ;;
+      describe-nat-gateways) template='{NatGateways: [{NatGatewayId: $id, State: $state}]}' empty='{NatGateways: []}' ;;
+      describe-vpc-endpoints) template='{VpcEndpoints: [{VpcEndpointId: $id, State: $state}]}' empty='{VpcEndpoints: []}' ;;
+      describe-flow-logs) template='{FlowLogs: [{FlowLogId: $id, FlowLogStatus: $state}]}' empty='{FlowLogs: []}' ;;
+      describe-subnets) template='{Subnets: [{SubnetId: $id, State: $state}]}' empty='{Subnets: []}' ;;
+      describe-vpcs) template='{Vpcs: [{VpcId: $id, State: $state}]}' empty='{Vpcs: []}' ;;
+      describe-volumes) template='{Volumes: [{VolumeId: $id, State: $state}]}' empty='{Volumes: []}' ;;
+      describe-security-groups) template='{SecurityGroups: [{GroupId: $id}]}' empty='{SecurityGroups: []}' ;;
+      *) echo "aws stub: unexpected call: $*" >&2 && exit 1 ;;
+    esac
+    if [[ -n "$state" ]]; then jq -n --arg id "$id" --arg state "$state" "$template"; else jq -n "$empty"; fi
     ;;
   *)
     echo "aws stub: unexpected call: $*" >&2
@@ -113,6 +148,7 @@ log_group() {
     project=k8s-hardening-test unit=sandbox/eu-central-1/network
   tagged us-east-1 project "arn:aws:sns:us-east-1:$ACCOUNT:k8sht-stray" \
     project=k8s-hardening-test unit=sandbox/eu-central-1/cluster
+  echo available >"$CANNED/ec2/vpc-0a1b2c3d"
   run "$CHECK"
   ((status == 1))
   [[ "$output" == *"arn:aws:ec2:eu-central-1:$ACCOUNT:vpc/vpc-0a1b2c3d"* ]]
@@ -147,8 +183,15 @@ log_group() {
   local security_group="arn:aws:ec2:eu-central-1:$ACCOUNT:security-group/sg-0a1b2c3d"
   tagged eu-central-1 eks:eks-cluster-name "$volume" eks:eks-cluster-name=k8sht
   tagged eu-central-1 aws:eks:cluster-name "$security_group" aws:eks:cluster-name=k8sht
+  echo in-use >"$CANNED/ec2/vol-0a1b2c3d"
+  echo present >"$CANNED/ec2/sg-0a1b2c3d"
+  # Another cluster's volume is not ours.
+  local other_volume="arn:aws:ec2:eu-central-1:$ACCOUNT:volume/vol-0e0e0e0e"
+  tagged eu-central-1 eks:eks-cluster-name "$other_volume" eks:eks-cluster-name=karpenter-blueprints
+  echo in-use >"$CANNED/ec2/vol-0e0e0e0e"
   run "$CHECK"
   ((status == 1))
+  [[ "$output" != *"$other_volume"* ]]
   [[ "$output" == *"$volume"* ]]
   [[ "$output" == *"$security_group"* ]]
 }
@@ -166,6 +209,8 @@ log_group() {
   log_group eu-central-1 /k8sht-session/vpc-flow-logs
   log_group eu-central-1 /aws/eks/k8sht/cluster
   log_group eu-central-1 /aws/lambda/unrelated
+  # Another cluster's control plane log group, as a live sandbox holds from before the project.
+  log_group eu-central-1 /aws/eks/karpenter-blueprints/cluster
   # Tagged as well: listed by both searches, reported once.
   tagged eu-central-1 project "arn:aws:logs:eu-central-1:$ACCOUNT:log-group:/k8sht-session/vpc-flow-logs" \
     project=k8s-hardening-test unit=sandbox/eu-central-1/network
@@ -174,6 +219,7 @@ log_group() {
   [[ "$(grep -c -F "arn:aws:logs:eu-central-1:$ACCOUNT:log-group:/k8sht-session/vpc-flow-logs" <<<"$output")" -eq 1 ]]
   [[ "$output" == *"arn:aws:logs:eu-central-1:$ACCOUNT:log-group:/aws/eks/k8sht/cluster"* ]]
   [[ "$output" != *"/aws/lambda/unrelated"* ]]
+  [[ "$output" != *"/aws/eks/karpenter-blueprints/"* ]]
 }
 
 @test "a resource the tagging API lists only briefly after its deletion is not reported" {
@@ -181,6 +227,42 @@ log_group() {
     project=k8s-hardening-test unit=sandbox/eu-central-1/network
   STUB_TAGGING_LAG=1 run "$CHECK"
   ((status == 0))
+}
+
+@test "EC2 resources the tagging API still lists but EC2 reports gone or deleted are not reported" {
+  local gone_subnet="arn:aws:ec2:eu-central-1:$ACCOUNT:subnet/subnet-0000000000000000a"
+  local deleted_nat="arn:aws:ec2:eu-central-1:$ACCOUNT:natgateway/nat-0000000000000000a"
+  local deleted_endpoint="arn:aws:ec2:eu-central-1:$ACCOUNT:vpc-endpoint/vpce-0000000000000000a"
+  local gone_flow_log="arn:aws:ec2:eu-central-1:$ACCOUNT:vpc-flow-log/fl-0000000000000000a"
+  local terminated="arn:aws:ec2:eu-central-1:$ACCOUNT:instance/i-0000000000000000a"
+  local live_subnet="arn:aws:ec2:eu-central-1:$ACCOUNT:subnet/subnet-0000000000000000b"
+  local live_nat="arn:aws:ec2:eu-central-1:$ACCOUNT:natgateway/nat-0000000000000000b"
+  local live_flow_log="arn:aws:ec2:eu-central-1:$ACCOUNT:vpc-flow-log/fl-0000000000000000b"
+  local arn
+  for arn in "$gone_subnet" "$deleted_nat" "$deleted_endpoint" "$gone_flow_log" "$terminated" \
+    "$live_subnet" "$live_nat" "$live_flow_log"; do
+    tagged eu-central-1 project "$arn" project=k8s-hardening-test unit=sandbox/eu-central-1/network
+  done
+  echo deleted >"$CANNED/ec2/nat-0000000000000000a"
+  # DescribeVpcEndpoints answers in lower case, though botocore's enum is capitalised.
+  echo deleted >"$CANNED/ec2/vpce-0000000000000000a"
+  echo terminated >"$CANNED/ec2/i-0000000000000000a"
+  echo available >"$CANNED/ec2/subnet-0000000000000000b"
+  echo available >"$CANNED/ec2/nat-0000000000000000b"
+  echo ACTIVE >"$CANNED/ec2/fl-0000000000000000b"
+  run "$CHECK"
+  ((status == 1))
+  [[ "$output" == *"$live_subnet"* && "$output" == *"$live_nat"* && "$output" == *"$live_flow_log"* ]]
+  [[ "$output" != *"$gone_subnet"* && "$output" != *"$deleted_nat"* && "$output" != *"$deleted_endpoint"* ]]
+  [[ "$output" != *"$gone_flow_log"* && "$output" != *"$terminated"* ]]
+}
+
+@test "an EC2 resource of a type the check cannot describe stays a leftover" {
+  local template="arn:aws:ec2:eu-central-1:$ACCOUNT:launch-template/lt-0000000000000000a"
+  tagged eu-central-1 eks:eks-cluster-name "$template" eks:eks-cluster-name=k8sht
+  run "$CHECK"
+  ((status == 1))
+  [[ "$output" == *"$template"* ]]
 }
 
 @test "a check whose AWS calls fail does not pass, and says it could not check" {
