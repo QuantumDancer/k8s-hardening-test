@@ -1,5 +1,5 @@
 # The personas' identities in Identity Center: the `k8sht-` groups, one test user each, one
-# permission set per persona, and their assignments to the sandbox account (ADR 0002). The unit
+# permission set per group, and their assignments to the sandbox account (ADR 0002). The unit
 # lives in shared-services and is applied with its profile, so the sandbox, where agents run,
 # cannot grant itself access elsewhere.
 #
