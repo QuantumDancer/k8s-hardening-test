@@ -3,7 +3,7 @@
 # gateway plus the free S3 gateway endpoint. Flow logs record all traffic for the session and are
 # destroyed with it.
 #
-# Controls: CIS-EKSAM-1.1.0 5.4.3 (the private subnets the NodeClass pins every node to)
+# Controls: OWASP-K8S-2025 K10 (the VPC flow logs), CIS-EKSAM-1.1.0 5.4.3 (the private subnets the NodeClass pins every node to)
 
 terraform {
   required_version = ">= 1.11"

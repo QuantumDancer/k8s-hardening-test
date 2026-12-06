@@ -1,7 +1,7 @@
 # The session's EKS Auto Mode cluster (ADR 0003), in the network unit's private subnets, with the
 # provisioner as its only administrator (ADR 0002).
 #
-# Controls: CIS-EKSAM-1.1.0 4.1.1, CIS-EKSAM-1.1.0 4.1.7, CIS-EKSAM-1.1.0 5.1.3, CIS-EKSAM-1.1.0 5.3.1, CIS-EKSAM-1.1.0 5.4.1, CIS-EKSAM-1.1.0 5.5.1, CIS-EKS-2.1.0 2.1.1
+# Controls: OWASP-K8S-2025 K06, OWASP-K8S-2025 K10, CIS-EKSAM-1.1.0 4.1.1, CIS-EKSAM-1.1.0 4.1.7, CIS-EKSAM-1.1.0 5.1.3, CIS-EKSAM-1.1.0 5.3.1, CIS-EKSAM-1.1.0 5.4.1, CIS-EKSAM-1.1.0 5.5.1, CIS-EKS-2.1.0 2.1.1
 
 include "root" {
   path   = find_in_parent_folders("root.hcl")
