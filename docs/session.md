@@ -2,7 +2,7 @@
 
 A **session** builds the per-session units at its start and tears them down at its end (see
 `GLOSSARY.md`). This runbook covers the setup only the owner can do. It grows with each piece of
-the session lifecycle; today it covers the provisioner profile. It assumes the account bootstrap
+the session lifecycle; today it covers the provisioner profile and the start and stop scripts. It assumes the account bootstrap
 stands (`docs/account-bootstrap.md`).
 
 ## 1. Define the provisioner profile
@@ -61,3 +61,21 @@ minutes, the `lookup-events` command of `docs/account-bootstrap.md` step 6 lists
 with `roleSessionName` `apply` for the two calls, and one alert email arrives.
 
 Redact the account ID before pasting any of it, as in that step.
+
+## 3. Start and stop a session
+
+From the repo root:
+
+```sh
+scripts/start.sh   # builds every unit under infra/sandbox/eu-central-1/
+scripts/stop.sh    # destroys them again
+```
+
+Both first check that the `k8sht-sandbox` SSO token outlasts the run: 45 minutes for a start and
+30 for a stop, overridable with `K8SHT_START_EXPECTED_MINUTES` and `K8SHT_STOP_EXPECTED_MINUTES`.
+When it does not, or the token cannot be read, they change nothing and name the
+`aws sso login --profile k8sht-sandbox` that fixes it. They then delete the provisioner cache, so
+that each makes its own assumption, named `start` or `stop`; `stop.sh` deletes it again at the end.
+
+A failed `start.sh` leaves what it built: run it again to converge, or run `stop.sh`. `stop.sh`
+with nothing to destroy succeeds.

@@ -31,6 +31,11 @@ locals {
   # The cluster Region, and the one every account's provider uses. Units that need it read it
   # through `include.root.locals.region`; the alerts module takes it from its provider.
   region = "eu-central-1"
+
+  # Every per-session IAM role lives on this path, so the orphan check can list them by path
+  # rather than rely on tags, which the tagging API does not report for IAM. Units pass it to their
+  # modules as the `session_iam_path` input.
+  session_iam_path = "/k8sht-session/"
 }
 
 generate "backend" {
