@@ -121,7 +121,13 @@ kubectl_session() {
 }
 for resource in nodeclasses.eks.amazonaws.com nodepools.karpenter.sh; do
   objects_json=$(kubectl_session get "$resource" -o json)
-  jq '[.items[] | {apiVersion, kind, name: .metadata.name, spec}] | sort_by(.name)' <<<"$objects_json" |
+  # The NodeClass names its subnets, security groups and KMS key by ID, which change every session
+  # (ADR 0010: a re-run's diff shows only what changed). Those IDs are replaced, keeping how many
+  # there are and the key ARN's shape; the NodePools hold none, so the same filter leaves them be.
+  jq '[.items[] | {apiVersion, kind, name: .metadata.name, spec}]
+      | map((.spec | (.subnetSelectorTerms[]?.id, .securityGroupSelectorTerms[]?.id)) |= "(per session)"
+            | if .spec.ephemeralStorage.kmsKeyID then .spec.ephemeralStorage.kmsKeyID |= sub("key/.+$"; "key/(per session)") else . end)
+      | sort_by(.name)' <<<"$objects_json" |
     evidence_write "kubectl/${resource%%.*}.json"
 done
 
@@ -129,6 +135,9 @@ done
 # CIS-EKSAM-1.1.0 5.4.3 evidenced by real nodes, not only by configuration: one pod per pool makes
 # Auto Mode launch a node there, and the node's EC2 instance shows its subnet, its network
 # interfaces and that it has no public IP. Its nodes also carry the Kubescape scan below.
+# The export drops the instance, subnet and interface IDs, which change every session (the AWS
+# exports above do the same); the subnet keeps its Name tag, and each interface records whether it
+# sits in the node's subnet.
 #
 # The pods meet the PSA `restricted` profile (Pod Security Standards, kubernetes.io), enforced on
 # their own namespace, so they keep working when increment 3 enforces admission cluster-wide. The
@@ -198,18 +207,15 @@ for pool in "${probe_pools[@]}"; do
         pool: $pool,
         nodePool: $node.metadata.labels["karpenter.sh/nodepool"],
         nodeExternalIps: [$node.status.addresses[] | select(.type == "ExternalIP") | .address],
-        instanceId: $i.InstanceId,
         subnet: {
-          id: $s.SubnetId,
           name: ([$s.Tags[]? | select(.Key == "Name") | .Value][0] // null),
           mapPublicIpOnLaunch: $s.MapPublicIpOnLaunch
         },
         publicIp: ($i.PublicIpAddress // null),
         networkInterfaces: ([$i.NetworkInterfaces[] | {
-          networkInterfaceId: .NetworkInterfaceId,
-          subnetId: .SubnetId,
+          inNodeSubnet: (.SubnetId == $s.SubnetId),
           publicIp: (.Association.PublicIp // null)
-        }] | sort_by(.networkInterfaceId))
+        }])
       }')")
 done
 printf '%s\n' "${probe_nodes[@]}" | jq -s 'sort_by(.pool)' | evidence_write node-probe/nodes.json

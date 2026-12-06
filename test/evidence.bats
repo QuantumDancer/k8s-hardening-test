@@ -238,6 +238,7 @@ JSON
  {"apiVersion": "eks.amazonaws.com/v1", "kind": "NodeClass",
   "metadata": {"name": "k8sht", "uid": "0a1b", "resourceVersion": "42", "managedFields": [{"manager": "tofu"}]},
   "spec": {"role": "k8sht-eks-node", "ephemeralStorage": {"kmsKeyID": "arn:aws:kms:eu-central-1:$ACCOUNT:key/11111111-aaaa-4bbb-8ccc-000000000002"},
+    "securityGroupSelectorTerms": [{"id": "sg-0a1b2c3d"}],
     "subnetSelectorTerms": [{"id": "subnet-0a"}, {"id": "subnet-0b"}]},
   "status": {"conditions": [{"type": "Ready", "status": "True"}]}}]}
 JSON
@@ -423,7 +424,13 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
   grep -q -- "--context k8sht get nodepools.karpenter.sh -o json" "$KUBECTL_CALLS"
   local classes="$REPO/evidence/kubectl/nodeclasses.json" pools="$REPO/evidence/kubectl/nodepools.json"
   [[ "$(jq -r '.[] | "\(.apiVersion) \(.kind) \(.name)"' "$classes")" == "eks.amazonaws.com/v1 NodeClass k8sht" ]]
-  [[ "$(jq -r '.[0].spec.ephemeralStorage.kmsKeyID' "$classes")" == "arn:aws:kms:eu-central-1:<sandbox-account-id>:key/"* ]]
+  # The per-session IDs are dropped, so that a re-run's diff shows only real changes (ADR 0010):
+  # the key's UUID, the subnets' and the security groups' IDs. Their count and the key ARN's
+  # shape stay, which is what the controls read.
+  [[ "$(jq -r '.[0].spec.ephemeralStorage.kmsKeyID' "$classes")" == "arn:aws:kms:eu-central-1:<sandbox-account-id>:key/(per session)" ]]
+  [[ "$(jq -c '.[0].spec | [.subnetSelectorTerms, .securityGroupSelectorTerms]' "$classes")" == \
+    '[[{"id":"(per session)"},{"id":"(per session)"}],[{"id":"(per session)"}]]' ]]
+  run ! grep -q -e subnet-0 -e sg-0 -e 11111111-aaaa "$classes"
   [[ "$(jq -r '.[] | .name' "$pools")" == $'platform\nproduct' ]]
   [[ "$(jq -c '.[] | select(.name == "platform") | .spec.template.spec.taints' "$pools")" == \
     '[{"key":"k8s-hardening-test/pool","value":"platform","effect":"NoSchedule"}]' ]]
@@ -436,8 +443,11 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
   local probe="$REPO/evidence/node-probe/nodes.json"
   [[ "$(jq -r '.[] | "\(.pool) \(.nodePool) \(.subnet.name) \(.subnet.mapPublicIpOnLaunch) \(.publicIp)"' "$probe")" == \
     $'platform platform k8sht-session-private-a false null\nproduct product k8sht-session-private-b false null' ]]
-  [[ "$(jq -c '[.[] | .networkInterfaces[] | {networkInterfaceId, subnetId, publicIp}]' "$probe")" == \
-    '[{"networkInterfaceId":"eni-0platform","subnetId":"subnet-0a","publicIp":null},{"networkInterfaceId":"eni-0product","subnetId":"subnet-0b","publicIp":null}]' ]]
+  # The instance, subnet and interface IDs change every session, so they are not kept; each
+  # interface records that it sits in the node's subnet instead.
+  [[ "$(jq -c '[.[] | .networkInterfaces[]]' "$probe")" == \
+    '[{"inNodeSubnet":true,"publicIp":null},{"inNodeSubnet":true,"publicIp":null}]' ]]
+  run ! grep -q -e i-0 -e subnet-0 -e eni-0 "$probe"
   [[ "$(jq -c '[.[] | .nodeExternalIps]' "$probe")" == '[[],[]]' ]]
   grep -q -- "--instance-ids i-0platform" "$AWS_CALLS"
 }
