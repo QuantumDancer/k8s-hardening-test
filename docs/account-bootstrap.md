@@ -307,15 +307,16 @@ is safe.
 The increment is done when all of this holds, with the output redacted as in step 6 before it
 goes into the PR. Run it from the repo root with both profiles signed in.
 
-1. Destroy all three units (the teardown command above). Then confirm that the sandbox has no
-   `k8sht-provisioner` role:
-   `aws iam get-role --profile k8sht-sandbox --role-name k8sht-provisioner` fails with
-   `NoSuchEntity`.
-2. Apply from empty: `mise run account-bootstrap`. Check that the units ran in dependency order:
-   the log lists `alerts` before `provisioner` in its "units will be run" tree. Confirm both
-   `alerts` subscriptions again (step 4), because destroying recreated them.
-3. Re-plan every unit: `mise run account-bootstrap plan -detailed-exitcode`. The exit code must
+The gate runs against the live bootstrap and does not tear it down. The account bootstrap is the
+long-lived base that the per-session cluster builds on: only what `start.sh` builds is destroyed
+each session, by `stop.sh`. Destroying the bootstrap to prove an apply from empty would recreate the
+test users without passwords or MFA devices and the subscriptions unconfirmed, for no evidence
+that the first apply did not already give.
+
+1. Apply: `mise run account-bootstrap`. Check that the units run in dependency order: the log
+   lists `alerts` before `provisioner` in its "units will be run" tree.
+2. Re-plan every unit: `mise run account-bootstrap plan -detailed-exitcode`. The exit code must
    be 0. Check it with `echo $?` right after.
-4. Assume the provisioner and read the record: step 6. The alert email arrives, or, if the
+3. Assume the provisioner and read the record: step 6. The alert email arrives, or, if the
    organization trail does not feed the sandbox's EventBridge, the exception named in step 6
    applies and `lookup-events` is the evidence.
