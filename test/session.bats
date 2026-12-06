@@ -102,23 +102,28 @@ assert_refused() {
 # --- Credential lifetime guard ----------------------------------------------------------------
 
 @test "start refuses when the SSO token expires before a start is expected to finish" {
-  write_token "$(in_minutes 30)"
+  write_token "$(in_minutes 15)"
   run "$START"
   assert_refused
-  [[ "$output" == *"29 minutes"* || "$output" == *"30 minutes"* ]]
+  [[ "$output" == *"14 minutes"* || "$output" == *"15 minutes"* ]]
 }
 
 @test "stop refuses when the SSO token expires before a stop is expected to finish" {
-  write_token "$(in_minutes 20)"
+  write_token "$(in_minutes 15)"
   run "$STOP"
   assert_refused
 }
 
-@test "stop runs on a token that is too short for a start but long enough for a stop" {
-  write_token "$(in_minutes 40)"
-  run "$STOP"
+# The defaults cover the measured durations (start 12 minutes, stop 13) with margin, yet leave a
+# freshly signed-in owner most of the token's hour to start or stop in.
+@test "start and stop run on a token with 25 minutes left" {
+  write_token "$(in_minutes 25)"
+  run "$START"
   ((status == 0))
   [[ -s "$TERRAGRUNT_CALLS" ]]
+  write_token "$(in_minutes 25)"
+  run "$STOP"
+  ((status == 0))
 }
 
 @test "the expected durations can be overridden by environment variable" {

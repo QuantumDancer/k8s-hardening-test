@@ -20,8 +20,13 @@ provisioner_cache() {
 # tokens.py `SSOTokenProvider`): ~/.aws/sso/cache/<SHA-1 hex of the profile's sso_session>.json,
 # with an ISO 8601 `expiresAt`. The CLI refreshes the access token with its refresh token once fewer
 # than 15 minutes remain, so `expiresAt` moves on while the Identity Center session lives; the
-# session's own end is not in the cache. The guard therefore errs towards refusing: it can refuse a
-# run that a refresh would have carried, never pass one that the token cannot cover.
+# session's own end is not in the cache, nor anywhere else on the workstation. What the guard reads
+# is the access token's hour after the last login or refresh, and a long run is carried by the
+# CLI's own refreshes for as long as the Identity Center session lives. So in practice the guard
+# means "you signed in recently enough" (owner's decision on #60): the expected durations in
+# start.sh and stop.sh are measured times with margin, kept well under the hour. It errs towards
+# refusing: it can refuse a run that a refresh would have carried, never pass one that the token
+# cannot cover.
 session_guard() {
   local script=$1 expected_minutes=$2
   local refusal="$script: Nothing was changed."

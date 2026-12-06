@@ -18,10 +18,13 @@ script_dir=$(dirname "${BASH_SOURCE[0]}")
 # shellcheck source=scripts/session-lib.sh
 source "$script_dir/session-lib.sh"
 
-# The expected duration the guard compares the SSO token with.
-# Measured so far: network and cluster from empty, about 12 minutes (network 2, cluster 10).
-# TODO: replace the default with the time measured at increment 2's closing gate, with the cluster.
-session_guard start.sh "${K8SHT_START_EXPECTED_MINUTES:-45}"
+# The expected duration the guard compares the SSO token with. Measured on 2026-12-06 from empty:
+# all three units (network, cluster, node-pools) 718 s, about 12 minutes; network and cluster
+# 696 s; the network alone 125 s. The cluster resource is nearly all of it. 20 minutes leaves
+# margin for a slow EKS create and for the units later increments add, while a start still passes
+# for the first 40 minutes of the token's hour; session-lib.sh explains why that hour is all the
+# guard can see.
+session_guard start.sh "${K8SHT_START_EXPECTED_MINUTES:-20}"
 session_begin start
 
 cd "$script_dir/../infra/sandbox/eu-central-1"

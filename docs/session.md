@@ -71,8 +71,10 @@ scripts/start.sh   # builds every unit under infra/sandbox/eu-central-1/
 scripts/stop.sh    # destroys them again
 ```
 
-Both first check that the `k8sht-sandbox` SSO token outlasts the run: 45 minutes for a start and
-30 for a stop, overridable with `K8SHT_START_EXPECTED_MINUTES` and `K8SHT_STOP_EXPECTED_MINUTES`.
+Both first check that the `k8sht-sandbox` SSO token outlasts the run: 20 minutes each, the
+measured 12 for a start and 13 for a stop with margin, overridable with
+`K8SHT_START_EXPECTED_MINUTES` and `K8SHT_STOP_EXPECTED_MINUTES`. The token lasts an hour after
+`aws sso login`, so sign in shortly before a start or stop.
 When it does not, or the token cannot be read, they change nothing and name the
 `aws sso login --profile k8sht-sandbox` that fixes it. They then delete the provisioner cache, so
 that each makes its own assumption, named `start` or `stop`; `stop.sh` deletes it again at the end.
