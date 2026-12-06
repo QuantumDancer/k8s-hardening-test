@@ -1,0 +1,11 @@
+[
+  {
+    "TrafficType": "ALL",
+    "LogDestinationType": "cloud-watch-logs",
+    "LogGroupName": "/k8sht-session/vpc-flow-logs",
+    "DeliverLogsPermissionArn": "arn:aws:iam::<sandbox-account-id>:role/k8sht-session/k8sht-vpc-flow-logs",
+    "FlowLogStatus": "ACTIVE",
+    "DeliverLogsStatus": "SUCCESS",
+    "MaxAggregationInterval": 600
+  }
+]

@@ -1,0 +1,156 @@
+[
+  {
+    "principalArn": "arn:aws:iam::<sandbox-account-id>:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_k8sht-it-security_b1358da36da3faf9",
+    "associatedAccessPolicies": []
+  },
+  {
+    "principalArn": "arn:aws:iam::<sandbox-account-id>:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_k8sht-payments-developer_be4972d3e5c99cb2",
+    "associatedAccessPolicies": []
+  },
+  {
+    "principalArn": "arn:aws:iam::<sandbox-account-id>:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_k8sht-payments-lead_0da7431789345cc3",
+    "associatedAccessPolicies": []
+  },
+  {
+    "principalArn": "arn:aws:iam::<sandbox-account-id>:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_k8sht-platform-engineer_61d66cc1b8391810",
+    "associatedAccessPolicies": []
+  },
+  {
+    "principalArn": "arn:aws:iam::<sandbox-account-id>:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_k8sht-storefront-developer_8e8a4d533eac9121",
+    "associatedAccessPolicies": []
+  },
+  {
+    "principalArn": "arn:aws:iam::<sandbox-account-id>:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_k8sht-storefront-lead_76425a073bfbd46d",
+    "associatedAccessPolicies": []
+  },
+  {
+    "principalArn": "arn:aws:iam::<sandbox-account-id>:role/aws-service-role/eks.amazonaws.com/AWSServiceRoleForAmazonEKS",
+    "associatedAccessPolicies": [
+      {
+        "policyArn": "arn:aws:eks::aws:cluster-access-policy/AmazonEKSBlockStorageClusterPolicy",
+        "accessScope": {
+          "type": "cluster",
+          "namespaces": []
+        }
+      },
+      {
+        "policyArn": "arn:aws:eks::aws:cluster-access-policy/AmazonEKSBlockStoragePolicy",
+        "accessScope": {
+          "type": "namespace",
+          "namespaces": [
+            "kube-system"
+          ]
+        }
+      },
+      {
+        "policyArn": "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterInsightsPolicy",
+        "accessScope": {
+          "type": "cluster",
+          "namespaces": []
+        }
+      },
+      {
+        "policyArn": "arn:aws:eks::aws:cluster-access-policy/AmazonEKSComputeClusterPolicy",
+        "accessScope": {
+          "type": "cluster",
+          "namespaces": []
+        }
+      },
+      {
+        "policyArn": "arn:aws:eks::aws:cluster-access-policy/AmazonEKSComputePolicy",
+        "accessScope": {
+          "type": "namespace",
+          "namespaces": [
+            "kube-system"
+          ]
+        }
+      },
+      {
+        "policyArn": "arn:aws:eks::aws:cluster-access-policy/AmazonEKSEventPolicy",
+        "accessScope": {
+          "type": "cluster",
+          "namespaces": []
+        }
+      },
+      {
+        "policyArn": "arn:aws:eks::aws:cluster-access-policy/AmazonEKSLoadBalancingClusterPolicy",
+        "accessScope": {
+          "type": "cluster",
+          "namespaces": []
+        }
+      },
+      {
+        "policyArn": "arn:aws:eks::aws:cluster-access-policy/AmazonEKSLoadBalancingPolicy",
+        "accessScope": {
+          "type": "namespace",
+          "namespaces": [
+            "kube-system"
+          ]
+        }
+      },
+      {
+        "policyArn": "arn:aws:eks::aws:cluster-access-policy/AmazonEKSNetworkingClusterPolicy",
+        "accessScope": {
+          "type": "cluster",
+          "namespaces": []
+        }
+      },
+      {
+        "policyArn": "arn:aws:eks::aws:cluster-access-policy/AmazonEKSNetworkingPolicy",
+        "accessScope": {
+          "type": "namespace",
+          "namespaces": [
+            "kube-system"
+          ]
+        }
+      },
+      {
+        "policyArn": "arn:aws:eks::aws:cluster-access-policy/AmazonEKSPodIdentityPolicy",
+        "accessScope": {
+          "type": "cluster",
+          "namespaces": []
+        }
+      },
+      {
+        "policyArn": "arn:aws:eks::aws:cluster-access-policy/AmazonEKSResourceOptimizerClusterPolicy",
+        "accessScope": {
+          "type": "cluster",
+          "namespaces": []
+        }
+      },
+      {
+        "policyArn": "arn:aws:eks::aws:cluster-access-policy/AmazonEKSResourceOptimizerPolicy",
+        "accessScope": {
+          "type": "namespace",
+          "namespaces": [
+            "kube-system"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "principalArn": "arn:aws:iam::<sandbox-account-id>:role/k8sht-provisioner",
+    "associatedAccessPolicies": [
+      {
+        "policyArn": "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy",
+        "accessScope": {
+          "type": "cluster",
+          "namespaces": []
+        }
+      }
+    ]
+  },
+  {
+    "principalArn": "arn:aws:iam::<sandbox-account-id>:role/k8sht-session/k8sht-eks-node",
+    "associatedAccessPolicies": [
+      {
+        "policyArn": "arn:aws:eks::aws:cluster-access-policy/AmazonEKSAutoNodePolicy",
+        "accessScope": {
+          "type": "cluster",
+          "namespaces": []
+        }
+      }
+    ]
+  }
+]

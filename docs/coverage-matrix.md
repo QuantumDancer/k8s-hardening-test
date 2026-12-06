@@ -12,8 +12,8 @@ below is a contract: keep the columns, and keep each Control cell exactly the ci
 | OWASP Kubernetes Top 10, 2025 edition | [`0c37b0cc638ee0471481a4a736ebeb32d2640788`](https://github.com/OWASP/www-project-kubernetes-top-ten/tree/0c37b0cc638ee0471481a4a736ebeb32d2640788/2025/en/src) of `OWASP/www-project-kubernetes-top-ten` |
 | CIS Amazon EKS Auto Mode Benchmark | v1.1.0, the target benchmark (ADR 0009) |
 | CIS Amazon EKS Benchmark | v2.1.0, the benchmark delta only (ADR 0009) |
-| Evidence date: | |
-| Commit SHA: | |
+| Evidence date: | 2026-12-06 |
+| Commit SHA: | `bd6dc9a9b87ee25ccf225e2d75496d512470798d9d93ec71ae330120d93f3f3d` |
 
 ### v1.8.0 crosswalk
 

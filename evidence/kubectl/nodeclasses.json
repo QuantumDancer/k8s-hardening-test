@@ -1,0 +1,70 @@
+[
+  {
+    "apiVersion": "eks.amazonaws.com/v1",
+    "kind": "NodeClass",
+    "name": "default",
+    "spec": {
+      "ephemeralStorage": {
+        "iops": 3000,
+        "size": "80Gi",
+        "throughput": 125
+      },
+      "networkPolicy": "DefaultAllow",
+      "networkPolicyEventLogs": "Disabled",
+      "role": "k8sht-session/k8sht-eks-node",
+      "securityGroupSelectorTerms": [
+        {
+          "id": "sg-<account-id>c856d"
+        }
+      ],
+      "snatPolicy": "Random",
+      "subnetSelectorTerms": [
+        {
+          "id": "subnet-02e2b6a0a0445860c"
+        },
+        {
+          "id": "subnet-02a64fb61f0b5e76b"
+        }
+      ]
+    }
+  },
+  {
+    "apiVersion": "eks.amazonaws.com/v1",
+    "kind": "NodeClass",
+    "name": "k8sht",
+    "spec": {
+      "advancedNetworking": {
+        "associatePublicIPAddress": false,
+        "enableV4Egress": true,
+        "ipv4PrefixSize": "Auto"
+      },
+      "ephemeralStorage": {
+        "iops": 3000,
+        "kmsKeyID": "arn:aws:kms:eu-central-1:<sandbox-account-id>:key/c1f42c4d-5471-409f-8e7a-120e8255386d",
+        "size": "80Gi",
+        "throughput": 125
+      },
+      "networkPolicy": "DefaultAllow",
+      "networkPolicyEventLogs": "Disabled",
+      "role": "k8sht-session/k8sht-eks-node",
+      "securityGroupSelectorTerms": [
+        {
+          "id": "sg-<account-id>c856d"
+        }
+      ],
+      "snatPolicy": "Random",
+      "subnetSelectorTerms": [
+        {
+          "id": "subnet-02e2b6a0a0445860c"
+        },
+        {
+          "id": "subnet-02a64fb61f0b5e76b"
+        }
+      ],
+      "tags": {
+        "project": "k8s-hardening-test",
+        "unit": "sandbox/eu-central-1/node-pools"
+      }
+    }
+  }
+]

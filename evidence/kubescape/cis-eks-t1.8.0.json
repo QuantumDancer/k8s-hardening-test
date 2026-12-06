@@ -1,0 +1,716 @@
+{
+  "framework": {
+    "name": "cis-eks-t1.8.0",
+    "version": "",
+    "complianceScore": 31.862335
+  },
+  "controls": [
+    {
+      "controlID": "C-0066",
+      "name": "CIS-5.3.1 Ensure Kubernetes Secrets are encrypted using Customer Master Keys (CMKs) managed in AWS KMS",
+      "status": "skipped",
+      "info": "cloud-describe-unavailable",
+      "resourceCounters": {
+        "passed": 0,
+        "failed": 0,
+        "skipped": 0
+      },
+      "failedResources": []
+    },
+    {
+      "controlID": "C-0067",
+      "name": "CIS-2.1.1 Enable audit Logs",
+      "status": "skipped",
+      "info": "cloud-describe-unavailable",
+      "resourceCounters": {
+        "passed": 0,
+        "failed": 0,
+        "skipped": 0
+      },
+      "failedResources": []
+    },
+    {
+      "controlID": "C-0078",
+      "name": "CIS-5.1.4 Minimize Container Registries to only those approved",
+      "status": "passed",
+      "info": null,
+      "resourceCounters": {
+        "passed": 0,
+        "failed": 0,
+        "skipped": 0
+      },
+      "failedResources": []
+    },
+    {
+      "controlID": "C-0167",
+      "name": "CIS-3.1.2 Ensure that the kubelet kubeconfig file ownership is set to root:root",
+      "status": "skipped",
+      "info": "missing: hostdata.kubescape.cloud/v1beta0/KubeletInfo",
+      "resourceCounters": {
+        "passed": 0,
+        "failed": 0,
+        "skipped": 0
+      },
+      "failedResources": []
+    },
+    {
+      "controlID": "C-0171",
+      "name": "CIS-3.1.4 Ensure that the kubelet configuration file ownership is set to root:root",
+      "status": "skipped",
+      "info": "missing: hostdata.kubescape.cloud/v1beta0/KubeletInfo",
+      "resourceCounters": {
+        "passed": 0,
+        "failed": 0,
+        "skipped": 0
+      },
+      "failedResources": []
+    },
+    {
+      "controlID": "C-0172",
+      "name": "CIS-3.2.1 Ensure that the Anonymous Auth is Not Enabled",
+      "status": "skipped",
+      "info": "missing: hostdata.kubescape.cloud/v1beta0/KubeletInfo",
+      "resourceCounters": {
+        "passed": 0,
+        "failed": 0,
+        "skipped": 0
+      },
+      "failedResources": []
+    },
+    {
+      "controlID": "C-0173",
+      "name": "CIS-3.2.2 Ensure that the --authorization-mode argument is not set to AlwaysAllow",
+      "status": "skipped",
+      "info": "missing: hostdata.kubescape.cloud/v1beta0/KubeletInfo",
+      "resourceCounters": {
+        "passed": 0,
+        "failed": 0,
+        "skipped": 0
+      },
+      "failedResources": []
+    },
+    {
+      "controlID": "C-0174",
+      "name": "CIS-3.2.3 Ensure that a Client CA File is Configured",
+      "status": "skipped",
+      "info": "missing: hostdata.kubescape.cloud/v1beta0/KubeletInfo",
+      "resourceCounters": {
+        "passed": 0,
+        "failed": 0,
+        "skipped": 0
+      },
+      "failedResources": []
+    },
+    {
+      "controlID": "C-0175",
+      "name": "CIS-3.2.4 Ensure that the --read-only-port is disabled",
+      "status": "skipped",
+      "info": "missing: hostdata.kubescape.cloud/v1beta0/KubeletInfo",
+      "resourceCounters": {
+        "passed": 0,
+        "failed": 0,
+        "skipped": 0
+      },
+      "failedResources": []
+    },
+    {
+      "controlID": "C-0176",
+      "name": "CIS-3.2.5 Ensure that the --streaming-connection-idle-timeout argument is not set to 0",
+      "status": "skipped",
+      "info": "missing: hostdata.kubescape.cloud/v1beta0/KubeletInfo",
+      "resourceCounters": {
+        "passed": 0,
+        "failed": 0,
+        "skipped": 0
+      },
+      "failedResources": []
+    },
+    {
+      "controlID": "C-0178",
+      "name": "CIS-3.2.6 Ensure that the --make-iptables-util-chains argument is set to true",
+      "status": "skipped",
+      "info": "missing: hostdata.kubescape.cloud/v1beta0/KubeletInfo",
+      "resourceCounters": {
+        "passed": 0,
+        "failed": 0,
+        "skipped": 0
+      },
+      "failedResources": []
+    },
+    {
+      "controlID": "C-0180",
+      "name": "CIS-3.2.7 Ensure that the --eventRecordQPS argument is set to 0 or a level which ensures appropriate event capture",
+      "status": "skipped",
+      "info": "missing: hostdata.kubescape.cloud/v1beta0/KubeletInfo",
+      "resourceCounters": {
+        "passed": 0,
+        "failed": 0,
+        "skipped": 0
+      },
+      "failedResources": []
+    },
+    {
+      "controlID": "C-0181",
+      "name": "CIS-3.2.8 Ensure that the --rotate-certificates argument is not present or is set to true",
+      "status": "skipped",
+      "info": "missing: hostdata.kubescape.cloud/v1beta0/KubeletCommandLine, hostdata.kubescape.cloud/v1beta0/KubeletConfiguration",
+      "resourceCounters": {
+        "passed": 0,
+        "failed": 0,
+        "skipped": 0
+      },
+      "failedResources": []
+    },
+    {
+      "controlID": "C-0183",
+      "name": "CIS-3.2.9 Ensure that the RotateKubeletServerCertificate argument is set to true",
+      "status": "skipped",
+      "info": "missing: hostdata.kubescape.cloud/v1beta0/KubeletInfo",
+      "resourceCounters": {
+        "passed": 0,
+        "failed": 0,
+        "skipped": 0
+      },
+      "failedResources": []
+    },
+    {
+      "controlID": "C-0185",
+      "name": "CIS-4.1.1 Ensure that the cluster-admin role is only used where required",
+      "status": "failed",
+      "info": null,
+      "resourceCounters": {
+        "passed": 72,
+        "failed": 2,
+        "skipped": 0
+      },
+      "failedResources": [
+        "rbac.authorization.k8s.io//Group/system:masters/rbac.authorization.k8s.io/v1//ClusterRole/cluster-admin/rbac.authorization.k8s.io/v1//ClusterRoleBinding/cluster-admin",
+        "rbac.authorization.k8s.io//User/eks:addon-manager/rbac.authorization.k8s.io/v1//ClusterRole/cluster-admin/rbac.authorization.k8s.io/v1//ClusterRoleBinding/eks:addon-cluster-admin"
+      ]
+    },
+    {
+      "controlID": "C-0186",
+      "name": "CIS-4.1.2 Minimize access to secrets",
+      "status": "failed",
+      "info": null,
+      "resourceCounters": {
+        "passed": 83,
+        "failed": 11,
+        "skipped": 0
+      },
+      "failedResources": [
+        "/kube-system/ServiceAccount/bootstrap-signer/rbac.authorization.k8s.io/v1/kube-system/Role/system:controller:bootstrap-signer/rbac.authorization.k8s.io/v1/kube-system/RoleBinding/system:controller:bootstrap-signer",
+        "/kube-system/ServiceAccount/generic-garbage-collector/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:generic-garbage-collector/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:generic-garbage-collector",
+        "/kube-system/ServiceAccount/namespace-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:namespace-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:namespace-controller",
+        "/kube-system/ServiceAccount/resourcequota-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:resourcequota-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:resourcequota-controller",
+        "/kube-system/ServiceAccount/storage-version-migrator-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:storage-version-migrator-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:storage-version-migrator-controller",
+        "/kube-system/ServiceAccount/token-cleaner/rbac.authorization.k8s.io/v1/kube-system/Role/system:controller:token-cleaner/rbac.authorization.k8s.io/v1/kube-system/RoleBinding/system:controller:token-cleaner",
+        "rbac.authorization.k8s.io//Group/system:masters/rbac.authorization.k8s.io/v1//ClusterRole/cluster-admin/rbac.authorization.k8s.io/v1//ClusterRoleBinding/cluster-admin",
+        "rbac.authorization.k8s.io//User/eks:addon-manager/rbac.authorization.k8s.io/v1//ClusterRole/cluster-admin/rbac.authorization.k8s.io/v1//ClusterRoleBinding/eks:addon-cluster-admin",
+        "rbac.authorization.k8s.io//User/eks:addon-manager/rbac.authorization.k8s.io/v1//ClusterRole/eks:addon-manager/rbac.authorization.k8s.io/v1//ClusterRoleBinding/eks:addon-manager",
+        "rbac.authorization.k8s.io//User/eks:kms-storage-migrator/rbac.authorization.k8s.io/v1//ClusterRole/eks:kms-storage-migrator/rbac.authorization.k8s.io/v1//ClusterRoleBinding/eks:kms-storage-migrator",
+        "rbac.authorization.k8s.io//User/system:kube-controller-manager/rbac.authorization.k8s.io/v1//ClusterRole/system:kube-controller-manager/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:kube-controller-manager"
+      ]
+    },
+    {
+      "controlID": "C-0187",
+      "name": "CIS-4.1.3 Minimize wildcard use in Roles and ClusterRoles",
+      "status": "failed",
+      "info": null,
+      "resourceCounters": {
+        "passed": 92,
+        "failed": 2,
+        "skipped": 0
+      },
+      "failedResources": [
+        "rbac.authorization.k8s.io//Group/system:masters/rbac.authorization.k8s.io/v1//ClusterRole/cluster-admin/rbac.authorization.k8s.io/v1//ClusterRoleBinding/cluster-admin",
+        "rbac.authorization.k8s.io//User/eks:addon-manager/rbac.authorization.k8s.io/v1//ClusterRole/cluster-admin/rbac.authorization.k8s.io/v1//ClusterRoleBinding/eks:addon-cluster-admin"
+      ]
+    },
+    {
+      "controlID": "C-0188",
+      "name": "CIS-4.1.4 Minimize access to create pods",
+      "status": "failed",
+      "info": null,
+      "resourceCounters": {
+        "passed": 86,
+        "failed": 8,
+        "skipped": 0
+      },
+      "failedResources": [
+        "/kube-system/ServiceAccount/daemon-set-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:daemon-set-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:daemon-set-controller",
+        "/kube-system/ServiceAccount/job-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:job-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:job-controller",
+        "/kube-system/ServiceAccount/persistent-volume-binder/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:persistent-volume-binder/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:persistent-volume-binder",
+        "/kube-system/ServiceAccount/replicaset-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:replicaset-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:replicaset-controller",
+        "/kube-system/ServiceAccount/replication-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:replication-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:replication-controller",
+        "/kube-system/ServiceAccount/statefulset-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:statefulset-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:statefulset-controller",
+        "rbac.authorization.k8s.io//Group/system:masters/rbac.authorization.k8s.io/v1//ClusterRole/cluster-admin/rbac.authorization.k8s.io/v1//ClusterRoleBinding/cluster-admin",
+        "rbac.authorization.k8s.io//User/eks:addon-manager/rbac.authorization.k8s.io/v1//ClusterRole/cluster-admin/rbac.authorization.k8s.io/v1//ClusterRoleBinding/eks:addon-cluster-admin"
+      ]
+    },
+    {
+      "controlID": "C-0189",
+      "name": "CIS-4.1.5 Ensure that default service accounts are not actively used.",
+      "status": "failed",
+      "info": null,
+      "resourceCounters": {
+        "passed": 1,
+        "failed": 7,
+        "skipped": 0
+      },
+      "failedResources": [
+        "/v1//Namespace/default",
+        "/v1//Namespace/kube-node-lease",
+        "/v1//Namespace/kube-public",
+        "/v1/default/ServiceAccount/default",
+        "/v1/kube-node-lease/ServiceAccount/default",
+        "/v1/kube-public/ServiceAccount/default",
+        "/v1/kube-system/ServiceAccount/default"
+      ]
+    },
+    {
+      "controlID": "C-0190",
+      "name": "CIS-4.1.6 Ensure that Service Account Tokens are only mounted where necessary",
+      "status": "passed",
+      "info": null,
+      "resourceCounters": {
+        "passed": 45,
+        "failed": 0,
+        "skipped": 0
+      },
+      "failedResources": []
+    },
+    {
+      "controlID": "C-0191",
+      "name": "CIS-4.1.8 Limit use of the Bind, Impersonate and Escalate permissions in the Kubernetes cluster",
+      "status": "failed",
+      "info": null,
+      "resourceCounters": {
+        "passed": 91,
+        "failed": 3,
+        "skipped": 0
+      },
+      "failedResources": [
+        "/kube-system/ServiceAccount/clusterrole-aggregation-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:clusterrole-aggregation-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:clusterrole-aggregation-controller",
+        "rbac.authorization.k8s.io//Group/system:masters/rbac.authorization.k8s.io/v1//ClusterRole/cluster-admin/rbac.authorization.k8s.io/v1//ClusterRoleBinding/cluster-admin",
+        "rbac.authorization.k8s.io//User/eks:addon-manager/rbac.authorization.k8s.io/v1//ClusterRole/cluster-admin/rbac.authorization.k8s.io/v1//ClusterRoleBinding/eks:addon-cluster-admin"
+      ]
+    },
+    {
+      "controlID": "C-0193",
+      "name": "CIS-4.2.1 Minimize the admission of privileged containers",
+      "status": "failed",
+      "info": null,
+      "resourceCounters": {
+        "passed": 0,
+        "failed": 4,
+        "skipped": 0
+      },
+      "failedResources": [
+        "/v1//Namespace/default",
+        "/v1//Namespace/kube-node-lease",
+        "/v1//Namespace/kube-public",
+        "/v1//Namespace/kube-system"
+      ]
+    },
+    {
+      "controlID": "C-0194",
+      "name": "CIS-4.2.2 Minimize the admission of containers wishing to share the host process ID namespace",
+      "status": "failed",
+      "info": null,
+      "resourceCounters": {
+        "passed": 0,
+        "failed": 4,
+        "skipped": 0
+      },
+      "failedResources": [
+        "/v1//Namespace/default",
+        "/v1//Namespace/kube-node-lease",
+        "/v1//Namespace/kube-public",
+        "/v1//Namespace/kube-system"
+      ]
+    },
+    {
+      "controlID": "C-0195",
+      "name": "CIS-4.2.3 Minimize the admission of containers wishing to share the host IPC namespace",
+      "status": "failed",
+      "info": null,
+      "resourceCounters": {
+        "passed": 0,
+        "failed": 4,
+        "skipped": 0
+      },
+      "failedResources": [
+        "/v1//Namespace/default",
+        "/v1//Namespace/kube-node-lease",
+        "/v1//Namespace/kube-public",
+        "/v1//Namespace/kube-system"
+      ]
+    },
+    {
+      "controlID": "C-0196",
+      "name": "CIS-4.2.4 Minimize the admission of containers wishing to share the host network namespace",
+      "status": "failed",
+      "info": null,
+      "resourceCounters": {
+        "passed": 0,
+        "failed": 4,
+        "skipped": 0
+      },
+      "failedResources": [
+        "/v1//Namespace/default",
+        "/v1//Namespace/kube-node-lease",
+        "/v1//Namespace/kube-public",
+        "/v1//Namespace/kube-system"
+      ]
+    },
+    {
+      "controlID": "C-0197",
+      "name": "CIS-4.2.5 Minimize the admission of containers with allowPrivilegeEscalation",
+      "status": "failed",
+      "info": null,
+      "resourceCounters": {
+        "passed": 0,
+        "failed": 4,
+        "skipped": 0
+      },
+      "failedResources": [
+        "/v1//Namespace/default",
+        "/v1//Namespace/kube-node-lease",
+        "/v1//Namespace/kube-public",
+        "/v1//Namespace/kube-system"
+      ]
+    },
+    {
+      "controlID": "C-0205",
+      "name": "CIS-4.3.1 Ensure CNI plugin supports network policies.",
+      "status": "skipped",
+      "info": "missing: hostdata.kubescape.cloud/v1beta0/CNIInfo",
+      "resourceCounters": {
+        "passed": 0,
+        "failed": 0,
+        "skipped": 0
+      },
+      "failedResources": []
+    },
+    {
+      "controlID": "C-0206",
+      "name": "CIS-4.3.2 Ensure that all Namespaces have Network Policies defined",
+      "status": "failed",
+      "info": null,
+      "resourceCounters": {
+        "passed": 0,
+        "failed": 4,
+        "skipped": 0
+      },
+      "failedResources": [
+        "/v1//Namespace/default",
+        "/v1//Namespace/kube-node-lease",
+        "/v1//Namespace/kube-public",
+        "/v1//Namespace/kube-system"
+      ]
+    },
+    {
+      "controlID": "C-0207",
+      "name": "CIS-4.4.1 Prefer using secrets as files over secrets as environment variables",
+      "status": "passed",
+      "info": null,
+      "resourceCounters": {
+        "passed": 0,
+        "failed": 0,
+        "skipped": 0
+      },
+      "failedResources": []
+    },
+    {
+      "controlID": "C-0209",
+      "name": "CIS-4.5.1 Create administrative boundaries between resources using namespaces",
+      "status": "failed",
+      "info": null,
+      "resourceCounters": {
+        "passed": 0,
+        "failed": 4,
+        "skipped": 0
+      },
+      "failedResources": [
+        "/v1//Namespace/default",
+        "/v1//Namespace/kube-node-lease",
+        "/v1//Namespace/kube-public",
+        "/v1//Namespace/kube-system"
+      ]
+    },
+    {
+      "controlID": "C-0212",
+      "name": "CIS-4.5.2 The default namespace should not be used",
+      "status": "failed",
+      "info": null,
+      "resourceCounters": {
+        "passed": 106,
+        "failed": 3,
+        "skipped": 0
+      },
+      "failedResources": [
+        "/v1/default/ConfigMap/kube-root-ca.crt",
+        "/v1/default/ServiceAccount/default",
+        "discovery.k8s.io/v1/default/EndpointSlice/kubernetes"
+      ]
+    },
+    {
+      "controlID": "C-0221",
+      "name": "CIS-5.1.1 Ensure Image Vulnerability Scanning using Amazon ECR image scanning or a third party provider",
+      "status": "skipped",
+      "info": "missing: container.googleapis.com/v1/DescribeRepositories, eks.amazonaws.com/v1/DescribeRepositories",
+      "resourceCounters": {
+        "passed": 0,
+        "failed": 0,
+        "skipped": 0
+      },
+      "failedResources": []
+    },
+    {
+      "controlID": "C-0222",
+      "name": "CIS-5.1.2 Minimize user access to Amazon ECR",
+      "status": "skipped",
+      "info": "cloud-describe-unavailable",
+      "resourceCounters": {
+        "passed": 0,
+        "failed": 0,
+        "skipped": 0
+      },
+      "failedResources": []
+    },
+    {
+      "controlID": "C-0223",
+      "name": "CIS-5.1.3 Minimize cluster access to read-only for Amazon ECR",
+      "status": "skipped",
+      "info": "cloud-describe-unavailable",
+      "resourceCounters": {
+        "passed": 0,
+        "failed": 0,
+        "skipped": 0
+      },
+      "failedResources": []
+    },
+    {
+      "controlID": "C-0225",
+      "name": "CIS-5.2.1 Prefer using dedicated EKS Service Accounts",
+      "status": "failed",
+      "info": null,
+      "resourceCounters": {
+        "passed": 89,
+        "failed": 4,
+        "skipped": 0
+      },
+      "failedResources": [
+        "/v1/default/ServiceAccount/default",
+        "/v1/kube-node-lease/ServiceAccount/default",
+        "/v1/kube-public/ServiceAccount/default",
+        "/v1/kube-system/ServiceAccount/default"
+      ]
+    },
+    {
+      "controlID": "C-0227",
+      "name": "CIS-5.4.1 Restrict Access to the Control Plane Endpoint",
+      "status": "skipped",
+      "info": "missing: container.googleapis.com/v1/ClusterDescribe, eks.amazonaws.com/v1/ClusterDescribe, management.azure.com/v1/ClusterDescribe",
+      "resourceCounters": {
+        "passed": 0,
+        "failed": 0,
+        "skipped": 0
+      },
+      "failedResources": []
+    },
+    {
+      "controlID": "C-0228",
+      "name": "CIS-5.4.2 Ensure clusters are created with Private Endpoint Enabled and Public Access Disabled",
+      "status": "skipped",
+      "info": "missing: container.googleapis.com/v1/ClusterDescribe, eks.amazonaws.com/v1/ClusterDescribe, management.azure.com/v1/ClusterDescribe",
+      "resourceCounters": {
+        "passed": 0,
+        "failed": 0,
+        "skipped": 0
+      },
+      "failedResources": []
+    },
+    {
+      "controlID": "C-0229",
+      "name": "CIS-5.4.3 Ensure clusters are created with Private Nodes",
+      "status": "skipped",
+      "info": "missing: container.googleapis.com/v1/ClusterDescribe, eks.amazonaws.com/v1/ClusterDescribe, management.azure.com/v1/ClusterDescribe",
+      "resourceCounters": {
+        "passed": 0,
+        "failed": 0,
+        "skipped": 0
+      },
+      "failedResources": []
+    },
+    {
+      "controlID": "C-0230",
+      "name": "CIS-5.4.4 Ensure Network Policy is Enabled and set as appropriate",
+      "status": "skipped",
+      "info": "missing: hostdata.kubescape.cloud/v1beta0/CNIInfo",
+      "resourceCounters": {
+        "passed": 0,
+        "failed": 0,
+        "skipped": 0
+      },
+      "failedResources": []
+    },
+    {
+      "controlID": "C-0231",
+      "name": "CIS-5.4.5 Encrypt traffic to HTTPS load balancers with TLS certificates",
+      "status": "passed",
+      "info": null,
+      "resourceCounters": {
+        "passed": 0,
+        "failed": 0,
+        "skipped": 0
+      },
+      "failedResources": []
+    },
+    {
+      "controlID": "C-0232",
+      "name": "CIS-5.5.1 Manage Kubernetes RBAC users with AWS IAM Authenticator for Kubernetes or Upgrade to AWS CLI v1.16.156 or greater",
+      "status": "failed",
+      "info": null,
+      "resourceCounters": {
+        "passed": 0,
+        "failed": 16,
+        "skipped": 0
+      },
+      "failedResources": [
+        "rbac.authorization.k8s.io/v1/kube-public/Role/system:controller:bootstrap-signer",
+        "rbac.authorization.k8s.io/v1/kube-system/Role/eks-vpc-resource-controller-role",
+        "rbac.authorization.k8s.io/v1/kube-system/Role/eks:addon-manager",
+        "rbac.authorization.k8s.io/v1/kube-system/Role/eks:authenticator",
+        "rbac.authorization.k8s.io/v1/kube-system/Role/eks:az-poller",
+        "rbac.authorization.k8s.io/v1/kube-system/Role/eks:coredns-autoscaler",
+        "rbac.authorization.k8s.io/v1/kube-system/Role/eks:fargate-manager",
+        "rbac.authorization.k8s.io/v1/kube-system/Role/eks:network-policy-controller",
+        "rbac.authorization.k8s.io/v1/kube-system/Role/eks:node-manager",
+        "rbac.authorization.k8s.io/v1/kube-system/Role/eks:service-operations-configmaps",
+        "rbac.authorization.k8s.io/v1/kube-system/Role/extension-apiserver-authentication-reader",
+        "rbac.authorization.k8s.io/v1/kube-system/Role/system::leader-locking-kube-controller-manager",
+        "rbac.authorization.k8s.io/v1/kube-system/Role/system::leader-locking-kube-scheduler",
+        "rbac.authorization.k8s.io/v1/kube-system/Role/system:controller:bootstrap-signer",
+        "rbac.authorization.k8s.io/v1/kube-system/Role/system:controller:cloud-provider",
+        "rbac.authorization.k8s.io/v1/kube-system/Role/system:controller:token-cleaner"
+      ]
+    },
+    {
+      "controlID": "C-0234",
+      "name": "CIS-4.4.2 Consider external secret storage",
+      "status": "passed",
+      "info": null,
+      "resourceCounters": {
+        "passed": 0,
+        "failed": 0,
+        "skipped": 0
+      },
+      "failedResources": []
+    },
+    {
+      "controlID": "C-0235",
+      "name": "CIS-3.1.3 Ensure that the kubelet configuration file has permissions set to 644 or more restrictive",
+      "status": "skipped",
+      "info": "missing: hostdata.kubescape.cloud/v1beta0/KubeletInfo",
+      "resourceCounters": {
+        "passed": 0,
+        "failed": 0,
+        "skipped": 0
+      },
+      "failedResources": []
+    },
+    {
+      "controlID": "C-0238",
+      "name": "CIS-3.1.1 Ensure that the kubeconfig file permissions are set to 644 or more restrictive",
+      "status": "skipped",
+      "info": "missing: hostdata.kubescape.cloud/v1beta0/KubeletInfo",
+      "resourceCounters": {
+        "passed": 0,
+        "failed": 0,
+        "skipped": 0
+      },
+      "failedResources": []
+    },
+    {
+      "controlID": "C-0278",
+      "name": "CIS-4.1.9 Minimize access to create persistent volumes",
+      "status": "failed",
+      "info": null,
+      "resourceCounters": {
+        "passed": 90,
+        "failed": 4,
+        "skipped": 0
+      },
+      "failedResources": [
+        "/kube-system/ServiceAccount/persistent-volume-binder/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:persistent-volume-binder/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:persistent-volume-binder",
+        "rbac.authorization.k8s.io//Group/system:masters/rbac.authorization.k8s.io/v1//ClusterRole/cluster-admin/rbac.authorization.k8s.io/v1//ClusterRoleBinding/cluster-admin",
+        "rbac.authorization.k8s.io//User/eks:addon-manager/rbac.authorization.k8s.io/v1//ClusterRole/cluster-admin/rbac.authorization.k8s.io/v1//ClusterRoleBinding/eks:addon-cluster-admin",
+        "rbac.authorization.k8s.io//User/eks:addon-manager/rbac.authorization.k8s.io/v1//ClusterRole/eks:addon-manager/rbac.authorization.k8s.io/v1//ClusterRoleBinding/eks:addon-manager"
+      ]
+    },
+    {
+      "controlID": "C-0279",
+      "name": "CIS-4.1.10 Minimize access to the proxy sub-resource of nodes",
+      "status": "failed",
+      "info": null,
+      "resourceCounters": {
+        "passed": 90,
+        "failed": 4,
+        "skipped": 0
+      },
+      "failedResources": [
+        "/kube-system/ServiceAccount/generic-garbage-collector/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:generic-garbage-collector/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:generic-garbage-collector",
+        "/kube-system/ServiceAccount/namespace-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:namespace-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:namespace-controller",
+        "rbac.authorization.k8s.io//Group/system:masters/rbac.authorization.k8s.io/v1//ClusterRole/cluster-admin/rbac.authorization.k8s.io/v1//ClusterRoleBinding/cluster-admin",
+        "rbac.authorization.k8s.io//User/eks:addon-manager/rbac.authorization.k8s.io/v1//ClusterRole/cluster-admin/rbac.authorization.k8s.io/v1//ClusterRoleBinding/eks:addon-cluster-admin"
+      ]
+    },
+    {
+      "controlID": "C-0281",
+      "name": "CIS-4.1.11 Minimize access to webhook configuration objects",
+      "status": "failed",
+      "info": null,
+      "resourceCounters": {
+        "passed": 90,
+        "failed": 4,
+        "skipped": 0
+      },
+      "failedResources": [
+        "/kube-system/ServiceAccount/generic-garbage-collector/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:generic-garbage-collector/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:generic-garbage-collector",
+        "/kube-system/ServiceAccount/namespace-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:namespace-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:namespace-controller",
+        "rbac.authorization.k8s.io//Group/system:masters/rbac.authorization.k8s.io/v1//ClusterRole/cluster-admin/rbac.authorization.k8s.io/v1//ClusterRoleBinding/cluster-admin",
+        "rbac.authorization.k8s.io//User/eks:addon-manager/rbac.authorization.k8s.io/v1//ClusterRole/cluster-admin/rbac.authorization.k8s.io/v1//ClusterRoleBinding/eks:addon-cluster-admin"
+      ]
+    },
+    {
+      "controlID": "C-0282",
+      "name": "CIS-4.1.12 Minimize access to the service account token creation",
+      "status": "failed",
+      "info": null,
+      "resourceCounters": {
+        "passed": 91,
+        "failed": 3,
+        "skipped": 0
+      },
+      "failedResources": [
+        "rbac.authorization.k8s.io//Group/system:masters/rbac.authorization.k8s.io/v1//ClusterRole/cluster-admin/rbac.authorization.k8s.io/v1//ClusterRoleBinding/cluster-admin",
+        "rbac.authorization.k8s.io//User/eks:addon-manager/rbac.authorization.k8s.io/v1//ClusterRole/cluster-admin/rbac.authorization.k8s.io/v1//ClusterRoleBinding/eks:addon-cluster-admin",
+        "rbac.authorization.k8s.io//User/system:kube-controller-manager/rbac.authorization.k8s.io/v1//ClusterRole/system:kube-controller-manager/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:kube-controller-manager"
+      ]
+    },
+    {
+      "controlID": "C-0285",
+      "name": "CIS-4.1.7 Cluster Access Manager API to streamline and enhance the management of access controls within EKS clusters",
+      "status": "skipped",
+      "info": "missing: container.googleapis.com/v1/ClusterDescribe, eks.amazonaws.com/v1/ClusterDescribe, management.azure.com/v1/ClusterDescribe",
+      "resourceCounters": {
+        "passed": 0,
+        "failed": 0,
+        "skipped": 0
+      },
+      "failedResources": []
+    }
+  ]
+}
