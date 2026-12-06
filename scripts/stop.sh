@@ -7,7 +7,8 @@
 # With nothing to destroy, each unit's destroy is a no-op and the run succeeds, so running stop.sh
 # twice is harmless.
 #
-# TODO: run the orphan check after the destroy, whatever the destroy's outcome (its own ticket).
+# The orphan check (scripts/orphan-check.sh) runs after the destroy whatever its outcome: after a
+# failed destroy, its list of leftovers is what tells the owner what is still billable.
 set -euo pipefail
 
 script_dir=$(dirname "${BASH_SOURCE[0]}")
@@ -23,11 +24,17 @@ session_begin stop
 
 status=0
 (cd "$script_dir/../infra/sandbox/eu-central-1" && terragrunt run --all --non-interactive -- destroy) || status=$?
-
-# No provisioner credentials outlive the session, whether the destroy worked or not.
-rm -f "$(provisioner_cache)"
-
 if ((status != 0)); then
   echo "stop.sh: the destroy failed; what it left is still billable. Fix the cause and run scripts/stop.sh again." >&2
+fi
+
+orphan_status=0
+"$script_dir/orphan-check.sh" || orphan_status=$?
+
+# No provisioner credentials outlive the session, whatever failed.
+rm -f "$(provisioner_cache)"
+
+if ((status == 0 && orphan_status != 0)); then
+  status=$orphan_status
 fi
 exit "$status"

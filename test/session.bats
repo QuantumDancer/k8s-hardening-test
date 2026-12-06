@@ -44,8 +44,11 @@ printf '%s|%s|session=%s|cache=%s\n' "$PWD" "$*" "${K8SHT_PROVISIONER_SESSION:-}
 echo '{"Version":1}' >"$CACHE"
 exit "${STUB_TERRAGRUNT_EXIT:-0}"
 STUB
-  # `aws configure get` prints the value, or exits 1 silently when it is not set. Every other call
-  # (the kubeconfig update) is recorded and succeeds.
+  # `aws configure get` prints the value, or exits 1 silently when it is not set. The orphan check's
+  # searches find an empty account, unless STUB_LEFTOVER names an ARN for the tagging API to list.
+  # The kubeconfig update is recorded and succeeds.
+  export K8SHT_ORPHAN_CHECK_WAIT_SECONDS=0
+  unset STUB_LEFTOVER
   export AWS_CALLS="$BATS_TEST_TMPDIR/aws-calls"
   : >"$AWS_CALLS"
   cat >"$BATS_TEST_TMPDIR/bin/aws" <<'STUB'
@@ -57,7 +60,20 @@ if [[ "$1 $2" == "configure get" ]]; then
   fi
   exit 1
 fi
-printf '%s\n' "$*" >>"$AWS_CALLS"
+case "$1 $2" in
+  "eks update-kubeconfig") printf '%s\n' "$*" >>"$AWS_CALLS" && exit 0 ;;
+  "resourcegroupstaggingapi get-resources")
+    if [[ -n "${STUB_LEFTOVER:-}" ]]; then
+      jq -n --arg arn "$STUB_LEFTOVER" '{ResourceTagMappingList: [{ResourceARN: $arn, Tags: []}]}'
+    else
+      echo '{"ResourceTagMappingList":[]}'
+    fi
+    exit 0
+    ;;
+  "logs describe-log-groups") echo '{"logGroups":[]}' && exit 0 ;;
+  "iam list-roles") echo '{"Roles":[]}' && exit 0 ;;
+esac
+exit 1
 STUB
   chmod +x "$BATS_TEST_TMPDIR/bin/terragrunt" "$BATS_TEST_TMPDIR/bin/aws"
   PATH="$BATS_TEST_TMPDIR/bin:$PATH"
@@ -197,5 +213,22 @@ assert_refused() {
 @test "a failed stop exits non-zero and still clears the cache" {
   STUB_TERRAGRUNT_EXIT=1 run "$STOP"
   ((status != 0))
+  [[ ! -e "$CACHE" ]]
+}
+
+# --- Orphan check -----------------------------------------------------------------------------
+
+LEFTOVER="arn:aws:ec2:eu-central-1:fake-account:natgateway/nat-0a1b2c3d"
+
+@test "stop runs the orphan check after a failed destroy" {
+  STUB_TERRAGRUNT_EXIT=1 STUB_LEFTOVER="$LEFTOVER" run "$STOP"
+  ((status != 0))
+  [[ "$output" == *"$LEFTOVER"* ]]
+}
+
+@test "a stop whose destroy succeeds still fails when the orphan check finds a leftover" {
+  STUB_LEFTOVER="$LEFTOVER" run "$STOP"
+  ((status != 0))
+  [[ "$output" == *"$LEFTOVER"* ]]
   [[ ! -e "$CACHE" ]]
 }
