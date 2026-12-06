@@ -49,6 +49,18 @@ VALUES
   [[ "$output" != *"$ACCOUNT"* && "$output" != *"$IP"* && "$output" != *[Ee]xample-[Ss][Ss][Oo]* ]]
 }
 
+# Identity Center names each permission set's role `AWSReservedSSO_<permission set>_<suffix>`, the
+# suffix 16 hex digits unique to the instance. The permission set name is the repo's own and stays.
+@test "an SSO role keeps its permission set name and loses its suffix" {
+  local raw="{\"principalArn\": \"arn:aws:iam::$ACCOUNT:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_k8sht-storefront-lead_76425a07ab12cd34\",
+ \"username\": \"arn:aws:sts::$ACCOUNT:assumed-role/AWSReservedSSO_k8sht_platform-engineer_0f1e2d3c4b5a6978/{{SessionName}}\"}"
+  run --separate-stderr "$REDACT" "$VALUES" <<<"$raw"
+  ((status == 0))
+  [[ "$output" == *'/AWSReservedSSO_k8sht-storefront-lead_<sso-role-suffix>"'* ]]
+  [[ "$output" == *'/AWSReservedSSO_k8sht_platform-engineer_<sso-role-suffix>/{{SessionName}}"'* ]]
+  [[ "$output" != *76425a07ab12cd34* && "$output" != *0f1e2d3c4b5a6978* ]]
+}
+
 @test "the redacted output passes the confidentiality scan the pre-commit hook runs" {
   local raw="{\"arn\": \"arn:aws:eks:eu-central-1:$ACCOUNT:cluster/k8sht\", \"cidr\": \"$IP/32\"}"
   "$REDACT" "$VALUES" <<<"$raw" >"$BATS_TEST_TMPDIR/redacted"

@@ -45,11 +45,16 @@ trap 'rm -f "$redacted"' EXIT
 #    such as `AccountId`, which the scan's generic patterns would block. The trade-off: a 12-digit
 #    number that is not an account ID is redacted too, which costs a diff nothing in evidence that
 #    is JSON configuration.
+# 3. An Identity Center role name, `AWSReservedSSO_<permission set>_<suffix>`, keeps the
+#    permission set, which the repo names itself, and loses the suffix: 16 hex digits unique to
+#    the owner's Identity Center instance (owner's decision on #72). The lazy match lets a
+#    permission set name contain underscores; the suffix is the last `_` plus 16 hex digits.
 jq -Rrsj --argjson values "$values" '
   def literal: gsub("(?<c>[\\\\.+*?^$|()\\[\\]{}])"; "\\\(.c)");
   ($values | keys | sort_by(-length) | map(literal) | join("|")) as $alternation
   | gsub("(?<value>" + $alternation + ")"; "<" + $values[.value | ascii_downcase] + ">"; "i")
-  | gsub("(?<![0-9])[0-9]{12}(?![0-9])"; "<account-id>")' >"$redacted"
+  | gsub("(?<![0-9])[0-9]{12}(?![0-9])"; "<account-id>")
+  | gsub("(?<role>AWSReservedSSO_[\\w+=,.@-]+?)_[0-9a-f]{16}(?![0-9A-Za-z])"; "\(.role)_<sso-role-suffix>")' >"$redacted"
 
 # --- Backstop ----------------------------------------------------------------------------------
 # The pre-commit hook would block the commit anyway; checking here names the problem at
