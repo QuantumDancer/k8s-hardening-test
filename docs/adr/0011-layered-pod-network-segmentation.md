@@ -7,8 +7,9 @@ The mesh adds mTLS and authorization by workload identity.
 
 ## Network policy
 
-- **Safety net.** Both NodeClasses set `networkPolicy: DefaultDeny`, so a pod that no policy selects
-  can send and receive nothing. They also set `networkPolicyEventLogs: Enabled`. The decisions are
+- **Safety net.** The platform's NodeClass (ADR 0003), shared by the `platform` and `product`
+  pools, sets `networkPolicy: DefaultDeny`, so a pod that no policy selects can send and receive
+  nothing. It also sets `networkPolicyEventLogs: Enabled`. The decisions are
   logged on the node only.
 - **Platform rules teams cannot override.** These are Admin-tier `ClusterNetworkPolicy`s. Teams
   cannot write the kind, and their namespaced policies cannot undo the tier:

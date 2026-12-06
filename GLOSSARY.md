@@ -126,6 +126,18 @@ Cluster access through the **provisioner** when every normal path (including **e
 broken, used only in emergencies and following a written runbook.
 _Avoid_: emergency account, root access
 
+## Sessions
+
+**Session**:
+One working period with a running cluster: everything per-session is built at its start and torn
+down at its end, so nothing but the **account bootstrap** exists on AWS between sessions.
+_Avoid_: run, environment, sandbox (which is the account)
+
+**Orphan check**:
+The search after teardown for anything the project created that a **session** left behind; a
+leftover fails the teardown, except the few kinds of leftover that are expected and named.
+_Avoid_: cleanup check, leak check, drift check
+
 ## Confidentiality
 
 **Confidential value**:
