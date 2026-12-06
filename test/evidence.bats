@@ -86,11 +86,151 @@ case "$1 $2" in
   "iam list-attached-role-policies") cat "$CANNED/list-attached-role-policies.json" ;;
   "iam list-role-policies") cat "$CANNED/list-role-policies.json" ;;
   "ec2 describe-flow-logs") cat "$CANNED/describe-flow-logs.json" ;;
+  "ec2 describe-instances") cat "$CANNED/instance-$(arg --instance-ids "$@").json" ;;
+  "ec2 describe-subnets") cat "$CANNED/subnet-$(arg --subnet-ids "$@").json" ;;
   *) echo "aws stub: unexpected call: $*" >&2; exit 1 ;;
 esac
 STUB
   chmod +x "$BATS_TEST_TMPDIR/bin/aws"
+
+  # Kubescape: `scan framework <name> ... --format json --output <file>` writes a posture report in
+  # the shape of kubescape/opa-utils (reporthandling/results/v1/reportsummary and resourcesresults):
+  # `summaryDetails.frameworks[]`, `summaryDetails.controls` keyed by control ID with `statusInfo`
+  # and `ResourceCounters`, and `results[]` with `resourceID`, `controls[].status.status` and a
+  # `rawResource` dump. `version --format json` prints `{"version": ...}` (cmd/version/version.go).
+  canned_kubescape
+  export KUBESCAPE_CALLS="$BATS_TEST_TMPDIR/kubescape-calls"
+  cat >"$BATS_TEST_TMPDIR/bin/kubescape" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$KUBESCAPE_CALLS"
+[[ "$1" == version ]] && { echo '{"version":"v4.0.21","commit":"abc","date":"2026-11-30"}'; exit 0; }
+[[ -n "${STUB_FAIL:-}" && "kubescape" == "$STUB_FAIL" ]] && { echo "failed to load framework" >&2; exit 1; }
+while (($#)); do
+  [[ "$1" == --output ]] && { cp "$CANNED/kubescape.json" "$2"; exit 0; }
+  shift
+done
+echo "kubescape stub: no --output" >&2
+exit 1
+STUB
+  chmod +x "$BATS_TEST_TMPDIR/bin/kubescape"
+
+  # kubectl keeps the objects the probe applies in $KSTATE, one file per object, so a test sees
+  # what a run leaves behind in the cluster. Deleting a namespace takes its pods with it, as the
+  # API server does. `get` serves the NodeClass and NodePool lists and the probe's nodes from
+  # canned answers in the shape of `kubectl get -o json`.
+  export KSTATE="$BATS_TEST_TMPDIR/cluster" KUBECTL_CALLS="$BATS_TEST_TMPDIR/kubectl-calls"
+  export KUBECTL_APPLIED="$BATS_TEST_TMPDIR/kubectl-applied"
+  mkdir -p "$KSTATE"
+  : >"$KUBECTL_APPLIED"
+  canned_nodes
+  cat >"$BATS_TEST_TMPDIR/bin/kubectl" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$KUBECTL_CALLS"
+[[ "$1 $2" == "version --client" ]] && { echo '{"clientVersion":{"gitVersion":"v1.37.3"}}'; exit 0; }
+[[ "$1 $2" == "--context k8sht" ]] || { echo "kubectl stub: not the k8sht context: $*" >&2; exit 1; }
+shift 2
+[[ -n "${STUB_FAIL:-}" && "kubectl $1" == "$STUB_FAIL" ]] && { echo "error: timed out waiting for the condition" >&2; exit 1; }
+case "$1" in
+  apply)
+    input=$(cat)
+    printf '%s\n' "$input" >>"$KUBECTL_APPLIED"
+    jq -c '.items[]' <<<"$input" | while read -r object; do
+      printf '%s\n' "$object" >"$KSTATE/$(jq -r '"\(.kind)-\(.metadata.name)"' <<<"$object").json"
+    done
+    ;;
+  wait) ;;
+  get)
+    case "$2" in
+      nodeclasses.eks.amazonaws.com) cat "$CANNED/nodeclasses.json" ;;
+      nodepools.karpenter.sh) cat "$CANNED/nodepools.json" ;;
+      pod) jq '.spec.nodeName = "i-0" + .spec.nodeSelector["karpenter.sh/nodepool"]' "$KSTATE/Pod-$3.json" ;;
+      node) cat "$CANNED/node-$3.json" ;;
+      *) echo "kubectl stub: unexpected get: $*" >&2; exit 1 ;;
+    esac
+    ;;
+  delete)
+    [[ "$2" == namespace ]] || { echo "kubectl stub: unexpected delete: $*" >&2; exit 1; }
+    for object in "$KSTATE"/*.json; do
+      [[ -e "$object" ]] || continue
+      if jq -e --arg ns "$3" '(.kind == "Namespace" and .metadata.name == $ns) or .metadata.namespace == $ns' "$object" >/dev/null; then
+        rm "$object"
+      fi
+    done
+    ;;
+  *) echo "kubectl stub: unexpected call: $*" >&2; exit 1 ;;
+esac
+STUB
+  chmod +x "$BATS_TEST_TMPDIR/bin/kubectl"
   PATH="$BATS_TEST_TMPDIR/bin:$PATH"
+}
+
+canned_kubescape() {
+  cat >"$CANNED/kubescape.json" <<JSON
+{"clusterName": "arn:aws:eks:eu-central-1:$ACCOUNT:cluster/k8sht", "reportDate": "2026-12-06T09:00:00Z",
+ "summaryDetails": {
+  "frameworks": [{"name": "cis-eks-t1.8.0", "version": "v1.0.0", "complianceScore": 71.5, "controls": {}}],
+  "controls": {
+   "C-0229": {"controlID": "C-0229", "name": "CIS-5.4.3 Ensure clusters are created with Private Nodes",
+     "status": "passed", "statusInfo": {"status": "passed"},
+     "ResourceCounters": {"passedResources": 1, "failedResources": 0, "skippedResources": 0, "excludedResources": 0}, "score": 100, "scoreFactor": 8},
+   "C-0172": {"controlID": "C-0172", "name": "CIS-3.2.1 Ensure that the Anonymous Auth is Not Enabled",
+     "status": "skipped", "statusInfo": {"status": "skipped", "info": "This control is scanned exclusively by the Kubescape operator, not the Kubescape CLI."},
+     "ResourceCounters": {"passedResources": 0, "failedResources": 0, "skippedResources": 0, "excludedResources": 0}, "score": 0, "scoreFactor": 7},
+   "C-0228": {"controlID": "C-0228", "name": "CIS-5.4.2 Ensure clusters are created with Private Endpoint Enabled and Public Access Disabled",
+     "status": "failed", "statusInfo": {"status": "failed"},
+     "ResourceCounters": {"passedResources": 0, "failedResources": 1, "skippedResources": 0, "excludedResources": 0}, "score": 0, "scoreFactor": 8}
+  }},
+ "results": [
+  {"resourceID": "eks.amazonaws.com/eu-central-1/ClusterDescribe/arn:aws:eks:eu-central-1:$ACCOUNT:cluster/k8sht",
+   "controls": [{"controlID": "C-0228", "name": "x", "status": {"status": "failed"}},
+                {"controlID": "C-0229", "name": "x", "status": {"status": "passed"}}],
+   "rawResource": {"publicAccessCidrs": ["$IP/32"], "huge": "RAWDUMP"}}
+ ],
+ "resources": [{"resourceID": "x", "object": {"huge": "RAWDUMP"}}]
+}
+JSON
+}
+
+# The probe's two nodes, one per pool, and their EC2 instances and subnets, in the shapes of
+# `kubectl get node -o json` (`spec.providerID` is `aws:///<az>/<instance-id>`) and the AWS CLI's
+# ec2 describe-instances and describe-subnets. EC2 omits PublicIpAddress when there is none.
+canned_nodes() {
+  local pool az
+  for pool in platform product; do
+    if [[ "$pool" == platform ]]; then az=a; else az=b; fi
+    cat >"$CANNED/node-i-0$pool.json" <<JSON
+{"kind": "Node", "metadata": {"name": "i-0$pool", "labels": {"karpenter.sh/nodepool": "$pool"}},
+ "spec": {"providerID": "aws:///eu-central-1$az/i-0$pool"},
+ "status": {"addresses": [{"type": "InternalIP", "address": "10.0.1$az.5"}, {"type": "Hostname", "address": "i-0$pool.eu-central-1.compute.internal"}]}}
+JSON
+    cat >"$CANNED/instance-i-0$pool.json" <<JSON
+{"Reservations": [{"OwnerId": "$ACCOUNT", "Instances": [{"InstanceId": "i-0$pool", "SubnetId": "subnet-0$az",
+  "PrivateIpAddress": "10.0.1$az.5",
+  "NetworkInterfaces": [{"NetworkInterfaceId": "eni-0$pool", "SubnetId": "subnet-0$az", "OwnerId": "$ACCOUNT", "PrivateIpAddress": "10.0.1$az.5"}]}]}]}
+JSON
+    cat >"$CANNED/subnet-subnet-0$az.json" <<JSON
+{"Subnets": [{"SubnetId": "subnet-0$az", "OwnerId": "$ACCOUNT", "MapPublicIpOnLaunch": false,
+  "Tags": [{"Key": "Name", "Value": "k8sht-session-private-$az"}, {"Key": "kubernetes.io/role/internal-elb", "Value": "1"}]}]}
+JSON
+  done
+  cat >"$CANNED/nodeclasses.json" <<JSON
+{"apiVersion": "v1", "kind": "List", "items": [
+ {"apiVersion": "eks.amazonaws.com/v1", "kind": "NodeClass",
+  "metadata": {"name": "k8sht", "uid": "0a1b", "resourceVersion": "42", "managedFields": [{"manager": "tofu"}]},
+  "spec": {"role": "k8sht-eks-node", "ephemeralStorage": {"kmsKeyID": "arn:aws:kms:eu-central-1:$ACCOUNT:key/11111111-aaaa-4bbb-8ccc-000000000002"},
+    "subnetSelectorTerms": [{"id": "subnet-0a"}, {"id": "subnet-0b"}]},
+  "status": {"conditions": [{"type": "Ready", "status": "True"}]}}]}
+JSON
+  cat >"$CANNED/nodepools.json" <<'JSON'
+{"apiVersion": "v1", "kind": "List", "items": [
+ {"apiVersion": "karpenter.sh/v1", "kind": "NodePool", "metadata": {"name": "product", "uid": "1"},
+  "spec": {"template": {"spec": {"nodeClassRef": {"group": "eks.amazonaws.com", "kind": "NodeClass", "name": "k8sht"}}}},
+  "status": {"resources": {"cpu": "2"}}},
+ {"apiVersion": "karpenter.sh/v1", "kind": "NodePool", "metadata": {"name": "platform", "uid": "2"},
+  "spec": {"template": {"spec": {"taints": [{"key": "k8s-hardening-test/pool", "value": "platform", "effect": "NoSchedule"}],
+    "nodeClassRef": {"group": "eks.amazonaws.com", "kind": "NodeClass", "name": "k8sht"}}}},
+  "status": {"resources": {"cpu": "2"}}}]}
+JSON
 }
 
 # Usage: canned_cluster [<enabled log types as a JSON array>]
@@ -173,6 +313,8 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
   [[ "$(jq -r .kubernetesVersion "$manifest")" == 1.37 ]]
   [[ "$(jq -r '.tools["aws-cli"]' "$manifest")" == 2.42.5 ]]
   [[ "$(jq -r '.tools.jq' "$manifest")" == "$(jq --version | sed 's/^jq-//')" ]]
+  [[ "$(jq -r '.tools.kubescape' "$manifest")" == 4.0.21 ]]
+  [[ "$(jq -r '.tools.kubectl' "$manifest")" == 1.37.3 ]]
 }
 
 @test "the matrix header repeats the evidence date and the commit SHA" {
@@ -205,4 +347,89 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
   ((status != 0))
   [[ "$output" == *"AccessDenied"* ]]
   [[ "$output" == *"evidence"*"failed"* ]]
+}
+
+@test "the Kubescape export keeps per-control results under the tool's own IDs, without resource dumps" {
+  run "$EVIDENCE"
+  ((status == 0))
+  grep -q -E "^scan framework cis-eks-t1.8.0 .*--kube-context k8sht" "$KUBESCAPE_CALLS"
+  grep -q -- "--keep-local" "$KUBESCAPE_CALLS"
+  grep -q -E -- "--controls-version v[0-9]+\.[0-9]+\.[0-9]+" "$KUBESCAPE_CALLS"
+  local scan="$REPO/evidence/kubescape/cis-eks-t1.8.0.json"
+  [[ "$(jq -c .framework "$scan")" == '{"name":"cis-eks-t1.8.0","version":"v1.0.0","complianceScore":71.5}' ]]
+  [[ "$(jq -r '.controls[] | "\(.controlID) \(.status)"' "$scan")" == $'C-0172 skipped\nC-0228 failed\nC-0229 passed' ]]
+  [[ "$(jq -r '.controls[] | select(.controlID == "C-0172") | .name' "$scan")" == "CIS-3.2.1 "* ]]
+  [[ "$(jq -r '.controls[] | select(.controlID == "C-0172") | .info' "$scan")" == *"Kubescape operator"* ]]
+  [[ "$(jq -r '.controls[] | select(.controlID == "C-0228") | .failedResources[]' "$scan")" == *"ClusterDescribe"*"<sandbox-account-id>"* ]]
+  [[ "$(jq '.controls[] | select(.controlID == "C-0229") | .failedResources | length' "$scan")" -eq 0 ]]
+  run ! grep -q RAWDUMP "$scan"
+}
+
+@test "the NodeClass and NodePool exports hold each object's spec, not its status or metadata noise" {
+  run "$EVIDENCE"
+  ((status == 0))
+  grep -q -- "--context k8sht get nodeclasses.eks.amazonaws.com -o json" "$KUBECTL_CALLS"
+  grep -q -- "--context k8sht get nodepools.karpenter.sh -o json" "$KUBECTL_CALLS"
+  local classes="$REPO/evidence/kubectl/nodeclasses.json" pools="$REPO/evidence/kubectl/nodepools.json"
+  [[ "$(jq -r '.[] | "\(.apiVersion) \(.kind) \(.name)"' "$classes")" == "eks.amazonaws.com/v1 NodeClass k8sht" ]]
+  [[ "$(jq -r '.[0].spec.ephemeralStorage.kmsKeyID' "$classes")" == "arn:aws:kms:eu-central-1:<sandbox-account-id>:key/"* ]]
+  [[ "$(jq -r '.[] | .name' "$pools")" == $'platform\nproduct' ]]
+  [[ "$(jq -c '.[] | select(.name == "platform") | .spec.template.spec.taints' "$pools")" == \
+    '[{"key":"k8s-hardening-test/pool","value":"platform","effect":"NoSchedule"}]' ]]
+  run ! grep -q -e status -e uid -e managedFields -e resourceVersion "$classes" "$pools"
+}
+
+@test "the node probe records each pool's node: its private subnet, network interface and no public IP" {
+  run "$EVIDENCE"
+  ((status == 0))
+  local probe="$REPO/evidence/node-probe/nodes.json"
+  [[ "$(jq -r '.[] | "\(.pool) \(.nodePool) \(.subnet.name) \(.subnet.mapPublicIpOnLaunch) \(.publicIp)"' "$probe")" == \
+    $'platform platform k8sht-session-private-a false null\nproduct product k8sht-session-private-b false null' ]]
+  [[ "$(jq -c '[.[] | .networkInterfaces[] | {networkInterfaceId, subnetId, publicIp}]' "$probe")" == \
+    '[{"networkInterfaceId":"eni-0platform","subnetId":"subnet-0a","publicIp":null},{"networkInterfaceId":"eni-0product","subnetId":"subnet-0b","publicIp":null}]' ]]
+  [[ "$(jq -c '[.[] | .nodeExternalIps]' "$probe")" == '[[],[]]' ]]
+  grep -q -- "--instance-ids i-0platform" "$AWS_CALLS"
+}
+
+@test "the probe pods meet PSA restricted, run an image pinned by digest and tolerate the platform taint only where needed" {
+  run "$EVIDENCE"
+  ((status == 0))
+  local applied
+  applied=$(jq -c '.items[]' "$KUBECTL_APPLIED")
+  [[ "$(jq -r 'select(.kind == "Namespace") | .metadata.labels["pod-security.kubernetes.io/enforce"]' <<<"$applied")" == restricted ]]
+  local pods
+  pods=$(jq -c 'select(.kind == "Pod")' <<<"$applied")
+  [[ "$(jq -r '.spec.nodeSelector["karpenter.sh/nodepool"]' <<<"$pods")" == $'platform\nproduct' ]]
+  [[ "$(jq -c 'select(.spec.nodeSelector["karpenter.sh/nodepool"] == "platform") | .spec.tolerations' <<<"$pods")" == \
+    '[{"key":"k8s-hardening-test/pool","operator":"Equal","value":"platform","effect":"NoSchedule"}]' ]]
+  [[ "$(jq -c 'select(.spec.nodeSelector["karpenter.sh/nodepool"] == "product") | .spec.tolerations // []' <<<"$pods")" == '[]' ]]
+  # The restricted profile's pod and container fields (kubernetes.io, Pod Security Standards).
+  jq -e -s 'all(.[];
+      .spec.securityContext.runAsNonRoot == true
+      and .spec.securityContext.seccompProfile.type == "RuntimeDefault"
+      and all(.spec.containers[];
+        (.image | test("@sha256:[0-9a-f]{64}$"))
+        and .securityContext.allowPrivilegeEscalation == false
+        and .securityContext.capabilities.drop == ["ALL"]))' <<<"$pods"
+}
+
+@test "the probe leaves no namespace or pod behind" {
+  run "$EVIDENCE"
+  ((status == 0))
+  [[ -z "$(ls "$KSTATE")" ]]
+}
+
+@test "a failed Kubescape scan fails the run and writes no scan file" {
+  STUB_FAIL=kubescape run "$EVIDENCE"
+  ((status != 0))
+  [[ "$output" == *"failed to load framework"* ]]
+  [[ ! -e "$REPO/evidence/kubescape/cis-eks-t1.8.0.json" ]]
+}
+
+@test "a failed probe still deletes its pods and namespace, and fails the run" {
+  STUB_FAIL="kubectl wait" run "$EVIDENCE"
+  ((status != 0))
+  [[ "$output" == *"timed out waiting"* ]]
+  [[ "$output" == *"evidence"*"failed"* ]]
+  [[ -z "$(ls "$KSTATE")" ]]
 }

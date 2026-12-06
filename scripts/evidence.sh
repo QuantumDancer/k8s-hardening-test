@@ -6,11 +6,16 @@
 # redaction step (scripts/evidence-lib.sh). It writes:
 #
 # - `evidence/aws/`: AWS CLI exports, trimmed by jq to what the controls need;
+# - `evidence/kubescape/`: the Kubescape `cis-eks-t1.8.0` results, one entry per control;
+# - `evidence/kubectl/`: the NodeClass and NodePool specs;
+# - `evidence/node-probe/`: the subnet, network interfaces and public IP of a node in each pool;
 # - `evidence/manifest.json`: collection date, commit SHA, Kubernetes version, tool versions;
 # - the coverage matrix header's evidence date and commit SHA.
 #
-# It reads as the provisioner, through the `k8sht-provisioner` profile (docs/session.md), so a run
-# costs at most one assumption. TODO(increment 3 grill): run it as the IT security team persona
+# It reads as the provisioner, through the `k8sht-provisioner` profile (docs/session.md) and the
+# `k8sht` kubeconfig context that start.sh writes with it, so a run costs at most one assumption.
+# The node probe is its one write: a throwaway namespace with two pods, deleted again even when
+# the run fails. TODO(increment 3 grill): run it as the IT security team persona
 # instead, once RBAC lets that persona read what Kubescape needs; the grill also decides how to
 # cover the Secret-related checks.
 #
@@ -27,9 +32,25 @@ script_dir=$(dirname "${BASH_SOURCE[0]}")
 source "$script_dir/evidence-lib.sh"
 repo_root=$(dirname "$evidence_root")
 
-# A failed collection leaves a mix of new and old files, so it says so; the files of the last good
-# run are in Git.
-trap 'status=$?; ((status == 0)) || echo "evidence.sh: collection failed (see above); evidence/ may mix this run with the last. Fix the cause and run it again, or git restore evidence." >&2' EXIT
+# ── Exit ────────────────────────────────────────────────────────────────────────────────────────
+# Whatever ends the run, it removes the unredacted temporary files and the node probe's namespace
+# (see Node probe). A failed collection leaves a mix of new and old files, so it says so; the
+# files of the last good run are in Git. INT and TERM become an exit, so that the EXIT trap runs
+# for them too.
+cleanup_files=()
+probe_started=
+on_exit() {
+  local status=$?
+  rm -f "${cleanup_files[@]}"
+  if [[ -n "$probe_started" ]] && ! delete_probe_namespace; then
+    echo "evidence.sh: the node probe's namespace may be left behind; delete it with: kubectl --context k8sht delete namespace $probe_namespace_name" >&2
+    status=1
+  fi
+  ((status == 0)) || echo "evidence.sh: collection failed (see above); evidence/ may mix this run with the last. Fix the cause and run it again, or git restore evidence." >&2
+  exit "$status"
+}
+trap on_exit EXIT
+trap 'exit 130' INT TERM
 
 # The cluster is the `cluster_name` local of infra/root.hcl, in its `region`, as in start.sh.
 cluster=k8sht
@@ -87,22 +108,172 @@ flow_logs_json=$(aws_provisioner ec2 describe-flow-logs --filter "Name=resource-
 jq '[.FlowLogs[] | {TrafficType, LogDestinationType, LogGroupName, DeliverLogsPermissionArn, FlowLogStatus, DeliverLogsStatus, MaxAggregationInterval}]
     | sort_by(.LogGroupName)' <<<"$flow_logs_json" | evidence_write aws/vpc-flow-logs.json
 
+# ── Kubescape ───────────────────────────────────────────────────────────────────────────────────
+# The main CIS evidence (ADR 0010): the `cis-eks-t1.8.0` framework (kubescape/regolibrary,
+# frameworks/cis-eks-t1.8.0.json), scanned from the workstation through the `k8sht` context that
+# start.sh writes. --keep-local keeps the results off Kubescape's SaaS backend. Without a threshold
+# flag Kubescape's exit status does not depend on failed controls, so a non-zero exit is a scan
+# that did not run (kubescape docs/cli-reference.md, `kubescape scan framework --help` of v4.0.21).
+#
+# The controls are pinned like the binary (ADR 0008): without --controls-version Kubescape
+# downloads the newest regolibrary release at every run, so the same cluster could get a different
+# verdict between sessions with nothing changed. Bump the tag deliberately, next to the binary,
+# and re-check the matrix header's crosswalk against its frameworks/cis-eks-t1.8.0.json.
+kubescape_controls_version=v2.0.39
+#
+# The raw report goes to a private temporary file, never under evidence/, because it holds
+# unredacted resource dumps. The trim keeps one entry per control under Kubescape's own IDs and
+# names (`C-0xxx`, `CIS-<v1.8.0 id> <title>`): its status, the reason a skipped control was not
+# evaluated, the resource counters and the IDs of the resources that failed it. The matrix
+# header's crosswalk translates the IDs. Report shape: kubescape/opa-utils
+# reporthandling/results/v1/reportsummary (`summaryDetails.controls` keyed by control ID,
+# `statusInfo.{status, info}`, `ResourceCounters`) and resourcesresults (`results[].resourceID`,
+# `results[].controls[].status.status`).
+kubescape_report=$(mktemp)
+cleanup_files+=("$kubescape_report")
+kubescape scan framework cis-eks-t1.8.0 --kube-context k8sht --keep-local \
+  --controls-version "$kubescape_controls_version" --format json --output "$kubescape_report"
+jq '([.results[]? | .resourceID as $resource | .controls[]? | select(.status.status == "failed")
+      | {controlID, $resource}] | group_by(.controlID)
+      | map({key: .[0].controlID, value: (map(.resource) | sort)}) | from_entries) as $failed
+    | {
+        framework: (.summaryDetails.frameworks[] | select(.name == "cis-eks-t1.8.0") | {name, version, complianceScore}),
+        controls: ([.summaryDetails.controls[] | {
+          controlID,
+          name,
+          status: (.statusInfo.status // .status),
+          info: (.statusInfo.info // null),
+          resourceCounters: (.ResourceCounters | {passed: .passedResources, failed: .failedResources, skipped: .skippedResources}),
+          failedResources: ($failed[.controlID] // [])
+        }] | sort_by(.controlID))
+      }' "$kubescape_report" | evidence_write kubescape/cis-eks-t1.8.0.json
+
+# ── NodeClass and NodePools ─────────────────────────────────────────────────────────────────────
+# The node settings as configured (ADR 0003): the NodeClass's private subnets, ephemeral-storage
+# key and node role, and each NodePool's taint, capacity types, requirements and limits. Auto
+# Mode's built-in objects are listed too, so the export shows which built-in pools are on. Kinds
+# from the EKS user guide (automode/create-node-class.adoc, create-node-pool.adoc): NodeClass
+# `eks.amazonaws.com/v1`, NodePool `karpenter.sh/v1`. The trim keeps the spec and drops status and
+# server-set metadata.
+kubectl_session() {
+  kubectl --context k8sht "$@"
+}
+for resource in nodeclasses.eks.amazonaws.com nodepools.karpenter.sh; do
+  objects_json=$(kubectl_session get "$resource" -o json)
+  jq '[.items[] | {apiVersion, kind, name: .metadata.name, spec}] | sort_by(.name)' <<<"$objects_json" |
+    evidence_write "kubectl/${resource%%.*}.json"
+done
+
+# ── Node probe ──────────────────────────────────────────────────────────────────────────────────
+# CIS-EKSAM-1.1.0 5.4.3 evidenced by real nodes, not only by configuration: one pod per pool makes
+# Auto Mode launch a node there, and the node's EC2 instance shows its subnet, its network
+# interfaces and that it has no public IP. It runs after the Kubescape scan, so the probe never
+# appears in the scan.
+#
+# The pods meet the PSA `restricted` profile (Pod Security Standards, kubernetes.io), enforced on
+# their own namespace, so they keep working when increment 3 enforces admission cluster-wide. The
+# image is the pause container, which does nothing and runs as UID 65535; its digest is that of
+# the multi-arch index of registry.k8s.io/pause:3.10.1. Pools are targeted by the
+# `karpenter.sh/nodepool` label Auto Mode sets on every node (automode/associate-workload.adoc);
+# only the `platform` pool's pod tolerates that pool's taint.
+#
+# The namespace goes whatever happens: on_exit deletes it while probe_started is set, and
+# deleting a namespace deletes its pods. The normal path deletes it before the manifest, so a
+# deletion that hangs fails the run while the cause is still visible.
+probe_namespace_name=k8sht-evidence-probe
+probe_image=registry.k8s.io/pause:3.10.1@sha256:278fb9dbcca9518083ad1e11276933a2e96f23de604a3a08cc3c80002767d24c
+probe_pools=(platform product)
+delete_probe_namespace() {
+  kubectl_session delete namespace "$probe_namespace_name" --ignore-not-found --wait=true --timeout=5m
+}
+
+probe_started=1
+jq -n --arg namespace "$probe_namespace_name" --arg image "$probe_image" '{
+    apiVersion: "v1",
+    kind: "List",
+    items: ([{
+      apiVersion: "v1",
+      kind: "Namespace",
+      metadata: {name: $namespace, labels: {"pod-security.kubernetes.io/enforce": "restricted"}}
+    }] + [$ARGS.positional[] as $pool | {
+      apiVersion: "v1",
+      kind: "Pod",
+      metadata: {name: "probe-\($pool)", namespace: $namespace},
+      spec: ({
+        nodeSelector: {"karpenter.sh/nodepool": $pool},
+        automountServiceAccountToken: false,
+        securityContext: {runAsNonRoot: true, runAsUser: 65535, runAsGroup: 65535, seccompProfile: {type: "RuntimeDefault"}},
+        containers: [{
+          name: "pause",
+          image: $image,
+          resources: {requests: {cpu: "10m", memory: "16Mi"}, limits: {memory: "16Mi"}},
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: ["ALL"]}}
+        }]
+      } + if $pool == "platform" then
+        {tolerations: [{key: "k8s-hardening-test/pool", operator: "Equal", value: "platform", effect: "NoSchedule"}]}
+      else {} end)
+    }])
+  }' --args "${probe_pools[@]}" | kubectl_session apply -f -
+
+# A node launch takes a few minutes; ten is generous without hiding a pod that can never schedule.
+kubectl_session wait --for=condition=Ready pod --all -n "$probe_namespace_name" --timeout=10m
+
+# The node's `spec.providerID` is `aws:///<az>/<instance-id>`. EC2 omits PublicIpAddress, and a
+# network interface's Association, when there is no public IP; the trim turns both into null.
+probe_nodes=()
+for pool in "${probe_pools[@]}"; do
+  pod_json=$(kubectl_session get pod "probe-$pool" -n "$probe_namespace_name" -o json)
+  node_json=$(kubectl_session get node "$(jq -r '.spec.nodeName' <<<"$pod_json")" -o json)
+  instance_id=$(jq -r '.spec.providerID | split("/") | last' <<<"$node_json")
+  instance_json=$(aws_provisioner ec2 describe-instances --instance-ids "$instance_id")
+  subnet_json=$(aws_provisioner ec2 describe-subnets \
+    --subnet-ids "$(jq -r '.Reservations[0].Instances[0].SubnetId' <<<"$instance_json")")
+  probe_nodes+=("$(jq -n --arg pool "$pool" --argjson node "$node_json" \
+    --argjson instance "$instance_json" --argjson subnet "$subnet_json" '
+      $instance.Reservations[0].Instances[0] as $i | $subnet.Subnets[0] as $s | {
+        pool: $pool,
+        nodePool: $node.metadata.labels["karpenter.sh/nodepool"],
+        nodeExternalIps: [$node.status.addresses[] | select(.type == "ExternalIP") | .address],
+        instanceId: $i.InstanceId,
+        subnet: {
+          id: $s.SubnetId,
+          name: ([$s.Tags[]? | select(.Key == "Name") | .Value][0] // null),
+          mapPublicIpOnLaunch: $s.MapPublicIpOnLaunch
+        },
+        publicIp: ($i.PublicIpAddress // null),
+        networkInterfaces: ([$i.NetworkInterfaces[] | {
+          networkInterfaceId: .NetworkInterfaceId,
+          subnetId: .SubnetId,
+          publicIp: (.Association.PublicIp // null)
+        }] | sort_by(.networkInterfaceId))
+      }')")
+done
+printf '%s\n' "${probe_nodes[@]}" | jq -s 'sort_by(.pool)' | evidence_write node-probe/nodes.json
+
+delete_probe_namespace
+probe_started=
+
 # ── Manifest ────────────────────────────────────────────────────────────────────────────────────
 # Freshness is visible, not enforced (ADR 0010). The commit is HEAD when the evidence is collected,
 # taken to be the one the cluster was built from: start.sh and any apply run from the same tree.
 # Each tool that produced a file above names its version here. `aws --version` prints
-# `aws-cli/<version> Python/...`, `jq --version` prints `jq-<version>`.
+# `aws-cli/<version> Python/...`, `jq --version` prints `jq-<version>`, `kubescape version
+# --format json` prints `{"version": "v<version>", ...}` (kubescape cmd/version/version.go) and
+# `kubectl version --client -o json` prints `{"clientVersion": {"gitVersion": "v<version>"}}`.
 collection_date=$(date -u +%Y-%m-%d)
 commit=$(git -C "$repo_root" rev-parse HEAD)
 aws_version=$(aws --version | sed -E 's|^aws-cli/([^ ]+).*|\1|')
 jq_version=$(jq --version | sed 's/^jq-//')
+kubescape_version=$(kubescape version --format json | jq -r '.version | ltrimstr("v")')
+kubectl_version=$(kubectl version --client -o json | jq -r '.clientVersion.gitVersion | ltrimstr("v")')
 jq -n --arg date "$collection_date" --arg commit "$commit" \
   --arg kubernetes "$(jq -r '.cluster.version' <<<"$cluster_json")" \
-  --arg aws "$aws_version" --arg jq "$jq_version" '{
+  --arg aws "$aws_version" --arg jq "$jq_version" \
+  --arg kubescape "$kubescape_version" --arg kubectl "$kubectl_version" '{
     collectionDate: $date,
     commit: $commit,
     kubernetesVersion: $kubernetes,
-    tools: {"aws-cli": $aws, jq: $jq}
+    tools: {"aws-cli": $aws, jq: $jq, kubescape: $kubescape, kubectl: $kubectl}
   }' | evidence_write manifest.json
 
 # ── Matrix header ───────────────────────────────────────────────────────────────────────────────

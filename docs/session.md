@@ -119,8 +119,14 @@ In any session that changes a control, collect the **evidence** before `stop.sh`
 mise run evidence
 ```
 
-It reads the running cluster as the provisioner and overwrites the files under `evidence/`,
-`evidence/manifest.json` and the date and commit SHA in the coverage matrix header. Every file is
+It reads the running cluster as the provisioner, through the `k8sht` kubeconfig context that
+`start.sh` writes, and overwrites the files under `evidence/`, `evidence/manifest.json` and the
+date and commit SHA in the coverage matrix header. Besides the AWS exports it runs Kubescape's
+`cis-eks-t1.8.0` scan, exports the NodeClass and NodePools, and probes one node per pool: it
+starts a pod on each pool in the namespace `k8sht-evidence-probe`, waits up to ten minutes for
+Auto Mode to launch the nodes, records their subnets and network interfaces, and deletes the
+namespace again, also when the run fails. If a run is killed hard, delete it yourself with
+`kubectl --context k8sht delete namespace k8sht-evidence-probe`. Every file is
 redacted with the values in `confidential-values` first; a run whose output still holds a
 confidential value fails and writes nothing for that file. Review the diff, then commit it. A
 failed run may leave a mix of new and old files: run it again, or `git restore evidence`.
