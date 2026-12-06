@@ -81,7 +81,12 @@ find_resources() {
 #
 # Sources: botocore's EC2 service model (2016-11-15) for the operations, the filter names, the
 # singular `--filter` of DescribeNatGateways and DescribeFlowLogs, and the state enums; the Service
-# Authorization Reference ("Resource types defined by Amazon EC2") for the ARN resource types. Only
+# Authorization Reference ("Resource types defined by Amazon EC2") for the ARN resource types: the
+# table's machine-readable form, servicereference.us-east-1.amazonaws.com/v1/ec2/ec2.json, was
+# checked on 2026-12-06 and defines every type handled here (instance, volume, network-interface,
+# subnet, vpc, natgateway, vpc-endpoint, vpc-flow-log, route-table, internet-gateway,
+# security-group, elastic-ip, spot-instances-request and fleet), each as
+# `arn:${Partition}:ec2:${Region}:${Account}:<type>/<id>`. Only
 # `instance` reaches `terminated`, and `natgateway`, `vpc-endpoint` and `volume` reach `deleted`;
 # the others vanish from their Describe call. DescribeVpcEndpoints answers in lower case although
 # the model's enum is capitalised, hence the comparison in lower case. DescribeLaunchTemplates has
