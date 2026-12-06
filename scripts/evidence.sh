@@ -342,7 +342,12 @@ jq -n --arg namespace "$kube_bench_namespace" --arg image "$kube_bench_image" --
     }]
   }' | kubectl_session apply -f -
 kubectl_session wait --for=condition=Complete job/kube-bench -n "$kube_bench_namespace" --timeout=5m
-kube_bench_json=$(kubectl_session logs job/kube-bench -n "$kube_bench_namespace")
+# `kubectl logs` merges kube-bench's stderr into its stdout, so warnings can come before the
+# report, which is one line of JSON (live on 2026-12-06 the log's first line was not JSON;
+# presumably a warning about the Kubernetes version, which it cannot read without a service
+# account token). The report is the line that starts with `{`.
+kube_bench_logs=$(kubectl_session logs job/kube-bench -n "$kube_bench_namespace")
+kube_bench_json=$(grep -m1 '^{' <<<"$kube_bench_logs" || true)
 jq -e '[.Controls[]?.tests[]?.results[]?] | length > 0' <<<"$kube_bench_json" >/dev/null ||
   { echo "evidence.sh: kube-bench reported no checks; nothing was written for it." >&2; exit 1; }
 jq '{

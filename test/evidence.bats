@@ -160,7 +160,10 @@ case "$1" in
       *) echo "kubectl stub: unexpected get: $*" >&2; exit 1 ;;
     esac
     ;;
-  logs) cat "$CANNED/kube-bench.json" ;;
+  # `kubectl logs` merges stderr into stdout, so kube-bench's warnings come before its one-line
+  # JSON report (seen live on 2026-12-06: the log's first line was not JSON).
+  logs) echo 'W1206 17:20:01.000000       1 util.go:100] Unable to get Kubernetes version'
+        jq -c . "$CANNED/kube-bench.json" ;;
   delete)
     [[ "$2" == namespace ]] || { echo "kubectl stub: unexpected delete: $*" >&2; exit 1; }
     shift 2
