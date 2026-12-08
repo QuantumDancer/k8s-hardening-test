@@ -21,6 +21,11 @@ terragrunt = "1.2.3"
 # is not in mise's registry, so its aqua backend is named.
 kubectl = "1.37.3"
 "aqua:kubescape/kubescape" = "4.0.21"
+# The Kyverno CLI, for `kyverno apply` in `check:platform` (ADR 0008). The github backend, not the
+# registry's aqua one: mise 2026.10.25's aqua entry expects a release workflow identity
+# (release.yaml) that 1.20.0's assets no longer carry (release-publish.yaml), so its cosign check
+# fails. The lock's checksum equals the release's checksums.txt (read 2026-12-08).
+"github:kyverno/kyverno" = "1.20.0"
 
 [settings]
 lockfile = true
