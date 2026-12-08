@@ -1,0 +1,5 @@
+# The `policies` layer's manifests (clusters/sandbox/policies.yaml): the cluster-wide admission
+# policies. Empty until the policies ticket of increment 3.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources: []

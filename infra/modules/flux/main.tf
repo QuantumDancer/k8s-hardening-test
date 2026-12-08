@@ -1,0 +1,110 @@
+# Flux, installed into the session's cluster by Flux Operator's bootstrap module, which hands
+# everything it installs to Flux once Flux runs (ADR 0007). The `FluxInstance` syncs
+# `clusters/sandbox/` from the public repo over HTTPS without credentials, so no Git credential
+# exists in state, in the cluster or on the workstation. This unit is only ever applied, never
+# destroyed: stop.sh removes it from state, because the cluster it lives in is about to be deleted.
+#
+# Vendor formats were checked against the module's v0.10.0 sources
+# (controlplaneio-fluxcd/terraform-kubernetes-flux-operator-bootstrap: variables.tf, versions.tf,
+# README.md, scripts/bootstrap.sh), Flux Operator v0.64.1 (api/v1/fluxinstance_types.go and
+# config/samples/fluxcd_v1_fluxinstance.yaml for the `FluxInstance` fields) and the Helm provider
+# (hashicorp/terraform-provider-helm, docs/index.md, for the `kubernetes.exec` object syntax of
+# provider v3). The chart and the Flux release were confirmed to exist in GHCR and on GitHub.
+#
+# Controls: OWASP-K8S-2025 K04
+
+terraform {
+  required_version = ">= 1.11"
+  required_providers {
+    kubernetes = {
+      source  = "hashicorp/kubernetes"
+      version = "~> 3.0"
+    }
+    helm = {
+      source  = "hashicorp/helm"
+      version = "~> 3.0"
+    }
+  }
+}
+
+# Both providers reach the cluster through the provisioner profile, as the `node-pools` unit and
+# kubectl do (docs/session.md). The bootstrap module does not need the API at plan time, so this
+# unit plans before the cluster exists.
+provider "kubernetes" {
+  host                   = var.endpoint
+  cluster_ca_certificate = base64decode(var.certificate_authority_data)
+  exec {
+    api_version = "client.authentication.k8s.io/v1beta1"
+    command     = "aws"
+    args        = ["eks", "get-token", "--cluster-name", var.cluster_name, "--region", var.region, "--profile", var.aws_profile]
+  }
+}
+
+provider "helm" {
+  kubernetes = {
+    host                   = var.endpoint
+    cluster_ca_certificate = base64decode(var.certificate_authority_data)
+    exec = {
+      api_version = "client.authentication.k8s.io/v1beta1"
+      command     = "aws"
+      args        = ["eks", "get-token", "--cluster-name", var.cluster_name, "--region", var.region, "--profile", var.aws_profile]
+    }
+  }
+}
+
+locals {
+  # `ref` of a GitRepository sync is a Git ref name (FluxInstance `spec.sync.ref`); the variable
+  # takes the branch name, so the ref is made here. No `pullSecret`: the repo is public and the
+  # sync is anonymous. `distribution.registry` is Flux's own image registry. The distribution
+  # manifests ship inside the operator, so no `artifact` is set and nothing else is pulled.
+  flux_instance = {
+    apiVersion = "fluxcd.controlplane.io/v1"
+    kind       = "FluxInstance"
+    metadata   = { name = "flux", namespace = "flux-system" }
+    spec = {
+      distribution = {
+        version  = var.flux_version
+        registry = "ghcr.io/fluxcd"
+      }
+      sync = {
+        kind = "GitRepository"
+        url  = var.repo_url
+        ref  = "refs/heads/${var.sync_ref}"
+        path = var.sync_path
+      }
+    }
+  }
+}
+
+module "flux_operator_bootstrap" {
+  source  = "controlplaneio-fluxcd/flux-operator-bootstrap/kubernetes"
+  version = "0.10.0"
+
+  # Bumping this re-runs the bootstrap Job without any input changing. Inputs that do change
+  # (the ref, the Flux or chart version) re-run it by themselves.
+  revision = 1
+
+  gitops_resources = {
+    instance_yaml = yamlencode(local.flux_instance)
+    operator_chart = {
+      version = var.operator_chart_version
+    }
+  }
+}
+
+# The account-specific values the platform's layers substitute through `postBuild.substituteFrom`
+# (ADR 0007): the cluster name and Region only, today. It is written here rather than through the
+# module's `runtime_info`, whose ConfigMap is always named `flux-runtime-info`. The layers wait
+# for it, so they retry until this exists a moment after the module returns.
+resource "kubernetes_config_map_v1" "cluster_vars" {
+  metadata {
+    name      = "cluster-vars"
+    namespace = "flux-system"
+  }
+  data = {
+    cluster_name   = var.cluster_name
+    cluster_region = var.region
+  }
+
+  depends_on = [module.flux_operator_bootstrap]
+}
