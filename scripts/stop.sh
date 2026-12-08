@@ -15,13 +15,8 @@ script_dir=$(dirname "${BASH_SOURCE[0]}")
 # shellcheck source=scripts/session-lib.sh
 source "$script_dir/session-lib.sh"
 
-# The expected duration the guard compares the SSO token with. Measured on 2026-12-06: all three
-# units with two pool nodes running 770 s, about 13 minutes, the orphan check included; a second
-# run 294 s for the destroy (node-pools 24 s, cluster 189 s, network 81 s) plus 49 s for a clean
-# orphan check; network and cluster 292 s; the network alone 69 s; seconds with nothing to destroy.
-# 20 minutes leaves margin for more nodes and later increments' units; session-lib.sh explains
-# why the token's hour is all the guard can see.
-session_guard stop.sh "${K8SHT_STOP_EXPECTED_MINUTES:-20}"
+# The expected duration and its measurements are in session-lib.sh, shared with session-status.sh.
+session_guard stop.sh "${K8SHT_STOP_EXPECTED_MINUTES:-$session_stop_expected_minutes}"
 session_begin stop
 
 status=0

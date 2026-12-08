@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # What the session scripts share: the session's names, the credential lifetime guard and the
 # provisioner credential cache (docs/session.md). Sourced, not run, by start.sh, stop.sh,
-# evidence.sh, orphan-check.sh and provisioner-credentials.sh.
+# session-status.sh, evidence.sh, orphan-check.sh and provisioner-credentials.sh.
 
 # ── Session constants ───────────────────────────────────────────────────────────────────────────
 # The shell's one copy of the names the session is built on. HCL cannot source shell, so
@@ -14,6 +14,25 @@
   session_region=eu-central-1
   session_provisioner_profile=k8sht-provisioner
   session_iam_path=/k8sht-session/
+
+  # The expected durations the guard compares the SSO token with, overridable per run by
+  # K8SHT_START_EXPECTED_MINUTES and K8SHT_STOP_EXPECTED_MINUTES. Kept here, not in start.sh and
+  # stop.sh, so that session-status.sh judges a run exactly as the guard will.
+  #
+  # Start, measured on 2026-12-06 from empty: all three units (network, cluster, node-pools)
+  # 718 s, about 12 minutes; network and cluster 696 s; the network alone 125 s. The cluster
+  # resource is nearly all of it.
+  #
+  # Stop, measured on 2026-12-06: all three units with two pool nodes running 770 s, about 13
+  # minutes, the orphan check included; a second run 294 s for the destroy (node-pools 24 s,
+  # cluster 189 s, network 81 s) plus 49 s for a clean orphan check; network and cluster 292 s;
+  # the network alone 69 s; seconds with nothing to destroy.
+  #
+  # 20 minutes each leaves margin for a slow EKS create, more nodes and the units later increments
+  # add, while a run still passes for the first 40 minutes of the token's hour; the guard below
+  # explains why that hour is all it can see.
+  session_start_expected_minutes=20
+  session_stop_expected_minutes=20
 }
 
 # The provisioner credential cache that scripts/provisioner-credentials.sh keeps.
@@ -51,30 +70,51 @@ provisioner_cache() {
 # token capped at that session's end. Seen live: a token that expired 23 minutes after the login.
 # The refusal below advises `--no-browser` in a private window, where the login starts a session
 # of its own; if a capped token still shows up that way, the hypothesis is wrong.
-session_guard() {
-  local script=$1 expected_minutes=$2
-  local refusal="$script: Nothing was changed."
-  local fix="Sign in again with: aws sso login --profile k8sht-sandbox"
+session_sso_fix="Sign in again with: aws sso login --profile k8sht-sandbox"
 
-  local sso_session token expires_at expires_epoch minutes_left
+# Usage: sso_token_minutes
+#
+# Reads the SSO token as described above, after the refreshing call. Sets `sso_minutes_left`, or,
+# returning 1, sets `sso_problem` to why the token could not be read. Variables rather than output,
+# so a caller learns both without making the refreshing call twice.
+sso_token_minutes() {
+  sso_minutes_left='' sso_problem=''
+  local sso_session token expires_at expires_epoch
   if ! sso_session=$(aws configure get sso_session --profile k8sht-sandbox) || [[ -z "$sso_session" ]]; then
-    echo "$refusal The k8sht-sandbox profile names no sso_session in the local AWS config (docs/account-bootstrap.md). $fix" >&2
+    sso_problem="The k8sht-sandbox profile names no sso_session in the local AWS config (docs/account-bootstrap.md)."
     return 1
   fi
   # Output and failure are ignored: an expired sign-in fails the call, and the expiry read below
-  # then refuses with the fix.
+  # then reports it.
   aws sts get-caller-identity --profile k8sht-sandbox >/dev/null 2>&1 || true
   token="$HOME/.aws/sso/cache/$(printf '%s' "$sso_session" | sha1sum | cut -d' ' -f1).json"
   if ! expires_at=$(jq -er '.expiresAt' "$token" 2>/dev/null) ||
     ! expires_epoch=$(date -d "$expires_at" +%s 2>/dev/null); then
-    echo "$refusal Could not read the SSO token's expiry for sso_session $sso_session. $fix" >&2
+    sso_problem="Could not read the SSO token's expiry for sso_session $sso_session."
     return 1
   fi
-  minutes_left=$(((expires_epoch - $(date +%s)) / 60))
-  if ((minutes_left < expected_minutes)); then
-    echo "$refusal The SSO token expires in $minutes_left minutes, and $script is expected to take up to $expected_minutes. $fix" \
-      "If the token is shorter than an hour, the login may have reused an open access-portal session in the browser and been capped at that session's end:" \
-      "sign in with --no-browser, opening the printed URL in a private window." >&2
+  # shellcheck disable=SC2034 # read by the callers
+  sso_minutes_left=$(((expires_epoch - $(date +%s)) / 60))
+}
+
+# The advice that goes with a token too short for a run.
+session_short_token_advice() {
+  echo "$session_sso_fix" \
+    "If the token is shorter than an hour, the login may have reused an open access-portal session in the browser and been capped at that session's end:" \
+    "sign in with --no-browser, opening the printed URL in a private window."
+}
+
+session_guard() {
+  local script=$1 expected_minutes=$2
+  local refusal="$script: Nothing was changed."
+
+  if ! sso_token_minutes; then
+    echo "$refusal $sso_problem $session_sso_fix" >&2
+    return 1
+  fi
+  if ((sso_minutes_left < expected_minutes)); then
+    echo "$refusal The SSO token expires in $sso_minutes_left minutes, and $script is expected to take up to $expected_minutes." \
+      "$(session_short_token_advice)" >&2
     return 1
   fi
 }

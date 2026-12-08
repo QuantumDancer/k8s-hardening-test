@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+#MISE description="Show whether a live step can run now: SSO token, guards, cluster, kube context"
+set -euo pipefail
+
+exec "$(dirname "${BASH_SOURCE[0]}")/../../scripts/session-status.sh"

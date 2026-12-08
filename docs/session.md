@@ -79,6 +79,12 @@ When it does not, or the token cannot be read, they change nothing and name the
 `aws sso login --profile k8sht-sandbox` that fixes it. They then delete the provisioner cache, so
 that each makes its own assumption, named `start` or `stop`; `stop.sh` deletes it again at the end.
 
+Before any live step (a start, a stop, `mise run evidence`, a `kubectl` check), run
+`mise run session:status`. It reports how many minutes the token has left, whether each guard
+would pass, whether the cluster is up, and which profile the `k8sht` context signs in with. It
+exits 1 when a guard would refuse, and it never assumes the provisioner, so it sends no alert email.
+An agent asks the owner to sign in when it fails, instead of finding out halfway through the step.
+
 A failed `start.sh` leaves what it built: run it again to converge, or run `stop.sh`. `stop.sh`
 with nothing to destroy succeeds. After a successful destroy, `stop.sh` also removes the `k8sht`
 kubeconfig context and user that `start.sh` made; after a failed one they stay, since the cluster
