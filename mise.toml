@@ -21,6 +21,13 @@ terragrunt = "1.2.3"
 # is not in mise's registry, so its aqua backend is named.
 kubectl = "1.37.3"
 "aqua:kubescape/kubescape" = "4.0.21"
+# The Flux and Cosign CLIs for the platform-artifact publish workflow and the staleness guard
+# (ADR 0008), so the workstation and CI run the same binaries. Both use the registry's aqua
+# backend: `mise lock` verified cosign's own release (provenance = "cosign"), and flux2's lock
+# entry records no provenance check. Its checksum comes from mise-versions and equals the
+# release's checksums.txt (read 2026-12-08).
+flux2 = "2.10.1"
+cosign = "3.1.6"
 
 [settings]
 lockfile = true
