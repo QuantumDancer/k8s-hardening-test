@@ -155,6 +155,14 @@ module "flux_operator_bootstrap" {
   # (the ref, the Flux or chart version) re-run it by themselves.
   revision = 1
 
+  # The module's `timeout` (v0.10.0 variables.tf, default 10m) is shared by the Helm release and the
+  # wait for the FluxInstance to be Ready, so a bootstrap that can never finish (source-controller
+  # unable to pull the artifact) ends here instead of after 10 minutes. 5 minutes: no bootstrap
+  # time has been recorded, so this is a guess to be replaced by the measured time plus margin at
+  # the first live run (#102), and the session watchdog (scripts/session-watch.sh) reports such a
+  # failure after 2 minutes anyway.
+  timeout = "5m"
+
   # The bootstrap namespace is this unit's own (above), so the module's `common_metadata` reaches
   # only `flux-system`, which it creates for the FluxInstance. A server-side dry-run of
   # `pod-security.kubernetes.io/enforce=restricted` on `flux-system` passed with no warnings (#90).
