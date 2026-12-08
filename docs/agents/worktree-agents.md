@@ -22,6 +22,11 @@ pass:
 - **Git experiments:** anything that needs a throwaway repository or its own Git config goes in a
   bats test under `test/`, run with `mise exec -- bats test/<file>.bats`.
 
+## Live phases
+
+A subagent that touches the cluster follows `docs/agents/live-phases.md`: one agent per live
+phase, one live slot, a handover file in `tmp/`.
+
 ## Hooks
 
 The Git hooks and the Claude Code `gh` scan read `confidential-values` from the main worktree, so a
