@@ -31,6 +31,13 @@ extracted from them, to the repo; local extracts go in the gitignored `tmp/`. Is
 comments and the coverage matrix cite controls by ID and title (with the benchmark version) and
 quote at most a sentence where the wording matters.
 
+## Platform artifact
+
+A session's Flux syncs its branch's signed **platform artifact**, which CI publishes for `main` on
+every push. Publish a work branch with `gh workflow run publish.yml --ref <branch>`, run as a
+standalone call, only when a session will sync that branch and after its last commit is pushed;
+never on every push. Details: `docs/session.md`, section 6.
+
 ## Agent skills
 
 ### Issue tracker

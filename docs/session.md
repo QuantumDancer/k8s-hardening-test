@@ -2,8 +2,9 @@
 
 A **session** builds the per-session units at its start and tears them down at its end (see
 `GLOSSARY.md`). This runbook covers the setup only the owner can do. It grows with each piece of
-the session lifecycle; today it covers the provisioner profile, the start and stop scripts and evidence collection. It assumes the account bootstrap
-stands (`docs/account-bootstrap.md`).
+the session lifecycle; today it covers the provisioner profile, the profile check, the start and stop
+scripts, the leftover check, evidence collection and publishing a work branch's platform artifact. It
+assumes the account bootstrap stands (`docs/account-bootstrap.md`).
 
 ## 1. Define the provisioner profile
 
@@ -189,3 +190,32 @@ them yourself with
 redacted with the values in `confidential-values` first; a run whose output still holds a
 confidential value fails and writes nothing for that file. Review the diff, then commit it. A
 failed run may leave a mix of new and old files: run it again, or `git restore evidence`.
+
+## 6. Publish a work branch's platform artifact
+
+A session's Flux syncs the **platform artifact** of the branch it runs, not the repository, which
+it cannot read in SHA-256 format (ADR 0007, ADR 0008). The publish workflow,
+`.github/workflows/publish.yml`, publishes one for `main` on every push. For a work branch,
+dispatch it once the branch's last commit is pushed:
+
+```sh
+gh workflow run publish.yml --ref <branch>
+```
+
+Dispatch only when a session will sync that branch, never on every push: most pushes never reach
+a session, and each run takes CI time and leaves its tags in the package. The run checks the
+commit with `mise run check`, then pushes `clusters/` and `platform/` to
+`ghcr.io/quantumdancer/k8s-hardening-test-manifests` with the commit recorded as the revision,
+signs the digest with cosign keyless, and tags it `sha-<commit>` and with the branch name, `/`
+replaced by `-`. A branch whose tag would exceed 128 characters or hold a character outside
+`[a-zA-Z0-9._-]` fails the run; rename the branch. `gh run list --workflow publish.yml --branch
+<branch>` shows the run.
+
+GitHub dispatches only a workflow whose file is on the default branch: until `publish.yml` is on
+`main`, `gh workflow run` fails, whatever branch it names. A dispatched run then uses the file from
+the branch it names, so the signature's subject ends in
+`.github/workflows/publish.yml@refs/heads/<branch>`, the subject Flux verifies.
+
+A new GHCR package starts private, and Flux reads it anonymously. After the first publish the
+owner makes it public once, under the package's settings (Danger Zone, Change visibility); GitHub
+cannot make it private again.

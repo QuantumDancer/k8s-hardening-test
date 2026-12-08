@@ -27,6 +27,17 @@ runs after the scan and test jobs pass and never runs a scanner, so a compromise
 an image. A weekly scheduled run rescans the newest team images and re-attests the passing ones.
 Every other job starts from `permissions: {}`.
 
+As amended in increment 3 (#92), a second publish job delivers the **platform**: the publish
+workflow pushes `clusters/` and `platform/` as the signed **platform artifact** to GHCR, and the
+cluster's Flux verifies its cosign signature before applying anything. That job is the only one in
+its workflow holding `packages: write` and `id-token: write` (GHCR push and keyless signing). It
+needs a check job that runs `mise run check`, and it installs only `flux`, `cosign` and `jq` from
+`mise.lock`, without the mise cache, so no binary restored from another run's cache signs. `main`
+publishes on every push; a work branch publishes only when someone dispatches the workflow for it,
+because a session runs that branch. Production would publish from `main` or release tags only,
+with Flux's verify subject pinned to that ref. Here the subject is pinned to the synced branch,
+which already rejects an artifact that another branch's run pushed under this branch's tag.
+
 ## Considered Options
 
 - **Vendor actions per tool** (`aquasecurity/trivy-action`, `kyverno/action-install-cli`, ...):
@@ -34,10 +45,13 @@ Every other job starts from `permissions: {}`.
 - **Checkov, kube-linter, Kubescape static scan**: overlap Trivy on IaC and Trivy plus Kyverno on
   manifests. Kubescape's value is in-cluster, which is evidence tooling, not CI.
 - **Signed OCI artifact as the Flux sync source**: the production-grade setup (CI pushes
-  `clusters/sandbox/` and `platform/` to GHCR, Flux verifies the signature). Rejected here because
+  `clusters/` and `platform/` to GHCR, Flux verifies the signature). First rejected because
   every work-branch session would wait for a CI push, or the workstation would need a GHCR write
-  token. OWASP K04 platform delivery stays partial, mitigated by the `main` ruleset (pull request,
-  required checks, signed commits).
+  token, leaving OWASP K04 platform delivery partial behind the `main` ruleset (pull request,
+  required checks, signed commits). Chosen as amended in increment 3 (#92): the repository uses
+  SHA-256 object IDs, and Flux's source-controller cannot read a SHA-256 Git repository, so no
+  Git sync is possible at all. The wait is now one dispatch per session that runs a work branch,
+  and no write token leaves CI.
 - **Dependabot**: native, but does not track Flux `HelmRelease`s, Terragrunt sources or `mise.toml`.
 - **StepSecurity harden-runner**: another third party with runner-level access, for egress audit
   this repo does not need.

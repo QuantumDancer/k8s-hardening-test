@@ -1,0 +1,164 @@
+# Publishes the platform artifact: `clusters/` and `platform/` from one branch at one commit,
+# pushed to GHCR and signed with cosign keyless, for the cluster's Flux to sync and verify in
+# place of the repository, which it cannot read in SHA-256 format (ADR 0007, ADR 0008). Part of
+# K04's platform-delivery aspect: Flux applies only what this workflow signed for the synced
+# branch.
+#
+# `main` publishes on every push. A work branch publishes only when dispatched, and only when a
+# session will sync it (docs/session.md):
+#
+#     gh workflow run publish.yml --ref <branch>
+#
+# Production would publish from `main` or release tags only, with the verify subject pinned to
+# that ref (ADR 0008); a work branch's artifact exists here because sessions run work branches.
+#
+# Controls: OWASP-K8S-2025 K04
+name: publish
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+# Runs for one branch go one at a time, and a newer pending run replaces an older one, so the
+# branch tag never moves back from a newer commit to an older one.
+concurrency:
+  group: publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # The same gate as the check workflow, so a signed platform artifact only ever comes from a
+  # commit that passed every check, for a dispatched branch as for `main`.
+  check:
+    name: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      # Fail the install if mise.lock lacks an entry or checksum for a tool, instead of
+      # resolving it from the network.
+      MISE_LOCKED: "1"
+      # zizmor's online audits; the read-only job token is enough.
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # gitleaks scans the full history.
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+      - run: mise run check
+
+  # The only job with write and signing rights (ADR 0008). Besides the two pinned actions it runs
+  # only the three tools it installs, and no scanner, so no other tool holds these rights.
+  publish:
+    name: publish
+    needs: check
+    runs-on: ubuntu-latest
+    # id-token: the OIDC token cosign trades for a short-lived Fulcio certificate, so no signing
+    # key exists anywhere.
+    permissions:
+      contents: read # checkout
+      packages: write # push and tag the platform artifact in GHCR with the job token
+      id-token: write # cosign keyless signing
+    env:
+      MISE_LOCKED: "1"
+      # The OCI distribution spec allows only lowercase repository paths, so the owner is written
+      # out lowercase here instead of taken from `github.repository_owner`.
+      ARTIFACT_REPOSITORY: ghcr.io/quantumdancer/k8s-hardening-test-manifests
+    defaults:
+      run:
+        # `-eo pipefail`, which the implicit default shell (`bash -e`) lacks.
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@7e2b3c3d1450331892809a84e22e30e3f52c1e92 # v5.5.0
+        with:
+          install_args: flux2 cosign jq
+          # No cache: a restored install directory is not checked against mise.lock again, and
+          # a cache written by another branch's run must not supply the binaries that sign.
+          cache: false
+
+      # The branch tag is the branch name with `/` replaced by `-`, the tag the FluxInstance of a
+      # session on that branch syncs. The OCI distribution spec (v1.1.1, "Pulling manifests")
+      # allows a tag of at most 128 characters matching `[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}`; a
+      # Git branch name may hold more, so such a branch fails here instead of being renamed
+      # into a tag nobody derives the same way. The commit tag `sha-<commit>` is immutable and
+      # names exactly what a cluster ran; a SHA-256 commit makes it 68 characters.
+      - name: Name the tags and the revision
+        id: names
+        env:
+          # Byte-wise matching: in a UTF-8 locale bash's `[a-zA-Z]` follows collation and can
+          # accept letters such as `ü` (seen on a workstation), which no registry takes.
+          LC_ALL: C
+        run: |
+          if [[ "$GITHUB_REF" != refs/heads/* ]]; then
+            echo "::error::publish runs on branches only, not on '$GITHUB_REF': the verify subject pins refs/heads/<branch>."
+            exit 1
+          fi
+          branch="${GITHUB_REF#refs/heads/}"
+          branch_tag="${branch//\//-}"
+          if [[ ! "$branch_tag" =~ ^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$ ]]; then
+            echo "::error::branch '$branch' gives the tag '$branch_tag', which is not a valid OCI tag: at most 128 characters of [a-zA-Z0-9._-], not starting with '.' or '-'. Rename the branch."
+            exit 1
+          fi
+          # The repository uses SHA-256 object IDs; the revision below names the algorithm, so
+          # a commit ID of any other form stops the run rather than being mislabelled.
+          if [[ ! "$GITHUB_SHA" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::commit '$GITHUB_SHA' is not a SHA-256 object ID."
+            exit 1
+          fi
+          {
+            echo "branch-tag=$branch_tag"
+            echo "commit-tag=sha-$GITHUB_SHA"
+            # Flux's `<branch>@<algorithm>:<commit>` revision form (`flux push artifact --help`
+            # shows it with sha1). The staleness guard in start.sh compares the commit after
+            # `@sha256:` with the branch's head on origin.
+            echo "revision=$branch@sha256:$GITHUB_SHA"
+          } >>"$GITHUB_OUTPUT"
+
+      # One login serves both tools: `cosign login` is crane's `auth login` and writes
+      # ~/.docker/config.json, which `flux` reads through the default keychain. The token goes in
+      # on stdin, not on a command line.
+      - name: Log in to GHCR
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: cosign login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<<"$GITHUB_TOKEN"
+
+      # Push under the immutable commit tag, sign that digest, and only then move the branch tag
+      # to it, so the tag a cluster follows never points at an unsigned digest.
+      #
+      # TODO: old tags are never cleaned up. Every dispatch and every push to `main` leaves a
+      # `sha-<commit>` tag and its signature in the package; a cleanup would keep each branch
+      # tag's digest and prune the rest after an age (#92, out of scope).
+      - name: Push, sign and tag the platform artifact
+        env:
+          BRANCH_TAG: ${{ steps.names.outputs.branch-tag }}
+          COMMIT_TAG: ${{ steps.names.outputs.commit-tag }}
+          REVISION: ${{ steps.names.outputs.revision }}
+        run: |
+          # The ignore patterns drop everything at the top level except `clusters/` and
+          # `platform/`, which keep the repository's layout, so every layer's `path` stays
+          # valid. `--path=.` packs the working tree: a fresh checkout holds only tracked files.
+          digest=$(flux push artifact "oci://$ARTIFACT_REPOSITORY:$COMMIT_TAG" \
+            --path=. \
+            --add-ignore-paths='/*,!/clusters/,!/platform/' \
+            --source="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --revision="$REVISION" \
+            --output=json | jq -r '.digest')
+          if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::flux push artifact returned no digest: '$digest'."
+            exit 1
+          fi
+
+          # Keyless: the certificate's subject is this workflow on this ref,
+          # https://github.com/<owner>/<repo>/.github/workflows/publish.yml@refs/heads/<branch>,
+          # which the FluxInstance's verify patch pins for the synced branch.
+          cosign sign --yes --oidc-provider=github-actions "$ARTIFACT_REPOSITORY@$digest"
+
+          flux tag artifact "oci://$ARTIFACT_REPOSITORY@$digest" --tag="$BRANCH_TAG"
+          echo "Published $REVISION as $ARTIFACT_REPOSITORY@$digest, tagged $COMMIT_TAG and $BRANCH_TAG."
