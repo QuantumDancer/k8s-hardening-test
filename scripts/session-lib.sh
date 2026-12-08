@@ -293,7 +293,8 @@ session_artifact_guard() {
 # two minutes (the network's whole destroy takes 69 s). The budget is about 1.3 times the measured
 # time for the cluster's create, twice for its destroy, and 5 minutes for the rest. The bootstrap's
 # Helm release gets 6: its module's `timeout` is 5 minutes (infra/modules/flux), and the watchdog
-# should speak just after OpenTofu's own timeout does. A resource over its budget is reported, not
+# should speak just after OpenTofu's own timeout does; test/session-watch.bats fails when the two
+# drift apart. A resource over its budget is reported, not
 # stopped; only a known failure in the cluster stops a run.
 session_resource_budget_seconds() {
   case "$1/$2" in
@@ -306,9 +307,9 @@ session_resource_budget_seconds() {
 
 # Usage: session_run_watched <start|stop> <directory> <command...>
 #
-# Runs the command in the directory with its output teed through to the caller's and a watcher beside it. It
-# returns the command's status, or 1 when the watcher interrupted the run, whatever the
-# interrupted tool exited with; then `session_watch_fatal` holds the watcher's `watch: FATAL`
+# Runs the command in the directory with its output teed through to the caller's and a watcher
+# beside it. It returns the command's status, or 1 when the watcher interrupted the run, whatever
+# the interrupted tool exited with; then `session_watch_fatal` holds the watcher's `watch: FATAL`
 # line. The command is started through `bash -c 'echo $$ >pidfile; exec ...'` so that the watcher
 # knows the process to interrupt (a pipeline gives no pid); it signals Terragrunt alone, not a
 # process group, which stops OpenTofu the way Ctrl-C does. The watcher is killed on every way out,

@@ -3,9 +3,12 @@
 # `kubectl` and `aws` are stubs on PATH: kubectl prints the file $KDIR/<resource>.json for the
 # resource named after `get` (no file, a failing call, as before the cluster exists), and the
 # Terragrunt log is a file the test writes. The clock is K8SHT_WATCH_NOW, so a grace window passes
-# without sleeping. The kubectl answers are hand-written to the fields the watcher reads (status
-# conditions, container states, deletionTimestamp, disruptionsAllowed); no session has kept the
-# JSON of a failing run, capture it at the first live one.
+# without sleeping.
+#
+# Stub, not recorded: the kubectl answers are hand-written to the fields the watcher reads (status
+# conditions, container states, deletionTimestamp, disruptionsAllowed), and the Terragrunt log
+# lines to the OpenTofu format documented in session-watch.sh. No session has kept the JSON of a
+# failing run or an apply's log; capture both at the next session, at the first live failure.
 
 bats_require_minimum_version 1.5.0
 
@@ -71,11 +74,22 @@ budget() { # budget <namespace/name> <disruptionsAllowed>
 @test "a Flux source not Ready with a failure reason for over 2 minutes is fatal, and names it" {
   flux False ArtifactFailed "failed to pull artifact"
   tick 0
-  [[ -z "$output" ]]
   tick 121
   ((status != 0))
   [[ "$output" == "watch: FATAL "*"OCIRepository flux-system/flux-system"*"ArtifactFailed"*"failed to pull artifact"* ]]
   [[ "$(wc -l <<<"$output")" -eq 1 ]]
+}
+
+# #102: the watcher "prints a `watch:` line only when something changes", so a failure that has
+# just appeared is announced, without ending the run.
+@test "a failure is announced when it first appears, not fatal yet, and only once" {
+  flux False ArtifactFailed "failed to pull artifact"
+  tick 0
+  ((status == 0))
+  [[ "$output" == "watch: OCIRepository flux-system/flux-system is not Ready"*"ArtifactFailed"*"fatal if it lasts 120s)" ]]
+  [[ "$output" != *FATAL* ]]
+  tick 30
+  [[ -z "$output" ]]
 }
 
 @test "a Flux source still progressing is not a failure, however long it takes" {
@@ -85,7 +99,7 @@ budget() { # budget <namespace/name> <disruptionsAllowed>
   [[ -z "$output" && $status -eq 0 ]]
 }
 
-@test "a failure inside its grace window prints nothing, and an unchanged state stays silent" {
+@test "a failure inside its grace window is not fatal, and an unchanged state stays silent" {
   flux False ArtifactFailed "failed to pull artifact"
   tick 0
   tick 60
@@ -212,6 +226,18 @@ budget() { # budget <namespace/name> <disruptionsAllowed>
   printf '%s\n' 'aws_eks_cluster.this: Still destroying... [10m0s elapsed]' >"$LOG"
   tick 0 stop
   [[ "$output" == "watch: over budget: aws_eks_cluster.this still destroying after 10m0s"* ]]
+}
+
+# The bootstrap's Helm release is the one resource whose budget is tied to a number elsewhere: the
+# flux module's `timeout`, which ends it. The watchdog should speak a minute after OpenTofu's own
+# timeout does (session-lib.sh), so a change to either alone is caught here.
+@test "the helm_release creating budget is the flux module's timeout plus a minute" {
+  local timeout_minutes
+  timeout_minutes=$(sed -n 's/^  timeout = "\([0-9]*\)m"$/\1/p' "$BATS_TEST_DIRNAME/../infra/modules/flux/main.tf")
+  [[ -n "$timeout_minutes" ]]
+  # shellcheck source=scripts/session-lib.sh
+  source "$BATS_TEST_DIRNAME/../scripts/session-lib.sh"
+  [[ "$(session_resource_budget_seconds helm_release creating)" -eq $((timeout_minutes * 60 + 60)) ]]
 }
 
 @test "a resource that finished is not reported" {

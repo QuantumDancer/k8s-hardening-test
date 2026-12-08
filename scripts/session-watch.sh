@@ -12,13 +12,14 @@
 #       run's output; interrupts the process in <state-dir>/terragrunt.pid on a FATAL; ends when
 #       <script-pid> does, so it never outlives the script.
 #   session-watch.sh once <start|stop> <state-dir> <terragrunt-log>
-#       One look at the cluster. Prints nothing when nothing changed; exits 10 after printing a
-#       `watch: FATAL` line, which it also writes to <state-dir>/fatal.
+#       One look at the cluster. Prints nothing when nothing changed; exits 10 (`fatal_exit`)
+#       after printing a `watch: FATAL` line, which it also writes to <state-dir>/fatal.
 #
-# Every finding is a condition that has to hold for a grace window before it counts, so a failure
-# that clears (a pod pending while Karpenter adds a node) prints nothing. The first sighting of a
-# condition is kept in <state-dir>, one file per finding, and dropped when the condition clears.
-# Only the first FATAL of a look is printed: the script ends with one diagnosis.
+# A failure prints a `watch:` line when it first appears, which only says it is being watched, and
+# a `watch: FATAL` line once it has held for its grace window: only then does it end the run, so a
+# failure that clears (a pod pending while Karpenter adds a node) is never fatal. The first
+# sighting of a condition is kept in <state-dir>, one file per finding, and dropped when the
+# condition clears. Only the first FATAL of a look is printed: the script ends with one diagnosis.
 #
 # K8SHT_WATCH_NOW replaces the clock and K8SHT_WATCH_*_GRACE the windows, for the tests.
 set -euo pipefail
@@ -26,6 +27,13 @@ set -euo pipefail
 script_dir=$(dirname "${BASH_SOURCE[0]}")
 # shellcheck source=scripts/session-lib.sh
 source "$script_dir/session-lib.sh"
+
+# The exit status of `once` after a FATAL, which `run` reads as "interrupt the script".
+readonly fatal_exit=10
+
+# The state directory, set once by the dispatch at the bottom and only read by the functions, so
+# that `kube` need not be handed it.
+state_dir=''
 
 # Grace windows in seconds, from the ticket: a failing Flux object 2 minutes, a pod 3 (Karpenter
 # needs about a minute for a node and an image pull more), a NodeClaim blocked by a budget 2.
@@ -40,7 +48,7 @@ now() { echo "${K8SHT_WATCH_NOW:-$(date +%s)}"; }
 # is restarting, nothing can be read, and that is not a finding.
 kube() {
   kubectl --context "$session_cluster" "$@" 2>/dev/null || {
-    : >"$state/unreadable"
+    : >"$state_dir/unreadable"
     echo '{"items":[]}'
   }
 }
@@ -105,7 +113,11 @@ watch_nodeclaims() {
 }
 
 # Usage: seconds <duration>
-# OpenTofu's elapsed time, `1h2m3s`, `15m10s` or `40s`, as seconds.
+# OpenTofu's elapsed time, `1h2m3s`, `15m10s` or `40s`, as seconds. stop.sh has a second parser
+# (`def seconds` in its jq) for a Flux `spec.timeout`, which is a Go duration like `10m` or `1h30m`
+# with no seconds-only guarantee. They stay apart on purpose: this one runs in bash on a log line
+# per look, stop.sh's inside the jq program that already orders the layers, and sharing one
+# means shelling out to jq per log line or to bash per layer, for twelve lines of arithmetic.
 seconds() {
   local rest=$1 total=0 n
   [[ $rest =~ ^([0-9]+)h(.*)$ ]] && { total=$((total + BASH_REMATCH[1] * 3600)) rest=${BASH_REMATCH[2]}; }
@@ -116,7 +128,15 @@ seconds() {
 
 # A resource OpenTofu is still creating or destroying past its budget (session-lib.sh), read from
 # the run's log: OpenTofu prints `<address>: Still creating... [10s elapsed]` every 10 seconds
-# until `Creation complete`. The address and the unit's prefix are not told apart, as one address
+# until `Creation complete`. Format source: OpenTofu's "Machine-readable UI" page (website/docs/
+# internals/machine-readable-ui.mdx), whose `apply_progress` message is
+# `null_resource.none[4]: Still creating... [30s elapsed]` and whose `apply_complete` message is
+# `random_pet.animal: Creation complete after 0s [id=smart-lizard]`, checked with Context7 on
+# 2026-12-08. That page shows only the seconds-only elapsed form and the create action: the
+# `Still destroying...` / `Still modifying...` / `Destruction complete` / `Modifications complete`
+# lines and the `1m30s` form for longer waits are not on that page, so they are unverified until a
+# live run's log is kept.
+# The address and the unit's prefix are not told apart, as one address
 # repeating across units is not a case today. Reported only: a slow resource may still finish.
 watch_budgets() {
   local address action elapsed type limit
@@ -148,9 +168,8 @@ watch_budgets() {
 # ── One look ────────────────────────────────────────────────────────────────────────────────────
 once() {
   local mode=$1 log=$3 now key grace kind message first seen state_file fatal_line=''
-  state=$2
-  mkdir -p "$state"
-  rm -f "$state/unreadable"
+  mkdir -p "$state_dir"
+  rm -f "$state_dir/unreadable"
   now=$(now)
   case $mode in
     start)
@@ -167,26 +186,32 @@ once() {
   keep=$'\n'
   while IFS=$'\t' read -r kind grace key message; do
     [[ -n "$key" ]] || continue
-    state_file="$state/f-$(printf '%s' "$key" | sha1sum | cut -c1-40)"
+    state_file="$state_dir/f-$(printf '%s' "$key" | sha1sum | cut -c1-40)"
     keep+="$state_file"$'\n'
     [[ -e "$state_file" ]] || printf '%s\n' "$now" >"$state_file"
     first=$(head -n1 "$state_file")
-    ((now - first >= grace)) || continue
-    if [[ $kind == fatal ]]; then
-      [[ -n "$fatal_line" ]] || fatal_line="watch: FATAL $message (for $((now - first))s)"
-    elif [[ -z $(sed -n 2p "$state_file") ]]; then
-      echo "watch: $message"
-      echo reported >>"$state_file"
+    # Printed once, at the first sighting: a `report` finding's message as it is, a `fatal` one's
+    # with what is being waited for.
+    if [[ -z $(sed -n 2p "$state_file") ]]; then
+      if [[ $kind == fatal ]]; then
+        echo "watch: $message (fatal if it lasts ${grace}s)"
+      else
+        echo "watch: $message"
+      fi
+      echo announced >>"$state_file"
+    fi
+    if [[ $kind == fatal && -z "$fatal_line" ]] && ((now - first >= grace)); then
+      fatal_line="watch: FATAL $message (for $((now - first))s)"
     fi
   done <<<"$findings"
-  for seen in "$state"/f-*; do
+  for seen in "$state_dir"/f-*; do
     [[ -e "$seen" && "$keep" != *$'\n'"$seen"$'\n'* ]] && rm -f "$seen"
   done
 
   if [[ -n "$fatal_line" ]]; then
     echo "$fatal_line"
-    echo "$fatal_line" >"$state/fatal"
-    return 10
+    echo "$fatal_line" >"$state_dir/fatal"
+    return "$fatal_exit"
   fi
 }
 
@@ -198,20 +223,19 @@ once() {
 # still creating has no endpoint. The mode is not needed for it.
 run() {
   local mode=$1 parent=$3 interval=${K8SHT_WATCH_INTERVAL:-30} sleeper='' status
-  state=$2
-  export KUBECONFIG="$state/kubeconfig"
+  export KUBECONFIG="$state_dir/kubeconfig"
   trap '[[ -z "$sleeper" ]] || kill "$sleeper" 2>/dev/null; exit 0' TERM INT
   while kill -0 "$parent" 2>/dev/null; do
-    if [[ ! -s "$KUBECONFIG" || -e "$state/unreadable" ]]; then
+    if [[ ! -s "$KUBECONFIG" || -e "$state_dir/unreadable" ]]; then
       aws eks update-kubeconfig --name "$session_cluster" --alias "$session_cluster" \
         --profile "$session_provisioner_profile" --region "$session_region" \
         --kubeconfig "$KUBECONFIG" >/dev/null 2>&1 || rm -f "$KUBECONFIG"
     fi
     status=0
-    once "$mode" "$state" "$state/terragrunt.log" || status=$?
-    if ((status == 10)); then
+    once "$mode" "$state_dir" "$state_dir/terragrunt.log" || status=$?
+    if ((status == fatal_exit)); then
       # OpenTofu stopped cleanly on SIGINT during the first incident of #102.
-      [[ ! -s "$state/terragrunt.pid" ]] || kill -INT "$(<"$state/terragrunt.pid")" 2>/dev/null || true
+      [[ ! -s "$state_dir/terragrunt.pid" ]] || kill -INT "$(<"$state_dir/terragrunt.pid")" 2>/dev/null || true
       exit 0
     fi
     sleep "$interval" &
@@ -221,7 +245,10 @@ run() {
 }
 
 case ${1:-} in
-  once | run) "$@" ;;
+  once | run)
+    state_dir=$3
+    "$@"
+    ;;
   *)
     echo "usage: session-watch.sh run <start|stop> <state-dir> <script-pid> | once <start|stop> <state-dir> <log>" >&2
     exit 2
