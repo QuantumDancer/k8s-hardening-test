@@ -14,7 +14,7 @@ setup() {
   export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.test GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.test
   git init -q --bare "$BATS_TEST_TMPDIR/remote.git"
   git init -q -b integration "$BATS_TEST_TMPDIR/work"
-  cd "$BATS_TEST_TMPDIR/work"
+  cd "$BATS_TEST_TMPDIR/work" || return
   git remote add origin "$BATS_TEST_TMPDIR/remote.git"
   echo base >file
   git add file
