@@ -654,6 +654,17 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
   [[ "$output" == *"was admitted"* ]]
 }
 
+@test "a dry-run rejected by another control than the case names fails the run and names the case" {
+  # What the API server returned live when another policy's webhook denied the Deployment first.
+  cat >"$CANNED/rejection-Deployment-web-in-default.txt" <<'TEXT'
+Error from server: error when creating "STDIN": admission webhook "vpol.validate.kyverno.svc-fail" denied the request: Policy require-no-privilege-escalation failed: CIS-EKSAM-1.1.0 4.2.5: Deployment web-in-default has a container that does not set allowPrivilegeEscalation to false. Fix: set it.
+TEXT
+  run "$EVIDENCE"
+  ((status != 0))
+  [[ ! -e "$REPO/evidence/kyverno/dry-run-rejections.json" ]]
+  [[ "$output" == *"'a Deployment in default'"*"CIS-EKSAM-1.1.0 4.5.2"* ]]
+}
+
 @test "the node probe records each pool's node: its private subnet, network interface and no public IP" {
   run "$EVIDENCE"
   ((status == 0))

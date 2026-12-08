@@ -211,34 +211,46 @@ jq '[.items[] | .scope as $scope | .results[]?
 # `kubectl apply --dry-run=server`, which runs the whole admission chain, webhooks included, and
 # stores nothing. The file records the request and the message that came back. A case the API
 # server admits fails the run, since the evidence would then claim a rejection that did not
-# happen. Add a case with one `dry_run_rejection` call, naming what it demonstrates and giving
-# the manifest as JSON; the message is Kubernetes' own line, whose `Policy <name> failed:` part
-# is Kyverno's and whose rest, the control tokens and the fix, is the policy's. A rejection by
-# Pod Security Admission, which runs before any webhook, has PSA's own wording instead.
+# happen. Add a case with one `dry_run_rejection` call, naming what it demonstrates, the text
+# the rejection must contain and the manifest as JSON; the message is Kubernetes' own line, whose
+# `Policy <name> failed:` part is Kyverno's and whose rest, the control tokens and the fix, is
+# the policy's. A rejection by Pod Security Admission, which runs before any webhook, has PSA's
+# own wording instead.
+#
+# The expected text (a control token, or PSA's `violates PodSecurity`) is checked because Kyverno
+# serves its policies through several webhook entries and the API server stops at the first one
+# that denies: a case that two policies would reject names only one of them, and may not be the
+# one it is there to demonstrate. Such a case fails the run; make the manifest comply with every
+# other policy.
 #
 # The privileged Pod is meant for PSA, so `default` must carry its `restricted` label (the
-# `policies` layer applies it); the Deployment, which PSA only warns about, reaches Kyverno.
+# `policies` layer applies it). The Deployment, which PSA only warns about, reaches Kyverno, and
+# must comply with the other policies so that only its namespace is objectionable.
 # Controls: OWASP-K8S-2025 K01, OWASP-K8S-2025 K06, CIS-EKSAM-1.1.0 4.5.2
 dry_run_cases=()
 dry_run_rejection() {
-  local case_name=$1 manifest=$2 message
+  local case_name=$1 expected=$2 manifest=$3 message
   if message=$(kubectl_session apply --dry-run=server -f - <<<"$manifest" 2>&1); then
     echo "evidence.sh: the dry-run '$case_name' was admitted, not rejected; nothing was written for the dry-runs." >&2
+    exit 1
+  fi
+  if [[ "$message" != *"$expected"* ]]; then
+    echo "evidence.sh: the dry-run '$case_name' was rejected without '$expected' in the message, so it does not demonstrate that control; nothing was written for the dry-runs. Message: $message" >&2
     exit 1
   fi
   dry_run_cases+=("$(jq -n --arg case "$case_name" --argjson request "$manifest" --arg message "$message" \
     '{case: $case, request: $request, message: $message}')")
 }
-dry_run_rejection "a NodePort Service in default" '{
+dry_run_rejection "a NodePort Service in default" "OWASP-K8S-2025 K06" '{
   "apiVersion": "v1", "kind": "Service",
   "metadata": {"name": "nodeport-service", "namespace": "default"},
   "spec": {"type": "NodePort", "selector": {"app": "web"}, "ports": [{"port": 80}]}
 }'
-dry_run_rejection "a Namespace without a PSA level" '{
+dry_run_rejection "a Namespace without a PSA level" "OWASP-K8S-2025 K01" '{
   "apiVersion": "v1", "kind": "Namespace",
   "metadata": {"name": "unlabelled-namespace"}
 }'
-dry_run_rejection "a Deployment in default" '{
+dry_run_rejection "a Deployment in default" "CIS-EKSAM-1.1.0 4.5.2" '{
   "apiVersion": "apps/v1", "kind": "Deployment",
   "metadata": {"name": "web-in-default", "namespace": "default"},
   "spec": {
@@ -246,11 +258,15 @@ dry_run_rejection "a Deployment in default" '{
     "selector": {"matchLabels": {"app": "web"}},
     "template": {
       "metadata": {"labels": {"app": "web"}},
-      "spec": {"containers": [{"name": "web", "image": "registry.k8s.io/pause:3.10.1"}]}
+      "spec": {
+        "securityContext": {"runAsNonRoot": true, "runAsUser": 65535, "seccompProfile": {"type": "RuntimeDefault"}},
+        "containers": [{"name": "web", "image": "registry.k8s.io/pause:3.10.1",
+          "securityContext": {"allowPrivilegeEscalation": false, "capabilities": {"drop": ["ALL"]}}}]
+      }
     }
   }
 }'
-dry_run_rejection "a privileged Pod in default" '{
+dry_run_rejection "a privileged Pod in default" "violates PodSecurity" '{
   "apiVersion": "v1", "kind": "Pod",
   "metadata": {"name": "privileged-pod", "namespace": "default"},
   "spec": {"containers": [{"name": "app", "image": "registry.k8s.io/pause:3.10.1", "securityContext": {"privileged": true}}]}
@@ -494,7 +510,7 @@ kubectl_session wait --for=condition=Complete job/kube-bench -n "$kube_bench_nam
 # not this one. The container sets allowPrivilegeEscalation, so the host PID policy is the only
 # one that objects.
 # Controls: CIS-EKSAM-1.1.0 4.2.2
-dry_run_rejection "a hostPID Pod under another name in the kube-bench namespace" '{
+dry_run_rejection "a hostPID Pod under another name in the kube-bench namespace" "CIS-EKSAM-1.1.0 4.2.2" '{
   "apiVersion": "v1", "kind": "Pod",
   "metadata": {"name": "host-pid-probe", "namespace": "'"$kube_bench_namespace"'"},
   "spec": {"hostPID": true, "containers": [{"name": "probe", "image": "registry.k8s.io/pause:3.10.1", "securityContext": {"allowPrivilegeEscalation": false}}]}
