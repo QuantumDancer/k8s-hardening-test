@@ -192,15 +192,82 @@ note "The $session_cluster context and user are as they were."
 pause
 
 # ── 4. The checks ───────────────────────────────────────────────────────────
-# Increment 2's expectations: the same for every persona, since RBAC grants nothing yet (the access
-# entries only authenticate) and every permission set allows only eks:DescribeCluster and
-# eks:ListClusters (docs/account-bootstrap.md, step 11). Increment 3's RBAC adds checks here, per
-# persona.
+# Expectations per persona, following the access layer's bindings (platform/access/bindings.yaml,
+# ADR 0002). Every permission set allows only eks:DescribeCluster and eks:ListClusters
+# (docs/account-bootstrap.md, step 11), so the AWS-side checks are the same for every persona; the
+# Kubernetes side is whatever RBAC binds to the persona's group. The team leads and developers have
+# no bindings until increment 6, so for them everything but `whoami` stays Forbidden.
 stage "Check what the persona may do"
-run_check "kubectl auth whoami names the Kubernetes group ${persona_kubernetes_group[$persona]}" ok \
-  "${persona_kubernetes_group[$persona]}" kubectl --context "$persona" auth whoami
-run_check "kubectl get pods is Forbidden: no RBAC grants yet" fail "Forbidden" \
-  kubectl --context "$persona" get pods --all-namespaces
+group=${persona_kubernetes_group[$persona]}
+# shellcheck disable=SC2329 # run through run_check
+kubectl_persona() { kubectl --context "$persona" "$@"; }
+# The elevated identity, as user and as group (platform/access/bindings.yaml).
+# shellcheck disable=SC2329 # run through run_check
+kubectl_elevated() { kubectl_persona --as platform-elevated --as-group platform-elevated "$@"; }
+
+run_check "kubectl auth whoami names the Kubernetes group $group" ok "$group" kubectl_persona auth whoami
+
+case "$group" in
+  k8sht:platform-engineer | k8sht:it-security)
+    # `k8sht:read-no-secrets`: everything readable except Secrets, nothing writable.
+    run_check "kubectl get pods is allowed: read-no-secrets" ok "" kubectl_persona get pods --all-namespaces
+    run_check "kubectl get secrets is Forbidden: read-no-secrets leaves Secrets out" fail "Forbidden" \
+      kubectl_persona get secrets --all-namespaces
+    run_check "kubectl auth can-i patch deployments says no: no standing write" fail "no" \
+      kubectl_persona auth can-i patch deployments --all-namespaces
+    ;;
+  *)
+    run_check "kubectl get pods is Forbidden: no RBAC grants until increment 6" fail "Forbidden" \
+      kubectl_persona get pods --all-namespaces
+    ;;
+esac
+
+case "$group" in
+  k8sht:platform-engineer)
+    # The restart needs `patch` on the workload, so it goes through elevation, and elevation
+    # reaches `platform-elevated` and no other identity (`resourceNames` on the impersonate rule).
+    restart_target=${K8SHT_RESTART_TARGET:-flux-system/source-controller}
+    restart=(-n "${restart_target%%/*}" rollout restart "deployment/${restart_target#*/}")
+    run_check "a rollout restart is Forbidden without elevation" fail "Forbidden" kubectl_persona "${restart[@]}"
+    restart_at=$(date +%s)
+    run_check "the same rollout restart succeeds through elevation" ok "restarted" kubectl_elevated "${restart[@]}"
+    run_check "impersonating another identity is Forbidden: elevation is no skeleton key" fail "Forbidden" \
+      kubectl_persona --as cluster-admin get pods --all-namespaces
+
+    # ADR 0014: the audit log is on CloudWatch, and the owner's provisioner reads it, since the
+    # persona's permission set grants no `logs:*`. The API server audits an impersonated request
+    # under the person's own username with `impersonatedUser` beside it (the glossary's
+    # elevation). The person is the SSO session name, the last segment of the caller's ARN.
+    person=${signed_in_as##*/}
+    audit_profile=${K8SHT_AUDIT_PROFILE:-$session_provisioner_profile}
+    # The log reaches CloudWatch with a delay, so an empty answer is asked again.
+    # shellcheck disable=SC2329 # run through run_check
+    audit_lookup() {
+      local query_id results attempt
+      query_id=$(aws logs start-query --log-group-name "/aws/eks/$session_cluster/cluster" \
+        --start-time $((restart_at - 60)) --end-time $((restart_at + 3600)) \
+        --query-string "fields @timestamp, user.username, impersonatedUser.username, verb, objectRef.name | filter @logStream like /kube-apiserver-audit/ and impersonatedUser.username = \"platform-elevated\" and verb = \"patch\" and objectRef.name = \"${restart_target#*/}\" | sort @timestamp desc | limit 5" \
+        --profile "$audit_profile" --region "$session_region" --output json | jq -r .queryId)
+      for ((attempt = 0; attempt < ${K8SHT_AUDIT_ATTEMPTS:-12}; attempt++)); do
+        results=$(aws logs get-query-results --query-id "$query_id" \
+          --profile "$audit_profile" --region "$session_region" --output json)
+        if [[ $(jq '.results | length' <<<"$results") -gt 0 ]]; then
+          jq -r '.results[] | map("\(.field)=\(.value)") | join(" ")' <<<"$results"
+          return 0
+        fi
+        sleep "${K8SHT_AUDIT_INTERVAL:-15}"
+      done
+      echo "no audit entry for the elevated restart"
+      return 1
+    }
+    run_check "the audit log names $person on the elevated restart" ok "/$person impersonatedUser.username=platform-elevated" audit_lookup
+    ;;
+  k8sht:it-security)
+    run_check "elevation is Forbidden: it is the platform engineers' alone" fail "Forbidden" \
+      kubectl_elevated get pods --all-namespaces
+    ;;
+esac
+
 run_check "aws eks list-clusters is allowed" ok "$session_cluster" \
   aws eks list-clusters --profile "$profile"
 run_check "aws s3 ls is AccessDenied" fail "AccessDenied" aws s3 ls --profile "$profile"
