@@ -10,6 +10,8 @@
 # - `evidence/kubectl/`: the NodeClass and NodePool specs, and `can-i-<group>.json`, each persona
 #   group's rights from `kubectl auth can-i --list` through impersonation;
 # - `evidence/kyverno/webhook-configuration.json`: Kyverno's webhooks' failure policy and namespace selectors;
+# - `evidence/kyverno/policy-reports.json`: the results of Kyverno's background scans, per policy and resource;
+# - `evidence/kyverno/dry-run-rejections.json`: server-side dry-runs that admission rejects, with the messages;
 # - `evidence/node-probe/`: the subnet, network interfaces and public IP of a node in each pool;
 # - `evidence/kube-bench/`: kube-bench's `eks-1.8.0` node checks and the kubelet config they read;
 # - `evidence/manifest.json`: collection date, commit SHA, Kubernetes version, tool versions;
@@ -185,6 +187,50 @@ jq '[.items[] | select(.metadata.name | startswith("kyverno-"))
       | {name: .metadata.name,
          webhooks: ([.webhooks[]? | {name, failurePolicy, namespaceSelector}] | sort_by(.name))}]
     | sort_by(.name)' <<<"$webhooks_json" | evidence_write kyverno/webhook-configuration.json
+
+# ── Policy reports ──────────────────────────────────────────────────────────────────────────────
+# The cluster's current compliance with each policy, from Kyverno's background scans (the reports
+# controller; ADR 0005): the `wgpolicyk8s.io/v1alpha2` PolicyReports (namespaced resources) and
+# ClusterPolicyReports (cluster-scoped ones), fetched in one call as one mixed List. Every
+# report's `results[]` is flattened into one entry per policy, rule and resource: the verdict
+# (`pass`, `fail`, `skip` for an exempted resource, with the exception named in `properties`), the
+# message of a failure, and the resource it is about (`scope`: kind, namespace, name). Dropped,
+# per ADR 0010: report names, UIDs, owner references, timestamps and summaries, which change per
+# session without a control changing. Sorted, so a re-run's diff shows only a change of verdict.
+# Controls: OWASP-K8S-2025 K04
+reports_json=$(kubectl_session get policyreports.wgpolicyk8s.io,clusterpolicyreports.wgpolicyk8s.io --all-namespaces -o json)
+jq '[.items[] | .scope as $scope | .results[]?
+      | {policy, rule, result, scope: ($scope | {kind, namespace, name}), message, properties}
+      | with_entries(select(.value != null))
+      | .scope |= with_entries(select(.value != null))]
+    | sort_by(.policy, .rule, .scope.kind, (.scope.namespace // ""), .scope.name)' <<<"$reports_json" |
+  evidence_write kyverno/policy-reports.json
+
+# ── Dry-run rejections ──────────────────────────────────────────────────────────────────────────
+# Enforcement shown against the real API server (ADR 0005): each case is a manifest sent with
+# `kubectl apply --dry-run=server`, which runs the whole admission chain, webhooks included, and
+# stores nothing. The file records the request and the message that came back. A case the API
+# server admits fails the run, since the evidence would then claim a rejection that did not
+# happen. Add a case with one `dry_run_rejection` call, naming what it demonstrates and giving
+# the manifest as JSON; the message is Kubernetes' own line, whose `Policy <name> failed:` part
+# is Kyverno's and whose rest, the control tokens and the fix, is the policy's.
+# Controls: OWASP-K8S-2025 K06
+dry_run_cases=()
+dry_run_rejection() {
+  local case_name=$1 manifest=$2 message
+  if message=$(kubectl_session apply --dry-run=server -f - <<<"$manifest" 2>&1); then
+    echo "evidence.sh: the dry-run '$case_name' was admitted, not rejected; nothing was written for the dry-runs." >&2
+    exit 1
+  fi
+  dry_run_cases+=("$(jq -n --arg case "$case_name" --argjson request "$manifest" --arg message "$message" \
+    '{case: $case, request: $request, message: $message}')")
+}
+dry_run_rejection "a NodePort Service in default" '{
+  "apiVersion": "v1", "kind": "Service",
+  "metadata": {"name": "nodeport-service", "namespace": "default"},
+  "spec": {"type": "NodePort", "selector": {"app": "web"}, "ports": [{"port": 80}]}
+}'
+jq -s 'sort_by(.case)' <<<"${dry_run_cases[*]}" | evidence_write kyverno/dry-run-rejections.json
 
 # ── Node probe ──────────────────────────────────────────────────────────────────────────────────
 # CIS-EKSAM-1.1.0 5.4.3 evidenced by real nodes, not only by configuration: one pod per pool makes

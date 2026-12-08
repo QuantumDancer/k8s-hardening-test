@@ -136,6 +136,8 @@ STUB
   canned_kube_bench
   canned_can_i
   canned_webhooks
+  canned_policy_reports
+  canned_rejection
   cat >"$BATS_TEST_TMPDIR/bin/kubectl" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >>"$KUBECTL_CALLS"
@@ -146,6 +148,14 @@ shift 2
 case "$1" in
   apply)
     input=$(cat)
+    # A server-side dry-run stores nothing. It is rejected when a canned rejection exists for the
+    # object (`rejection-<Kind>-<name>.txt`, the text kubectl prints on stderr), else admitted.
+    if [[ " $* " == *" --dry-run=server "* ]]; then
+      canned="$CANNED/rejection-$(jq -r '"\(.kind)-\(.metadata.name)"' <<<"$input").txt"
+      [[ -e "$canned" ]] && { cat "$canned" >&2; exit 1; }
+      echo "object created (server dry run)"
+      exit 0
+    fi
     printf '%s\n' "$input" >>"$KUBECTL_APPLIED"
     jq -c '.items[]' <<<"$input" | while read -r object; do
       printf '%s\n' "$object" >"$KSTATE/$(jq -r '"\(.kind)-\(.metadata.name)"' <<<"$object").json"
@@ -164,6 +174,7 @@ case "$1" in
       nodeclasses.eks.amazonaws.com) cat "$CANNED/nodeclasses.json" ;;
       nodepools.karpenter.sh) cat "$CANNED/nodepools.json" ;;
       validatingwebhookconfigurations) cat "$CANNED/webhooks.json" ;;
+      policyreports.wgpolicyk8s.io,clusterpolicyreports.wgpolicyk8s.io) cat "$CANNED/policy-reports.json" ;;
       pod) jq '.spec.nodeName = "i-0" + .spec.nodeSelector["karpenter.sh/nodepool"]' "$KSTATE/Pod-$3.json" ;;
       node) cat "$CANNED/node-$3.json" ;;
       --raw) [[ "$3" == /api/v1/nodes/i-0product/proxy/configz ]] && cat "$CANNED/configz.json" ;;
@@ -317,6 +328,46 @@ canned_webhooks() {
    "webhooks": [{"name": "validate-policy.kyverno.svc", "failurePolicy": "Fail", "clientConfig": {"caBundle": "RVhBTVBMRQ=="}}]}
 ]}
 JSON
+}
+
+# Policy reports: `kubectl get policyreports.wgpolicyk8s.io,clusterpolicyreports.wgpolicyk8s.io -o
+# json` (wgpolicyk8s.io/v1alpha2) returns one List mixing both kinds. Each report has a `scope`
+# (the resource it describes) and `results[]` with `policy`, `rule`, `result`, `message`, `source`,
+# `timestamp` and `properties`; an exempted resource shows `result: skip`, `rule: exception`. The
+# namespace's own report belongs to the cluster-scoped kind and has no namespace.
+canned_policy_reports() {
+  cat >"$CANNED/policy-reports.json" <<'JSON'
+{"apiVersion": "v1", "kind": "List", "items": [
+  {"apiVersion": "wgpolicyk8s.io/v1alpha2", "kind": "PolicyReport",
+   "metadata": {"name": "b1c2", "namespace": "default", "uid": "u1", "creationTimestamp": "2026-12-06T09:00:00Z",
+                "ownerReferences": [{"kind": "Service", "name": "kubernetes", "uid": "u9"}]},
+   "scope": {"apiVersion": "v1", "kind": "Service", "name": "kubernetes", "namespace": "default", "uid": "u9"},
+   "summary": {"pass": 1, "fail": 0},
+   "results": [{"policy": "disallow-node-exposing-services", "rule": "validation", "result": "pass",
+                "source": "KyvernoValidatingPolicy", "scored": true, "timestamp": {"seconds": 1796547600, "nanos": 0}}]},
+  {"apiVersion": "wgpolicyk8s.io/v1alpha2", "kind": "PolicyReport",
+   "metadata": {"name": "a0z9", "namespace": "k8sht-evidence-kube-bench", "uid": "u2"},
+   "scope": {"apiVersion": "v1", "kind": "Service", "name": "exposed", "namespace": "k8sht-evidence-kube-bench", "uid": "u8"},
+   "results": [{"policy": "disallow-node-exposing-services", "rule": "validation", "result": "fail",
+                "message": "OWASP-K8S-2025 K06: Service exposed has type NodePort. Fix: use type ClusterIP.",
+                "source": "KyvernoValidatingPolicy", "scored": true, "timestamp": {"seconds": 1796547601, "nanos": 0}}]},
+  {"apiVersion": "wgpolicyk8s.io/v1alpha2", "kind": "ClusterPolicyReport",
+   "metadata": {"name": "c3d4", "uid": "u3"},
+   "scope": {"apiVersion": "v1", "kind": "Namespace", "name": "default", "uid": "u7"},
+   "results": [{"policy": "disallow-node-exposing-services", "rule": "exception", "result": "skip",
+                "properties": {"exceptions": "example-exception"},
+                "source": "KyvernoValidatingPolicy", "timestamp": {"seconds": 1796547602, "nanos": 0}}]}
+]}
+JSON
+}
+
+# What `kubectl apply --dry-run=server` prints on stderr when an admission webhook rejects the
+# object: the API server's `Error from server (Forbidden)` line around Kyverno's `Policy <name>
+# failed:`. The file is named `rejection-<Kind>-<object name>.txt`, which the kubectl stub reads.
+canned_rejection() {
+  cat >"$CANNED/rejection-Service-nodeport-service.txt" <<'TEXT'
+Error from server (Forbidden): error when creating "STDIN": admission webhook "vpol.validate.kyverno.svc-fail" denied the request: Policy disallow-node-exposing-services failed: OWASP-K8S-2025 K06: Service nodeport-service has type NodePort, which exposes it outside the platform Gateway. Fix: use type ClusterIP and expose the service through the platform Gateway.
+TEXT
 }
 
 canned_kube_bench() {
@@ -538,6 +589,41 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
     '["kube-system","flux-system","kyverno"]' ]]
   # Only what the controls read: no CA bundle, UID or timestamps.
   run ! grep -q -e caBundle -e RVhBTVBMRQ -e uid -e creationTimestamp -e managedFields "$webhooks"
+}
+
+@test "the policy report export keeps one result per policy, rule and resource, without report names, UIDs or timestamps" {
+  run "$EVIDENCE"
+  ((status == 0))
+  grep -q -- "--context k8sht get policyreports.wgpolicyk8s.io,clusterpolicyreports.wgpolicyk8s.io --all-namespaces -o json" "$KUBECTL_CALLS"
+  local reports="$REPO/evidence/kyverno/policy-reports.json"
+  [[ "$(jq -c '.[0]' "$reports")" == \
+    '{"policy":"disallow-node-exposing-services","rule":"exception","result":"skip","scope":{"kind":"Namespace","name":"default"},"properties":{"exceptions":"example-exception"}}' ]]
+  [[ "$(jq -r '.[] | "\(.result) \(.scope.kind) \(.scope.namespace // "-")/\(.scope.name)"' "$reports")" == \
+    $'skip Namespace -/default\npass Service default/kubernetes\nfail Service k8sht-evidence-kube-bench/exposed' ]]
+  [[ "$(jq -r '.[] | select(.result == "fail") | .message' "$reports")" == \
+    'OWASP-K8S-2025 K06: Service exposed has type NodePort. Fix: use type ClusterIP.' ]]
+  run ! grep -q -e uid -e u7 -e timestamp -e ownerReferences -e b1c2 -e a0z9 "$reports"
+}
+
+@test "the dry-run export records each rejected request with the message the API server returned" {
+  run "$EVIDENCE"
+  ((status == 0))
+  grep -q -- "--context k8sht apply --dry-run=server -f -" "$KUBECTL_CALLS"
+  local rejections="$REPO/evidence/kyverno/dry-run-rejections.json"
+  [[ "$(jq -r '.[] | .case' "$rejections")" == "a NodePort Service in default" ]]
+  [[ "$(jq -c '.[0].request | [.kind, .metadata.namespace, .spec.type]' "$rejections")" == '["Service","default","NodePort"]' ]]
+  # Kyverno's own prefix is in the message, with the control token after it.
+  [[ "$(jq -r '.[0].message' "$rejections")" == *'denied the request: Policy disallow-node-exposing-services failed: OWASP-K8S-2025 K06: '*'. Fix: use type ClusterIP'* ]]
+  # A dry-run changes nothing in the cluster.
+  [[ ! -e "$KSTATE/Service-nodeport-service.json" ]]
+}
+
+@test "a dry-run the API server admits fails the run and writes no rejection file" {
+  rm "$CANNED/rejection-Service-nodeport-service.txt"
+  run "$EVIDENCE"
+  ((status != 0))
+  [[ ! -e "$REPO/evidence/kyverno/dry-run-rejections.json" ]]
+  [[ "$output" == *"was admitted"* ]]
 }
 
 @test "the node probe records each pool's node: its private subnet, network interface and no public IP" {
