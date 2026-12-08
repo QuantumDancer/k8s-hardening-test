@@ -80,9 +80,10 @@ fi
 # A session on a work branch must not be mistaken for a `main` session (ADR 0007). The first line
 # is what the next apply of the `flux` unit will sync; the second, what a running cluster's
 # FluxInstance syncs now, as the platform artifact tag (the branch with `/` as `-`), which differs
-# when the variable changed after the apply. Asking the cluster is the one place this script signs in as the provisioner, which assumes the role and so
-# emails the owner (ADR 0014): it happens only for a running cluster whose context is the
-# provisioner's, and is named `status`. Anything else prints unknown, not an assumption.
+# when the variable changed after the apply. Asking the cluster is the one place this script
+# signs in as the provisioner, which assumes the role and so emails the owner (ADR 0014): it
+# happens only for a running cluster whose context is the provisioner's, and is named `status`.
+# Anything else prints unknown, not an assumption.
 echo "Flux sync ref: ${K8SHT_FLUX_REF:-$session_flux_default_ref}"
 if [[ "$cluster_up" == true ]]; then
   if [[ "$profile" == "$session_provisioner_profile" ]] &&
@@ -103,7 +104,13 @@ case $artifact_state in
   missing) echo "Platform artifact $artifact_branch: missing; publish it with: $artifact_dispatch" ;;
   *) echo "Platform artifact $artifact_branch: unknown (the read failed; the package may not exist or may still be private)" ;;
 esac
-echo "Head on origin: ${origin_commit:-unknown (the branch is not on origin)}"
-[[ "$artifact_state" != stale ]] || echo "start.sh would refuse; publish the head with: $artifact_dispatch"
+case $artifact_state in
+  origin-unreachable) echo "Head on origin: unknown (it could not be read from GitHub)" ;;
+  not-on-origin) echo "Head on origin: none (the branch is not on origin)" ;;
+  *) echo "Head on origin: $origin_commit" ;;
+esac
+# Every state the guard refuses on, so the line never promises a start that would be refused.
+[[ "$artifact_state" == current ]] ||
+  echo "start.sh would refuse. $(session_artifact_refusal) Push the branch if needed, then publish it with: $artifact_dispatch"
 
 exit "$status"

@@ -134,15 +134,23 @@ STUB
   chmod +x "$BATS_TEST_TMPDIR/bin/terragrunt" "$BATS_TEST_TMPDIR/bin/aws" "$BATS_TEST_TMPDIR/bin/kubectl"
 
   # The platform artifact guard's two reads, current by default. `flux list artifacts` prints a
-  # table of ARTIFACT, DIGEST, SOURCE and REVISION, tab-separated, with only the header for a tag
-  # that does not exist, and exits 1 for a package GHCR denies (missing or still private). The
-  # artifact was built from STUB_ARTIFACT_COMMIT, by default the head on origin. `git ls-remote`
-  # answers STUB_ORIGIN_COMMIT, nothing when that is set empty (a branch not on origin), and
-  # `git rev-parse` the local branch, STUB_LOCAL_COMMIT (no such branch when unset).
+  # table of ARTIFACT, DIGEST, SOURCE and REVISION, tab-separated with a trailing tab (flux2
+  # v2.10.1, cmd/flux/list_artifact.go: `printers.TablePrinter`; the tab separation was observed
+  # with the v2.10.1 binary), with only the header for a tag that does not exist, and exits 1 for
+  # a package GHCR denies (missing or still private). The artifact was built from
+  # STUB_ARTIFACT_COMMIT, by default the head on origin. `git ls-remote` of a URL answers
+  # STUB_ORIGIN_COMMIT, nothing when that is set empty (a branch not on origin), and fails with
+  # STUB_LS_REMOTE_EXIT (origin unreachable). `git rev-parse` gives the local branch,
+  # STUB_LOCAL_COMMIT (no such branch when unset), and `git merge-base --is-ancestor` exits
+  # STUB_IS_ANCESTOR_EXIT: 1 by default (the local branch holds commits origin lacks), 0 for one
+  # behind origin, 128 when origin's head is not in the clone.
   export STUB_ORIGIN_COMMIT_DEFAULT=aaaa1111
-  unset STUB_ORIGIN_COMMIT STUB_ARTIFACT_COMMIT STUB_FLUX_EXIT STUB_ARTIFACT_MISSING STUB_LOCAL_COMMIT
+  unset STUB_ORIGIN_COMMIT STUB_ARTIFACT_COMMIT STUB_FLUX_EXIT STUB_ARTIFACT_MISSING STUB_LOCAL_COMMIT \
+    STUB_LS_REMOTE_EXIT STUB_IS_ANCESTOR_EXIT
   export FLUX_CALLS="$BATS_TEST_TMPDIR/flux-calls"
+  export GIT_CALLS="$BATS_TEST_TMPDIR/git-calls"
   : >"$FLUX_CALLS"
+  : >"$GIT_CALLS"
   cat >"$BATS_TEST_TMPDIR/bin/flux" <<'STUB'
 #!/usr/bin/env bash
 printf '%s|docker=%s\n' "$*" "${DOCKER_CONFIG:-}" >>"$FLUX_CALLS"
@@ -158,8 +166,13 @@ fi
 STUB
   cat >"$BATS_TEST_TMPDIR/bin/git" <<'STUB'
 #!/usr/bin/env bash
+echo "$*" >>"$GIT_CALLS"
 case "$*" in
-  *"ls-remote origin refs/heads/"*)
+  *"ls-remote https://"*" refs/heads/"*)
+    if [[ -n "${STUB_LS_REMOTE_EXIT:-}" ]]; then
+      echo "fatal: unable to access: Could not resolve host" >&2
+      exit "$STUB_LS_REMOTE_EXIT"
+    fi
     commit=${STUB_ORIGIN_COMMIT-$STUB_ORIGIN_COMMIT_DEFAULT}
     [[ -z "$commit" ]] || printf '%s\t%s\n' "$commit" "${*##* }"
     exit 0
@@ -167,6 +180,11 @@ case "$*" in
   *"rev-parse --verify --quiet refs/heads/"*)
     [[ -n "${STUB_LOCAL_COMMIT:-}" ]] && echo "$STUB_LOCAL_COMMIT" && exit 0
     exit 1
+    ;;
+  *"merge-base --is-ancestor "*)
+    # A commit is its own ancestor, as in Git.
+    [[ "${*: -2:1}" != "${*: -1}" ]] || exit 0
+    exit "${STUB_IS_ANCESTOR_EXIT:-1}"
     ;;
 esac
 exit 1
@@ -608,12 +626,44 @@ assert_artifact_refused() {
   [[ "$stderr" == *"not on origin"* ]]
 }
 
-@test "start warns, and proceeds, when the local branch has unpushed commits" {
+@test "start reads the head over the public HTTPS URL, not the origin remote" {
+  run --separate-stderr "$START"
+  ((status == 0))
+  grep -q '^ls-remote https://github.com/.* refs/heads/main$' "$GIT_CALLS"
+  run ! grep 'ls-remote origin' "$GIT_CALLS"
+}
+
+@test "start escapes the dots of the tag in the filter, as the regular expression it is" {
+  K8SHT_FLUX_REF=release/1.2 STUB_ORIGIN_COMMIT=aaaa1111 run --separate-stderr "$START"
+  grep -qF 'release-1\.2$|' "$FLUX_CALLS"
+}
+
+@test "start refuses, without saying the branch is not on origin, when origin cannot be read" {
+  STUB_LS_REMOTE_EXIT=128 run --separate-stderr "$START"
+  echo "$stderr"
+  assert_artifact_refused main "$status" "$stderr"
+  [[ "$stderr" == *"could not be read"* ]]
+  [[ "$stderr" != *"not on origin"* ]]
+}
+
+@test "start warns, and proceeds, when the local branch has commits origin lacks" {
   STUB_LOCAL_COMMIT=cccc3333 run --separate-stderr "$START"
   echo "$output $stderr"
   ((status == 0))
   [[ "$stderr" == *"not pushed"* ]]
   [[ -s "$TERRAGRUNT_CALLS" ]]
+}
+
+@test "start does not warn when the local branch is merely behind origin" {
+  STUB_LOCAL_COMMIT=cccc3333 STUB_IS_ANCESTOR_EXIT=0 run --separate-stderr "$START"
+  ((status == 0))
+  [[ "$stderr" != *"not pushed"* ]]
+}
+
+@test "start does not warn when origin's head is not in the local clone" {
+  STUB_LOCAL_COMMIT=cccc3333 STUB_IS_ANCESTOR_EXIT=128 run --separate-stderr "$START"
+  ((status == 0))
+  [[ "$stderr" != *"not pushed"* ]]
 }
 
 @test "start does not warn when the local branch is the published commit" {
@@ -654,4 +704,22 @@ assert_artifact_refused() {
   STUB_FLUX_EXIT=1 run "$STATUS"
   ((status == 0))
   [[ "$output" == *"Platform artifact main: unknown"* ]]
+}
+
+@test "status says start.sh would refuse, with the dispatch command, for every state it refuses" {
+  run "$STATUS"
+  [[ "$output" != *"would refuse"* ]]
+  STUB_ARTIFACT_COMMIT=bbbb2222 run "$STATUS"
+  [[ "$output" == *"start.sh would refuse"*"gh workflow run publish.yml --ref main"* ]]
+  STUB_ARTIFACT_MISSING=1 run "$STATUS"
+  [[ "$output" == *"start.sh would refuse"*"gh workflow run publish.yml --ref main"* ]]
+  STUB_FLUX_EXIT=1 run "$STATUS"
+  [[ "$output" == *"start.sh would refuse"*"gh workflow run publish.yml --ref main"* ]]
+  STUB_ORIGIN_COMMIT='' run "$STATUS"
+  [[ "$output" == *"Head on origin: none"* ]]
+  [[ "$output" == *"start.sh would refuse"*"gh workflow run publish.yml --ref main"* ]]
+  STUB_LS_REMOTE_EXIT=128 run "$STATUS"
+  ((status == 0))
+  [[ "$output" == *"Head on origin: unknown"* ]]
+  [[ "$output" == *"start.sh would refuse"*"gh workflow run publish.yml --ref main"* ]]
 }
