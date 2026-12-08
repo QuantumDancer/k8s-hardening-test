@@ -1,0 +1,5 @@
+# The `platform-services` layer's manifests (clusters/sandbox/platform-services.yaml): the
+# platform's own workloads. Empty until increment 4 adds the first.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources: []

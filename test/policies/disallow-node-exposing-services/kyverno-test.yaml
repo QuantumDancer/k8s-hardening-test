@@ -1,0 +1,42 @@
+# Fixtures of the ValidatingPolicy platform/policies/disallow-node-exposing-services.yaml, run by
+# `mise run check:policies` (`kyverno test test/policies`). Every policy gets a directory like this
+# one, named after it: `kyverno-test.yaml`, the resources it judges, and, for a policy with
+# exemptions, the PolicyException files. They live outside platform/ so that no layer applies them.
+#
+# `results` say pass or fail per resource; only `checks` can assert the message, so each failing
+# resource gets one that holds the control token first and the fix last (the message template).
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: disallow-node-exposing-services
+policies:
+  - ../../../platform/policies/disallow-node-exposing-services.yaml
+resources:
+  - resources.yaml
+results:
+  - policy: disallow-node-exposing-services
+    isValidatingPolicy: true
+    kind: Service
+    resources:
+      - storefront/cluster-ip-service
+      - storefront/defaulted-type-service
+    result: pass
+  - policy: disallow-node-exposing-services
+    isValidatingPolicy: true
+    kind: Service
+    resources:
+      - storefront/nodeport-service
+      - storefront/loadbalancer-service
+    result: fail
+checks:
+  - match:
+      policy:
+        kind: ValidatingPolicy
+        metadata:
+          name: disallow-node-exposing-services
+      resource:
+        kind: Service
+    assert:
+      "(object.status != 'fail' || object.message.startsWith('OWASP-K8S-2025 K06: '))": true
+      "(object.status != 'fail' || object.message.contains('. Fix: '))": true
+      "(object.status != 'fail' || object.message.endsWith('.'))": true

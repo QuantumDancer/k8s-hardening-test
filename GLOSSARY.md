@@ -46,6 +46,13 @@ A named carve-out that excuses one resource from one admission policy, granted t
 workload that cannot comply; distinct from an **exception**, which concerns a whole control.
 _Avoid_: exception, waiver, allowlist entry
 
+**PSA level allowlist**:
+The platform's list of namespaces permitted to enforce a Pod Security Admission level above
+`restricted`, each with the highest level it may use; every other namespace is capped at
+`restricted`. It widens what a whole namespace may do, whereas a **policy exemption** excuses one
+resource from one policy.
+_Avoid_: exemption, exception, permitted list
+
 **Evidence**:
 Scan or test output that demonstrates a control's status against a running cluster, as opposed to
 the claim in the coverage matrix.
@@ -67,6 +74,17 @@ _Avoid_: debug image, attacker pod, sidecar
 Everything the platform owner provides and reconciles: base infrastructure and cluster-wide
 services, delivered through OpenTofu and Flux.
 _Avoid_: infra, base layer
+
+**Layer**:
+One of the **platform**'s ordered Flux units (`access`, `kyverno`, `policies`,
+`platform-services`, `tenants`), each reconciled only after those it depends on are ready.
+_Avoid_: stage, phase, tier
+
+**Platform artifact**:
+The signed snapshot of the **platform**'s manifests, published from one branch at one commit,
+that a cluster's Flux syncs in place of the repository itself. Published from `main` on every
+change, and from a work branch only when a **session** needs it.
+_Avoid_: bundle, image, release
 
 **Product team**:
 A simulated tenant that deploys its own applications to the cluster through Argo CD, within the

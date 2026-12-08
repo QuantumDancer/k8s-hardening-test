@@ -1,0 +1,22 @@
+# Takes over the Helm release `flux-operator` that the `flux` unit's bootstrap installed (same
+# name and namespace, so helm-controller upgrades it in place). Once the operator's Deployment
+# carries helm-controller's ownership label, the bootstrap stops touching it (flux-operator-bootstrap
+# v0.10.0 README, "Flux ownership and hand-off"). The chart's default values are what the bootstrap
+# installed, so there are none here.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: flux-operator
+  namespace: flux-system
+spec:
+  interval: 1h
+  timeout: 10m
+  chartRef:
+    kind: OCIRepository
+    name: flux-operator
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3

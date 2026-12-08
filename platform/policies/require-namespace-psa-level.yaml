@@ -1,0 +1,70 @@
+# Every Namespace declares its Pod Security Admission level, and it is `restricted` unless the
+# namespace is on the allowlist below (OWASP-K8S-2025 K01; pattern: see disallow-node-exposing-services.yaml).
+# EKS has no cluster-wide PSA default, so an unlabelled namespace silently runs `privileged`.
+#
+# - `permittedLevels` is the allowlist: platform namespaces and the highest level each may enforce.
+#   Everything else is capped at `restricted`. Today it holds the kube-bench evidence namespace
+#   (`mise run evidence`), whose Job needs hostPID and host mounts, at `privileged`, and the
+#   bootstrap namespace `flux-operator-bootstrap` at `baseline`: the upstream bootstrap module's
+#   Job pod is not `restricted`-compliant (allowPrivilegeEscalation, capabilities, runAsNonRoot,
+#   seccompProfile) and the module has no securityContext input for it. The `flux` unit
+#   (infra/modules/flux) owns that namespace and its label. `kyverno` and `flux-system` need no
+#   entry: both are excluded below and labelled `restricted` (a server-side dry-run of the label
+#   on `flux-system` passed with no warnings, and Kyverno's pods are admitted under it; #90).
+# - `enforce-version` must be `latest`, so that PSA tightens exactly when the pinned Kubernetes
+#   version moves (ADR 0003) and not when someone remembers to bump a label. A missing label is
+#   rejected too, although PSA falls back to `latest` without one: that fallback is the API
+#   server's AdmissionConfiguration default, which EKS manages and does not expose, so the label
+#   states the version instead of trusting a setting we cannot read.
+# - The namespaceSelector matches a Namespace object's own labels. The API server sets
+#   `kubernetes.io/metadata.name` when it decodes a Namespace that has a name
+#   (SetDefaults_Namespace, pkg/apis/core/v1/defaults.go, read at v1.34.0), which is before
+#   admission, so the exclusion applies on CREATE too; a Namespace made with `generateName` gets
+#   the label only afterwards (Canonicalize, pkg/registry/core/namespace/strategy.go) and so is
+#   not excluded on CREATE, which is harmless: none of the excluded names can be generated. The
+#   chart's default resource filters also hide `kube-public` and `kube-node-lease` from admission
+#   (ADR 0005); Flux labels them `restricted` (namespaces/psa-labels.yaml) and background scans
+#   still report them. Read from source, not tried on a cluster.
+# - PSA itself enforces the level on pods. This policy only makes sure a level was chosen.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: require-namespace-psa-level
+  annotations:
+    k8s-hardening-test/controls: "OWASP-K8S-2025 K01"
+spec:
+  validationActions: [Deny]
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [namespaces]
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: NotIn
+          values: [kube-system, flux-system, kyverno]
+  variables:
+    - name: permittedLevels
+      expression: "{'k8sht-evidence-kube-bench': 'privileged', 'flux-operator-bootstrap': 'baseline'}"
+    - name: rank
+      expression: "{'restricted': 0, 'baseline': 1, 'privileged': 2}"
+    - name: labels
+      expression: "has(object.metadata.labels) ? object.metadata.labels : {}"
+    - name: level
+      expression: "('pod-security.kubernetes.io/enforce' in variables.labels ? variables.labels['pod-security.kubernetes.io/enforce'] : '')"
+  validations:
+    - expression: >-
+        variables.level in variables.rank &&
+        variables.rank[variables.level] <=
+          variables.rank[object.metadata.name in variables.permittedLevels ?
+            variables.permittedLevels[object.metadata.name] : 'restricted']
+      messageExpression: >-
+        'OWASP-K8S-2025 K01: Namespace ' + object.metadata.name + ' has no PSA enforce level, or one above ' +
+        (object.metadata.name in variables.permittedLevels ? variables.permittedLevels[object.metadata.name] : 'restricted') +
+        '. Fix: set the label pod-security.kubernetes.io/enforce to restricted (only the namespaces on the allowlist in require-namespace-psa-level may use a higher level).'
+    - expression: "'pod-security.kubernetes.io/enforce-version' in variables.labels && variables.labels['pod-security.kubernetes.io/enforce-version'] == 'latest'"
+      messageExpression: >-
+        'OWASP-K8S-2025 K01: Namespace ' + object.metadata.name + ' does not set pod-security.kubernetes.io/enforce-version to latest. ' +
+        'Fix: set the label pod-security.kubernetes.io/enforce-version to latest.'

@@ -1,0 +1,68 @@
+variable "cluster_name" {
+  description = "Name of the session's EKS cluster, for the providers' token and for cluster-vars."
+  type        = string
+}
+
+variable "endpoint" {
+  description = "The cluster's Kubernetes API endpoint."
+  type        = string
+}
+
+variable "certificate_authority_data" {
+  description = "Base64-encoded CA certificate of the API endpoint."
+  type        = string
+}
+
+variable "region" {
+  description = "The cluster Region (root.hcl), for the providers' token and for cluster-vars."
+  type        = string
+}
+
+variable "aws_profile" {
+  description = "The local AWS profile the providers' token is fetched through (root.hcl)."
+  type        = string
+}
+
+variable "artifact_url" {
+  description = "The oci:// URL of the public GHCR package that holds the platform artifact. Lowercase, as GHCR requires."
+  type        = string
+}
+
+variable "repository" {
+  description = "Owner and name of the repo whose publish workflow signs the platform artifact, as GitHub displays them (the certificate subject is case-sensitive)."
+  type        = string
+}
+
+variable "sync_ref" {
+  description = "The branch whose platform artifact Flux syncs (K8SHT_FLUX_REF, default main), without a refs/heads/ prefix."
+  type        = string
+
+  # The artifact's tag is the branch with `/` as `-` (the same derivation as in
+  # .github/workflows/publish.yml, scripts/session-lib.sh and the `flux` unit's terragrunt.hcl and
+  # main.tf; change them together). The OCI distribution spec (v1.1.1, "Pulling manifests") allows
+  # a tag matching `[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}`: at most 128 characters, not starting with
+  # `.` or `-`; publish.yml checks the same rule. A branch that does not fit fails here, before an
+  # apply, not as a missing artifact in a session.
+  validation {
+    condition     = !startswith(var.sync_ref, "refs/") && can(regex("^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$", replace(var.sync_ref, "/", "-")))
+    error_message = "sync_ref is a branch name such as main or inc3/84-flux-bootstrap, without refs/heads/, and with `/` replaced by `-` it must be a valid OCI tag, because that is the artifact's tag: at most 128 characters of letters, digits, `.`, `_` and `-`, not starting with `.` or `-`."
+  }
+}
+
+variable "sync_path" {
+  description = "The directory of the repo that holds the cluster's Flux Kustomizations."
+  type        = string
+  default     = "clusters/sandbox"
+}
+
+variable "flux_version" {
+  description = "The Flux distribution's semver range (at least 2.8, ADR 0007)."
+  type        = string
+  default     = "2.10.x"
+}
+
+variable "operator_chart_version" {
+  description = "The pinned version of the Flux Operator chart."
+  type        = string
+  default     = "0.64.1"
+}

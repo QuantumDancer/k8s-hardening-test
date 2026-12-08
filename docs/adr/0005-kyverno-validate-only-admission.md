@@ -19,6 +19,21 @@ workload that cannot comply gets a **policy exemption**: a `PolicyException` tha
 resource, kept in a platform-owned namespace that teams cannot write to. Every policy is enforced
 from the first session, and every rejection message names the control and the fix.
 
+As amended in increment 3 (#90), one more namespace is excluded, from one policy only:
+`flux-operator-bootstrap` is excluded by name from `require-no-privilege-escalation`
+(`CIS-EKSAM-1.1.0 4.2.5`), where the first design had a `PolicyException` (spec #82, stories 30
+and 38). The upstream bootstrap module's Job pod has no securityContext input and leaves
+`allowPrivilegeEscalation` unset, and its pod name is generated, so an exception cannot name it
+(and a wildcard would widen to every pod in the namespace anyway). The namespace is owned by the
+`flux` unit, enforces PSA `baseline` and is on the PSA level allowlist
+(`require-namespace-psa-level.yaml`); the other 4.2.x policies judge it, because the Job uses
+nothing they forbid. The production alternative is a bootstrap Job whose pod sets the field, which
+makes the exclusion unnecessary.
+
+Kyverno's default resource filters also keep `kube-public` and `kube-node-lease` out of admission,
+so no policy judges what is created in them. Their PSA labels, set by Flux
+(`platform/policies/namespaces/psa-labels.yaml`), are the control there.
+
 Every policy is enforced by Kyverno's webhook, and the webhook fails closed. If Kyverno is down,
 the requests it covers are rejected. Flux orders the bootstrap as Kyverno, then the policies, then
 the team namespaces and AppProjects, so no team workload starts unchecked. Two admission replicas

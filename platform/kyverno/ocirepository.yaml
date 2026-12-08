@@ -1,0 +1,20 @@
+# Kyverno's chart, pulled as an OCI artifact (ADR 0007). Pinned by tag and by digest: the digest
+# wins, so a re-pushed tag installs nothing. There is no `verify` block, on purpose: the chart's
+# cosign signature sits in a separate repository (ghcr.io/kyverno/signatures), and Flux's verifier
+# only looks next to the artifact (chart-signature experiment, #83). The coverage matrix records
+# the gap with mirroring the chart into a registry we sign as the production alternative. Flux
+# Operator's chart has its signature beside it and is verified by Flux
+# (clusters/sandbox/flux/ocirepository.yaml).
+#
+# Controls: OWASP-K8S-2025 K04
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: kyverno
+  namespace: kyverno
+spec:
+  interval: 1h
+  url: oci://ghcr.io/kyverno/charts/kyverno
+  ref:
+    tag: 3.10.0
+    digest: sha256:290ff54d4b7d015ce2ffe5be84b60e2db5a59d8c5dcea772a8f6e32475c2eba2

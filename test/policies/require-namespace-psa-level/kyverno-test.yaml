@@ -1,0 +1,43 @@
+# Fixtures of platform/policies/require-namespace-psa-level.yaml (layout: see
+# test/policies/disallow-node-exposing-services). The allowlist is covered by one namespace on it
+# (passes at its permitted level) and the same level on namespaces off it (fails).
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: require-namespace-psa-level
+policies:
+  - ../../../platform/policies/require-namespace-psa-level.yaml
+resources:
+  - resources.yaml
+results:
+  - policy: require-namespace-psa-level
+    isValidatingPolicy: true
+    kind: Namespace
+    resources:
+      - storefront
+      - k8sht-evidence-kube-bench
+    result: pass
+  - policy: require-namespace-psa-level
+    isValidatingPolicy: true
+    kind: Namespace
+    resources:
+      - unlabelled
+      - warn-only
+      - baseline-team
+      - privileged-team
+      - unknown-level
+      - pinned-version
+      - no-version
+    result: fail
+checks:
+  - match:
+      policy:
+        kind: ValidatingPolicy
+        metadata:
+          name: require-namespace-psa-level
+      resource:
+        kind: Namespace
+    assert:
+      "(object.status != 'fail' || object.message.startsWith('OWASP-K8S-2025 K01: '))": true
+      "(object.status != 'fail' || object.message.contains('. Fix: '))": true
+      "(object.status != 'fail' || object.message.endsWith('.'))": true

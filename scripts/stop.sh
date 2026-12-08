@@ -20,8 +20,68 @@ session_guard stop.sh "${K8SHT_STOP_EXPECTED_MINUTES:-$session_stop_expected_min
 session_begin stop
 
 status=0
-(cd "$script_dir/../infra/sandbox/eu-central-1" && terragrunt run --all --non-interactive -- destroy) || status=$?
-if ((status != 0)); then
+
+# ── Flux ────────────────────────────────────────────────────────────────────────────────────────
+# The `flux` unit is dropped from state, not destroyed (ADR 0007): destroying it would uninstall
+# Flux from a cluster that is about to be deleted, and Flux's finalizers can hang that. Nothing in
+# the cluster creates AWS resources (no load balancers, Pod Identity is OpenTofu's), so nothing
+# needs pruning first, and the orphan check below is the evidence for it. After the removal the unit's destroy
+# in the run below finds an empty state and does nothing. Removed by address, as `state list`
+# gives them, so that a second stop, which finds no addresses, skips the removal (`state rm`
+# fails on nothing to remove). A removal that fails stops the destroy: the cluster would then
+# stay, and the destroy would take the unit down the way this avoids.
+flux_unit="$script_dir/../infra/sandbox/eu-central-1/flux"
+if ! flux_state=$(cd "$flux_unit" && terragrunt state list); then
+  echo "stop.sh: could not list the flux unit's state, so it was not removed; the destroy was skipped." \
+    "Fix the cause and run scripts/stop.sh again." >&2
+  status=1
+else
+  # An array, quoted below: an address can carry brackets and quotes (`kubernetes_manifest.x["a"]`),
+  # which an unquoted expansion would glob or split.
+  mapfile -t flux_addresses <<<"$flux_state"
+fi
+if ((status == 0 && ${#flux_addresses[@]} > 0)) && [[ -n "${flux_addresses[0]}" ]]; then
+  if ! (cd "$flux_unit" && terragrunt state rm "${flux_addresses[@]}"); then
+    echo "stop.sh: could not remove the flux unit from state; the destroy was skipped." \
+      "Fix the cause and run scripts/stop.sh again." >&2
+    status=1
+  fi
+fi
+
+# ── PodDisruptionBudgets ────────────────────────────────────────────────────────────────────────
+# The destroy takes the NodePools down before the NodeClass, and Karpenter then drains the nodes.
+# A PodDisruptionBudget that allows no disruption (the Kyverno chart's admission controller: two
+# replicas, `minAvailable: 1`) lets the first pod be evicted but blocks the last, and with the
+# NodePools gone no replacement can schedule. The NodeClaim then never goes away and the NodeClass finalizer waits
+# until the destroy times out (seen live on 2026-12-08: 10 minutes, then failure). The NodePools set
+# no `terminationGracePeriod`, so nothing caps the drain. The cluster is about to be deleted, so the
+# budgets protect nothing: delete every one outside `kube-system` (EKS's own) first.
+# TODO(retro, increment 3): this is a stopgap. The owner wants Flux to clean up after itself at
+# teardown, so the platform layers go before the nodes do; decide how in the increment's retro.
+#
+# Only while the cluster is up and the `k8sht` context exists, so that a second stop, which finds
+# neither, still succeeds. Whether the cluster is up is read by session_cluster_state, as
+# session-status.sh does; an `unknown` answer (the list call failed) is taken as up, so that a
+# deletion is tried and a failure stops the destroy rather than letting it hang. When the cluster
+# is up but the deletion fails, the destroy is skipped, as after a failed state removal: it would
+# hang the same way.
+if ((status == 0)) && [[ $(session_cluster_state) != not-running ]] && kubectl config get-contexts -o name 2>/dev/null | grep -qxF "$session_cluster"; then
+  # No `--all`: kubectl refuses it next to a selector ("setting 'all' parameter but found a non
+  # empty selector", seen in a server dry-run on 2026-12-08); the field selector alone selects.
+  if ! kubectl --context "$session_cluster" delete poddisruptionbudgets --all-namespaces \
+    --field-selector=metadata.namespace!=kube-system; then
+    echo "stop.sh: could not delete the PodDisruptionBudgets, which would block the nodes' drain; the destroy was skipped." \
+      "Fix the cause and run scripts/stop.sh again." >&2
+    status=1
+  fi
+fi
+
+destroy_status=0
+if ((status == 0)); then
+  (cd "$script_dir/../infra/sandbox/eu-central-1" && terragrunt run --all --non-interactive -- destroy) || destroy_status=$?
+  status=$destroy_status
+fi
+if ((destroy_status != 0)); then
   echo "stop.sh: the destroy failed; what it left is still billable. Fix the cause and run scripts/stop.sh again." >&2
 fi
 

@@ -144,6 +144,10 @@ STUB
   : >"$KUBECTL_APPLIED"
   canned_nodes
   canned_kube_bench
+  canned_can_i
+  canned_webhooks
+  canned_policy_reports
+  canned_rejection
   cat >"$BATS_TEST_TMPDIR/bin/kubectl" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >>"$KUBECTL_CALLS"
@@ -154,16 +158,33 @@ shift 2
 case "$1" in
   apply)
     input=$(cat)
+    # A server-side dry-run stores nothing. It is rejected when a canned rejection exists for the
+    # object (`rejection-<Kind>-<name>.txt`, the text kubectl prints on stderr), else admitted.
+    if [[ " $* " == *" --dry-run=server "* ]]; then
+      canned="$CANNED/rejection-$(jq -r '"\(.kind)-\(.metadata.name)"' <<<"$input").txt"
+      [[ -e "$canned" ]] && { cat "$canned" >&2; exit 1; }
+      echo "object created (server dry run)"
+      exit 0
+    fi
     printf '%s\n' "$input" >>"$KUBECTL_APPLIED"
     jq -c '.items[]' <<<"$input" | while read -r object; do
       printf '%s\n' "$object" >"$KSTATE/$(jq -r '"\(.kind)-\(.metadata.name)"' <<<"$object").json"
     done
     ;;
   wait) ;;
+  # `kubectl auth can-i --list --as=<user> --as-group=<group>`: the canned table of the group
+  # (`:` in the group name written as `-`), else the unbound rights every authenticated identity has.
+  auth)
+    for arg in "$@"; do [[ "$arg" == --as-group=* ]] && group=${arg#--as-group=}; done
+    canned="$CANNED/can-i-${group//:/-}.txt"
+    cat "$([[ -e "$canned" ]] && echo "$canned" || echo "$CANNED/can-i-unbound.txt")"
+    ;;
   get)
     case "$2" in
       nodeclasses.eks.amazonaws.com) cat "$CANNED/nodeclasses.json" ;;
       nodepools.karpenter.sh) cat "$CANNED/nodepools.json" ;;
+      validatingwebhookconfigurations) cat "$CANNED/webhooks.json" ;;
+      policyreports.wgpolicyk8s.io,clusterpolicyreports.wgpolicyk8s.io) cat "$CANNED/policy-reports.json" ;;
       pod) jq '.spec.nodeName = "i-0" + .spec.nodeSelector["karpenter.sh/nodepool"]' "$KSTATE/Pod-$3.json" ;;
       node) cat "$CANNED/node-$3.json" ;;
       --raw) [[ "$3" == /api/v1/nodes/i-0product/proxy/configz ]] && cat "$CANNED/configz.json" ;;
@@ -192,6 +213,33 @@ esac
 STUB
   chmod +x "$BATS_TEST_TMPDIR/bin/kubectl"
   PATH="$BATS_TEST_TMPDIR/bin:$PATH"
+}
+
+# `kubectl auth can-i --list` tables in kubectl's own layout (a header, then one row per rule with
+# the Resources, Non-Resource URLs, Resource Names and Verbs columns; non-resource rows leave
+# Resources blank). The unbound rights are what every authenticated identity holds; the read-only
+# personas add `get list watch` on nodes and clusterroles, the elevated identity everything.
+canned_can_i() {
+  cat >"$CANNED/can-i-unbound.txt" <<'TABLE'
+Resources                                       Non-Resource URLs   Resource Names   Verbs
+selfsubjectreviews.authentication.k8s.io        []                  []               [create]
+selfsubjectaccessreviews.authorization.k8s.io   []                  []               [create]
+                                                [/api/*]            []               [get]
+                                                [/healthz]          []               [get]
+TABLE
+  for group in k8sht-platform-engineer k8sht-it-security; do
+    { cat "$CANNED/can-i-unbound.txt"
+      echo 'nodes                                           []                  []               [get list watch]'
+      echo 'clusterroles.rbac.authorization.k8s.io          []                  []               [get list watch]'
+    } >"$CANNED/can-i-$group.txt"
+  done
+  echo 'users                                           []                  [platform-elevated]   [impersonate]' \
+    >>"$CANNED/can-i-k8sht-platform-engineer.txt"
+  cat >"$CANNED/can-i-platform-elevated.txt" <<'TABLE'
+Resources   Non-Resource URLs   Resource Names   Verbs
+*.*         []                  []               [*]
+            [*]                 []               [*]
+TABLE
 }
 
 canned_kubescape() {
@@ -268,6 +316,90 @@ JSON
 # `test_number`, `test_desc`, `status`, `scored`, `expected_result`, and the remediation and the
 # whole kubelet config (with the node's providerID) in `remediation` and `actual_value`. The
 # kubelet's `/configz` answer wraps its KubeletConfiguration in `kubeletconfig`.
+# `kubectl get validatingwebhookconfigurations -o json`: Kyverno's resource webhook (a policy's
+# `Fail` entry, with the chart's namespace exclusions merged into the selector, and an `Ignore`
+# entry), its policy-validation webhook, and a configuration that is not Kyverno's.
+canned_webhooks() {
+  cat >"$CANNED/webhooks.json" <<'JSON'
+{"apiVersion": "v1", "kind": "List", "items": [
+  {"metadata": {"name": "eks-example-webhook", "uid": "u0", "creationTimestamp": "2026-12-06T09:00:00Z"},
+   "webhooks": [{"name": "example.eks.amazonaws.com", "failurePolicy": "Ignore"}]},
+  {"metadata": {"name": "kyverno-resource-validating-webhook-cfg", "uid": "u1", "creationTimestamp": "2026-12-06T09:00:00Z",
+                "managedFields": [{"manager": "kyverno"}]},
+   "webhooks": [
+     {"name": "vpol.validate.kyverno.svc-ignore", "failurePolicy": "Ignore", "timeoutSeconds": 10,
+      "clientConfig": {"caBundle": "RVhBTVBMRQ=="},
+      "namespaceSelector": {"matchExpressions": [{"key": "kubernetes.io/metadata.name", "operator": "NotIn", "values": ["kube-system", "flux-system", "kyverno"]}]}},
+     {"name": "vpol.validate.kyverno.svc-fail", "failurePolicy": "Fail", "timeoutSeconds": 10,
+      "clientConfig": {"caBundle": "RVhBTVBMRQ=="},
+      "namespaceSelector": {"matchExpressions": [{"key": "kubernetes.io/metadata.name", "operator": "NotIn", "values": ["kube-system", "flux-system", "kyverno"]}]}}
+   ]},
+  {"metadata": {"name": "kyverno-policy-validating-webhook-cfg", "uid": "u2"},
+   "webhooks": [{"name": "validate-policy.kyverno.svc", "failurePolicy": "Fail", "clientConfig": {"caBundle": "RVhBTVBMRQ=="}}]}
+]}
+JSON
+}
+
+# Policy reports: `kubectl get policyreports.wgpolicyk8s.io,clusterpolicyreports.wgpolicyk8s.io -o
+# json` (wgpolicyk8s.io/v1alpha2) returns one List mixing both kinds. Each report has a `scope`
+# (the resource it describes) and `results[]` with `policy`, `rule`, `result`, `message`, `source`,
+# `timestamp` and `properties`; an exempted resource shows `result: skip`, `rule: exception`. The
+# namespace's own report belongs to the cluster-scoped kind and has no namespace.
+canned_policy_reports() {
+  cat >"$CANNED/policy-reports.json" <<'JSON'
+{"apiVersion": "v1", "kind": "List", "items": [
+  {"apiVersion": "wgpolicyk8s.io/v1alpha2", "kind": "PolicyReport",
+   "metadata": {"name": "b1c2", "namespace": "default", "uid": "u1", "creationTimestamp": "2026-12-06T09:00:00Z",
+                "ownerReferences": [{"kind": "Service", "name": "kubernetes", "uid": "u9"}]},
+   "scope": {"apiVersion": "v1", "kind": "Service", "name": "kubernetes", "namespace": "default", "uid": "u9"},
+   "summary": {"pass": 1, "fail": 0},
+   "results": [{"policy": "disallow-node-exposing-services", "rule": "validation", "result": "pass",
+                "source": "KyvernoValidatingPolicy", "scored": true, "timestamp": {"seconds": 1796547600, "nanos": 0}}]},
+  {"apiVersion": "wgpolicyk8s.io/v1alpha2", "kind": "PolicyReport",
+   "metadata": {"name": "a0z9", "namespace": "k8sht-evidence-kube-bench", "uid": "u2"},
+   "scope": {"apiVersion": "v1", "kind": "Service", "name": "exposed", "namespace": "k8sht-evidence-kube-bench", "uid": "u8"},
+   "results": [{"policy": "disallow-node-exposing-services", "rule": "validation", "result": "fail",
+                "message": "OWASP-K8S-2025 K06: Service exposed has type NodePort. Fix: use type ClusterIP.",
+                "source": "KyvernoValidatingPolicy", "scored": true, "timestamp": {"seconds": 1796547601, "nanos": 0}}]},
+  {"apiVersion": "wgpolicyk8s.io/v1alpha2", "kind": "ClusterPolicyReport",
+   "metadata": {"name": "c3d4", "uid": "u3"},
+   "scope": {"apiVersion": "v1", "kind": "Namespace", "name": "default", "uid": "u7"},
+   "results": [{"policy": "disallow-node-exposing-services", "rule": "exception", "result": "skip",
+                "properties": {"exceptions": "example-exception"},
+                "source": "KyvernoValidatingPolicy", "timestamp": {"seconds": 1796547602, "nanos": 0}}]}
+]}
+JSON
+}
+
+# What `kubectl apply --dry-run=server` prints on stderr when an admission webhook rejects the
+# object: the API server's `Error from server (Forbidden)` line around Kyverno's `Policy <name>
+# failed:`. The file is named `rejection-<Kind>-<object name>.txt`, which the kubectl stub reads.
+canned_rejection() {
+  cat >"$CANNED/rejection-Service-nodeport-service.txt" <<'TEXT'
+Error from server (Forbidden): error when creating "STDIN": admission webhook "vpol.validate.kyverno.svc-fail" denied the request: Policy disallow-node-exposing-services failed: OWASP-K8S-2025 K06: Service nodeport-service has type NodePort, which exposes it outside the platform Gateway. Fix: use type ClusterIP and expose the service through the platform Gateway.
+TEXT
+  cat >"$CANNED/rejection-Namespace-unlabelled-namespace.txt" <<'TEXT'
+Error from server (Forbidden): error when creating "STDIN": admission webhook "vpol.validate.kyverno.svc-fail" denied the request: Policy require-namespace-psa-level failed: OWASP-K8S-2025 K01: Namespace unlabelled-namespace has no PSA enforce level, or one above restricted. Fix: set the label pod-security.kubernetes.io/enforce to restricted (only the namespaces on the allowlist in require-namespace-psa-level may use a higher level).
+TEXT
+  cat >"$CANNED/rejection-Deployment-web-in-default.txt" <<'TEXT'
+Error from server (Forbidden): error when creating "STDIN": admission webhook "vpol.validate.kyverno.svc-fail" denied the request: Policy disallow-workloads-in-default failed: CIS-EKSAM-1.1.0 4.5.2: Deployment web-in-default is in the default namespace. Fix: deploy it in a namespace that belongs to its team.
+TEXT
+  # Stub, not recorded: this one is written from the policy's messageExpression
+  # (platform/policies/require-no-privilege-escalation.yaml); the first live run of the case it
+  # serves records the real answer in evidence/, capture it into test/fixtures/ then.
+  cat >"$CANNED/rejection-Deployment-no-escalation-probe.txt" <<'TEXT'
+Error from server (Forbidden): error when creating "STDIN": admission webhook "vpol.validate.kyverno.svc-fail" denied the request: Policy require-no-privilege-escalation failed: CIS-EKSAM-1.1.0 4.2.5: Deployment no-escalation-probe has a container without allowPrivilegeEscalation set to false (probe). Fix: set securityContext.allowPrivilegeEscalation to false on every container.
+TEXT
+  cat >"$CANNED/rejection-Pod-host-pid-probe.txt" <<'TEXT'
+Error from server (Forbidden): error when creating "STDIN": admission webhook "vpol.validate.kyverno.svc-fail" denied the request: Policy disallow-host-pid failed: CIS-EKSAM-1.1.0 4.2.2: Pod host-pid-probe shares the host process ID namespace (hostPID is true). Fix: remove hostPID or set it to false.
+TEXT
+  # Pod Security Admission answers before any webhook, in the API server's own words (the format
+  # of kubernetes.io/docs/concepts/security/pod-security-admission), without Kyverno's prefix.
+  cat >"$CANNED/rejection-Pod-privileged-pod.txt" <<'TEXT'
+Error from server (Forbidden): error when creating "STDIN": pods "privileged-pod" is forbidden: violates PodSecurity "restricted:latest": privileged (container "app" must not set securityContext.privileged=true), allowPrivilegeEscalation != false (container "app" must set securityContext.allowPrivilegeEscalation=false), unrestricted capabilities (container "app" must set securityContext.capabilities.drop=["ALL"]), runAsNonRoot != true (pod or container "app" must set securityContext.runAsNonRoot=true), seccompProfile (pod or container "app" must set securityContext.seccompProfile.type to "RuntimeDefault" or "Localhost")
+TEXT
+}
+
 canned_kube_bench() {
   cat >"$CANNED/kube-bench.json" <<JSON
 {"Controls": [{"id": "3", "version": "eks-1.8.0", "detected_version": "", "text": "Worker Node Security Configuration",
@@ -427,6 +559,34 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
   run ! grep -q RAWDUMP "$scan"
 }
 
+@test "each persona group's reach is exported from kubectl auth can-i --list, run through impersonation" {
+  run "$EVIDENCE"
+  ((status == 0))
+  grep -q -- "--context k8sht auth can-i --list --as=evidence-k8sht-platform-engineer --as-group=k8sht:platform-engineer" "$KUBECTL_CALLS"
+  grep -q -- "--context k8sht auth can-i --list --as=platform-elevated --as-group=platform-elevated" "$KUBECTL_CALLS"
+  local dir="$REPO/evidence/kubectl"
+  for file in k8sht-platform-engineer k8sht-it-security k8sht-storefront-lead k8sht-storefront-developer \
+    k8sht-payments-lead k8sht-payments-developer platform-elevated; do
+    [[ -s "$dir/can-i-$file.json" ]]
+  done
+  # Rows are parsed from kubectl's table into one object each, sorted.
+  [[ "$(jq -c '.[] | select(.resources == "nodes")' "$dir/can-i-k8sht-it-security.json")" == \
+    '{"resources":"nodes","nonResourceURLs":[],"resourceNames":[],"verbs":["get","list","watch"]}' ]]
+  [[ "$(jq -c '.[] | select(.nonResourceURLs[0] == "/healthz")' "$dir/can-i-k8sht-it-security.json")" == \
+    '{"resources":"","nonResourceURLs":["/healthz"],"resourceNames":[],"verbs":["get"]}' ]]
+  [[ "$(jq -c '.[] | select(.verbs[0] == "impersonate") | .resourceNames' "$dir/can-i-k8sht-platform-engineer.json")" == '["platform-elevated"]' ]]
+  [[ "$(jq -c '[.[] | select(.resources == "*.*") | .verbs]' "$dir/can-i-platform-elevated.json")" == '[["*"]]' ]]
+  # A group with no binding keeps only the unbound rights.
+  [[ "$(jq 'length' "$dir/can-i-k8sht-payments-developer.json")" -eq 4 ]]
+}
+
+@test "a can-i answer with no rows fails the run instead of writing an empty file" {
+  echo 'error: You must be logged in' >"$CANNED/can-i-k8sht-it-security.txt"
+  run "$EVIDENCE"
+  ((status != 0))
+  [[ ! -e "$REPO/evidence/kubectl/can-i-k8sht-it-security.json" ]]
+}
+
 @test "the NodeClass and NodePool exports hold each object's spec, not its status or metadata noise" {
   run "$EVIDENCE"
   ((status == 0))
@@ -445,6 +605,87 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
   [[ "$(jq -c '.[] | select(.name == "platform") | .spec.template.spec.taints' "$pools")" == \
     '[{"key":"k8s-hardening-test/pool","value":"platform","effect":"NoSchedule"}]' ]]
   run ! grep -q -e status -e uid -e managedFields -e resourceVersion "$classes" "$pools"
+}
+
+@test "the Kyverno webhook export shows each webhook's failure policy and the namespaces it excludes, for Kyverno's configurations only" {
+  run "$EVIDENCE"
+  ((status == 0))
+  grep -q -- "--context k8sht get validatingwebhookconfigurations -o json" "$KUBECTL_CALLS"
+  local webhooks="$REPO/evidence/kyverno/webhook-configuration.json"
+  [[ "$(jq -r '.[].name' "$webhooks")" == $'kyverno-policy-validating-webhook-cfg\nkyverno-resource-validating-webhook-cfg' ]]
+  [[ "$(jq -r '.[] | select(.name == "kyverno-resource-validating-webhook-cfg") | .webhooks[] | "\(.name) \(.failurePolicy)"' "$webhooks")" == \
+    $'vpol.validate.kyverno.svc-fail Fail\nvpol.validate.kyverno.svc-ignore Ignore' ]]
+  [[ "$(jq -c '.[] | select(.name == "kyverno-resource-validating-webhook-cfg") | .webhooks[] | select(.name | endswith("-fail")) | .namespaceSelector.matchExpressions[0].values' "$webhooks")" == \
+    '["kube-system","flux-system","kyverno"]' ]]
+  # Only what the controls read: no CA bundle, UID or timestamps.
+  run ! grep -q -e caBundle -e RVhBTVBMRQ -e uid -e creationTimestamp -e managedFields "$webhooks"
+}
+
+@test "the policy report export keeps one result per policy, rule and resource, without report names, UIDs or timestamps" {
+  run "$EVIDENCE"
+  ((status == 0))
+  grep -q -- "--context k8sht get policyreports.wgpolicyk8s.io,clusterpolicyreports.wgpolicyk8s.io --all-namespaces -o json" "$KUBECTL_CALLS"
+  local reports="$REPO/evidence/kyverno/policy-reports.json"
+  [[ "$(jq -c '.[0]' "$reports")" == \
+    '{"policy":"disallow-node-exposing-services","rule":"exception","result":"skip","scope":{"kind":"Namespace","name":"default"},"properties":{"exceptions":"example-exception"}}' ]]
+  [[ "$(jq -r '.[] | "\(.result) \(.scope.kind) \(.scope.namespace // "-")/\(.scope.name)"' "$reports")" == \
+    $'skip Namespace -/default\npass Service default/kubernetes\nfail Service k8sht-evidence-kube-bench/exposed' ]]
+  [[ "$(jq -r '.[] | select(.result == "fail") | .message' "$reports")" == \
+    'OWASP-K8S-2025 K06: Service exposed has type NodePort. Fix: use type ClusterIP.' ]]
+  run ! grep -q -e uid -e u7 -e timestamp -e ownerReferences -e b1c2 -e a0z9 "$reports"
+}
+
+@test "the dry-run export records each rejected request with the message the API server returned" {
+  run "$EVIDENCE"
+  ((status == 0))
+  grep -q -- "--context k8sht apply --dry-run=server -f -" "$KUBECTL_CALLS"
+  local rejections="$REPO/evidence/kyverno/dry-run-rejections.json"
+  [[ "$(jq -r '.[] | .case' "$rejections")" == $'a Deployment in default\na Deployment without allowPrivilegeEscalation in the kube-bench namespace\na Namespace without a PSA level\na NodePort Service in default\na hostPID Pod under another name in the kube-bench namespace\na privileged Pod in default' ]]
+  [[ "$(jq -r '.[] | select(.case | startswith("a hostPID Pod")) | .message' "$rejections")" == *'Policy disallow-host-pid failed: CIS-EKSAM-1.1.0 4.2.2: '*'. Fix: remove hostPID'* ]]
+  [[ "$(jq -c '.[] | select(.case | startswith("a hostPID Pod")) | .request | [.metadata.namespace, .metadata.name, .spec.hostPID]' "$rejections")" == '["k8sht-evidence-kube-bench","host-pid-probe",true]' ]]
+  [[ "$(jq -c '.[] | select(.case == "a NodePort Service in default") | .request | [.kind, .metadata.namespace, .spec.type]' "$rejections")" == '["Service","default","NodePort"]' ]]
+  # Kyverno's own prefix is in the message, with the control token after it.
+  [[ "$(jq -r '.[] | select(.case == "a NodePort Service in default") | .message' "$rejections")" == *'denied the request: Policy disallow-node-exposing-services failed: OWASP-K8S-2025 K06: '*'. Fix: use type ClusterIP'* ]]
+  [[ "$(jq -r '.[] | select(.case == "a Namespace without a PSA level") | .message' "$rejections")" == *'Policy require-namespace-psa-level failed: OWASP-K8S-2025 K01: '*'. Fix: set the label'* ]]
+  [[ "$(jq -r '.[] | select(.case == "a Deployment in default") | .message' "$rejections")" == *'Policy disallow-workloads-in-default failed: CIS-EKSAM-1.1.0 4.5.2: '*'. Fix: deploy it in a namespace'* ]]
+  # The Deployment only 4.2.5 objects to: PSA is `privileged` in this namespace, and it sets
+  # everything the other policies look at, so it is the one case that evidences 4.2.5 live.
+  [[ "$(jq -r '.[] | select(.case | startswith("a Deployment without")) | .message' "$rejections")" == *'Policy require-no-privilege-escalation failed: CIS-EKSAM-1.1.0 4.2.5: '*'. Fix: set securityContext.allowPrivilegeEscalation to false'* ]]
+  [[ "$(jq -c '.[] | select(.case | startswith("a Deployment without")) | .request | [.kind, .metadata.namespace, (.spec.template.spec.containers[0].securityContext | has("allowPrivilegeEscalation"))]' "$rejections")" == '["Deployment","k8sht-evidence-kube-bench",false]' ]]
+  # A dry-run changes nothing in the cluster.
+  [[ ! -e "$KSTATE/Service-nodeport-service.json" ]]
+}
+
+@test "the privileged Pod in default is recorded with Pod Security Admission's own message, not Kyverno's" {
+  run "$EVIDENCE"
+  ((status == 0))
+  local rejection
+  rejection=$(jq -r '.[] | select(.case == "a privileged Pod in default") | .message' "$REPO/evidence/kyverno/dry-run-rejections.json")
+  [[ "$rejection" == *'violates PodSecurity "restricted:latest": privileged (container "app" must not set securityContext.privileged=true)'* ]]
+  [[ "$rejection" != *Kyverno* && "$rejection" != *"Policy "* ]]
+  [[ "$(jq -r '.[] | select(.case == "a privileged Pod in default") | .request.spec.containers[0].securityContext.privileged' "$REPO/evidence/kyverno/dry-run-rejections.json")" == true ]]
+}
+
+@test "a dry-run the API server admits fails the run and writes no rejection file" {
+  rm "$CANNED/rejection-Service-nodeport-service.txt"
+  run "$EVIDENCE"
+  ((status != 0))
+  [[ ! -e "$REPO/evidence/kyverno/dry-run-rejections.json" ]]
+  [[ "$output" == *"was admitted"* ]]
+}
+
+@test "a dry-run rejected by another control than the case names fails the run and names the case" {
+  # Another policy's webhook denying the Deployment first is what the first live run (2026-12-08)
+  # found, but nobody kept that answer and its wording is not the policy's current one.
+  # Stub, not recorded: hand-written; capture at the next session, where the sixth dry-run case
+  # (4.2.5) records the real text in evidence/kyverno/dry-run-rejections.json.
+  cat >"$CANNED/rejection-Deployment-web-in-default.txt" <<'TEXT'
+Error from server: error when creating "STDIN": admission webhook "vpol.validate.kyverno.svc-fail" denied the request: Policy require-no-privilege-escalation failed: CIS-EKSAM-1.1.0 4.2.5: Deployment web-in-default has a container that does not set allowPrivilegeEscalation to false. Fix: set it.
+TEXT
+  run "$EVIDENCE"
+  ((status != 0))
+  [[ ! -e "$REPO/evidence/kyverno/dry-run-rejections.json" ]]
+  [[ "$output" == *"'a Deployment in default'"*"CIS-EKSAM-1.1.0 4.5.2"* ]]
 }
 
 @test "the node probe records each pool's node: its private subnet, network interface and no public IP" {
@@ -553,6 +794,38 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
   [[ "$(jq -c '.spec.template.spec.containers[0].command' <<<"$job")" == '["kube-bench","run","--targets","node","--benchmark","eks-1.8.0","--json"]' ]]
   jq -e 'all(.spec.template.spec.containers[0].volumeMounts[]; .readOnly == true)' <<<"$job" >/dev/null
   [[ "$(jq -r .spec.backoffLimit <<<"$job")" == 0 ]]
+}
+
+# The Job must run under the 4.2.x policies as shipped: the only one it breaks is host PID, which
+# the policy exemption excuses. The Pod the Job controller would create is derived from the
+# Job's template, as the controller does.
+@test "the kube-bench Job and its Pod are admitted by the 4.2.x policies with the kube-bench exemption" {
+  run "$EVIDENCE"
+  ((status == 0))
+  jq -c '.items[] | select(.kind == "Job")' "$KUBECTL_APPLIED" |
+    jq -s '{apiVersion: "v1", kind: "List", items: [.[0], (.[0] | {apiVersion: "v1", kind: "Pod", metadata: {name: "kube-bench-x7k2p", namespace: .metadata.namespace, ownerReferences: [{apiVersion: "batch/v1", kind: "Job", name: "kube-bench", uid: "u1"}]}, spec: .spec.template.spec})]}' \
+      >"$BATS_TEST_TMPDIR/job-and-pod.json"
+  local -a policies=()
+  local file
+  for file in "$BATS_TEST_DIRNAME"/../platform/policies/{disallow-privileged-containers,disallow-host-pid,disallow-host-ipc,disallow-host-network,require-no-privilege-escalation}.yaml; do
+    policies+=("$file")
+  done
+  run kyverno apply "${policies[@]}" --exceptions "$BATS_TEST_DIRNAME/../platform/policies/exceptions/kube-bench-host-pid.yaml" \
+    --resource "$BATS_TEST_TMPDIR/job-and-pod.json" --remove-color
+  ((status == 0))
+  [[ "$output" == *"fail: 0, warn: 0, error: 0, skip: 2"* ]]
+}
+
+# The namespaces the run creates must pass the cluster's own rule: kyverno judges them offline
+# with the real policy, as the API server's webhook would.
+@test "the probe's and kube-bench's namespaces are admitted by require-namespace-psa-level" {
+  run "$EVIDENCE"
+  ((status == 0))
+  jq -c '.items[] | select(.kind == "Namespace")' "$KUBECTL_APPLIED" | jq -s '{apiVersion: "v1", kind: "List", items: .}' >"$BATS_TEST_TMPDIR/namespaces.json"
+  [[ "$(jq '.items | length' "$BATS_TEST_TMPDIR/namespaces.json")" -eq 2 ]]
+  run kyverno apply "$BATS_TEST_DIRNAME/../platform/policies/require-namespace-psa-level.yaml" --resource "$BATS_TEST_TMPDIR/namespaces.json" --remove-color
+  ((status == 0))
+  [[ "$output" == *"pass: 2, fail: 0"* ]]
 }
 
 @test "the kubelet config of the kube-bench node is written without what differs per node" {

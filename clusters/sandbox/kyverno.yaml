@@ -1,0 +1,22 @@
+# Layer `kyverno` (GLOSSARY.md, ADR 0007, ADR 0005): the admission controller. It has no
+# dependency of its own, and the layers after it wait for it, so no workload starts before its
+# policies are enforced.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: kyverno
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 10m
+  sourceRef:
+    kind: OCIRepository
+    name: flux-system
+  path: ./platform/kyverno
+  prune: true
+  wait: true
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-vars

@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+#MISE description="Run kyverno test over every policy's fixtures"
+set -euo pipefail
+
+# Every policy in platform/policies has a fixture directory under test/policies (see
+# test/policies/disallow-node-exposing-services for the layout). `kyverno test` recurses into the
+# directory and runs each `kyverno-test.yaml`, so a new policy's fixtures join this task with no
+# edit here, and a fixture whose expectation breaks (a bad resource admitted, a good one
+# rejected, a message that lost its control token) fails `mise check`. `--require-tests` makes a
+# path with no fixtures an error too.
+#
+# The fixtures stay out of platform/ so that no Flux layer applies them, and out of the path
+# `check:platform` hands to `kyverno apply`.
+#
+# Controls: OWASP-K8S-2025 K04
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
+
+policy_without_fixtures=0
+for policy in platform/policies/*.yaml; do
+  name=$(basename "$policy" .yaml)
+  [[ "$name" != kustomization ]] || continue
+  if [[ ! -f "test/policies/$name/kyverno-test.yaml" ]]; then
+    echo "check:policies: $policy has no fixtures; add test/policies/$name/kyverno-test.yaml (copy test/policies/disallow-node-exposing-services)" >&2
+    policy_without_fixtures=1
+  fi
+done
+((policy_without_fixtures == 0)) || exit 1
+
+exec kyverno test test/policies --require-tests --remove-color

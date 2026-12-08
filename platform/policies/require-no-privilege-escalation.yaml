@@ -1,0 +1,51 @@
+# Every container sets `allowPrivilegeEscalation: false` explicitly (CIS-EKSAM-1.1.0 4.2.5;
+# pattern: see disallow-node-exposing-services.yaml, and disallow-host-pid.yaml for why each 4.2.x
+# control is its own policy and why it matches Pods only).
+#
+# Explicit, as PSA `restricted` requires it: the Kubernetes default is `true`, so an unset field
+# is a violation, not a pass. Init and ephemeral containers count as containers. The kube-bench
+# evidence container sets it and so needs no exemption from this policy (the owner's decision in
+# #89; it runs as root, where `no_new_privs` changes nothing it does).
+#
+# `flux-operator-bootstrap` is excluded by name as well: the pod of the upstream bootstrap Job (the
+# `flux` unit, infra/modules/flux) leaves the field unset and the module has no securityContext
+# input for it, so a re-run of the Job, for example after a changed `K8SHT_FLUX_REF`, would be
+# rejected here. The namespace enforces PSA `baseline` and is on the PSA level allowlist
+# (require-namespace-psa-level.yaml). The other 4.2.x policies need no such exclusion: the Job
+# does not use what they forbid.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: require-no-privilege-escalation
+  annotations:
+    k8s-hardening-test/controls: "CIS-EKSAM-1.1.0 4.2.5"
+spec:
+  validationActions: [Deny]
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: NotIn
+          values: [kube-system, flux-system, flux-operator-bootstrap, kyverno]
+  variables:
+    - name: containers
+      expression: >-
+        object.spec.containers +
+        (has(object.spec.initContainers) ? object.spec.initContainers : []) +
+        (has(object.spec.ephemeralContainers) ? object.spec.ephemeralContainers : [])
+    - name: escalating
+      expression: >-
+        variables.containers.filter(c,
+          !has(c.securityContext) || !has(c.securityContext.allowPrivilegeEscalation) ||
+          c.securityContext.allowPrivilegeEscalation != false)
+  validations:
+    - expression: "size(variables.escalating) == 0"
+      messageExpression: >-
+        'CIS-EKSAM-1.1.0 4.2.5: ' + object.kind + ' ' + object.metadata.name + ' has a container without allowPrivilegeEscalation set to false (' +
+        variables.escalating[0].name +
+        '). Fix: set securityContext.allowPrivilegeEscalation to false on every container.'

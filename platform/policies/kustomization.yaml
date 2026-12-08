@@ -1,0 +1,16 @@
+# The `policies` layer's manifests (clusters/sandbox/policies.yaml): the cluster-wide admission
+# policies, one file each. A new policy is listed here and gets a fixture directory under
+# test/policies (checked by `mise run check:policies`).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespaces/psa-labels.yaml
+  - disallow-node-exposing-services.yaml
+  - disallow-workloads-in-default.yaml
+  - require-namespace-psa-level.yaml
+  - disallow-privileged-containers.yaml
+  - disallow-host-pid.yaml
+  - disallow-host-ipc.yaml
+  - disallow-host-network.yaml
+  - require-no-privilege-escalation.yaml
+  - exceptions/kube-bench-host-pid.yaml

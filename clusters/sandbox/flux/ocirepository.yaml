@@ -1,0 +1,23 @@
+# Flux Operator's chart, pulled as an OCI artifact. Unlike Kyverno's, its cosign signature sits
+# beside the artifact, so Flux verifies it (chart-signature experiment, #83): the identity is the
+# charts repository's release workflow, whose tag changes with every chart release and is
+# therefore wildcarded. Pinned by tag and by digest; the version must stay the one the `flux`
+# unit installs (`operator_chart_version`, infra/modules/flux), so taking over is not an upgrade.
+#
+# Controls: OWASP-K8S-2025 K04
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: flux-operator
+  namespace: flux-system
+spec:
+  interval: 1h
+  url: oci://ghcr.io/controlplaneio-fluxcd/charts/flux-operator
+  ref:
+    tag: 0.64.1
+    digest: sha256:97f91d64c480950d44ce40ea2fd66e90a6c03a45f879a9569590c2a39c16dc84
+  verify:
+    provider: cosign
+    matchOIDCIdentity:
+      - issuer: '^https://token\.actions\.githubusercontent\.com$'
+        subject: '^https://github\.com/controlplaneio-fluxcd/charts/\.github/workflows/release\.yml@refs/tags/v.+$'

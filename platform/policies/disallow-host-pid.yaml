@@ -1,0 +1,34 @@
+# Pods must not share the node's process ID namespace (CIS-EKSAM-1.1.0 4.2.2; pattern: see
+# disallow-node-exposing-services.yaml).
+#
+# PSA `restricted` already rejects `hostPID`; this policy is the Kyverno side of the 4.2.x rules
+# for the namespaces allowlisted below `restricted`, where it is the only thing standing between
+# a pod and the node's processes. Each 4.2.x control is its own policy because a CEL
+# PolicyException names whole policies, not rules: the kube-bench evidence Job needs `hostPID`
+# and no other of these exemptions (platform/policies/exceptions/kube-bench-host-pid.yaml).
+#
+# The match is on Pods only. Kyverno autogenerates the pod-controller variants (Deployment, Job,
+# CronJob and the others) from a policy that matches Pods, so a controller is rejected under the
+# policy's name too, and an exception has to match the controller as well as its Pod.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: disallow-host-pid
+  annotations:
+    k8s-hardening-test/controls: "CIS-EKSAM-1.1.0 4.2.2"
+spec:
+  validationActions: [Deny]
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: NotIn
+          values: [kube-system, flux-system, kyverno]
+  validations:
+    - expression: "!has(object.spec.hostPID) || object.spec.hostPID == false"
+      messageExpression: "'CIS-EKSAM-1.1.0 4.2.2: ' + object.kind + ' ' + object.metadata.name + ' shares the host process ID namespace (hostPID is true). Fix: remove hostPID or set it to false.'"

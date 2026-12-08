@@ -15,6 +15,15 @@
   session_provisioner_profile=k8sht-provisioner
   session_iam_path=/k8sht-session/
 
+  # The platform's Flux layers (GLOSSARY.md), in ADR 0007's order, each a Flux Kustomization in
+  # flux-system. `access` is the one start.sh waits for. The names are declared in
+  # clusters/sandbox/; change both together.
+  session_flux_layers=(access kyverno policies platform-services tenants)
+  session_flux_wait_layer=access
+  # The ref the `flux` unit syncs when K8SHT_FLUX_REF is unset. infra/sandbox/eu-central-1/flux
+  # keeps its own copy of this default.
+  session_flux_default_ref=main
+
   # The expected durations the guard compares the SSO token with, overridable per run by
   # K8SHT_START_EXPECTED_MINUTES and K8SHT_STOP_EXPECTED_MINUTES. Kept here, not in start.sh and
   # stop.sh, so that session-status.sh judges a run exactly as the guard will.
@@ -38,6 +47,23 @@
 # The provisioner credential cache that scripts/provisioner-credentials.sh keeps.
 provisioner_cache() {
   printf '%s/%s-credentials.json' "${XDG_RUNTIME_DIR:?XDG_RUNTIME_DIR must name the per-user runtime directory}" "$session_provisioner_profile"
+}
+
+# Usage: session_cluster_state
+#
+# Prints whether the session's EKS cluster exists: `up`, `not-running` or `unknown`. The clusters
+# are listed rather than described, so "not running" needs no parsing of an error message; a failed
+# call, such as after the sign-in expired, is `unknown`. What to do with `unknown` is the caller's:
+# session-status.sh reports it, stop.sh takes it as up.
+session_cluster_state() {
+  local clusters
+  if ! clusters=$(aws eks list-clusters --profile k8sht-sandbox --region "$session_region" --output json 2>/dev/null); then
+    echo unknown
+  elif jq -e --arg name "$session_cluster" '.clusters | index($name)' <<<"$clusters" >/dev/null; then
+    echo up
+  else
+    echo not-running
+  fi
 }
 
 # ── Credential lifetime guard ───────────────────────────────────────────────────────────────────
@@ -128,4 +154,129 @@ session_guard() {
 session_begin() {
   rm -f "$(provisioner_cache)"
   export K8SHT_PROVISIONER_SESSION=$1
+}
+
+# ── Platform artifact staleness guard ───────────────────────────────────────────────────────────
+# Flux syncs the signed platform artifact CI published for the branch, not the repository (ADR
+# 0008), so a session on a missing or stale artifact would run manifests other than the branch's.
+# Both reads are anonymous and need no GitHub credential: the artifact's revision from the public
+# GHCR package with the `flux` CLI, and the branch's head with `git ls-remote` over the public
+# HTTPS URL, not the `origin` remote, which may be SSH. Neither is a GitHub API call.
+#
+# This guard is not itself a control, so it carries no `# Controls:` comment: the control is the
+# signature check of the FluxInstance (infra/modules/flux, ADR 0008), which rejects a forged
+# artifact whatever this guard says. The guard only keeps a session from silently running manifests
+# older than the branch's head.
+#
+# The artifact URL and the tag derivation (the branch with `/` replaced by `-`) are also written in
+# .github/workflows/publish.yml, infra/sandbox/eu-central-1/flux/terragrunt.hcl and
+# infra/modules/flux/main.tf; they cannot share code across languages, so change them together.
+session_artifact_url=oci://ghcr.io/quantumdancer/k8s-hardening-test-manifests
+session_artifact_origin_url=https://github.com/QuantumDancer/k8s-hardening-test.git
+session_artifact_repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+
+# Usage: session_artifact_read
+#
+# Reads both sides for the branch K8SHT_FLUX_REF names (default main) and sets `artifact_branch`,
+# `artifact_dispatch` (the command that publishes it), `artifact_commit`, `origin_commit` and
+# `artifact_state`, one of:
+#   current             the artifact was built from the head on origin
+#   stale               it was built from another commit
+#   missing             the package has no tag for the branch
+#   unreadable          the registry denied the read, or the flux CLI failed
+#   not-on-origin       origin answered and has no such branch (never pushed, or deleted)
+#   origin-unreachable  the head could not be read from origin (network, or GitHub down)
+# Variables rather than output, as with sso_token_minutes, so that start.sh refuses on them and
+# session-status.sh only prints them.
+session_artifact_read() {
+  artifact_branch=${K8SHT_FLUX_REF:-$session_flux_default_ref}
+  artifact_dispatch="gh workflow run publish.yml --ref $artifact_branch"
+  artifact_commit='' origin_commit='' artifact_state=''
+  # The publisher's tag is the branch name with `/` replaced by `-` (a tag cannot hold a slash).
+  # It is matched as a regular expression below, where `.` is the only special character a valid
+  # tag can hold.
+  local tag=${artifact_branch//\//-} listing rev docker_config
+
+  # No prompt: a repository that wants a login must fail, not wait for a password.
+  if ! origin_commit=$(GIT_TERMINAL_PROMPT=0 git ls-remote "$session_artifact_origin_url" "refs/heads/$artifact_branch" 2>/dev/null); then
+    origin_commit=''
+    artifact_state=origin-unreachable
+    return 0
+  fi
+  origin_commit=$(cut -f1 <<<"$origin_commit")
+  if [[ -z "$origin_commit" ]]; then
+    artifact_state=not-on-origin
+    return 0
+  fi
+
+  # An empty DOCKER_CONFIG hides any registry credential of the workstation, so the read is
+  # anonymous whatever `docker login` left behind: it then proves the package really is public,
+  # which is what the cluster's Flux relies on. GHCR answers DENIED for a package that does not
+  # exist and for one that is still private alike, so a failed read cannot be told from either.
+  # The temporary directory is removed once, whatever the call returned.
+  docker_config=$(mktemp -d)
+  listing=$(DOCKER_CONFIG=$docker_config flux list artifacts "$session_artifact_url" \
+    --filter-regex "^${tag//./\\.}\$" 2>/dev/null) || artifact_state=unreadable
+  rm -rf "$docker_config"
+  [[ -z "$artifact_state" ]] || return 0
+
+  # The output of `flux list artifacts` (flux2 v2.10.1, cmd/flux/list_artifact.go): a table of the
+  # columns artifact, digest, source and revision printed by `printers.TablePrinter`, header first,
+  # one row per matching tag; there is no `--output` flag. Tab-separated with a trailing tab, as
+  # observed with the v2.10.1 binary against a public package. A missing tag leaves the header
+  # alone and exits 0. The REVISION column is the `--revision` the publisher pushed with,
+  # `<branch>@<algorithm>:<commit>`; only the commit after the last `:` is compared.
+  rev=$(awk -F'\t' 'NR == 2 { print $4 }' <<<"$listing")
+  if [[ -z "$rev" ]]; then
+    artifact_state=missing
+    return 0
+  fi
+  artifact_commit=${rev##*:}
+  if [[ "$artifact_commit" == "$origin_commit" ]]; then
+    artifact_state=current
+  else
+    artifact_state=stale
+  fi
+}
+
+# Usage: session_artifact_refusal
+#
+# Prints why start.sh refuses the state `session_artifact_read` set, nothing when it is current.
+# session-status.sh uses it too, so the two never disagree on what start.sh refuses.
+session_artifact_refusal() {
+  case $artifact_state in
+    stale) echo "The platform artifact for $artifact_branch was built from commit $artifact_commit, but the branch's head on origin is $origin_commit." ;;
+    missing) echo "There is no platform artifact for $artifact_branch yet." ;;
+    unreadable) echo "The platform artifact for $artifact_branch could not be read from GHCR (denied: it may not exist yet, or the package may still be private; make it public by hand after the first publish)." ;;
+    not-on-origin) echo "The branch $artifact_branch is not on origin, so there is nothing to publish." ;;
+    origin-unreachable) echo "The head of $artifact_branch on origin could not be read from $session_artifact_origin_url (is GitHub reachable?)." ;;
+  esac
+}
+
+# Usage: session_artifact_guard <script name>
+#
+# Refuses (returns 1) unless the branch's platform artifact is current, and warns when the local
+# branch holds commits that are not on origin: the cluster runs what was published, not the
+# working copy. There is no override, so the check cannot be left switched off.
+session_artifact_guard() {
+  local script=$1 why local_commit relation
+  session_artifact_read
+
+  if [[ "$artifact_state" != current ]]; then
+    why=$(session_artifact_refusal)
+    echo "$script: Nothing was changed. $why Push the branch if needed, then publish it with: $artifact_dispatch" >&2
+    return 1
+  fi
+
+  # Warn only for commits that origin lacks. An absent local branch (a detached checkout, say) has
+  # nothing to compare. `merge-base --is-ancestor` exits 0 when local is at or behind origin (a
+  # branch merely behind needs no warning), 1 when local holds commits origin lacks, and 128 when
+  # origin's head is not in the local clone (not fetched): then local cannot be told from behind,
+  # and the warning is for the sure case only.
+  if local_commit=$(git -C "$session_artifact_repo_root" rev-parse --verify --quiet "refs/heads/$artifact_branch"); then
+    git -C "$session_artifact_repo_root" merge-base --is-ancestor "$local_commit" "$origin_commit" 2>/dev/null && relation=0 || relation=$?
+    if ((relation == 1)); then
+      echo "$script: warning: local $artifact_branch ($local_commit) has commits not pushed to origin; the session runs the published commit $artifact_commit, not your working copy." >&2
+    fi
+  fi
 }

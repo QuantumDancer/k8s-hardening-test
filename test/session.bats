@@ -36,6 +36,9 @@ setup() {
   mkdir -p "$BATS_TEST_TMPDIR/bin"
   export TERRAGRUNT_CALLS="$BATS_TEST_TMPDIR/terragrunt-calls"
   : >"$TERRAGRUNT_CALLS"
+  # The order of the destroy and the PodDisruptionBudget deletion, which the two stubs both append to.
+  export ORDER_CALLS="$BATS_TEST_TMPDIR/order-calls"
+  : >"$ORDER_CALLS"
   # The stub can also leave a fresh cache behind, as a real run's credential_process would.
   cat >"$BATS_TEST_TMPDIR/bin/terragrunt" <<'STUB'
 #!/usr/bin/env bash
@@ -43,6 +46,22 @@ cache=absent
 [[ -e "$CACHE" ]] && cache=present
 printf '%s|%s|session=%s|cache=%s\n' "$PWD" "$*" "${K8SHT_PROVISIONER_SESSION:-}" "$cache" >>"$TERRAGRUNT_CALLS"
 echo '{"Version":1}' >"$CACHE"
+# `state list` prints the unit's addresses, one per line; STUB_STATE_LIST replaces them (empty for
+# a unit with nothing in state). `state rm` fails with STUB_STATE_RM_EXIT.
+case "$1 $2" in
+  "state list")
+    printf '%s' "${STUB_STATE_LIST-module.flux_operator_bootstrap.helm_release.this
+kubernetes_config_map_v1.cluster_vars
+}"
+    exit 0
+    ;;
+  "state rm")
+    # One argument per line, to tell an address that was split or globbed from one passed whole.
+    printf '%s\n' "${@:3}" >"$TERRAGRUNT_CALLS.state-rm-args"
+    exit "${STUB_STATE_RM_EXIT:-0}"
+    ;;
+esac
+[[ "$*" == *"-- destroy" ]] && echo destroy >>"$ORDER_CALLS"
 exit "${STUB_TERRAGRUNT_EXIT:-0}"
 STUB
   # `aws configure get` prints the value, or exits 1 silently when it is not set. The orphan check's
@@ -97,7 +116,8 @@ STUB
   # an empty kubeconfig.
   export KUBECTL_CALLS="$BATS_TEST_TMPDIR/kubectl-calls"
   : >"$KUBECTL_CALLS"
-  unset STUB_KUBECTL_EXIT STUB_KUBECONFIG STUB_CLUSTERS
+  unset STUB_KUBECTL_EXIT STUB_KUBECONFIG STUB_CLUSTERS STUB_WAIT_EXIT STUB_LAYERS STUB_INSTANCE_REF
+  unset STUB_STATE_LIST STUB_STATE_RM_EXIT K8SHT_FLUX_REF K8SHT_FLUX_WAIT STUB_CONTEXTS STUB_PDB_DELETE_EXIT
   cat >"$BATS_TEST_TMPDIR/bin/kubectl" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >>"$KUBECTL_CALLS"
@@ -105,9 +125,89 @@ if [[ "$1 $2" == "config view" ]]; then
   printf '%s\n' "${STUB_KUBECONFIG:-{\"contexts\":[],\"users\":[]\}}"
   exit 0
 fi
+# stop.sh's check for the k8sht context lists the context names (STUB_CONTEXTS), and its
+# PodDisruptionBudget deletion fails with STUB_PDB_DELETE_EXIT.
+# Stub, not recorded: both answers are hand-written, as no session has kept the output of
+# `kubectl config get-contexts -o name` or of `kubectl delete poddisruptionbudgets
+# --all-namespaces --field-selector=metadata.namespace!=kube-system`; capture them at the next
+# session (the deletion's output also tells whether a no-op run prints "No resources found").
+if [[ "$1 $2 $3" == "config get-contexts -o" ]]; then
+  printf '%s\n' "${STUB_CONTEXTS-k8sht}"
+  exit 0
+fi
+if [[ "$*" == *" delete poddisruptionbudgets "* ]]; then
+  echo pdb-delete >>"$ORDER_CALLS"
+  exit "${STUB_PDB_DELETE_EXIT:-0}"
+fi
+# start.sh's wait on the `access` layer succeeds unless STUB_WAIT_EXIT says it timed out; the
+# layers' states come from STUB_LAYERS (a Kustomization list) and the FluxInstance's sync ref from
+# STUB_INSTANCE_REF.
+case "$*" in
+  *" wait "*) exit "${STUB_WAIT_EXIT:-0}" ;;
+  *"get kustomizations"*) printf '%s\n' "${STUB_LAYERS:-{\"items\":[]\}}" && exit 0 ;;
+  *"get fluxinstance"*) printf '%s' "${STUB_INSTANCE_REF-main}" && exit 0 ;;
+esac
 exit "${STUB_KUBECTL_EXIT:-0}"
 STUB
   chmod +x "$BATS_TEST_TMPDIR/bin/terragrunt" "$BATS_TEST_TMPDIR/bin/aws" "$BATS_TEST_TMPDIR/bin/kubectl"
+
+  # The platform artifact guard's two reads, current by default. `flux list artifacts` prints a
+  # table of ARTIFACT, DIGEST, SOURCE and REVISION, tab-separated with a trailing tab (flux2
+  # v2.10.1, cmd/flux/list_artifact.go: `printers.TablePrinter`; the tab separation was observed
+  # with the v2.10.1 binary), with only the header for a tag that does not exist, and exits 1 for
+  # a package GHCR denies (missing or still private). The artifact was built from
+  # STUB_ARTIFACT_COMMIT, by default the head on origin. `git ls-remote` of a URL answers
+  # STUB_ORIGIN_COMMIT, nothing when that is set empty (a branch not on origin), and fails with
+  # STUB_LS_REMOTE_EXIT (origin unreachable). `git rev-parse` gives the local branch,
+  # STUB_LOCAL_COMMIT (no such branch when unset), and `git merge-base --is-ancestor` exits
+  # STUB_IS_ANCESTOR_EXIT: 1 by default (the local branch holds commits origin lacks), 0 for one
+  # behind origin, 128 when origin's head is not in the clone.
+  export STUB_ORIGIN_COMMIT_DEFAULT=aaaa1111
+  unset STUB_ORIGIN_COMMIT STUB_ARTIFACT_COMMIT STUB_FLUX_EXIT STUB_ARTIFACT_MISSING STUB_LOCAL_COMMIT \
+    STUB_LS_REMOTE_EXIT STUB_IS_ANCESTOR_EXIT
+  export FLUX_CALLS="$BATS_TEST_TMPDIR/flux-calls"
+  export GIT_CALLS="$BATS_TEST_TMPDIR/git-calls"
+  : >"$FLUX_CALLS"
+  : >"$GIT_CALLS"
+  cat >"$BATS_TEST_TMPDIR/bin/flux" <<'STUB'
+#!/usr/bin/env bash
+printf '%s|docker=%s\n' "$*" "${DOCKER_CONFIG:-}" >>"$FLUX_CALLS"
+if [[ -n "${STUB_FLUX_EXIT:-}" ]]; then
+  echo "✗ listing tags failed: DENIED: requested access to the resource is denied" >&2
+  exit "$STUB_FLUX_EXIT"
+fi
+printf 'ARTIFACT\tDIGEST\tSOURCE\tREVISION\t\n'
+if [[ -z "${STUB_ARTIFACT_MISSING:-}" ]]; then
+  printf 'oci://x\tsha256:d\thttps://example.test/repo\tmain@sha256:%s\t\n' \
+    "${STUB_ARTIFACT_COMMIT-$STUB_ORIGIN_COMMIT_DEFAULT}"
+fi
+STUB
+  cat >"$BATS_TEST_TMPDIR/bin/git" <<'STUB'
+#!/usr/bin/env bash
+echo "$*" >>"$GIT_CALLS"
+case "$*" in
+  *"ls-remote https://"*" refs/heads/"*)
+    if [[ -n "${STUB_LS_REMOTE_EXIT:-}" ]]; then
+      echo "fatal: unable to access: Could not resolve host" >&2
+      exit "$STUB_LS_REMOTE_EXIT"
+    fi
+    commit=${STUB_ORIGIN_COMMIT-$STUB_ORIGIN_COMMIT_DEFAULT}
+    [[ -z "$commit" ]] || printf '%s\t%s\n' "$commit" "${*##* }"
+    exit 0
+    ;;
+  *"rev-parse --verify --quiet refs/heads/"*)
+    [[ -n "${STUB_LOCAL_COMMIT:-}" ]] && echo "$STUB_LOCAL_COMMIT" && exit 0
+    exit 1
+    ;;
+  *"merge-base --is-ancestor "*)
+    # A commit is its own ancestor, as in Git.
+    [[ "${*: -2:1}" != "${*: -1}" ]] || exit 0
+    exit "${STUB_IS_ANCESTOR_EXIT:-1}"
+    ;;
+esac
+exit 1
+STUB
+  chmod +x "$BATS_TEST_TMPDIR/bin/flux" "$BATS_TEST_TMPDIR/bin/git"
   PATH="$BATS_TEST_TMPDIR/bin:$PATH"
 }
 
@@ -213,7 +313,8 @@ assert_refused() {
 @test "stop clears the credential cache, names the session stop, and clears the cache at the end" {
   run "$STOP"
   ((status == 0))
-  [[ "$(call)" == *"|session=stop|cache=absent" ]]
+  # The first Terragrunt call of the run: the stub leaves a cache behind, as a real run would.
+  [[ "$(head -n 1 "$TERRAGRUNT_CALLS")" == *"|session=stop|cache=absent" ]]
   [[ ! -e "$CACHE" ]]
 }
 
@@ -225,8 +326,115 @@ assert_refused() {
 
 @test "stop destroys every unit of the Region folder, and only those, in one non-interactive run" {
   run "$STOP"
-  [[ "$(wc -l <"$TERRAGRUNT_CALLS")" -eq 1 ]]
-  [[ "$(call)" == "$REGION_FOLDER|run --all --non-interactive -- destroy|"* ]]
+  [[ "$(grep -c -- '-- destroy|' "$TERRAGRUNT_CALLS")" -eq 1 ]]
+  [[ "$(tail -n 1 "$TERRAGRUNT_CALLS")" == "$REGION_FOLDER|run --all --non-interactive -- destroy|"* ]]
+}
+
+# --- Flux ------------------------------------------------------------------------------------
+# The `flux` unit installs Flux into the cluster the session is about to delete (ADR 0007).
+
+@test "stop removes the flux unit's state before the destroy, instead of destroying it" {
+  run "$STOP"
+  echo "$output"
+  ((status == 0))
+  [[ "$(cat "$TERRAGRUNT_CALLS")" == "$REGION_FOLDER/flux|state list|"*$'\n'"$REGION_FOLDER/flux|state rm module.flux_operator_bootstrap.helm_release.this kubernetes_config_map_v1.cluster_vars|"*$'\n'"$REGION_FOLDER|run --all"*"-- destroy|"* ]]
+}
+
+@test "stop passes each state address whole, including a bracketed one with a space" {
+  STUB_STATE_LIST='kubernetes_manifest.x["a b"]
+kubernetes_config_map_v1.cluster_vars
+' run "$STOP"
+  ((status == 0))
+  [[ "$(cat "$TERRAGRUNT_CALLS.state-rm-args")" == 'kubernetes_manifest.x["a b"]'$'\n''kubernetes_config_map_v1.cluster_vars' ]]
+}
+
+@test "stop skips the state removal when the flux unit holds nothing, and still destroys" {
+  STUB_STATE_LIST="" run "$STOP"
+  ((status == 0))
+  [[ "$(cat "$TERRAGRUNT_CALLS")" != *"state rm"* ]]
+  [[ "$(tail -n 1 "$TERRAGRUNT_CALLS")" == *"-- destroy|"* ]]
+}
+
+# A destroy of the flux unit would try to uninstall Flux from a cluster that is about to go, which
+# can hang on finalizers, so a state that cannot be removed stops the destroy.
+@test "a failed state removal skips the destroy, fails the stop and still runs the orphan check" {
+  STUB_STATE_RM_EXIT=1 STUB_LEFTOVER="arn:aws:sns:eu-central-1:fake-account:k8sht-stray" run "$STOP"
+  ((status != 0))
+  [[ "$output" == *"flux"*"state"* ]]
+  [[ "$(cat "$TERRAGRUNT_CALLS")" != *"-- destroy|"* ]]
+  [[ "$output" == *"k8sht-stray"* ]]
+  [[ ! -e "$CACHE" ]]
+}
+
+# --- PodDisruptionBudgets ---------------------------------------------------------------------
+# With the NodePools destroyed first, a PodDisruptionBudget that allows no disruption (Kyverno's
+# admission controller) blocks Karpenter's drain for good, and the NodeClass destroy then times out
+# (seen live on 2026-12-08), so stop.sh deletes them before the destroy while the cluster is up.
+
+@test "stop deletes the PodDisruptionBudgets outside kube-system before the destroy" {
+  STUB_CLUSTERS='["k8sht"]' run "$STOP"
+  echo "$output"
+  ((status == 0))
+  [[ "$(cat "$ORDER_CALLS")" == $'pdb-delete\ndestroy' ]]
+  grep -q -- '--context k8sht delete poddisruptionbudgets --all-namespaces --field-selector=metadata.namespace!=kube-system' "$KUBECTL_CALLS"
+}
+
+@test "a failed PodDisruptionBudget deletion skips the destroy, fails the stop and names the cause" {
+  STUB_CLUSTERS='["k8sht"]' STUB_PDB_DELETE_EXIT=1 STUB_LEFTOVER="arn:aws:sns:eu-central-1:fake-account:k8sht-stray" run "$STOP"
+  ((status != 0))
+  [[ "$output" == *"PodDisruptionBudgets"* ]]
+  [[ "$(cat "$ORDER_CALLS")" == "pdb-delete" ]]
+  # The orphan check still runs, and the credentials are still removed.
+  [[ "$output" == *"k8sht-stray"* ]]
+  [[ ! -e "$CACHE" ]]
+}
+
+@test "a stop with no cluster running skips the PodDisruptionBudget deletion and still succeeds" {
+  STUB_PDB_DELETE_EXIT=1 run "$STOP"
+  ((status == 0))
+  [[ "$(cat "$ORDER_CALLS")" == "destroy" ]]
+}
+
+@test "a stop with the cluster up but no k8sht context skips the deletion and still destroys" {
+  STUB_CLUSTERS='["k8sht"]' STUB_CONTEXTS="" run "$STOP"
+  ((status == 0))
+  [[ "$(cat "$ORDER_CALLS")" == "destroy" ]]
+}
+
+LAYERS_READY='{"items":[
+  {"metadata":{"name":"access"},"status":{"conditions":[{"type":"Ready","status":"True","message":"Applied revision"}]}},
+  {"metadata":{"name":"kyverno"},"status":{"conditions":[{"type":"Ready","status":"False","message":"HelmRelease not ready"}]}},
+  {"metadata":{"name":"policies"},"status":{"conditions":[{"type":"Ready","status":"True"}]}},
+  {"metadata":{"name":"platform-services"},"status":{"conditions":[{"type":"Ready","status":"True"}]}},
+  {"metadata":{"name":"flux-system"},"status":{"conditions":[{"type":"Ready","status":"True"}]}}
+]}'
+
+@test "start waits for the access layer within a bounded timeout" {
+  K8SHT_FLUX_WAIT=3m run "$START"
+  echo "$output"
+  ((status == 0))
+  grep -q -- '--context k8sht .*-n flux-system wait kustomization/access --for=condition=Ready --timeout=3m' "$KUBECTL_CALLS"
+}
+
+@test "start fails naming the access layer when it is not Ready in time" {
+  STUB_WAIT_EXIT=1 run "$START"
+  echo "$output"
+  ((status != 0))
+  [[ "$output" == *"access"*"not Ready"* ]]
+  # The session itself stands, as after any failed start.
+  [[ "$output" == *"scripts/start.sh"* ]]
+}
+
+@test "start reports the other layers' state without waiting on them" {
+  STUB_LAYERS="$LAYERS_READY" run "$START"
+  echo "$output"
+  ((status == 0))
+  [[ "$output" == *"kyverno: not Ready (HelmRelease not ready)"* ]]
+  [[ "$output" == *"policies: Ready"* ]]
+  # `platform-services` is Ready and `tenants` does not exist yet: both are named, neither waited on.
+  [[ "$output" == *"platform-services: Ready"* ]]
+  [[ "$output" == *"tenants: not found"* ]]
+  run ! grep -E ' wait .*(kyverno|policies|platform-services|tenants)' "$KUBECTL_CALLS"
 }
 
 # --- Kubeconfig -------------------------------------------------------------------------------
@@ -310,8 +518,8 @@ LEFTOVER="arn:aws:sns:eu-central-1:fake-account:k8sht-stray"
 # --- Session status -------------------------------------------------------------------------
 # What an agent holding the live slot checks before a live step. In increment 2 agents read the
 # SSO cache with ad-hoc jq 17 times, and a persona's kubeconfig entry once silently replaced the
-# provisioner's. The status reads the same token the guard reads and never assumes the
-# provisioner, whose every assumption emails the owner (ADR 0014).
+# provisioner's. The status reads the same token the guard reads and assumes the provisioner only
+# for a running cluster (below), whose every assumption emails the owner (ADR 0014).
 
 # A kubeconfig whose k8sht context authenticates through the given AWS profile.
 kubeconfig_with_profile() {
@@ -386,4 +594,185 @@ kubeconfig_with_profile() {
   STUB_KUBECONFIG='not json' run "$STATUS"
   echo "$output"
   [[ "$output" == *"Kube context k8sht: unknown"* ]]
+}
+
+# A branch session looks like a `main` session until something says otherwise (ADR 0007).
+@test "status prints the sync ref the next apply of the flux unit uses: main unless K8SHT_FLUX_REF is set" {
+  run "$STATUS"
+  echo "$output"
+  [[ "$output" == *"Flux sync ref: main"* ]]
+
+  K8SHT_FLUX_REF=inc3/84-flux-bootstrap run "$STATUS"
+  echo "$output"
+  [[ "$output" == *"Flux sync ref: inc3/84-flux-bootstrap"* ]]
+}
+
+@test "status prints the platform artifact tag the FluxInstance syncs when the cluster is up" {
+  STUB_CLUSTERS='["k8sht"]' STUB_INSTANCE_REF=other-branch \
+    STUB_KUBECONFIG=$(kubeconfig_with_profile k8sht-provisioner) run "$STATUS"
+  echo "$output"
+  [[ "$output" == *"FluxInstance syncs the platform artifact tag: other-branch"* ]]
+  grep -q -- '--context k8sht .*get fluxinstance flux' "$KUBECTL_CALLS"
+}
+
+@test "status asks the cluster for the ref only when it is up and the context is the provisioner's" {
+  run "$STATUS"
+  [[ "$output" != *"FluxInstance syncs"* ]]
+  STUB_CLUSTERS='["k8sht"]' STUB_KUBECONFIG=$(kubeconfig_with_profile k8sht-platform-engineer-test) run "$STATUS"
+  [[ "$output" == *"FluxInstance syncs the platform artifact tag: unknown"* ]]
+  run ! grep fluxinstance "$KUBECTL_CALLS"
+}
+
+# --- Platform artifact staleness guard --------------------------------------------------------
+# Flux syncs the signed platform artifact CI published for the branch, not the repository (ADR
+# 0008). start.sh refuses to start on a missing or stale one, with no override.
+
+URL=oci://ghcr.io/quantumdancer/k8s-hardening-test-manifests
+
+# A refusal that names the dispatch command for the branch and touched nothing: no apply, and the
+# provisioner cache survives. Reads $stderr, so the test runs with --separate-stderr.
+assert_artifact_refused() {
+  local branch=$1 status=$2 stderr=$3
+  ((status != 0))
+  [[ "$stderr" == *"gh workflow run publish.yml --ref $branch"* ]]
+  [[ "$stderr" == *"Nothing was changed"* ]]
+  [[ ! -s "$TERRAGRUNT_CALLS" ]]
+  [[ -e "$CACHE" ]]
+}
+
+@test "start reads the branch's tag anonymously and proceeds on a current revision" {
+  export DOCKER_CONFIG="$BATS_TEST_TMPDIR/owner-docker"
+  run --separate-stderr "$START"
+  echo "$output $stderr"
+  ((status == 0))
+  grep -q "^list artifacts $URL --filter-regex ^main\$|" "$FLUX_CALLS"
+  # Anonymous: the workstation's registry credentials are hidden from the read.
+  run ! grep "docker=$DOCKER_CONFIG\$" "$FLUX_CALLS"
+  grep -q 'docker=.' "$FLUX_CALLS"
+  [[ -s "$TERRAGRUNT_CALLS" ]]
+}
+
+@test "start refuses when the branch has no platform artifact" {
+  STUB_ARTIFACT_MISSING=1 run --separate-stderr "$START"
+  echo "$stderr"
+  assert_artifact_refused main "$status" "$stderr"
+}
+
+@test "start refuses a stale revision and names the dispatch command for the branch" {
+  K8SHT_FLUX_REF=inc3/96-guard STUB_ARTIFACT_COMMIT=bbbb2222 run --separate-stderr "$START"
+  echo "$stderr"
+  assert_artifact_refused inc3/96-guard "$status" "$stderr"
+  grep -q 'inc3-96-guard\$|' "$FLUX_CALLS"
+}
+
+@test "start refuses when GHCR denies the read, saying the package may still be private" {
+  STUB_FLUX_EXIT=1 run --separate-stderr "$START"
+  echo "$stderr"
+  assert_artifact_refused main "$status" "$stderr"
+  [[ "$stderr" == *"may still be private"* ]]
+}
+
+@test "start refuses when the branch is not on origin" {
+  STUB_ORIGIN_COMMIT='' run --separate-stderr "$START"
+  echo "$stderr"
+  assert_artifact_refused main "$status" "$stderr"
+  [[ "$stderr" == *"not on origin"* ]]
+}
+
+@test "start reads the head over the public HTTPS URL, not the origin remote" {
+  run --separate-stderr "$START"
+  ((status == 0))
+  grep -q '^ls-remote https://github.com/.* refs/heads/main$' "$GIT_CALLS"
+  run ! grep 'ls-remote origin' "$GIT_CALLS"
+}
+
+@test "start escapes the dots of the tag in the filter, as the regular expression it is" {
+  K8SHT_FLUX_REF=release/1.2 STUB_ORIGIN_COMMIT=aaaa1111 run --separate-stderr "$START"
+  grep -qF 'release-1\.2$|' "$FLUX_CALLS"
+}
+
+@test "start refuses, without saying the branch is not on origin, when origin cannot be read" {
+  STUB_LS_REMOTE_EXIT=128 run --separate-stderr "$START"
+  echo "$stderr"
+  assert_artifact_refused main "$status" "$stderr"
+  [[ "$stderr" == *"could not be read"* ]]
+  [[ "$stderr" != *"not on origin"* ]]
+}
+
+@test "start warns, and proceeds, when the local branch has commits origin lacks" {
+  STUB_LOCAL_COMMIT=cccc3333 run --separate-stderr "$START"
+  echo "$output $stderr"
+  ((status == 0))
+  [[ "$stderr" == *"not pushed"* ]]
+  [[ -s "$TERRAGRUNT_CALLS" ]]
+}
+
+@test "start does not warn when the local branch is merely behind origin" {
+  STUB_LOCAL_COMMIT=cccc3333 STUB_IS_ANCESTOR_EXIT=0 run --separate-stderr "$START"
+  ((status == 0))
+  [[ "$stderr" != *"not pushed"* ]]
+}
+
+@test "start does not warn when origin's head is not in the local clone" {
+  STUB_LOCAL_COMMIT=cccc3333 STUB_IS_ANCESTOR_EXIT=128 run --separate-stderr "$START"
+  ((status == 0))
+  [[ "$stderr" != *"not pushed"* ]]
+}
+
+@test "start does not warn when the local branch is the published commit" {
+  STUB_LOCAL_COMMIT=aaaa1111 run --separate-stderr "$START"
+  ((status == 0))
+  [[ "$stderr" != *"not pushed"* ]]
+}
+
+@test "no environment variable skips the check" {
+  K8SHT_SKIP_ARTIFACT_CHECK=1 K8SHT_FORCE=1 STUB_ARTIFACT_COMMIT=bbbb2222 run --separate-stderr "$START"
+  ((status != 0))
+  [[ ! -s "$TERRAGRUNT_CALLS" ]]
+}
+
+@test "the artifact check runs after the SSO guard: an expired token is refused first" {
+  write_token "$(in_minutes 5)"
+  STUB_ARTIFACT_COMMIT=bbbb2222 run --separate-stderr "$START"
+  [[ "$stderr" == *"SSO token"* ]]
+  [[ ! -s "$FLUX_CALLS" ]]
+}
+
+@test "status shows the artifact's revision and the head on origin, and never refuses on them" {
+  STUB_ARTIFACT_COMMIT=bbbb2222 run "$STATUS"
+  echo "$output"
+  ((status == 0))
+  [[ "$output" == *"Platform artifact main: bbbb2222"* ]]
+  [[ "$output" == *"Head on origin: aaaa1111"* ]]
+  [[ "$output" == *"stale"* ]]
+}
+
+@test "status reports a current artifact, a missing one and a denied read without failing" {
+  run "$STATUS"
+  ((status == 0))
+  [[ "$output" == *"Platform artifact main: aaaa1111"* && "$output" == *"current"* ]]
+  STUB_ARTIFACT_MISSING=1 run "$STATUS"
+  ((status == 0))
+  [[ "$output" == *"Platform artifact main: missing"* ]]
+  STUB_FLUX_EXIT=1 run "$STATUS"
+  ((status == 0))
+  [[ "$output" == *"Platform artifact main: unknown"* ]]
+}
+
+@test "status says start.sh would refuse, with the dispatch command, for every state it refuses" {
+  run "$STATUS"
+  [[ "$output" != *"would refuse"* ]]
+  STUB_ARTIFACT_COMMIT=bbbb2222 run "$STATUS"
+  [[ "$output" == *"start.sh would refuse"*"gh workflow run publish.yml --ref main"* ]]
+  STUB_ARTIFACT_MISSING=1 run "$STATUS"
+  [[ "$output" == *"start.sh would refuse"*"gh workflow run publish.yml --ref main"* ]]
+  STUB_FLUX_EXIT=1 run "$STATUS"
+  [[ "$output" == *"start.sh would refuse"*"gh workflow run publish.yml --ref main"* ]]
+  STUB_ORIGIN_COMMIT='' run "$STATUS"
+  [[ "$output" == *"Head on origin: none"* ]]
+  [[ "$output" == *"start.sh would refuse"*"gh workflow run publish.yml --ref main"* ]]
+  STUB_LS_REMOTE_EXIT=128 run "$STATUS"
+  ((status == 0))
+  [[ "$output" == *"Head on origin: unknown"* ]]
+  [[ "$output" == *"start.sh would refuse"*"gh workflow run publish.yml --ref main"* ]]
 }

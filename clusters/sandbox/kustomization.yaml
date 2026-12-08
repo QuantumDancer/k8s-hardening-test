@@ -1,0 +1,12 @@
+# What the FluxInstance's sync applies (`spec.sync.path`, infra/modules/flux): the five layers, in
+# ADR 0007's order, and `flux`, which keeps Flux itself managed. Later increments fill each layer's
+# directory under platform/, not this list.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - flux.yaml
+  - access.yaml
+  - kyverno.yaml
+  - policies.yaml
+  - platform-services.yaml
+  - tenants.yaml

@@ -1,0 +1,55 @@
+# Fixtures of platform/policies/require-no-privilege-escalation.yaml (layout: see
+# test/policies/disallow-node-exposing-services).
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: require-no-privilege-escalation
+policies:
+  - ../../../platform/policies/require-no-privilege-escalation.yaml
+resources:
+  - resources.yaml
+results:
+  - policy: require-no-privilege-escalation
+    isValidatingPolicy: true
+    kind: Pod
+    resources:
+      - storefront/web
+    result: pass
+  - policy: require-no-privilege-escalation
+    isValidatingPolicy: true
+    kind: Job
+    resources:
+      - k8sht-evidence-kube-bench/kube-bench
+    result: pass
+  # The bootstrap Job's pod leaves the field unset; its namespace is excluded by name.
+  - policy: require-no-privilege-escalation
+    isValidatingPolicy: true
+    kind: Pod
+    resources:
+      - flux-operator-bootstrap/bootstrap
+    result: skip
+  - policy: require-no-privilege-escalation
+    isValidatingPolicy: true
+    kind: Pod
+    resources:
+      - storefront/unset
+      - storefront/explicit-true
+      - storefront/other-context-field
+      - storefront/unset-init
+    result: fail
+  - policy: require-no-privilege-escalation
+    isValidatingPolicy: true
+    kind: Job
+    resources:
+      - storefront/unset-job
+    result: fail
+checks:
+  - match:
+      policy:
+        kind: ValidatingPolicy
+        metadata:
+          name: require-no-privilege-escalation
+    assert:
+      "(object.status != 'fail' || object.message.startsWith('CIS-EKSAM-1.1.0 4.2.5: '))": true
+      "(object.status != 'fail' || object.message.contains('. Fix: '))": true
+      "(object.status != 'fail' || object.message.endsWith('.'))": true

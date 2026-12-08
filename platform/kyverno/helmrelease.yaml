@@ -1,0 +1,95 @@
+# Kyverno 1.20 (chart 3.10.0), admission only (ADR 0005). Values checked against the chart's
+# values.yaml and templates at 3.10.0 (read from the released chart, 2026-12-08).
+#
+# Fail closed: a ValidatingPolicy's webhook entry takes the policy's own `failurePolicy`, which
+# defaults to `Fail` and which every policy of the `policies` layer leaves unset. The chart has
+# no value that sets it for those policies; the one that could weaken it,
+# `features.forceFailurePolicyIgnore`, is pinned off below, so a change of its default cannot
+# open the cluster. `mise run evidence` exports each webhook's failure policy.
+#
+# Controls: OWASP-K8S-2025 K04
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: kyverno
+  namespace: kyverno
+spec:
+  interval: 1h
+  timeout: 10m
+  chartRef:
+    kind: OCIRepository
+    name: kyverno
+  install:
+    crds: CreateReplace
+    remediation:
+      retries: 3
+  upgrade:
+    crds: CreateReplace
+    remediation:
+      retries: 3
+  values:
+    # Every Kyverno pod, hook Jobs included, runs on the `platform` pool (pool label and taint:
+    # infra/modules/node-pools). The chart's `global` values reach the admission and reports
+    # controllers and the hook Jobs alike; setting them per controller would leave the Jobs
+    # to land on the `product` pool.
+    global:
+      nodeSelector:
+        karpenter.sh/nodepool: platform
+      tolerations:
+        - key: k8s-hardening-test/pool
+          operator: Equal
+          value: platform
+          effect: NoSchedule
+    admissionController:
+      # Two replicas, one per zone: losing a node must not close the cluster to writes. Spreading
+      # over zones is a hard rule (`DoNotSchedule`), over a pool that spans both AZs. The selector
+      # is the chart's pod labels for release `kyverno`. `minDomains: 2` is needed because the
+      # scheduler counts only zones that hold an eligible node: while one zone has a node, a
+      # single domain exists and both replicas satisfy the skew there (seen live, #90). With
+      # `minDomains` the global minimum counts as 0 below two domains, so the second replica
+      # stays Pending until Karpenter, which honours `minDomains` in its simulation, adds a node
+      # in the other zone. Sources: the Kubernetes docs, "Pod Topology Spread Constraints",
+      # `minDomains` ("When the number of eligible domains with match topology keys is less than
+      # `minDomains`, Pod topology spread treats global minimum as 0"); kubernetes-sigs/karpenter
+      # `pkg/controllers/provisioning/scheduling/topology.go`, which passes `tsc.MinDomains` into
+      # its topology groups.
+      replicas: 2
+      topologySpreadConstraints:
+        - maxSkew: 1
+          minDomains: 2
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/component: admission-controller
+              app.kubernetes.io/instance: kyverno
+              app.kubernetes.io/part-of: kyverno
+    # The reports controller runs the background scans that produce policy reports. Nothing that
+    # generates or deletes resources runs (ADR 0005).
+    reportsController:
+      enabled: true
+    backgroundController:
+      enabled: false
+    cleanupController:
+      enabled: false
+    features:
+      forceFailurePolicyIgnore:
+        enabled: false
+      backgroundScan:
+        enabled: true
+      # Exemptions are honoured only in the `kyverno` namespace, where teams cannot write.
+      policyExceptions:
+        enabled: true
+        namespace: kyverno
+    config:
+      # `kube-system`, `flux-system` and `kyverno` never reach the webhook, so Flux can always
+      # repair Kyverno and AWS-managed components are never blocked. The chart appends `kyverno`
+      # itself while `excludeKyvernoNamespace` is on; naming it here as well keeps the list
+      # complete when read on its own. This map replaces the chart's default (`kube-system`).
+      excludeKyvernoNamespace: true
+      webhooks:
+        namespaceSelector:
+          matchExpressions:
+            - key: kubernetes.io/metadata.name
+              operator: NotIn
+              values: [kube-system, flux-system, kyverno]

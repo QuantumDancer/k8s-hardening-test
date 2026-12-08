@@ -1,0 +1,180 @@
+[
+  {
+    "policy": "disallow-host-ipc",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Job",
+      "namespace": "flux-operator-bootstrap",
+      "name": "flux-operator-bootstrap"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-ipc",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "flux-operator-bootstrap",
+      "name": "flux-operator-bootstrap-vnbsk"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-network",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Job",
+      "namespace": "flux-operator-bootstrap",
+      "name": "flux-operator-bootstrap"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-network",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "flux-operator-bootstrap",
+      "name": "flux-operator-bootstrap-vnbsk"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-pid",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Job",
+      "namespace": "flux-operator-bootstrap",
+      "name": "flux-operator-bootstrap"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-pid",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "flux-operator-bootstrap",
+      "name": "flux-operator-bootstrap-vnbsk"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-node-exposing-services",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Service",
+      "namespace": "default",
+      "name": "kubernetes"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-privileged-containers",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Job",
+      "namespace": "flux-operator-bootstrap",
+      "name": "flux-operator-bootstrap"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-privileged-containers",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "flux-operator-bootstrap",
+      "name": "flux-operator-bootstrap-vnbsk"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-namespace-psa-level",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Namespace",
+      "name": "default"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-namespace-psa-level",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Namespace",
+      "name": "flux-operator-bootstrap"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-namespace-psa-level",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Namespace",
+      "name": "kube-node-lease"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-namespace-psa-level",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Namespace",
+      "name": "kube-public"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  }
+]

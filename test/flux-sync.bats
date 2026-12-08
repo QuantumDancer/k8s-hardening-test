@@ -1,0 +1,87 @@
+#!/usr/bin/env bats
+# The FluxInstance in Git (clusters/sandbox/flux/fluxinstance.yaml) and the one the `flux` unit's
+# bootstrap applies (infra/modules/flux/main.tf) must agree on the sync, or Flux taking the
+# instance over moves it (ADR 0007). `tofu console` could read the module's rendered instance, but
+# it needs the providers downloaded, which CI does not do (mise-tasks/check/iac). So the two texts
+# are compared: each is reduced to `<field> <value>` lines in which a `${flux_x}` of the manifest
+# and a `local.flux_x` of the module read the same, as the module writes the same `flux_x` into
+# `cluster-vars`.
+#
+# Controls: OWASP-K8S-2025 K04
+
+bats_require_minimum_version 1.5.0
+
+setup() {
+  cd "$BATS_TEST_DIRNAME/.." || exit
+  GIT_INSTANCE=clusters/sandbox/flux/fluxinstance.yaml
+  MODULE=infra/modules/flux/main.tf
+}
+
+# The sync block's kind, url, ref and path as the manifest writes them.
+git_sync() {
+  awk '/^  sync:/ { in_sync = 1; next } in_sync && /^  [a-z]/ { in_sync = 0 }
+    in_sync && NF { gsub(/^ +/, ""); sub(/: /, " "); gsub(/[${}]/, ""); print }' "$GIT_INSTANCE"
+}
+
+# The same four fields from the module's `sync = { ... }` object, sorted into the manifest's order.
+module_sync() {
+  awk '/^      sync = \{/ { in_sync = 1; next } in_sync && /^      \}/ { in_sync = 0 }
+    in_sync && NF { gsub(/^ +/, ""); sub(/ *= */, " "); gsub(/"/, ""); sub(/^path var\.sync_path$/, "path flux_sync_path");
+      gsub(/local\./, ""); print }' "$MODULE"
+}
+
+# The `verify` patch's text, indentation stripped, from the manifest's block scalar and from the
+# module's heredoc.
+git_patch() {
+  awk '/^      - patch: \|/ { in_patch = 1; next } in_patch && /^        target:/ { in_patch = 0 }
+    in_patch { gsub(/^ +/, ""); print }' "$GIT_INSTANCE"
+}
+
+module_patch() {
+  awk '/patch +=  *<<-EOT/ { in_patch = 1; next } in_patch && /EOT/ { in_patch = 0 }
+    in_patch { gsub(/^ +/, ""); gsub(/\$\{local\.flux_verify_subject\}/, "${flux_verify_subject}"); print }' "$MODULE"
+}
+
+@test "the two FluxInstances sync the same OCIRepository: kind, url, ref and path" {
+  [[ -n "$(git_sync)" ]]
+  [[ "$(git_sync)" == "$(module_sync)" ]]
+  [[ "$(git_sync)" == *"kind OCIRepository"* ]]
+}
+
+@test "the two FluxInstances carry the same cosign verify patch" {
+  [[ -n "$(git_patch)" ]]
+  [[ "$(git_patch)" == "$(module_patch)" ]]
+  [[ "$(git_patch)" == *"provider: cosign"* ]]
+  [[ "$(git_patch)" == *'issuer: ^https://token\.actions\.githubusercontent\.com$'* ]]
+}
+
+# The PSA labels of `flux-system` as `<label> <value>` lines: the manifest's
+# `commonMetadata.labels` and the module's `flux_system_psa_labels`, which is both the module's
+# `common_metadata` and its instance's `commonMetadata`.
+git_psa_labels() {
+  awk '/^  commonMetadata:/ { in_meta = 1; next } in_meta && /^  [a-z]/ { in_meta = 0 }
+    in_meta && /pod-security/ { gsub(/^ +/, ""); sub(/: /, " "); print }' "$GIT_INSTANCE"
+}
+
+module_psa_labels() {
+  awk '/^  flux_system_psa_labels = \{/ { in_labels = 1; next } in_labels && /^  \}/ { in_labels = 0 }
+    in_labels && NF { gsub(/^ +/, ""); gsub(/"/, ""); sub(/ *= */, " "); print }' "$MODULE"
+}
+
+@test "the two FluxInstances label flux-system with the same PSA labels" {
+  [[ -n "$(git_psa_labels)" ]]
+  [[ "$(git_psa_labels)" == "$(module_psa_labels)" ]]
+  [[ "$(git_psa_labels)" == *"pod-security.kubernetes.io/enforce restricted"* ]]
+}
+
+@test "cluster-vars carries every value the manifest in Git substitutes into the sync" {
+  # The patterns are grep and tr arguments, not shell expansions.
+  # shellcheck disable=SC2016
+  for key in $(grep -o '\${flux_[a-z_]*}' "$GIT_INSTANCE" | tr -d '${}' | sort -u); do
+    grep -q "^    $key *= " "$MODULE"
+  done
+}
+
+@test "no GitRepository source remains in clusters/ or platform/" {
+  run ! grep -rn 'GitRepository' clusters platform
+}

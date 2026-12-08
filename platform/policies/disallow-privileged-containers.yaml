@@ -1,0 +1,38 @@
+# No privileged containers (CIS-EKSAM-1.1.0 4.2.1; pattern: see
+# disallow-node-exposing-services.yaml, and disallow-host-pid.yaml for why each 4.2.x control is
+# its own policy and why it matches Pods only).
+#
+# Init and ephemeral containers count as containers: a privileged one has the same reach.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: disallow-privileged-containers
+  annotations:
+    k8s-hardening-test/controls: "CIS-EKSAM-1.1.0 4.2.1"
+spec:
+  validationActions: [Deny]
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: NotIn
+          values: [kube-system, flux-system, kyverno]
+  variables:
+    - name: containers
+      expression: >-
+        object.spec.containers +
+        (has(object.spec.initContainers) ? object.spec.initContainers : []) +
+        (has(object.spec.ephemeralContainers) ? object.spec.ephemeralContainers : [])
+  validations:
+    - expression: >-
+        variables.containers.all(c,
+          !has(c.securityContext) || !has(c.securityContext.privileged) || c.securityContext.privileged == false)
+      messageExpression: >-
+        'CIS-EKSAM-1.1.0 4.2.1: ' + object.kind + ' ' + object.metadata.name + ' runs a privileged container (' +
+        variables.containers.filter(c, has(c.securityContext) && has(c.securityContext.privileged) && c.securityContext.privileged)[0].name +
+        '). Fix: remove securityContext.privileged or set it to false.'

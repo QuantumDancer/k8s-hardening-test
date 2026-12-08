@@ -1,0 +1,64 @@
+# Fixtures of platform/policies/disallow-workloads-in-default.yaml (layout: see
+# test/policies/disallow-node-exposing-services).
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: disallow-workloads-in-default
+policies:
+  - ../../../platform/policies/disallow-workloads-in-default.yaml
+resources:
+  - resources.yaml
+results:
+  - policy: disallow-workloads-in-default
+    isValidatingPolicy: true
+    kind: Pod
+    resources:
+      - storefront/web
+    result: pass
+  - policy: disallow-workloads-in-default
+    isValidatingPolicy: true
+    kind: Deployment
+    resources:
+      - storefront/web
+    result: pass
+  - policy: disallow-workloads-in-default
+    isValidatingPolicy: true
+    kind: Pod
+    resources:
+      - default/web
+    result: fail
+  - policy: disallow-workloads-in-default
+    isValidatingPolicy: true
+    kind: Deployment
+    resources:
+      - default/web
+    result: fail
+  - policy: disallow-workloads-in-default
+    isValidatingPolicy: true
+    kind: CronJob
+    resources:
+      - default/nightly-report
+    result: fail
+checks:
+  - match:
+      policy:
+        kind: ValidatingPolicy
+        metadata:
+          name: disallow-workloads-in-default
+      resource:
+        kind: Deployment
+    assert:
+      "(object.status != 'fail' || object.message.startsWith('CIS-EKSAM-1.1.0 4.5.2: '))": true
+      "(object.status != 'fail' || object.message.contains('. Fix: '))": true
+      "(object.status != 'fail' || object.message.endsWith('.'))": true
+  - match:
+      policy:
+        kind: ValidatingPolicy
+        metadata:
+          name: disallow-workloads-in-default
+      resource:
+        kind: Pod
+    assert:
+      "(object.status != 'fail' || object.message.startsWith('CIS-EKSAM-1.1.0 4.5.2: '))": true
+      "(object.status != 'fail' || object.message.contains('. Fix: '))": true
+      "(object.status != 'fail' || object.message.endsWith('.'))": true

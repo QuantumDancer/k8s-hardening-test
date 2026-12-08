@@ -2,8 +2,9 @@
 
 A **session** builds the per-session units at its start and tears them down at its end (see
 `GLOSSARY.md`). This runbook covers the setup only the owner can do. It grows with each piece of
-the session lifecycle; today it covers the provisioner profile, the start and stop scripts and evidence collection. It assumes the account bootstrap
-stands (`docs/account-bootstrap.md`).
+the session lifecycle; today it covers the provisioner profile, the profile check, the start and stop
+scripts, the leftover check, evidence collection and publishing a work branch's platform artifact. It
+assumes the account bootstrap stands (`docs/account-bootstrap.md`).
 
 ## 1. Define the provisioner profile
 
@@ -82,8 +83,46 @@ that each makes its own assumption, named `start` or `stop`; `stop.sh` deletes i
 Before any live step (a start, a stop, `mise run evidence`, a `kubectl` check), run
 `mise run session:status`. It reports how many minutes the token has left, whether each guard
 would pass, whether the cluster is up, and which profile the `k8sht` context signs in with. It
-exits 1 when a guard would refuse, and it never assumes the provisioner, so it sends no alert email.
+exits 1 when a guard would refuse. It assumes the provisioner, which sends an alert email (ADR 0014),
+only to read the `FluxInstance`'s tag from a cluster that is up and whose `k8sht` context signs in
+as the provisioner, as a session named `status`; in any other state it sends none.
 An agent asks the owner to sign in when it fails, instead of finding out halfway through the step.
+
+`start.sh` also installs Flux (the `flux` unit, ADR 0007), which syncs `clusters/sandbox/` from the
+signed platform artifact of the `main` branch in GHCR and verifies its signature first. To run a
+work branch instead, export its name before `start.sh` or any apply of the `flux` unit:
+`export K8SHT_FLUX_REF=<branch>`; `mise run session:status` prints that value and the artifact tag
+(the branch with `/` as `-`) a running cluster's `FluxInstance` syncs. The branch needs a published
+platform artifact (ADR 0008). After
+the apply, `start.sh` waits up to 5 minutes (`K8SHT_FLUX_WAIT`) for the `access` layer to be Ready
+and fails naming it otherwise; the other four layers' states are printed, not waited for.
+`stop.sh` removes the `flux` unit from state instead of destroying it, deletes every
+PodDisruptionBudget outside `kube-system`, then destroys the rest. The budgets would otherwise
+block the nodes' drain once the NodePools are gone, and the NodeClass destroy would time out. This
+runs only while the cluster is up and the `k8sht` context exists; a failed deletion skips the
+destroy, like a failed state removal. It is a stopgap until Flux cleans up after itself at
+teardown.
+
+### The platform artifact guard
+
+Flux syncs the signed **platform artifact** CI published for the branch (ADR 0008), so after the
+SSO check and before any apply, `start.sh` compares it with the branch's head. It reads the
+revision of the branch's tag (the branch name with `/` replaced by `-`) in the public GHCR package
+with `flux list artifacts`, and the branch's head with `git ls-remote` over the repository's public HTTPS URL. Both reads are
+anonymous: no GitHub credential and no GitHub API call.
+
+- **Refuses**, changing nothing, when the tag is missing, when it was built from a commit other
+  than the head on `origin`, when the branch is not on `origin`, or when GitHub cannot be reached to
+  read the head. It names the fix:
+  `gh workflow run publish.yml --ref <branch>`. GHCR answers a package that does not exist and one
+  that is still private alike (denied), so the read then fails with a message covering both; a new
+  package starts private, so make it public by hand after the first publish.
+- **Warns, and proceeds,** when the local branch has commits that origin lacks: the cluster runs
+  what was published, not your working copy. A branch merely behind origin gets no warning.
+- **No override.** No environment variable skips the check.
+
+`mise run session:status` prints the artifact's commit next to the head on `origin` and says when
+`start.sh` would refuse, without failing on it.
 
 A failed `start.sh` leaves what it built: run it again to converge, or run `stop.sh`. `stop.sh`
 with nothing to destroy succeeds. After a successful destroy, `stop.sh` also removes the `k8sht`
@@ -174,3 +213,32 @@ them yourself with
 redacted with the values in `confidential-values` first; a run whose output still holds a
 confidential value fails and writes nothing for that file. Review the diff, then commit it. A
 failed run may leave a mix of new and old files: run it again, or `git restore evidence`.
+
+## 6. Publish a work branch's platform artifact
+
+A session's Flux syncs the **platform artifact** of the branch it runs, not the repository, which
+it cannot read in SHA-256 format (ADR 0007, ADR 0008). The publish workflow,
+`.github/workflows/publish.yml`, publishes one for `main` on every push. For a work branch,
+dispatch it once the branch's last commit is pushed:
+
+```sh
+gh workflow run publish.yml --ref <branch>
+```
+
+Dispatch only when a session will sync that branch, never on every push: most pushes never reach
+a session, and each run takes CI time and leaves its tags in the package. The run checks the
+commit with `mise run check`, then pushes `clusters/` and `platform/` to
+`ghcr.io/quantumdancer/k8s-hardening-test-manifests` with the commit recorded as the revision,
+signs the digest with cosign keyless, and tags it `sha-<commit>` and with the branch name, `/`
+replaced by `-`. A branch whose tag is not a valid OCI tag, `[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}`,
+fails the run; rename the branch. `gh run list --workflow publish.yml --branch
+<branch>` shows the run.
+
+GitHub dispatches only a workflow whose file is on the default branch: until `publish.yml` is on
+`main`, `gh workflow run` fails, whatever branch it names. A dispatched run then uses the file from
+the branch it names, so the signature's subject ends in
+`.github/workflows/publish.yml@refs/heads/<branch>`, the subject Flux verifies.
+
+A new GHCR package starts private, and Flux reads it anonymously. After the first publish the
+owner makes it public once, under the package's settings (Danger Zone, Change visibility); GitHub
+cannot make it private again.

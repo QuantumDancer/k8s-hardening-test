@@ -1,0 +1,24 @@
+# Layer `tenants` (GLOSSARY.md, ADR 0007, ADR 0006): the team namespaces and what the platform
+# grants them. Empty until increment 6; it is the last layer, so teams start after everything
+# they rely on.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: tenants
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  dependsOn:
+    - name: platform-services
+  sourceRef:
+    kind: OCIRepository
+    name: flux-system
+  path: ./platform/tenants
+  prune: true
+  wait: true
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-vars

@@ -7,7 +7,11 @@
 #
 # - `evidence/aws/`: AWS CLI exports, trimmed by jq to what the controls need;
 # - `evidence/kubescape/`: the Kubescape `cis-eks-t1.8.0` results, one entry per control;
-# - `evidence/kubectl/`: the NodeClass and NodePool specs;
+# - `evidence/kubectl/`: the NodeClass and NodePool specs, and `can-i-<group>.json`, each persona
+#   group's rights from `kubectl auth can-i --list` through impersonation;
+# - `evidence/kyverno/webhook-configuration.json`: Kyverno's webhooks' failure policy and namespace selectors;
+# - `evidence/kyverno/policy-reports.json`: the results of Kyverno's background scans, per policy and resource;
+# - `evidence/kyverno/dry-run-rejections.json`: server-side dry-runs that admission rejects, with the messages;
 # - `evidence/node-probe/`: the subnet, network interfaces and public IP of a node in each pool;
 # - `evidence/kube-bench/`: kube-bench's `eks-1.8.0` node checks and the kubelet config they read;
 # - `evidence/manifest.json`: collection date, commit SHA, Kubernetes version, tool versions;
@@ -16,9 +20,11 @@
 # It reads as the provisioner, through the `k8sht-provisioner` profile (docs/session.md) and the
 # `k8sht` kubeconfig context that start.sh writes with it, so a run costs at most one assumption.
 # Its only writes are two throwaway namespaces, the node probe's two pods and the kube-bench Job,
-# deleted again even when the run fails. TODO(increment 3 grill): run it as the IT security team persona
-# instead, once RBAC lets that persona read what Kubescape needs; the grill also decides how to
-# cover the Secret-related checks.
+# deleted again even when the run fails. It stays the provisioner, and not the IT security team
+# persona, for two reasons: the run writes (the probe, the kube-bench Job and the dry-runs), which
+# that persona must never be able to do, and a read-only identity would not see Secrets, so
+# Kubescape would understate its findings. Each persona's own reach is exported separately, through
+# impersonation (see Persona reach).
 #
 # Vendor formats are those of the AWS CLI v2 command reference: eks describe-cluster
 # (`cluster.resourcesVpcConfig`, `encryptionConfig`, `logging`, `accessConfig`, `computeConfig`),
@@ -133,6 +139,141 @@ for resource in nodeclasses.eks.amazonaws.com nodepools.karpenter.sh; do
     evidence_write "kubectl/${resource%%.*}.json"
 done
 
+# ── Persona reach ───────────────────────────────────────────────────────────────────────────────
+# What each persona group can do, asked of the API server's own authorizer: `kubectl auth can-i
+# --list` as the provisioner impersonating a synthetic user in that group (`--as`, `--as-group`,
+# which the provisioner's cluster-admin allows). That is the answer RBAC gives the real persona,
+# the Secrets rows and the write verbs included or, as designed, absent. The four team groups have
+# no binding until increment 6, so their files show the rights every authenticated identity
+# has without a binding; `platform-elevated` is the identity the platform engineer impersonates
+# (ADR 0002). Group names are the ones the persona access entries carry (infra/modules/cluster).
+#
+# `can-i --list` prints a table (kubectl pkg/cmd/auth/cani.go): a header, then one row per rule
+# with the columns Resources, Non-Resource URLs, Resource Names and Verbs, each list in brackets
+# and blank Resources on non-resource rows. It has no JSON output, so each row becomes an object.
+# Rows are sorted so a re-run's diff shows only a change of rights. A table with no row means the
+# call did not work (kubectl prints its error on stderr or a header only), so it fails the run.
+#
+# Controls: CIS-EKSAM-1.1.0 4.1.2, CIS-EKSAM-1.1.0 4.1.3, CIS-EKSAM-1.1.0 4.1.8
+can_i_json() {
+  jq -R -s '[split("\n")[]
+      | capture("^(?<resources>\\S*)\\s+\\[(?<urls>[^\\]]*)\\]\\s+\\[(?<names>[^\\]]*)\\]\\s+\\[(?<verbs>[^\\]]*)\\]\\s*$")?
+      | {resources, nonResourceURLs: (.urls | split(" ") | map(select(. != ""))),
+         resourceNames: (.names | split(" ") | map(select(. != ""))),
+         verbs: (.verbs | split(" ") | map(select(. != "")))}]
+    | if length == 0 then error("no can-i rows") else sort_by(.resources, .nonResourceURLs) end'
+}
+for persona_group in k8sht:platform-engineer k8sht:it-security k8sht:storefront:lead \
+  k8sht:storefront:developer k8sht:payments:lead k8sht:payments:developer; do
+  can_i=$(kubectl_session auth can-i --list "--as=evidence-${persona_group//:/-}" "--as-group=$persona_group")
+  reach=$(can_i_json <<<"$can_i")
+  evidence_write "kubectl/can-i-${persona_group//:/-}.json" <<<"$reach"
+done
+can_i=$(kubectl_session auth can-i --list --as=platform-elevated --as-group=platform-elevated)
+reach=$(can_i_json <<<"$can_i")
+evidence_write kubectl/can-i-platform-elevated.json <<<"$reach"
+
+# ── Kyverno webhooks ────────────────────────────────────────────────────────────────────────────
+# "Fails closed" evidenced, not only configured (ADR 0005; OWASP-K8S-2025 K04): every webhook of
+# Kyverno's `kyverno-*` ValidatingWebhookConfigurations (names from kyverno pkg/config/config.go),
+# with its failure policy and the namespace selector that keeps `kube-system`, `flux-system` and
+# `kyverno` out. A ValidatingPolicy's webhook entry (`vpol.validate.kyverno.svc-fail*`) exists only
+# once a policy does, and its failure policy is the policy's own, `Fail` unless set otherwise
+# (kyverno 1.20, pkg/controllers/webhook/validating.go). Everything else, timestamps and the CA
+# bundle included, is dropped, so a diff shows only a change of failure policy or exclusions.
+# Controls: OWASP-K8S-2025 K04
+webhooks_json=$(kubectl_session get validatingwebhookconfigurations -o json)
+jq '[.items[] | select(.metadata.name | startswith("kyverno-"))
+      | {name: .metadata.name,
+         webhooks: ([.webhooks[]? | {name, failurePolicy, namespaceSelector}] | sort_by(.name))}]
+    | sort_by(.name)' <<<"$webhooks_json" | evidence_write kyverno/webhook-configuration.json
+
+# ── Policy reports ──────────────────────────────────────────────────────────────────────────────
+# The cluster's current compliance with each policy, from Kyverno's background scans (the reports
+# controller; ADR 0005): the `wgpolicyk8s.io/v1alpha2` PolicyReports (namespaced resources) and
+# ClusterPolicyReports (cluster-scoped ones), fetched in one call as one mixed List. Every
+# report's `results[]` is flattened into one entry per policy, rule and resource: the verdict
+# (`pass`, `fail`, `skip` for an exempted resource, with the exception named in `properties`), the
+# message of a failure, and the resource it is about (`scope`: kind, namespace, name). Dropped,
+# per ADR 0010: report names, UIDs, owner references, timestamps and summaries, which change per
+# session without a control changing. Sorted, so a re-run's diff shows only a change of verdict.
+# Controls: OWASP-K8S-2025 K04
+reports_json=$(kubectl_session get policyreports.wgpolicyk8s.io,clusterpolicyreports.wgpolicyk8s.io --all-namespaces -o json)
+jq '[.items[] | .scope as $scope | .results[]?
+      | {policy, rule, result, scope: ($scope | {kind, namespace, name}), message, properties}
+      | with_entries(select(.value != null))
+      | .scope |= with_entries(select(.value != null))]
+    | sort_by(.policy, .rule, .scope.kind, (.scope.namespace // ""), .scope.name)' <<<"$reports_json" |
+  evidence_write kyverno/policy-reports.json
+
+# ── Dry-run rejections ──────────────────────────────────────────────────────────────────────────
+# Enforcement shown against the real API server (ADR 0005): each case is a manifest sent with
+# `kubectl apply --dry-run=server`, which runs the whole admission chain, webhooks included, and
+# stores nothing. The file records the request and the message that came back. A case the API
+# server admits fails the run, since the evidence would then claim a rejection that did not
+# happen. Add a case with one `dry_run_rejection` call, naming what it demonstrates, the text
+# the rejection must contain and the manifest as JSON; the message is Kubernetes' own line, whose
+# `Policy <name> failed:` part is Kyverno's and whose rest, the control tokens and the fix, is
+# the policy's. A rejection by Pod Security Admission, which runs before any webhook, has PSA's
+# own wording instead.
+#
+# The expected text (a control token, or PSA's `violates PodSecurity`) is checked because Kyverno
+# serves its policies through several webhook entries and the API server stops at the first one
+# that denies: a case that two policies would reject names only one of them, and may not be the
+# one it is there to demonstrate. Such a case fails the run; make the manifest comply with every
+# other policy.
+#
+# The privileged Pod is meant for PSA, so `default` must carry its `restricted` label (the
+# `policies` layer applies it). The Deployment, which PSA only warns about, reaches Kyverno, and
+# must comply with the other policies so that only its namespace is objectionable.
+# Controls: OWASP-K8S-2025 K01, OWASP-K8S-2025 K06, CIS-EKSAM-1.1.0 4.5.2
+dry_run_cases=()
+dry_run_rejection() {
+  local case_name=$1 expected=$2 manifest=$3 message
+  if message=$(kubectl_session apply --dry-run=server -f - <<<"$manifest" 2>&1); then
+    echo "evidence.sh: the dry-run '$case_name' was admitted, not rejected; nothing was written for the dry-runs." >&2
+    exit 1
+  fi
+  if [[ "$message" != *"$expected"* ]]; then
+    echo "evidence.sh: the dry-run '$case_name' was rejected without '$expected' in the message, so it does not demonstrate that control; nothing was written for the dry-runs. Message: $message" >&2
+    exit 1
+  fi
+  dry_run_cases+=("$(jq -n --arg case "$case_name" --argjson request "$manifest" --arg message "$message" \
+    '{case: $case, request: $request, message: $message}')")
+}
+dry_run_rejection "a NodePort Service in default" "OWASP-K8S-2025 K06" '{
+  "apiVersion": "v1", "kind": "Service",
+  "metadata": {"name": "nodeport-service", "namespace": "default"},
+  "spec": {"type": "NodePort", "selector": {"app": "web"}, "ports": [{"port": 80}]}
+}'
+dry_run_rejection "a Namespace without a PSA level" "OWASP-K8S-2025 K01" '{
+  "apiVersion": "v1", "kind": "Namespace",
+  "metadata": {"name": "unlabelled-namespace"}
+}'
+dry_run_rejection "a Deployment in default" "CIS-EKSAM-1.1.0 4.5.2" '{
+  "apiVersion": "apps/v1", "kind": "Deployment",
+  "metadata": {"name": "web-in-default", "namespace": "default"},
+  "spec": {
+    "replicas": 1,
+    "selector": {"matchLabels": {"app": "web"}},
+    "template": {
+      "metadata": {"labels": {"app": "web"}},
+      "spec": {
+        "securityContext": {"runAsNonRoot": true, "runAsUser": 65535, "seccompProfile": {"type": "RuntimeDefault"}},
+        "containers": [{"name": "web", "image": "registry.k8s.io/pause:3.10.1",
+          "securityContext": {"allowPrivilegeEscalation": false, "capabilities": {"drop": ["ALL"]}}}]
+      }
+    }
+  }
+}'
+dry_run_rejection "a privileged Pod in default" "violates PodSecurity" '{
+  "apiVersion": "v1", "kind": "Pod",
+  "metadata": {"name": "privileged-pod", "namespace": "default"},
+  "spec": {"containers": [{"name": "app", "image": "registry.k8s.io/pause:3.10.1", "securityContext": {"privileged": true}}]}
+}'
+# The file is written after the last case, in the kube-bench section: that case needs the
+# kube-bench namespace, which exists only while the Job runs.
+
 # ── Node probe ──────────────────────────────────────────────────────────────────────────────────
 # CIS-EKSAM-1.1.0 5.4.3 evidenced by real nodes, not only by configuration: one pod per pool makes
 # Auto Mode launch a node there, and the node's EC2 instance shows its subnet, its network
@@ -169,7 +310,7 @@ jq -n --arg namespace "$probe_namespace_name" --arg image "$probe_image" '{
     items: ([{
       apiVersion: "v1",
       kind: "Namespace",
-      metadata: {name: $namespace, labels: {"pod-security.kubernetes.io/enforce": "restricted"}}
+      metadata: {name: $namespace, labels: {"pod-security.kubernetes.io/enforce": "restricted", "pod-security.kubernetes.io/enforce-version": "latest"}}
     }] + [$ARGS.positional[] as $pool | {
       apiVersion: "v1",
       kind: "Pod",
@@ -299,7 +440,7 @@ jq '([.results[]? | .resourceID as $resource | .controls[]? | select(.status.sta
 
 # ── kube-bench ──────────────────────────────────────────────────────────────────────────────────
 # The `CIS-EKS-2.1.0` §3 kubelet rows' evidence. Kubescape skips them from the workstation (its
-# host data comes only from the in-cluster operator), so kube-bench checks them on a real node:
+# host data comes only from the in-cluster Kubescape operator), so kube-bench checks them on a real node:
 # its `eks-1.8.0` node checks, which number §3 as the matrix header's crosswalk does. ADR 0010
 # planned it as a one-off; it runs on every collection instead, because a per-session cluster
 # gets a fresh node image each time, and the evidence should say what that image does.
@@ -329,7 +470,7 @@ jq -n --arg namespace "$kube_bench_namespace" --arg image "$kube_bench_image" --
     items: [{
       apiVersion: "v1",
       kind: "Namespace",
-      metadata: {name: $namespace, labels: {"pod-security.kubernetes.io/enforce": "privileged"}}
+      metadata: {name: $namespace, labels: {"pod-security.kubernetes.io/enforce": "privileged", "pod-security.kubernetes.io/enforce-version": "latest"}}
     }, {
       apiVersion: "batch/v1",
       kind: "Job",
@@ -345,6 +486,7 @@ jq -n --arg namespace "$kube_bench_namespace" --arg image "$kube_bench_image" --
             name: "kube-bench",
             image: $image,
             command: ["kube-bench", "run", "--targets", "node", "--benchmark", "eks-1.8.0", "--json"],
+            securityContext: {allowPrivilegeEscalation: false},
             volumeMounts: [
               {name: "var-lib-kubelet", mountPath: "/var/lib/kubelet", readOnly: true},
               {name: "etc-systemd", mountPath: "/etc/systemd", readOnly: true},
@@ -361,6 +503,40 @@ jq -n --arg namespace "$kube_bench_namespace" --arg image "$kube_bench_image" --
     }]
   }' | kubectl_session apply -f -
 kubectl_session wait --for=condition=Complete job/kube-bench -n "$kube_bench_namespace" --timeout=5m
+
+# The live evidence for Kyverno's 4.2.x policies (#89): PSA `privileged` lets a hostPID Pod through in
+# this namespace, so only Kyverno can reject it, and it does because the policy exemption
+# (platform/policies/exceptions/kube-bench-host-pid.yaml) names the kube-bench Job and its Pod,
+# not this one. The container sets allowPrivilegeEscalation, so the host PID policy is the only
+# one that objects.
+# Controls: CIS-EKSAM-1.1.0 4.2.2
+dry_run_rejection "a hostPID Pod under another name in the kube-bench namespace" "CIS-EKSAM-1.1.0 4.2.2" '{
+  "apiVersion": "v1", "kind": "Pod",
+  "metadata": {"name": "host-pid-probe", "namespace": "'"$kube_bench_namespace"'"},
+  "spec": {"hostPID": true, "containers": [{"name": "probe", "image": "registry.k8s.io/pause:3.10.1", "securityContext": {"allowPrivilegeEscalation": false}}]}
+}'
+
+# The live evidence for `require-no-privilege-escalation` (CIS-EKSAM-1.1.0 4.2.5): the policy
+# matches Pods, yet a Deployment's pod template is judged too (seen live on 2026-12-08, #90: a
+# Deployment without the field was rejected by this policy). PSA is `privileged` in this namespace, so PSA
+# cannot object, and the pod sets and avoids everything the other policies look at (no host
+# namespaces, not privileged, not in `default`) but `allowPrivilegeEscalation`. Only 4.2.5 can
+# reject it, as the expected control token checks.
+# Controls: CIS-EKSAM-1.1.0 4.2.5
+dry_run_rejection "a Deployment without allowPrivilegeEscalation in the kube-bench namespace" "CIS-EKSAM-1.1.0 4.2.5" '{
+  "apiVersion": "apps/v1", "kind": "Deployment",
+  "metadata": {"name": "no-escalation-probe", "namespace": "'"$kube_bench_namespace"'"},
+  "spec": {
+    "replicas": 1,
+    "selector": {"matchLabels": {"app": "no-escalation-probe"}},
+    "template": {
+      "metadata": {"labels": {"app": "no-escalation-probe"}},
+      "spec": {"containers": [{"name": "probe", "image": "registry.k8s.io/pause:3.10.1"}]}
+    }
+  }
+}'
+jq -s 'sort_by(.case)' <<<"${dry_run_cases[*]}" | evidence_write kyverno/dry-run-rejections.json
+
 # `kubectl logs` merges kube-bench's stderr into its stdout, so warnings can come before the
 # report, which is one line of JSON (live on 2026-12-06 the log's first line was not JSON;
 # presumably a warning about the Kubernetes version, which it cannot read without a service
@@ -375,7 +551,7 @@ jq '{
     checks: [.Controls[].tests[].results[] | {id: .test_number, title: .test_desc, status, scored, expected: .expected_result}]
   }' <<<"$kube_bench_json" | evidence_write kube-bench/eks-1.8.0-node.json
 
-# The kubelet's live configuration, from the API server's node proxy (`/configz`), as the proof
+# The kubelet's live configuration, from the API server's node proxy (`/configz`), as the evidence
 # behind kube-bench's verdicts, and against its 3.2.9 false positive: kube-bench wants the
 # RotateKubeletServerCertificate feature gate set explicitly, while the kubelet has it on by
 # default and the config sets serverTLSBootstrap. Dropped: the node's providerID, and maxPods and
