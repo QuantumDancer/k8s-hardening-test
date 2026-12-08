@@ -6,6 +6,8 @@
 #
 # A namespace's PSA label takes effect for new and updated pods; pods already running in it are
 # only warned about, so labelling `default` evicts nothing.
+#
+# Controls: OWASP-K8S-2025 K01
 apiVersion: v1
 kind: Namespace
 metadata:

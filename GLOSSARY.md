@@ -46,6 +46,13 @@ A named carve-out that excuses one resource from one admission policy, granted t
 workload that cannot comply; distinct from an **exception**, which concerns a whole control.
 _Avoid_: exception, waiver, allowlist entry
 
+**PSA level allowlist**:
+The platform's list of namespaces permitted to enforce a Pod Security Admission level above
+`restricted`, each with the highest level it may use; every other namespace is capped at
+`restricted`. It widens what a whole namespace may do, whereas a **policy exemption** excuses one
+resource from one policy.
+_Avoid_: exemption, exception, permitted list
+
 **Evidence**:
 Scan or test output that demonstrates a control's status against a running cluster, as opposed to
 the claim in the coverage matrix.

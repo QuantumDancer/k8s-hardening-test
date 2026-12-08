@@ -163,11 +163,11 @@ case "$1" in
     ;;
   wait) ;;
   # `kubectl auth can-i --list --as=<user> --as-group=<group>`: the canned table of the group
-  # (`:` in the group name written as `-`), else the baseline every authenticated identity has.
+  # (`:` in the group name written as `-`), else the unbound rights every authenticated identity has.
   auth)
     for arg in "$@"; do [[ "$arg" == --as-group=* ]] && group=${arg#--as-group=}; done
     canned="$CANNED/can-i-${group//:/-}.txt"
-    cat "$([[ -e "$canned" ]] && echo "$canned" || echo "$CANNED/can-i-baseline.txt")"
+    cat "$([[ -e "$canned" ]] && echo "$canned" || echo "$CANNED/can-i-unbound.txt")"
     ;;
   get)
     case "$2" in
@@ -207,10 +207,10 @@ STUB
 
 # `kubectl auth can-i --list` tables in kubectl's own layout (a header, then one row per rule with
 # the Resources, Non-Resource URLs, Resource Names and Verbs columns; non-resource rows leave
-# Resources blank). The baseline is what every authenticated identity holds; the read-only
+# Resources blank). The unbound rights are what every authenticated identity holds; the read-only
 # personas add `get list watch` on nodes and clusterroles, the elevated identity everything.
 canned_can_i() {
-  cat >"$CANNED/can-i-baseline.txt" <<'TABLE'
+  cat >"$CANNED/can-i-unbound.txt" <<'TABLE'
 Resources                                       Non-Resource URLs   Resource Names   Verbs
 selfsubjectreviews.authentication.k8s.io        []                  []               [create]
 selfsubjectaccessreviews.authorization.k8s.io   []                  []               [create]
@@ -218,7 +218,7 @@ selfsubjectaccessreviews.authorization.k8s.io   []                  []          
                                                 [/healthz]          []               [get]
 TABLE
   for group in k8sht-platform-engineer k8sht-it-security; do
-    { cat "$CANNED/can-i-baseline.txt"
+    { cat "$CANNED/can-i-unbound.txt"
       echo 'nodes                                           []                  []               [get list watch]'
       echo 'clusterroles.rbac.authorization.k8s.io          []                  []               [get list watch]'
     } >"$CANNED/can-i-$group.txt"
@@ -560,7 +560,7 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
     '{"resources":"","nonResourceURLs":["/healthz"],"resourceNames":[],"verbs":["get"]}' ]]
   [[ "$(jq -c '.[] | select(.verbs[0] == "impersonate") | .resourceNames' "$dir/can-i-k8sht-platform-engineer.json")" == '["platform-elevated"]' ]]
   [[ "$(jq -c '[.[] | select(.resources == "*.*") | .verbs]' "$dir/can-i-platform-elevated.json")" == '[["*"]]' ]]
-  # A group with no binding keeps only the baseline.
+  # A group with no binding keeps only the unbound rights.
   [[ "$(jq 'length' "$dir/can-i-k8sht-payments-developer.json")" -eq 4 ]]
 }
 

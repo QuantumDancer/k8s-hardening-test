@@ -25,7 +25,7 @@ status=0
 # The `flux` unit is dropped from state, not destroyed (ADR 0007): destroying it would uninstall
 # Flux from a cluster that is about to be deleted, and Flux's finalizers can hang that. Nothing in
 # the cluster creates AWS resources (no load balancers, Pod Identity is OpenTofu's), so nothing
-# needs pruning first, and the orphan check below proves it. After the removal the unit's destroy
+# needs pruning first, and the orphan check below is the evidence for it. After the removal the unit's destroy
 # in the run below finds an empty state and does nothing. Removed by address, as `state list`
 # gives them, so that a second stop, which finds no addresses, skips the removal (`state rm`
 # fails on nothing to remove). A removal that fails stops the destroy: the cluster would then

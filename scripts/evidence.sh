@@ -144,9 +144,9 @@ done
 # --list` as the provisioner impersonating a synthetic user in that group (`--as`, `--as-group`,
 # which the provisioner's cluster-admin allows). That is the answer RBAC gives the real persona,
 # the Secrets rows and the write verbs included or, as designed, absent. The four team groups have
-# no binding until increment 6, so their files show the baseline every authenticated identity
-# has; `platform-elevated` is the identity the platform engineer impersonates (ADR 0002). Group
-# names are the ones the persona access entries carry (infra/modules/cluster).
+# no binding until increment 6, so their files show the rights every authenticated identity
+# has without a binding; `platform-elevated` is the identity the platform engineer impersonates
+# (ADR 0002). Group names are the ones the persona access entries carry (infra/modules/cluster).
 #
 # `can-i --list` prints a table (kubectl pkg/cmd/auth/cani.go): a header, then one row per rule
 # with the columns Resources, Non-Resource URLs, Resource Names and Verbs, each list in brackets
@@ -424,7 +424,7 @@ jq '([.results[]? | .resourceID as $resource | .controls[]? | select(.status.sta
 
 # ── kube-bench ──────────────────────────────────────────────────────────────────────────────────
 # The `CIS-EKS-2.1.0` §3 kubelet rows' evidence. Kubescape skips them from the workstation (its
-# host data comes only from the in-cluster operator), so kube-bench checks them on a real node:
+# host data comes only from the in-cluster Kubescape operator), so kube-bench checks them on a real node:
 # its `eks-1.8.0` node checks, which number §3 as the matrix header's crosswalk does. ADR 0010
 # planned it as a one-off; it runs on every collection instead, because a per-session cluster
 # gets a fresh node image each time, and the evidence should say what that image does.
@@ -488,7 +488,7 @@ jq -n --arg namespace "$kube_bench_namespace" --arg image "$kube_bench_image" --
   }' | kubectl_session apply -f -
 kubectl_session wait --for=condition=Complete job/kube-bench -n "$kube_bench_namespace" --timeout=5m
 
-# The live proof of Kyverno's 4.2.x policies (#89): PSA `privileged` lets a hostPID Pod through in
+# The live evidence for Kyverno's 4.2.x policies (#89): PSA `privileged` lets a hostPID Pod through in
 # this namespace, so only Kyverno can reject it, and it does because the policy exemption
 # (platform/policies/exceptions/kube-bench-host-pid.yaml) names the kube-bench Job and its Pod,
 # not this one. The container sets allowPrivilegeEscalation, so the host PID policy is the only
@@ -515,7 +515,7 @@ jq '{
     checks: [.Controls[].tests[].results[] | {id: .test_number, title: .test_desc, status, scored, expected: .expected_result}]
   }' <<<"$kube_bench_json" | evidence_write kube-bench/eks-1.8.0-node.json
 
-# The kubelet's live configuration, from the API server's node proxy (`/configz`), as the proof
+# The kubelet's live configuration, from the API server's node proxy (`/configz`), as the evidence
 # behind kube-bench's verdicts, and against its 3.2.9 false positive: kube-bench wants the
 # RotateKubeletServerCertificate feature gate set explicitly, while the kubelet has it on by
 # default and the config sets serverTLSBootstrap. Dropped: the node's providerID, and maxPods and

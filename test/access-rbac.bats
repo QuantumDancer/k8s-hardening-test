@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
 # The `access` layer's RBAC (platform/access, ADR 0002), judged from what Flux would apply:
-# `kubectl kustomize platform/access`. No cluster is involved, so these tests prove what the
-# manifests grant; that the API server honours them is proven by the can-i evidence
+# `kubectl kustomize platform/access`. No cluster is involved, so these tests show what the
+# manifests grant; that the API server honours them is shown by the can-i evidence
 # (scripts/evidence.sh, `evidence/kubectl/can-i-*.json`) on a live session.
 #
 # The render is flattened to one `<role> <field> <value>` line per rule entry, so that a test

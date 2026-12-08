@@ -8,12 +8,14 @@
 # controller variant covers, and the Pod the Job controller creates under a generated name. The
 # condition matches both, in the evidence namespace only: the Job by name, the Pod by its owner
 # reference to that Job. The same Job under another name or in another namespace is rejected
-# (test/policies/kube-bench-host-pid-exception holds the fixtures that prove it).
+# (test/policies/kube-bench-host-pid-exception holds the fixtures that show it).
 #
 # `request.namespace` and not `object.metadata.namespace`: a client can set the namespace in the
 # request URL only. A pod can carry a forged owner reference, so the guarantee also rests on who
 # may create pods in that namespace: today the provisioner alone. An exemption is honoured only
 # in the `kyverno` namespace (platform/kyverno/helmrelease.yaml), where teams cannot write.
+#
+# Controls: CIS-EKSAM-1.1.0 4.2.2
 apiVersion: policies.kyverno.io/v1
 kind: PolicyException
 metadata:
