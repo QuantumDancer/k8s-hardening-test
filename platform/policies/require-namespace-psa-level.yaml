@@ -1,5 +1,5 @@
 # Every Namespace declares its Pod Security Admission level, and it is `restricted` unless the
-# namespace is on the allowlist below (OWASP K01; pattern: see disallow-node-exposing-services.yaml).
+# namespace is on the allowlist below (OWASP-K8S-2025 K01; pattern: see disallow-node-exposing-services.yaml).
 # EKS has no cluster-wide PSA default, so an unlabelled namespace silently runs `privileged`.
 #
 # - `permittedLevels` is the allowlist: platform namespaces and the highest level each may enforce.

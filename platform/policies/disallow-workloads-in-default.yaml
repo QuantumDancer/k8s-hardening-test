@@ -1,5 +1,5 @@
 # No workloads in the `default` namespace: every workload lives in a namespace with an owner
-# (CIS-EKSAM 4.5.2; pattern: see disallow-node-exposing-services.yaml).
+# (CIS-EKSAM-1.1.0 4.5.2; pattern: see disallow-node-exposing-services.yaml).
 #
 # "Workload" is a Pod or anything that makes Pods: the controllers are listed so that the
 # rejection names the object the person applied, not a ReplicaSet's failed Pod events. The
