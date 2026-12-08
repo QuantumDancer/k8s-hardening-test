@@ -5,7 +5,7 @@
 # it needs the providers downloaded, which CI does not do (mise-tasks/check/iac). So the two texts
 # are compared: each is reduced to `<field> <value>` lines in which a `${flux_x}` of the manifest
 # and a `local.flux_x` of the module read the same, as the module writes the same `flux_x` into
-# `cluster-vars`.
+# `flux-runtime-info`.
 #
 # Controls: OWASP-K8S-2025 K04
 
@@ -74,12 +74,27 @@ module_psa_labels() {
   [[ "$(git_psa_labels)" == *"pod-security.kubernetes.io/enforce restricted"* ]]
 }
 
-@test "cluster-vars carries every value the manifest in Git substitutes into the sync" {
+@test "flux-runtime-info carries every value the manifest in Git substitutes into the sync" {
   # The patterns are grep and tr arguments, not shell expansions.
   # shellcheck disable=SC2016
   for key in $(grep -o '\${flux_[a-z_]*}' "$GIT_INSTANCE" | tr -d '${}' | sort -u); do
-    grep -q "^    $key *= " "$MODULE"
+    grep -q "^ *$key *= " "$MODULE"
   done
+}
+
+@test "every layer substitutes from flux-runtime-info, which the bootstrap writes before the FluxInstance" {
+  # The bootstrap Job writes `managed_resources.runtime_info` (always the ConfigMap
+  # `flux-runtime-info`) before it applies the FluxInstance, so no layer waits for it. A ConfigMap
+  # the unit wrote after the module returned made every layer fail once on its first reconcile.
+  grep -q 'runtime_info = ' "$MODULE"
+  run ! grep -q 'kubernetes_config_map_v1' "$MODULE"
+  # Tracked files only: a gitignored `.terragrunt-cache` can hold an older copy of the module.
+  run ! git grep -n 'cluster-vars' -- clusters mise-tasks infra docs/adr/0007-flux-operator-bootstrap.md
+  for layer in clusters/sandbox/*.yaml; do
+    grep -q 'name: flux-runtime-info' "$layer" || continue
+    grep -q 'substituteFrom' "$layer"
+  done
+  [[ "$(grep -l 'name: flux-runtime-info' clusters/sandbox/*.yaml | wc -l)" -eq 6 ]]
 }
 
 @test "no GitRepository source remains in clusters/ or platform/" {

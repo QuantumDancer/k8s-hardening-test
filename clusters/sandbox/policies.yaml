@@ -22,4 +22,4 @@ spec:
   postBuild:
     substituteFrom:
       - kind: ConfigMap
-        name: cluster-vars
+        name: flux-runtime-info

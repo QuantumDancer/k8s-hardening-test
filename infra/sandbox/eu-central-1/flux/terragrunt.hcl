@@ -1,5 +1,5 @@
 # Flux Operator and the `FluxInstance` that syncs `clusters/sandbox/` into the `cluster` unit's
-# cluster (ADR 0007), plus the `cluster-vars` ConfigMap the platform's layers substitute.
+# cluster (ADR 0007), whose `flux-runtime-info` ConfigMap the platform's layers substitute.
 #
 # The sync is the signed platform artifact of the branch named by K8SHT_FLUX_REF, `main` when
 # unset, so a session can run the branch it is changing (the artifact must have been published for

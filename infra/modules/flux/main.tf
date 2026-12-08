@@ -186,27 +186,35 @@ module "flux_operator_bootstrap" {
       version = var.operator_chart_version
     }
   }
-}
 
-# The values the platform's layers and the `flux` Kustomization substitute through
-# `postBuild.substituteFrom` (ADR 0007): the cluster name and Region, and what the `FluxInstance`
-# manifest in Git needs to match the one the bootstrap applied (flux_*). It is written here rather
-# than through the module's `runtime_info`, whose ConfigMap is always named `flux-runtime-info`.
-# The layers wait for it, so they retry until this exists a moment after the module returns.
-resource "kubernetes_config_map_v1" "cluster_vars" {
-  metadata {
-    name      = "cluster-vars"
-    namespace = "flux-system"
+  # The values the platform's layers and the `flux` Kustomization substitute through
+  # `postBuild.substituteFrom` (ADR 0007): the cluster name and Region, and what the `FluxInstance`
+  # manifest in Git needs to match the one the bootstrap applied (flux_*).
+  #
+  # Why `runtime_info` and not a ConfigMap of this unit's own: the bootstrap Job writes the
+  # ConfigMap before it applies the `FluxInstance` (v0.10.0 README, "Runtime Info and Variable
+  # Substitution"), so every layer finds it on its first reconcile. A ConfigMap this unit wrote
+  # after the module returned came after Flux had started, and every layer failed once and waited
+  # out its one-minute retry. The other fix, writing our own ConfigMap first, would need
+  # `flux-system` to exist beforehand, but the module creates that namespace; making it this unit's
+  # too would take over a namespace the module labels and the FluxInstance later adopts, for the
+  # sake of one name. The price is the fixed name
+  # `flux-runtime-info`, which the layers' `substituteFrom` now use.
+  #
+  # The Job also runs `flux envsubst --strict` over `instance_yaml`, so a `${name}` in it would be
+  # substituted at bootstrap; it has none (its `$` are regexp anchors), and test/flux-sync.bats
+  # keeps the instance and the manifest in Git in step.
+  managed_resources = {
+    runtime_info = {
+      data = {
+        cluster_name        = var.cluster_name
+        cluster_region      = var.region
+        flux_version        = var.flux_version
+        flux_artifact_url   = local.flux_artifact_url
+        flux_sync_tag       = local.flux_sync_tag
+        flux_sync_path      = var.sync_path
+        flux_verify_subject = local.flux_verify_subject
+      }
+    }
   }
-  data = {
-    cluster_name        = var.cluster_name
-    cluster_region      = var.region
-    flux_version        = var.flux_version
-    flux_artifact_url   = local.flux_artifact_url
-    flux_sync_tag       = local.flux_sync_tag
-    flux_sync_path      = var.sync_path
-    flux_verify_subject = local.flux_verify_subject
-  }
-
-  depends_on = [module.flux_operator_bootstrap]
 }

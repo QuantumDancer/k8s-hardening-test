@@ -12,8 +12,9 @@ in the cluster and not on the **workstation** where agents run. The sync ref def
 and the unit can point a session at a work branch.
 
 The repo is public, so account-specific values (the test domain, the cluster name, the Cloudflare
-tunnel ID) cannot be in the manifests. The `flux` unit writes them into a `cluster-vars`
-ConfigMap in `flux-system`, and the platform's Flux `Kustomization`s substitute them through
+tunnel ID) cannot be in the manifests. The `flux` unit's bootstrap writes them into a
+`flux-runtime-info` ConfigMap in `flux-system` (the bootstrap module's `runtime_info`, applied
+before the `FluxInstance`, so every layer finds it on its first reconcile; #99), and the platform's Flux `Kustomization`s substitute them through
 `postBuild.substituteFrom`. Team manifests are synced by Argo CD, which has no such substitution,
 so team `HTTPRoute`s omit `hostnames` and inherit the hostname of their team's Gateway listener
 (ADR 0006), which the platform substitutes.
@@ -60,7 +61,7 @@ therefore chosen, and the first design's sync (the repo over HTTPS) changed:
   generated `flux-system` `OCIRepository`, with the subject pinned to the publish workflow on
   exactly the synced branch. An artifact built by another branch's run and pushed under this
   branch's tag fails verification.
-- `cluster-vars` gains `flux_artifact_url`, `flux_sync_tag` and `flux_verify_subject`, in place of
+- `flux-runtime-info` gains `flux_artifact_url`, `flux_sync_tag` and `flux_verify_subject`, in place of
   `flux_repo_url` and `flux_sync_ref`. The module, not the manifest, turns the branch into the tag
   and the subject, so the `FluxInstance` in Git stays free of per-session values. The variable
   `K8SHT_FLUX_REF` still takes a branch name, default `main`; a name whose tag would not be a valid
