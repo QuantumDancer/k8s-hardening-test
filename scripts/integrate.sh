@@ -50,8 +50,10 @@ if bash -c "$check" >"$log" 2>&1; then
 fi
 
 echo "integrate: check FAILED after merging $ticket into $integration; nothing pushed ('$integration' is ahead locally)." >&2
-# Failing lines are those that say so; a check whose output matches none still shows its tail.
-if ! grep -iE 'not ok|error|fail|✗' "$log" >&2; then
+# Failing lines are bats' `not ok` lines (mise prefixes them with `[task] `), mise's own `ERROR`
+# lines and a ✗ mark. The words "error" and "fail" alone are not enough: passing tests carry them in
+# their names. A check whose output matches none still shows its tail.
+if ! grep -E '(^|\] )not ok|mise ERROR|✗' "$log" >&2; then
   tail -n 20 "$log" >&2
 fi
 echo "full output: $log" >&2

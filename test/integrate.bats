@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
-# scripts/integrate.sh (`mise run integrate`): brings a ticket branch onto the integration branch (fast-forward only),
-# checks it and pushes only after a passing check. The seam is the command, run inside a throwaway
-# repository with a bare remote; INTEGRATE_CHECK stands in for `mise run check`.
+# scripts/integrate.sh (`mise run integrate`): brings a ticket branch onto the integration branch
+# (fast-forward only), checks it and pushes only after a passing check. The seam is the command, run
+# inside a throwaway repository with a bare remote; INTEGRATE_CHECK stands in for `mise run check`.
 
 bats_require_minimum_version 1.5.0
 
@@ -74,4 +74,13 @@ setup() {
   [[ "$output" == *"not ok 3 the broken test"* ]]
   [[ "$output" != *"ok line one"* ]]
   [ "$(git --git-dir="$BATS_TEST_TMPDIR/remote.git" rev-parse integration)" != "$(git rev-parse ticket)" ]
+}
+
+@test "a passing test whose name says fail or error is not printed as a failing line" {
+  INTEGRATE_CHECK='echo "ok 1 a failing check does not push"; echo "ok 2 error handling"; echo "[check:test] not ok 3 the broken test"; exit 1' \
+    run "$INTEGRATE" ticket integration
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"not ok 3 the broken test"* ]]
+  [[ "$output" != *"ok 1 a failing"* ]]
+  [[ "$output" != *"ok 2 error handling"* ]]
 }
