@@ -1,0 +1,35 @@
+# Recorded tool output
+
+A recording is a tool's or API's real response from a live session, redacted. A bats test that
+stubs the tool replays it instead of a hand-written answer (the rule is in `CODING_STANDARDS.md`).
+`test/fixtures.bats` checks every `*.json` file here.
+
+## Adding a recording
+
+1. During a cluster session, run the exact call the script makes and keep the raw output in the
+   gitignored `tmp/`, for example
+   `aws ec2 describe-nat-gateways --region eu-central-1 --filter Name=nat-gateway-id,Values=<id>`.
+   Record errors too when a script handles one (`aws ... 2>&1`, with the exit status in the name).
+2. Redact it with the step evidence uses:
+   `scripts/redact.sh <main worktree>/confidential-values < tmp/raw.json > test/fixtures/<tool>/<call>.json`.
+   It fails closed. Then read the result: redaction knows the values in `confidential-values`, not
+   every ID that could identify the account (a bucket name, an ARN of a third party).
+3. Name the file `<tool>/<subcommand>[-<case>].json`, and add a row to the table below with the
+   date, the tool version and the exact command.
+4. Point the stub at the file. Where the test needs the response to carry its own ID or account
+   (an ARN the check compares with), substitute the placeholder with `jq` or `sed` in the test
+   and say so next to it; do not edit the recording.
+5. Run `mise run check`. `test/fixtures.bats` holds recordings to the evidence rules: valid JSON,
+   no 12-digit run, and `check:evidence`'s placeholder rule.
+
+A response no live run has produced (an error, an edge state) stays a hand-written stub, marked
+`Stub, not recorded:` with the reason, at the stub.
+
+## Recordings
+
+None yet. Increment 2's committed `evidence/` holds the scripts' trimmed output, not the tools' raw
+responses, so it cannot stand in for one. The calls still to capture are listed in each stub's
+`Stub, not recorded:` comment (`grep -rn "Stub, not recorded" test/`).
+
+| File | Tool and version | Command | Captured |
+| ---- | ---------------- | ------- | -------- |

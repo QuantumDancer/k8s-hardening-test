@@ -13,6 +13,14 @@
 # its ID, no longer lists. The EC2 response shapes and the singular `--filter` of DescribeNatGateways
 # and DescribeFlowLogs follow botocore's EC2 service model (2016-11-15).
 #
+# Stub, not recorded: every answer below is hand-written from the docs and botocore. Increment 2's
+# live runs returned real ones, but only trimmed fragments were committed, no raw response. Capture
+# at the next cluster session, into test/fixtures/aws/ (test/fixtures/README.md): the tagging API
+# (one GetResources per key filter), ec2 describe-instances, -nat-gateways, -vpc-endpoints,
+# -flow-logs, -subnets, -vpcs, -volumes, -security-groups, -spot-instance-requests and
+# -fleets (with a deleted-state fleet and the not-found error), iam list-roles, logs
+# describe-log-groups and kms describe-key (with the not-found error).
+#
 # With STUB_TAGGING_LAG set, each tagging file is served once and then gone, as a resource the
 # tagging API still lists for a while after its deletion.
 
