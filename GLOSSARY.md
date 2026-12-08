@@ -156,6 +156,12 @@ The search after teardown for anything the project created that a **session** le
 leftover fails the teardown, except the few kinds of leftover that are expected and named.
 _Avoid_: cleanup check, leak check, drift check
 
+**Watchdog**:
+The process `start.sh` and `stop.sh` run beside Terragrunt (`scripts/session-watch.sh`): it reads
+the cluster every 30 seconds, reports a failure when it first appears, and interrupts the run when
+a known failure has lasted past its grace window, so a hang ends in minutes with a diagnosis.
+_Avoid_: monitor, supervisor, health check
+
 ## Confidentiality
 
 **Confidential value**:
