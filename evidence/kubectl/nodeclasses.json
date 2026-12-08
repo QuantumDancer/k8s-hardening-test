@@ -14,16 +14,16 @@
       "role": "k8sht-session/k8sht-eks-node",
       "securityGroupSelectorTerms": [
         {
-          "id": "sg-<account-id>c856d"
+          "id": "(per session)"
         }
       ],
       "snatPolicy": "Random",
       "subnetSelectorTerms": [
         {
-          "id": "subnet-02e2b6a0a0445860c"
+          "id": "(per session)"
         },
         {
-          "id": "subnet-02a64fb61f0b5e76b"
+          "id": "(per session)"
         }
       ]
     }
@@ -40,7 +40,7 @@
       },
       "ephemeralStorage": {
         "iops": 3000,
-        "kmsKeyID": "arn:aws:kms:eu-central-1:<sandbox-account-id>:key/c1f42c4d-5471-409f-8e7a-120e8255386d",
+        "kmsKeyID": "arn:aws:kms:eu-central-1:<sandbox-account-id>:key/(per session)",
         "size": "80Gi",
         "throughput": 125
       },
@@ -49,16 +49,16 @@
       "role": "k8sht-session/k8sht-eks-node",
       "securityGroupSelectorTerms": [
         {
-          "id": "sg-<account-id>c856d"
+          "id": "(per session)"
         }
       ],
       "snatPolicy": "Random",
       "subnetSelectorTerms": [
         {
-          "id": "subnet-02e2b6a0a0445860c"
+          "id": "(per session)"
         },
         {
-          "id": "subnet-02a64fb61f0b5e76b"
+          "id": "(per session)"
         }
       ],
       "tags": {

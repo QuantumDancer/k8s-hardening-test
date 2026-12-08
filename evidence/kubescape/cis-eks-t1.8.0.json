@@ -445,7 +445,7 @@
       "status": "failed",
       "info": null,
       "resourceCounters": {
-        "passed": 106,
+        "passed": 104,
         "failed": 3,
         "skipped": 0
       },

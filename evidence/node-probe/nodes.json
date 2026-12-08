@@ -3,17 +3,14 @@
     "pool": "platform",
     "nodePool": "platform",
     "nodeExternalIps": [],
-    "instanceId": "i-0894fdb0011f67973",
     "subnet": {
-      "id": "subnet-02e2b6a0a0445860c",
       "name": "k8sht-session-private-a",
       "mapPublicIpOnLaunch": false
     },
     "publicIp": null,
     "networkInterfaces": [
       {
-        "networkInterfaceId": "eni-0ad5b6c33a189cfe3",
-        "subnetId": "subnet-02e2b6a0a0445860c",
+        "inNodeSubnet": true,
         "publicIp": null
       }
     ]
@@ -22,17 +19,14 @@
     "pool": "product",
     "nodePool": "product",
     "nodeExternalIps": [],
-    "instanceId": "i-06fb3a8a8648694c2",
     "subnet": {
-      "id": "subnet-02e2b6a0a0445860c",
       "name": "k8sht-session-private-a",
       "mapPublicIpOnLaunch": false
     },
     "publicIp": null,
     "networkInterfaces": [
       {
-        "networkInterfaceId": "eni-092218038e3ba24d4",
-        "subnetId": "subnet-02e2b6a0a0445860c",
+        "inNodeSubnet": true,
         "publicIp": null
       }
     ]

@@ -43,13 +43,6 @@
         }
       },
       {
-        "policyArn": "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterInsightsPolicy",
-        "accessScope": {
-          "type": "cluster",
-          "namespaces": []
-        }
-      },
-      {
         "policyArn": "arn:aws:eks::aws:cluster-access-policy/AmazonEKSComputeClusterPolicy",
         "accessScope": {
           "type": "cluster",
