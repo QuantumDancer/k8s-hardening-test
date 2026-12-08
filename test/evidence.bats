@@ -368,6 +368,17 @@ canned_rejection() {
   cat >"$CANNED/rejection-Service-nodeport-service.txt" <<'TEXT'
 Error from server (Forbidden): error when creating "STDIN": admission webhook "vpol.validate.kyverno.svc-fail" denied the request: Policy disallow-node-exposing-services failed: OWASP-K8S-2025 K06: Service nodeport-service has type NodePort, which exposes it outside the platform Gateway. Fix: use type ClusterIP and expose the service through the platform Gateway.
 TEXT
+  cat >"$CANNED/rejection-Namespace-unlabelled-namespace.txt" <<'TEXT'
+Error from server (Forbidden): error when creating "STDIN": admission webhook "vpol.validate.kyverno.svc-fail" denied the request: Policy require-namespace-psa-level failed: OWASP-K8S-2025 K01: Namespace unlabelled-namespace has no PSA enforce level, or one above restricted. Fix: set the label pod-security.kubernetes.io/enforce to restricted (only the namespaces on the allowlist in require-namespace-psa-level may use a higher level).
+TEXT
+  cat >"$CANNED/rejection-Deployment-web-in-default.txt" <<'TEXT'
+Error from server (Forbidden): error when creating "STDIN": admission webhook "vpol.validate.kyverno.svc-fail" denied the request: Policy disallow-workloads-in-default failed: CIS-EKSAM-1.1.0 4.5.2: Deployment web-in-default is in the default namespace. Fix: deploy it in a namespace that belongs to its team.
+TEXT
+  # Pod Security Admission answers before any webhook, in the API server's own words (the format
+  # of kubernetes.io/docs/concepts/security/pod-security-admission), without Kyverno's prefix.
+  cat >"$CANNED/rejection-Pod-privileged-pod.txt" <<'TEXT'
+Error from server (Forbidden): error when creating "STDIN": pods "privileged-pod" is forbidden: violates PodSecurity "restricted:latest": privileged (container "app" must not set securityContext.privileged=true), allowPrivilegeEscalation != false (container "app" must set securityContext.allowPrivilegeEscalation=false), unrestricted capabilities (container "app" must set securityContext.capabilities.drop=["ALL"]), runAsNonRoot != true (pod or container "app" must set securityContext.runAsNonRoot=true), seccompProfile (pod or container "app" must set securityContext.seccompProfile.type to "RuntimeDefault" or "Localhost")
+TEXT
 }
 
 canned_kube_bench() {
@@ -610,12 +621,24 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
   ((status == 0))
   grep -q -- "--context k8sht apply --dry-run=server -f -" "$KUBECTL_CALLS"
   local rejections="$REPO/evidence/kyverno/dry-run-rejections.json"
-  [[ "$(jq -r '.[] | .case' "$rejections")" == "a NodePort Service in default" ]]
-  [[ "$(jq -c '.[0].request | [.kind, .metadata.namespace, .spec.type]' "$rejections")" == '["Service","default","NodePort"]' ]]
+  [[ "$(jq -r '.[] | .case' "$rejections")" == $'a Deployment in default\na Namespace without a PSA level\na NodePort Service in default\na privileged Pod in default' ]]
+  [[ "$(jq -c '.[] | select(.case == "a NodePort Service in default") | .request | [.kind, .metadata.namespace, .spec.type]' "$rejections")" == '["Service","default","NodePort"]' ]]
   # Kyverno's own prefix is in the message, with the control token after it.
-  [[ "$(jq -r '.[0].message' "$rejections")" == *'denied the request: Policy disallow-node-exposing-services failed: OWASP-K8S-2025 K06: '*'. Fix: use type ClusterIP'* ]]
+  [[ "$(jq -r '.[] | select(.case == "a NodePort Service in default") | .message' "$rejections")" == *'denied the request: Policy disallow-node-exposing-services failed: OWASP-K8S-2025 K06: '*'. Fix: use type ClusterIP'* ]]
+  [[ "$(jq -r '.[] | select(.case == "a Namespace without a PSA level") | .message' "$rejections")" == *'Policy require-namespace-psa-level failed: OWASP-K8S-2025 K01: '*'. Fix: set the label'* ]]
+  [[ "$(jq -r '.[] | select(.case == "a Deployment in default") | .message' "$rejections")" == *'Policy disallow-workloads-in-default failed: CIS-EKSAM-1.1.0 4.5.2: '*'. Fix: deploy it in a namespace'* ]]
   # A dry-run changes nothing in the cluster.
   [[ ! -e "$KSTATE/Service-nodeport-service.json" ]]
+}
+
+@test "the privileged Pod in default is recorded with Pod Security Admission's own message, not Kyverno's" {
+  run "$EVIDENCE"
+  ((status == 0))
+  local rejection
+  rejection=$(jq -r '.[] | select(.case == "a privileged Pod in default") | .message' "$REPO/evidence/kyverno/dry-run-rejections.json")
+  [[ "$rejection" == *'violates PodSecurity "restricted:latest": privileged (container "app" must not set securityContext.privileged=true)'* ]]
+  [[ "$rejection" != *Kyverno* && "$rejection" != *"Policy "* ]]
+  [[ "$(jq -r '.[] | select(.case == "a privileged Pod in default") | .request.spec.containers[0].securityContext.privileged' "$REPO/evidence/kyverno/dry-run-rejections.json")" == true ]]
 }
 
 @test "a dry-run the API server admits fails the run and writes no rejection file" {
@@ -732,6 +755,18 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
   [[ "$(jq -c '.spec.template.spec.containers[0].command' <<<"$job")" == '["kube-bench","run","--targets","node","--benchmark","eks-1.8.0","--json"]' ]]
   jq -e 'all(.spec.template.spec.containers[0].volumeMounts[]; .readOnly == true)' <<<"$job" >/dev/null
   [[ "$(jq -r .spec.backoffLimit <<<"$job")" == 0 ]]
+}
+
+# The namespaces the run creates must pass the cluster's own rule: kyverno judges them offline
+# with the real policy, as the API server's webhook would.
+@test "the probe's and kube-bench's namespaces are admitted by require-namespace-psa-level" {
+  run "$EVIDENCE"
+  ((status == 0))
+  jq -c '.items[] | select(.kind == "Namespace")' "$KUBECTL_APPLIED" | jq -s '{apiVersion: "v1", kind: "List", items: .}' >"$BATS_TEST_TMPDIR/namespaces.json"
+  [[ "$(jq '.items | length' "$BATS_TEST_TMPDIR/namespaces.json")" -eq 2 ]]
+  run kyverno apply "$BATS_TEST_DIRNAME/../platform/policies/require-namespace-psa-level.yaml" --resource "$BATS_TEST_TMPDIR/namespaces.json" --remove-color
+  ((status == 0))
+  [[ "$output" == *"pass: 2, fail: 0"* ]]
 }
 
 @test "the kubelet config of the kube-bench node is written without what differs per node" {

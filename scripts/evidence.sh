@@ -213,8 +213,12 @@ jq '[.items[] | .scope as $scope | .results[]?
 # server admits fails the run, since the evidence would then claim a rejection that did not
 # happen. Add a case with one `dry_run_rejection` call, naming what it demonstrates and giving
 # the manifest as JSON; the message is Kubernetes' own line, whose `Policy <name> failed:` part
-# is Kyverno's and whose rest, the control tokens and the fix, is the policy's.
-# Controls: OWASP-K8S-2025 K06
+# is Kyverno's and whose rest, the control tokens and the fix, is the policy's. A rejection by
+# Pod Security Admission, which runs before any webhook, has PSA's own wording instead.
+#
+# The privileged Pod is meant for PSA, so `default` must carry its `restricted` label (the
+# `policies` layer applies it); the Deployment, which PSA only warns about, reaches Kyverno.
+# Controls: OWASP-K8S-2025 K01, OWASP-K8S-2025 K06, CIS-EKSAM-1.1.0 4.5.2
 dry_run_cases=()
 dry_run_rejection() {
   local case_name=$1 manifest=$2 message
@@ -229,6 +233,27 @@ dry_run_rejection "a NodePort Service in default" '{
   "apiVersion": "v1", "kind": "Service",
   "metadata": {"name": "nodeport-service", "namespace": "default"},
   "spec": {"type": "NodePort", "selector": {"app": "web"}, "ports": [{"port": 80}]}
+}'
+dry_run_rejection "a Namespace without a PSA level" '{
+  "apiVersion": "v1", "kind": "Namespace",
+  "metadata": {"name": "unlabelled-namespace"}
+}'
+dry_run_rejection "a Deployment in default" '{
+  "apiVersion": "apps/v1", "kind": "Deployment",
+  "metadata": {"name": "web-in-default", "namespace": "default"},
+  "spec": {
+    "replicas": 1,
+    "selector": {"matchLabels": {"app": "web"}},
+    "template": {
+      "metadata": {"labels": {"app": "web"}},
+      "spec": {"containers": [{"name": "web", "image": "registry.k8s.io/pause:3.10.1"}]}
+    }
+  }
+}'
+dry_run_rejection "a privileged Pod in default" '{
+  "apiVersion": "v1", "kind": "Pod",
+  "metadata": {"name": "privileged-pod", "namespace": "default"},
+  "spec": {"containers": [{"name": "app", "image": "registry.k8s.io/pause:3.10.1", "securityContext": {"privileged": true}}]}
 }'
 jq -s 'sort_by(.case)' <<<"${dry_run_cases[*]}" | evidence_write kyverno/dry-run-rejections.json
 
@@ -268,7 +293,7 @@ jq -n --arg namespace "$probe_namespace_name" --arg image "$probe_image" '{
     items: ([{
       apiVersion: "v1",
       kind: "Namespace",
-      metadata: {name: $namespace, labels: {"pod-security.kubernetes.io/enforce": "restricted"}}
+      metadata: {name: $namespace, labels: {"pod-security.kubernetes.io/enforce": "restricted", "pod-security.kubernetes.io/enforce-version": "latest"}}
     }] + [$ARGS.positional[] as $pool | {
       apiVersion: "v1",
       kind: "Pod",
@@ -428,7 +453,7 @@ jq -n --arg namespace "$kube_bench_namespace" --arg image "$kube_bench_image" --
     items: [{
       apiVersion: "v1",
       kind: "Namespace",
-      metadata: {name: $namespace, labels: {"pod-security.kubernetes.io/enforce": "privileged"}}
+      metadata: {name: $namespace, labels: {"pod-security.kubernetes.io/enforce": "privileged", "pod-security.kubernetes.io/enforce-version": "latest"}}
     }, {
       apiVersion: "batch/v1",
       kind: "Job",
