@@ -91,3 +91,16 @@ spec:
           image: registry.k8s.io/pause:3.10.1
           securityContext:
             allowPrivilegeEscalation: false
+---
+# A pod like the upstream bootstrap Job's (the `flux` unit): the field unset, in the bootstrap
+# namespace, which the policy excludes by name.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: bootstrap
+  namespace: flux-operator-bootstrap
+spec:
+  restartPolicy: Never
+  containers:
+    - name: bootstrap
+      image: registry.k8s.io/pause:3.10.1

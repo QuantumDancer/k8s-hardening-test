@@ -79,12 +79,20 @@ locals {
   # it. Only `.` needs escaping: the `sync_ref` validation in variables.tf keeps every other regexp metacharacter out.
   flux_verify_subject = "^https://github\\.com/${replace(var.repository, ".", "\\.")}/\\.github/workflows/publish\\.yml@refs/heads/${replace(var.sync_ref, ".", "\\.")}$"
 
+  # The PSA labels of `flux-system`. The module writes them at creation (`common_metadata`) and
+  # the FluxInstance's `commonMetadata` keeps them once Flux owns the namespace.
+  flux_system_psa_labels = {
+    "pod-security.kubernetes.io/enforce"         = "restricted"
+    "pod-security.kubernetes.io/enforce-version" = "latest"
+  }
+
   # No `pullSecret`: the package is public and the sync is anonymous. `distribution.registry` is
   # Flux's own image registry. The distribution manifests ship inside the Flux Operator, so no
   # `artifact` is set and nothing else is pulled. The `verify` patch is Flux Operator's documented
   # way to add cosign keyless verification to the generated `OCIRepository` (v0.64.1
   # docs/guides/instance/instance-customization.md); a patch target must not name a namespace.
-  # Keep this and clusters/sandbox/flux/fluxinstance.yaml in step: test/flux-sync.bats compares them.
+  # Keep this and clusters/sandbox/flux/fluxinstance.yaml in step: test/flux-sync.bats compares them
+  # (the sync block and the patch; `commonMetadata` is the same labels as `flux_system_psa_labels`).
   flux_instance = {
     apiVersion = "fluxcd.controlplane.io/v1"
     kind       = "FluxInstance"
@@ -93,6 +101,9 @@ locals {
       distribution = {
         version  = var.flux_version
         registry = "ghcr.io/fluxcd"
+      }
+      commonMetadata = {
+        labels = local.flux_system_psa_labels
       }
       sync = {
         kind = "OCIRepository"
@@ -118,6 +129,24 @@ locals {
   }
 }
 
+# The namespace of the module's bootstrap Job, owned here instead of by the module
+# (`create_bootstrap_namespace = false`) so that it can carry a PSA label the module's
+# `common_metadata` would also put on `flux-system`. It is `baseline`, not `restricted`: the Job's
+# pod fails `restricted` (allowPrivilegeEscalation, capabilities, runAsNonRoot, seccompProfile) and
+# the module v0.10.0 has no securityContext input for it. The namespace is on the PSA level
+# allowlist (platform/policies/require-namespace-psa-level.yaml), and the Kyverno pod policy for
+# 4.2.5 excludes it (platform/policies/require-no-privilege-escalation.yaml). The name is the
+# module's `bootstrap_namespace` default. Controls: OWASP-K8S-2025 K01
+resource "kubernetes_namespace_v1" "bootstrap" {
+  metadata {
+    name = "flux-operator-bootstrap"
+    labels = {
+      "pod-security.kubernetes.io/enforce"         = "baseline"
+      "pod-security.kubernetes.io/enforce-version" = "latest"
+    }
+  }
+}
+
 module "flux_operator_bootstrap" {
   source  = "controlplaneio-fluxcd/flux-operator-bootstrap/kubernetes"
   version = "0.10.0"
@@ -126,10 +155,18 @@ module "flux_operator_bootstrap" {
   # (the ref, the Flux or chart version) re-run it by themselves.
   revision = 1
 
-  # TODO(#90): `common_metadata = { labels = { "pod-security.kubernetes.io/enforce" = ... } }` for
-  # the `flux-system` namespace, and the same label in the FluxInstance's `commonMetadata`
-  # (clusters/sandbox/flux/fluxinstance.yaml), once the server-side dry-run named there has shown
-  # the Flux pods are admitted under it.
+  # The bootstrap namespace is this unit's own (above), so the module's `common_metadata` reaches
+  # only `flux-system`, which it creates for the FluxInstance. A server-side dry-run of
+  # `pod-security.kubernetes.io/enforce=restricted` on `flux-system` passed with no warnings (#90).
+  # The same labels are in the FluxInstance's `commonMetadata`, so they hold once Flux adopts the
+  # namespace and the bootstrap stops writing it (the module's README, "Common metadata on created
+  # namespaces").
+  create_bootstrap_namespace = false
+  common_metadata = {
+    labels = local.flux_system_psa_labels
+  }
+
+  depends_on = [kubernetes_namespace_v1.bootstrap]
 
   gitops_resources = {
     instance_yaml = yamlencode(local.flux_instance)

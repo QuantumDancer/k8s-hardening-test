@@ -1,0 +1,28 @@
+# `flux-operator-bootstrap` is allowlisted at `baseline` only: `privileged` fails (sibling:
+# test/policies/require-namespace-psa-level-bootstrap).
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: require-namespace-psa-level-bootstrap-privileged
+policies:
+  - ../../../platform/policies/require-namespace-psa-level.yaml
+resources:
+  - resources.yaml
+results:
+  - policy: require-namespace-psa-level
+    isValidatingPolicy: true
+    kind: Namespace
+    resources:
+      - flux-operator-bootstrap
+    result: fail
+checks:
+  - match:
+      policy:
+        kind: ValidatingPolicy
+        metadata:
+          name: require-namespace-psa-level
+      resource:
+        kind: Namespace
+    assert:
+      "(object.status != 'fail' || object.message.startsWith('OWASP-K8S-2025 K01: '))": true
+      "(object.status != 'fail' || object.message.contains('above baseline'))": true

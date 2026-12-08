@@ -21,6 +21,13 @@ results:
     resources:
       - k8sht-evidence-kube-bench/kube-bench
     result: pass
+  # The bootstrap Job's pod leaves the field unset; its namespace is excluded by name.
+  - policy: require-no-privilege-escalation
+    isValidatingPolicy: true
+    kind: Pod
+    resources:
+      - flux-operator-bootstrap/bootstrap
+    result: skip
   - policy: require-no-privilege-escalation
     isValidatingPolicy: true
     kind: Pod
