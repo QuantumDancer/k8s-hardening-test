@@ -88,7 +88,8 @@ module_psa_labels() {
   # the unit wrote after the module returned made every layer fail once on its first reconcile.
   grep -q 'runtime_info = ' "$MODULE"
   run ! grep -q 'kubernetes_config_map_v1' "$MODULE"
-  run ! grep -rn 'cluster-vars' clusters mise-tasks infra docs/adr/0007-flux-operator-bootstrap.md
+  # Tracked files only: a gitignored `.terragrunt-cache` can hold an older copy of the module.
+  run ! git grep -n 'cluster-vars' -- clusters mise-tasks infra docs/adr/0007-flux-operator-bootstrap.md
   for layer in clusters/sandbox/*.yaml; do
     grep -q 'name: flux-runtime-info' "$layer" || continue
     grep -q 'substituteFrom' "$layer"
