@@ -1,10 +1,11 @@
 # Flux Operator and the `FluxInstance` that syncs `clusters/sandbox/` into the `cluster` unit's
 # cluster (ADR 0007), plus the `cluster-vars` ConfigMap the platform's layers substitute.
 #
-# The sync ref is the branch named by K8SHT_FLUX_REF, `main` when unset, so a session can run the
-# branch it is changing. Changing it re-applies this unit (start.sh or an apply), which updates the
+# The sync is the signed platform artifact of the branch named by K8SHT_FLUX_REF, `main` when
+# unset, so a session can run the branch it is changing (the artifact must have been published for
+# it, docs/session.md). Changing it re-applies this unit (start.sh or an apply), which updates the
 # `FluxInstance` until Flux has adopted it; scripts/session-status.sh prints both the variable's
-# value and the ref the running `FluxInstance` reports. The default is also in scripts/session-lib.sh
+# value and the tag the running `FluxInstance` reports. The default is also in scripts/session-lib.sh
 # (`session_flux_default_ref`); change both together.
 #
 # stop.sh removes this unit from state instead of destroying it (ADR 0007).
@@ -42,6 +43,7 @@ inputs = {
   region      = include.root.locals.region
   aws_profile = include.root.locals.profile
 
-  repo_url = "https://github.com/QuantumDancer/k8s-hardening-test.git"
-  sync_ref = get_env("K8SHT_FLUX_REF", "main")
+  artifact_url = "oci://ghcr.io/quantumdancer/k8s-hardening-test-manifests"
+  repository   = "QuantumDancer/k8s-hardening-test"
+  sync_ref     = get_env("K8SHT_FLUX_REF", "main")
 }

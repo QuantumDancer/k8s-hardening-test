@@ -138,3 +138,94 @@ session_begin() {
   rm -f "$(provisioner_cache)"
   export K8SHT_PROVISIONER_SESSION=$1
 }
+
+# ── Platform artifact staleness guard ───────────────────────────────────────────────────────────
+# Flux syncs the signed platform artifact CI published for the branch, not the repository (ADR
+# 0008), so a session on a missing or stale artifact would run manifests other than the branch's.
+# Both reads are anonymous and need no GitHub credential: the artifact's revision from the public
+# GHCR package with the `flux` CLI, and the branch's head on `origin` with `git ls-remote`. Neither
+# is a GitHub API call.
+session_artifact_url=oci://ghcr.io/quantumdancer/k8s-hardening-test-manifests
+session_artifact_repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+
+# Usage: session_artifact_read
+#
+# Reads both sides for the branch K8SHT_FLUX_REF names (default main) and sets `artifact_branch`,
+# `artifact_dispatch` (the command that publishes it), `artifact_commit`, `origin_commit` and
+# `artifact_state`, one of:
+#   current       the artifact was built from the head on origin
+#   stale         it was built from another commit
+#   missing       the package has no tag for the branch
+#   unreadable    the registry denied the read, or the flux CLI failed
+#   not-on-origin the branch has no head on origin (never pushed, or ls-remote failed)
+# Variables rather than output, as with sso_token_minutes, so that start.sh refuses on them and
+# session-status.sh only prints them.
+session_artifact_read() {
+  artifact_branch=${K8SHT_FLUX_REF:-$session_flux_default_ref}
+  artifact_dispatch="gh workflow run publish.yml --ref $artifact_branch"
+  artifact_commit='' origin_commit='' artifact_state=''
+  # The publisher's tag is the branch name with `/` replaced by `-` (a tag cannot hold a slash).
+  local tag=${artifact_branch//\//-} listing rev docker_config
+
+  if ! origin_commit=$(git -C "$session_artifact_repo_root" ls-remote origin "refs/heads/$artifact_branch" 2>/dev/null |
+    cut -f1) || [[ -z "$origin_commit" ]]; then
+    origin_commit=''
+    artifact_state=not-on-origin
+    return 0
+  fi
+
+  # An empty DOCKER_CONFIG hides any registry credential of the workstation, so the read is
+  # anonymous whatever `docker login` left behind: it then proves the package really is public,
+  # which is what the cluster's Flux relies on. GHCR answers DENIED for a package that does not
+  # exist and for one that is still private alike, so a failed read cannot be told from either.
+  docker_config=$(mktemp -d)
+  if ! listing=$(DOCKER_CONFIG=$docker_config flux list artifacts "$session_artifact_url" \
+    --filter-regex "^${tag}\$" 2>/dev/null); then
+    rm -rf "$docker_config"
+    artifact_state=unreadable
+    return 0
+  fi
+  rm -rf "$docker_config"
+
+  # A table, header first. A missing tag leaves the header alone and exits 0. The REVISION column
+  # is `<branch>@<algorithm>:<commit>`; only the commit after the last `:` is compared.
+  rev=$(awk -F'\t' 'NR == 2 { print $4 }' <<<"$listing")
+  if [[ -z "$rev" ]]; then
+    artifact_state=missing
+    return 0
+  fi
+  artifact_commit=${rev##*:}
+  if [[ "$artifact_commit" == "$origin_commit" ]]; then
+    artifact_state=current
+  else
+    artifact_state=stale
+  fi
+}
+
+# Usage: session_artifact_guard <script name>
+#
+# Refuses (returns 1) unless the branch's platform artifact is current, and warns when the local
+# branch holds commits that are not on origin: the cluster runs what was published, not the
+# working copy. There is no override, so the check cannot be left switched off.
+session_artifact_guard() {
+  local script=$1 why local_commit
+  session_artifact_read
+
+  case $artifact_state in
+    current) ;;
+    stale) why="The platform artifact for $artifact_branch was built from commit $artifact_commit, but the branch's head on origin is $origin_commit." ;;
+    missing) why="There is no platform artifact for $artifact_branch yet." ;;
+    unreadable) why="The platform artifact for $artifact_branch could not be read from GHCR (denied: it may not exist yet, or the package may still be private; make it public by hand after the first publish)." ;;
+    not-on-origin) why="The branch $artifact_branch is not on origin, so there is nothing to publish." ;;
+  esac
+  if [[ "$artifact_state" != current ]]; then
+    echo "$script: Nothing was changed. $why Push the branch if needed, then publish it with: $artifact_dispatch" >&2
+    return 1
+  fi
+
+  # An absent local branch (a detached checkout, say) has nothing to compare, so no warning.
+  if local_commit=$(git -C "$session_artifact_repo_root" rev-parse --verify --quiet "refs/heads/$artifact_branch") &&
+    [[ "$local_commit" != "$origin_commit" ]]; then
+    echo "$script: warning: local $artifact_branch ($local_commit) is not pushed to origin; the session runs the published commit $artifact_commit, not your working copy." >&2
+  fi
+}

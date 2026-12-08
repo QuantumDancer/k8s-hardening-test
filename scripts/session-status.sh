@@ -79,8 +79,8 @@ fi
 # ── Flux sync ref ───────────────────────────────────────────────────────────────────────────────
 # A session on a work branch must not be mistaken for a `main` session (ADR 0007). The first line
 # is what the next apply of the `flux` unit will sync; the second, what a running cluster's
-# FluxInstance syncs now, which differs when the variable changed after the apply. Asking the
-# cluster is the one place this script signs in as the provisioner, which assumes the role and so
+# FluxInstance syncs now, as the platform artifact tag (the branch with `/` as `-`), which differs
+# when the variable changed after the apply. Asking the cluster is the one place this script signs in as the provisioner, which assumes the role and so
 # emails the owner (ADR 0014): it happens only for a running cluster whose context is the
 # provisioner's, and is named `status`. Anything else prints unknown, not an assumption.
 echo "Flux sync ref: ${K8SHT_FLUX_REF:-$session_flux_default_ref}"
@@ -88,10 +88,22 @@ if [[ "$cluster_up" == true ]]; then
   if [[ "$profile" == "$session_provisioner_profile" ]] &&
     instance_ref=$(K8SHT_PROVISIONER_SESSION=status kubectl --context "$session_cluster" -n flux-system \
       get fluxinstance flux -o jsonpath='{.spec.sync.ref}' 2>/dev/null) && [[ -n "$instance_ref" ]]; then
-    echo "FluxInstance syncs: $instance_ref"
+    echo "FluxInstance syncs the platform artifact tag: $instance_ref"
   else
-    echo "FluxInstance syncs: unknown (no FluxInstance yet, or the context is not the provisioner's)"
+    echo "FluxInstance syncs the platform artifact tag: unknown (no FluxInstance yet, or the context is not the provisioner's)"
   fi
 fi
+
+# ── Platform artifact ───────────────────────────────────────────────────────────────────────────
+# The comparison start.sh's staleness guard makes, printed and never turned into an exit status, so
+# the owner sees before a start whether a dispatch is needed.
+session_artifact_read
+case $artifact_state in
+  current | stale) echo "Platform artifact $artifact_branch: $artifact_commit ($artifact_state)" ;;
+  missing) echo "Platform artifact $artifact_branch: missing; publish it with: $artifact_dispatch" ;;
+  *) echo "Platform artifact $artifact_branch: unknown (the read failed; the package may not exist or may still be private)" ;;
+esac
+echo "Head on origin: ${origin_commit:-unknown (the branch is not on origin)}"
+[[ "$artifact_state" != stale ]] || echo "start.sh would refuse; publish the head with: $artifact_dispatch"
 
 exit "$status"

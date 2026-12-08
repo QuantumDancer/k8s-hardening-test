@@ -83,17 +83,39 @@ Before any live step (a start, a stop, `mise run evidence`, a `kubectl` check), 
 `mise run session:status`. It reports how many minutes the token has left, whether each guard
 would pass, whether the cluster is up, and which profile the `k8sht` context signs in with. It
 exits 1 when a guard would refuse. It assumes the provisioner, which sends an alert email (ADR 0014),
-only to read the `FluxInstance`'s ref from a cluster that is up and whose `k8sht` context signs in
+only to read the `FluxInstance`'s tag from a cluster that is up and whose `k8sht` context signs in
 as the provisioner, as a session named `status`; in any other state it sends none.
 An agent asks the owner to sign in when it fails, instead of finding out halfway through the step.
 
 `start.sh` also installs Flux (the `flux` unit, ADR 0007), which syncs `clusters/sandbox/` from the
-`main` branch of the public repo. To run a work branch instead, export its name before `start.sh`
-or any apply of the `flux` unit: `export K8SHT_FLUX_REF=<branch>`; `mise run session:status` prints
-that value and the ref a running cluster's `FluxInstance` reports. The branch must be pushed. After
+signed platform artifact of the `main` branch in GHCR and verifies its signature first. To run a
+work branch instead, export its name before `start.sh` or any apply of the `flux` unit:
+`export K8SHT_FLUX_REF=<branch>`; `mise run session:status` prints that value and the artifact tag
+(the branch with `/` as `-`) a running cluster's `FluxInstance` syncs. The branch needs a published
+platform artifact (ADR 0008). After
 the apply, `start.sh` waits up to 5 minutes (`K8SHT_FLUX_WAIT`) for the `access` layer to be Ready
 and fails naming it otherwise; the other four layers' states are printed, not waited for.
 `stop.sh` removes the `flux` unit from state instead of destroying it, then destroys the rest.
+
+### The platform artifact guard
+
+Flux syncs the signed **platform artifact** CI published for the branch (ADR 0008), so after the
+SSO check and before any apply, `start.sh` compares it with the branch's head. It reads the
+revision of the branch's tag (the branch name with `/` replaced by `-`) in the public GHCR package
+with `flux list artifacts`, and the branch's head with `git ls-remote origin`. Both reads are
+anonymous: no GitHub credential and no GitHub API call.
+
+- **Refuses**, changing nothing, when the tag is missing, when it was built from a commit other
+  than the head on `origin`, or when the branch is not on `origin`. It names the fix:
+  `gh workflow run publish.yml --ref <branch>`. GHCR answers a package that does not exist and one
+  that is still private alike (denied), so the read then fails with a message covering both; a new
+  package starts private, so make it public by hand after the first publish.
+- **Warns, and proceeds,** when the local branch has commits that are not pushed: the cluster runs
+  what was published, not your working copy.
+- **No override.** No environment variable skips the check.
+
+`mise run session:status` prints the artifact's commit next to the head on `origin` and says when
+`start.sh` would refuse, without failing on it.
 
 A failed `start.sh` leaves what it built: run it again to converge, or run `stop.sh`. `stop.sh`
 with nothing to destroy succeeds. After a successful destroy, `stop.sh` also removes the `k8sht`

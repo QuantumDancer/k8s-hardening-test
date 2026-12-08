@@ -24,12 +24,20 @@ cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 declare -A placeholders=(
   [cluster_name]=example-cluster
   [cluster_region]=eu-example-1
+  [flux_version]=2.x
+  [flux_artifact_url]=oci://ghcr.io/example/manifests
+  [flux_sync_tag]=example-branch
+  [flux_sync_path]=clusters/example
+  [flux_verify_subject]='^https://github\.com/example/repo/\.github/workflows/publish\.yml@refs/heads/example-branch$'
 )
 
 rendered=$(mktemp)
 trap 'rm -f "$rendered"' EXIT
 
-for layer in platform/*/; do
+# `clusters/sandbox/flux/` joins the layers: Flux's own objects, with the FluxInstance whose sync
+# block takes the artifact's tag and verify subject from `cluster-vars`, are judged and
+# substituted like the platform's.
+for layer in platform/*/ clusters/sandbox/flux/; do
   # A layer with no resources yet renders nothing, and an empty document is an error for the
   # CLI, so only a non-empty render joins the stream.
   layer_manifests=$(kubectl kustomize "$layer")

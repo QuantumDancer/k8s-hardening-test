@@ -1,7 +1,16 @@
 # The FluxInstance the `flux` unit's bootstrap applied, now owned by Flux. The values that differ
-# per session (the synced branch above all) come from `cluster-vars`, so taking over does not
-# move the sync to `main` while a work branch is under test. Keep the rest in step with
-# `local.flux_instance` in infra/modules/flux/main.tf.
+# per session (the synced branch's tag above all) come from `cluster-vars`, so taking over does not
+# move the sync to `main` while a work branch is under test. Flux syncs the signed platform
+# artifact of the branch, not Git, because source-controller cannot read this repository's SHA-256
+# object format (ADR 0007), and verifies its cosign signature before applying anything. The
+# `verify` patch is Flux Operator's documented way to add it to the generated `OCIRepository`
+# (v0.64.1 docs/guides/instance/instance-customization.md). The subject is the publish workflow
+# on exactly the synced branch (`flux_verify_subject`, built in infra/modules/flux), so an artifact
+# another branch's run pushed under this branch's tag fails verification. Keep the sync block and
+# the patch in step with `local.flux_instance` in infra/modules/flux/main.tf; test/flux-sync.bats
+# compares them.
+#
+# Controls: OWASP-K8S-2025 K04
 #
 # TODO(#90): the PSA label of the `flux-system` namespace (`pod-security.kubernetes.io/enforce`)
 # goes into `spec.commonMetadata.labels` once a server-side dry-run has shown that Flux's pods
@@ -19,7 +28,20 @@ spec:
     version: ${flux_version}
     registry: ghcr.io/fluxcd
   sync:
-    kind: GitRepository
-    url: ${flux_repo_url}
-    ref: refs/heads/${flux_sync_ref}
+    kind: OCIRepository
+    url: ${flux_artifact_url}
+    ref: ${flux_sync_tag}
     path: ${flux_sync_path}
+  kustomize:
+    patches:
+      - patch: |
+          - op: add
+            path: /spec/verify
+            value:
+              provider: cosign
+              matchOIDCIdentity:
+                - issuer: ^https://token\.actions\.githubusercontent\.com$
+                  subject: ${flux_verify_subject}
+        target:
+          kind: OCIRepository
+          name: flux-system

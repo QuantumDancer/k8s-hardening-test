@@ -127,11 +127,51 @@ fi
 case "$*" in
   *" wait "*) exit "${STUB_WAIT_EXIT:-0}" ;;
   *"get kustomizations"*) printf '%s\n' "${STUB_LAYERS:-{\"items\":[]\}}" && exit 0 ;;
-  *"get fluxinstance"*) printf '%s' "${STUB_INSTANCE_REF-refs/heads/main}" && exit 0 ;;
+  *"get fluxinstance"*) printf '%s' "${STUB_INSTANCE_REF-main}" && exit 0 ;;
 esac
 exit "${STUB_KUBECTL_EXIT:-0}"
 STUB
   chmod +x "$BATS_TEST_TMPDIR/bin/terragrunt" "$BATS_TEST_TMPDIR/bin/aws" "$BATS_TEST_TMPDIR/bin/kubectl"
+
+  # The platform artifact guard's two reads, current by default. `flux list artifacts` prints a
+  # table of ARTIFACT, DIGEST, SOURCE and REVISION, tab-separated, with only the header for a tag
+  # that does not exist, and exits 1 for a package GHCR denies (missing or still private). The
+  # artifact was built from STUB_ARTIFACT_COMMIT, by default the head on origin. `git ls-remote`
+  # answers STUB_ORIGIN_COMMIT, nothing when that is set empty (a branch not on origin), and
+  # `git rev-parse` the local branch, STUB_LOCAL_COMMIT (no such branch when unset).
+  export STUB_ORIGIN_COMMIT_DEFAULT=aaaa1111
+  unset STUB_ORIGIN_COMMIT STUB_ARTIFACT_COMMIT STUB_FLUX_EXIT STUB_ARTIFACT_MISSING STUB_LOCAL_COMMIT
+  export FLUX_CALLS="$BATS_TEST_TMPDIR/flux-calls"
+  : >"$FLUX_CALLS"
+  cat >"$BATS_TEST_TMPDIR/bin/flux" <<'STUB'
+#!/usr/bin/env bash
+printf '%s|docker=%s\n' "$*" "${DOCKER_CONFIG:-}" >>"$FLUX_CALLS"
+if [[ -n "${STUB_FLUX_EXIT:-}" ]]; then
+  echo "✗ listing tags failed: DENIED: requested access to the resource is denied" >&2
+  exit "$STUB_FLUX_EXIT"
+fi
+printf 'ARTIFACT\tDIGEST\tSOURCE\tREVISION\t\n'
+if [[ -z "${STUB_ARTIFACT_MISSING:-}" ]]; then
+  printf 'oci://x\tsha256:d\thttps://example.test/repo\tmain@sha256:%s\t\n' \
+    "${STUB_ARTIFACT_COMMIT-$STUB_ORIGIN_COMMIT_DEFAULT}"
+fi
+STUB
+  cat >"$BATS_TEST_TMPDIR/bin/git" <<'STUB'
+#!/usr/bin/env bash
+case "$*" in
+  *"ls-remote origin refs/heads/"*)
+    commit=${STUB_ORIGIN_COMMIT-$STUB_ORIGIN_COMMIT_DEFAULT}
+    [[ -z "$commit" ]] || printf '%s\t%s\n' "$commit" "${*##* }"
+    exit 0
+    ;;
+  *"rev-parse --verify --quiet refs/heads/"*)
+    [[ -n "${STUB_LOCAL_COMMIT:-}" ]] && echo "$STUB_LOCAL_COMMIT" && exit 0
+    exit 1
+    ;;
+esac
+exit 1
+STUB
+  chmod +x "$BATS_TEST_TMPDIR/bin/flux" "$BATS_TEST_TMPDIR/bin/git"
   PATH="$BATS_TEST_TMPDIR/bin:$PATH"
 }
 
@@ -496,11 +536,11 @@ kubeconfig_with_profile() {
   [[ "$output" == *"Flux sync ref: inc3/84-flux-bootstrap"* ]]
 }
 
-@test "status prints the ref the FluxInstance syncs when the cluster is up" {
-  STUB_CLUSTERS='["k8sht"]' STUB_INSTANCE_REF=refs/heads/other-branch \
+@test "status prints the platform artifact tag the FluxInstance syncs when the cluster is up" {
+  STUB_CLUSTERS='["k8sht"]' STUB_INSTANCE_REF=other-branch \
     STUB_KUBECONFIG=$(kubeconfig_with_profile k8sht-provisioner) run "$STATUS"
   echo "$output"
-  [[ "$output" == *"FluxInstance syncs: refs/heads/other-branch"* ]]
+  [[ "$output" == *"FluxInstance syncs the platform artifact tag: other-branch"* ]]
   grep -q -- '--context k8sht .*get fluxinstance flux' "$KUBECTL_CALLS"
 }
 
@@ -508,6 +548,110 @@ kubeconfig_with_profile() {
   run "$STATUS"
   [[ "$output" != *"FluxInstance syncs"* ]]
   STUB_CLUSTERS='["k8sht"]' STUB_KUBECONFIG=$(kubeconfig_with_profile k8sht-platform-engineer-test) run "$STATUS"
-  [[ "$output" == *"FluxInstance syncs: unknown"* ]]
+  [[ "$output" == *"FluxInstance syncs the platform artifact tag: unknown"* ]]
   run ! grep fluxinstance "$KUBECTL_CALLS"
+}
+
+# --- Platform artifact staleness guard --------------------------------------------------------
+# Flux syncs the signed platform artifact CI published for the branch, not the repository (ADR
+# 0008). start.sh refuses to start on a missing or stale one, with no override.
+
+URL=oci://ghcr.io/quantumdancer/k8s-hardening-test-manifests
+
+# A refusal that names the dispatch command for the branch and touched nothing: no apply, and the
+# provisioner cache survives. Reads $stderr, so the test runs with --separate-stderr.
+assert_artifact_refused() {
+  local branch=$1 status=$2 stderr=$3
+  ((status != 0))
+  [[ "$stderr" == *"gh workflow run publish.yml --ref $branch"* ]]
+  [[ "$stderr" == *"Nothing was changed"* ]]
+  [[ ! -s "$TERRAGRUNT_CALLS" ]]
+  [[ -e "$CACHE" ]]
+}
+
+@test "start reads the branch's tag anonymously and proceeds on a current revision" {
+  export DOCKER_CONFIG="$BATS_TEST_TMPDIR/owner-docker"
+  run --separate-stderr "$START"
+  echo "$output $stderr"
+  ((status == 0))
+  grep -q "^list artifacts $URL --filter-regex ^main\$|" "$FLUX_CALLS"
+  # Anonymous: the workstation's registry credentials are hidden from the read.
+  run ! grep "docker=$DOCKER_CONFIG\$" "$FLUX_CALLS"
+  grep -q 'docker=.' "$FLUX_CALLS"
+  [[ -s "$TERRAGRUNT_CALLS" ]]
+}
+
+@test "start refuses when the branch has no platform artifact" {
+  STUB_ARTIFACT_MISSING=1 run --separate-stderr "$START"
+  echo "$stderr"
+  assert_artifact_refused main "$status" "$stderr"
+}
+
+@test "start refuses a stale revision and names the dispatch command for the branch" {
+  K8SHT_FLUX_REF=inc3/96-guard STUB_ARTIFACT_COMMIT=bbbb2222 run --separate-stderr "$START"
+  echo "$stderr"
+  assert_artifact_refused inc3/96-guard "$status" "$stderr"
+  grep -q 'inc3-96-guard\$|' "$FLUX_CALLS"
+}
+
+@test "start refuses when GHCR denies the read, saying the package may still be private" {
+  STUB_FLUX_EXIT=1 run --separate-stderr "$START"
+  echo "$stderr"
+  assert_artifact_refused main "$status" "$stderr"
+  [[ "$stderr" == *"may still be private"* ]]
+}
+
+@test "start refuses when the branch is not on origin" {
+  STUB_ORIGIN_COMMIT='' run --separate-stderr "$START"
+  echo "$stderr"
+  assert_artifact_refused main "$status" "$stderr"
+  [[ "$stderr" == *"not on origin"* ]]
+}
+
+@test "start warns, and proceeds, when the local branch has unpushed commits" {
+  STUB_LOCAL_COMMIT=cccc3333 run --separate-stderr "$START"
+  echo "$output $stderr"
+  ((status == 0))
+  [[ "$stderr" == *"not pushed"* ]]
+  [[ -s "$TERRAGRUNT_CALLS" ]]
+}
+
+@test "start does not warn when the local branch is the published commit" {
+  STUB_LOCAL_COMMIT=aaaa1111 run --separate-stderr "$START"
+  ((status == 0))
+  [[ "$stderr" != *"not pushed"* ]]
+}
+
+@test "no environment variable skips the check" {
+  K8SHT_SKIP_ARTIFACT_CHECK=1 K8SHT_FORCE=1 STUB_ARTIFACT_COMMIT=bbbb2222 run --separate-stderr "$START"
+  ((status != 0))
+  [[ ! -s "$TERRAGRUNT_CALLS" ]]
+}
+
+@test "the artifact check runs after the SSO guard: an expired token is refused first" {
+  write_token "$(in_minutes 5)"
+  STUB_ARTIFACT_COMMIT=bbbb2222 run --separate-stderr "$START"
+  [[ "$stderr" == *"SSO token"* ]]
+  [[ ! -s "$FLUX_CALLS" ]]
+}
+
+@test "status shows the artifact's revision and the head on origin, and never refuses on them" {
+  STUB_ARTIFACT_COMMIT=bbbb2222 run "$STATUS"
+  echo "$output"
+  ((status == 0))
+  [[ "$output" == *"Platform artifact main: bbbb2222"* ]]
+  [[ "$output" == *"Head on origin: aaaa1111"* ]]
+  [[ "$output" == *"stale"* ]]
+}
+
+@test "status reports a current artifact, a missing one and a denied read without failing" {
+  run "$STATUS"
+  ((status == 0))
+  [[ "$output" == *"Platform artifact main: aaaa1111"* && "$output" == *"current"* ]]
+  STUB_ARTIFACT_MISSING=1 run "$STATUS"
+  ((status == 0))
+  [[ "$output" == *"Platform artifact main: missing"* ]]
+  STUB_FLUX_EXIT=1 run "$STATUS"
+  ((status == 0))
+  [[ "$output" == *"Platform artifact main: unknown"* ]]
 }

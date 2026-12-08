@@ -12,7 +12,7 @@ spec:
   dependsOn:
     - name: kyverno
   sourceRef:
-    kind: GitRepository
+    kind: OCIRepository
     name: flux-system
   path: ./platform/policies
   prune: true

@@ -40,3 +40,31 @@ finalizers. The post-destroy orphan check (ADR 0001) still runs.
   then needs a registry push. Left to CI supply-chain controls; GHCR would serve as the registry.
 - **Hostnames in team `HTTPRoute`s**: would put the test domain in a public repo or need a
   substitution step Argo CD does not have.
+
+## Amendment: Flux syncs a signed platform artifact, not Git (#92)
+
+The first live run of the increment 3 gate stopped at this bootstrap. The repository uses SHA-256
+object IDs, and source-controller (v1.10.2, go-git) parses the remote's ref advertisement as
+SHA-1 and fails with `pkt-line 3: no space after hash`. No Flux setting changes that, so as long as
+Flux reads Git the platform reaches no cluster. The option "An OCI artifact as the sync source" is
+therefore chosen, and the sync described above changed:
+
+- The `FluxInstance` syncs an `OCIRepository` (`spec.sync.kind`) at the tag of the **platform
+  artifact** of the session's branch in the public GHCR package, anonymously. The tag is the branch
+  name with `/` as `-`. CI publishes and signs the artifact (ADR 0008).
+- A `spec.kustomize.patches` entry adds `verify` (cosign keyless, GitHub Actions issuer) to the
+  generated `flux-system` `OCIRepository`, with the subject pinned to the publish workflow on
+  exactly the synced branch. An artifact built by another branch's run and pushed under this
+  branch's tag fails verification.
+- `cluster-vars` gains `flux_artifact_url`, `flux_sync_tag` and `flux_verify_subject`, in place of
+  `flux_repo_url` and `flux_sync_ref`. The module, not the manifest, turns the branch into the tag
+  and the subject, so the `FluxInstance` in Git stays free of per-session values. The variable
+  `K8SHT_FLUX_REF` still takes a branch name, default `main`; a name whose tag would not be a valid
+  OCI tag (characters outside `[a-zA-Z0-9._-]`, over 128) fails at plan time.
+- The bootstrap's `FluxInstance` and the one in Git carry the same sync block and patch;
+  `test/flux-sync.bats` compares them. Every layer's `sourceRef` names the `OCIRepository`.
+
+Still true: no write credential and no registry or Git credential in state, in the cluster or on
+the workstation. Changed: the branch must have a published artifact before a session syncs it, and
+the artifact's certificate casing of the repository owner is confirmed by the first
+`cosign verify` of a published artifact.
