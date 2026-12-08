@@ -127,7 +127,8 @@ anonymous: no GitHub credential and no GitHub API call.
 A failed `start.sh` leaves what it built: run it again to converge, or run `stop.sh`. `stop.sh`
 with nothing to destroy succeeds. After a successful destroy, `stop.sh` also removes the `k8sht`
 kubeconfig context and user that `start.sh` made; after a failed one they stay, since the cluster
-may still be there. A persona's own context and user (below) are yours to remove.
+may still be there. A persona's own context and user (below) are not `stop.sh`'s: the guided
+persona check removes them itself when its checks finish.
 
 A successful `start.sh` ends by writing the kubeconfig context `k8sht` and making it current. It
 authenticates as the provisioner, through the `k8sht-provisioner` profile, whatever `AWS_PROFILE`
@@ -141,9 +142,25 @@ The cluster's public endpoint admits only the workstation's egress IP. The apply
 and stops, naming the `workstation-ip` key, when it differs from that value in
 `confidential-values`. Update the value there and re-run `start.sh`.
 
-To act in the cluster as a persona, sign in as its test user (`docs/account-bootstrap.md`, step
-11, with `--no-browser` and a private window), then give it a context and a kubeconfig user of
-its own:
+To act in the cluster as a persona, run the guided check with the persona's group name (one of the
+`k8sht-*` groups of `docs/account-bootstrap.md`; the AWS profile defaults to that name, or set
+`K8SHT_PERSONA_PROFILE`):
+
+```sh
+mise run persona-check k8sht-storefront-lead
+```
+
+It has you sign in as the test user with `--no-browser` in a private window, writes the persona's
+own context and kubeconfig user (the `k8sht` ones stay untouched, and it stops when they change),
+runs `kubectl auth whoami`, a `kubectl get pods` that must be `Forbidden` until increment 3's RBAC
+grants something, and the AWS-side `eks list-clusters` (allowed) and `s3 ls` (`AccessDenied`). When
+the checks finish, whatever their result, it removes the persona's own context and user again. It
+ends with the output redacted, ready to paste into an issue, and exits 1 when a check does not
+match. It needs the profile from step 11 of the bootstrap and a running cluster.
+
+By hand, the same is (and the entries stay until you run `kubectl config delete-context` and
+`delete-user` for the alias): sign in as the test user (`docs/account-bootstrap.md`, step 11, with
+`--no-browser` and a private window), then give it a context and a kubeconfig user of its own:
 
 ```sh
 aws eks update-kubeconfig --name k8sht --alias <persona-alias> --user-alias <persona-alias> \

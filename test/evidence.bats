@@ -6,6 +6,16 @@
 # list-associated-access-policies; iam list-attached-role-policies, list-role-policies; ec2
 # describe-flow-logs). Every canned answer carries the fake account ID or workstation IP where the
 # real one would, so the tests see whether redaction reached every file.
+#
+# Stub, not recorded: every canned answer here (aws, kubectl, kubescape, kube-bench) is hand-written
+# from the docs and source; the committed evidence/ holds the script's trimmed output, not the
+# tools' raw responses, so none can be replayed. Capture at the next cluster session, into
+# test/fixtures/ (test/fixtures/README.md): aws eks describe-cluster, list-access-entries,
+# list-associated-access-policies, iam list-attached-role-policies and list-role-policies, ec2
+# describe-flow-logs, -instances and -subnets; kubectl get node, nodeclasses and nodepools -o json,
+# and the kubelet /configz; the raw `kubescape scan framework` report, `kube-bench run --json`
+# output, and the version calls of each tool. Their redaction needs the fake account and IP the
+# tests inject, so a recording's placeholders get substituted by the test, as the README says.
 
 bats_require_minimum_version 1.5.0
 

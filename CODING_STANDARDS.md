@@ -21,6 +21,20 @@ config key) is checked against the vendor's documentation or source, never writt
 Name the source in a comment or the commit body. A wrong pattern in a guardrail fails quietly: a
 scanner that misses a real start URL looks the same as one that catches it.
 
+## A stub replays a recording once a live run has produced one
+
+When a test stubs a tool or an API (`aws`, `kubectl`, `kubescape`, `kube-bench`), ask whether a
+live run has already returned a real response for that call. If so, the stub serves a redacted
+recording of it from `test/fixtures/` and names the call and date it came from; a hand-written
+answer, even a careful one from the docs, is a finding. If not, a hand-written stub is fine,
+marked `Stub, not recorded:` with the reason, so the next live run knows what to capture. The same
+goes for a response no run has produced yet (an error, an edge state), and for one a live run
+produced but nobody kept: that stub stays hand-written and says "capture at the next session".
+In increment 2 the
+orphan check and `mise run evidence` passed their stubs, and the first live runs found 21 false
+leftovers and three evidence bugs: the stubs had guessed the output shape. How to add a
+recording: `test/fixtures/README.md`.
+
 ## A change that departs from an ADR updates the ADR
 
 When code does something an ADR in `docs/adr/` decided against, or decides something the ADR left
