@@ -94,4 +94,16 @@ if [[ "$cluster_up" == true ]]; then
   fi
 fi
 
+# ── Platform artifact ───────────────────────────────────────────────────────────────────────────
+# The comparison start.sh's staleness guard makes, printed and never turned into an exit status, so
+# the owner sees before a start whether a dispatch is needed.
+session_artifact_read
+case $artifact_state in
+  current | stale) echo "Platform artifact $artifact_branch: $artifact_commit ($artifact_state)" ;;
+  missing) echo "Platform artifact $artifact_branch: missing; publish it with: $artifact_dispatch" ;;
+  *) echo "Platform artifact $artifact_branch: unknown (the read failed; the package may not exist or may still be private)" ;;
+esac
+echo "Head on origin: ${origin_commit:-unknown (the branch is not on origin)}"
+[[ "$artifact_state" != stale ]] || echo "start.sh would refuse; publish the head with: $artifact_dispatch"
+
 exit "$status"
