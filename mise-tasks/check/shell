@@ -20,4 +20,6 @@ if ((${#files[@]} == 0)); then
   exit 1
 fi
 
+# .shellcheckrc already enables external sources for a bare run; the flag stays so this task does
+# not depend on that file being present or on the directory it runs from.
 exec shellcheck --external-sources "${files[@]}"

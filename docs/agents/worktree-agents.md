@@ -22,7 +22,24 @@ pass:
 - **Git experiments:** anything that needs a throwaway repository or its own Git config goes in a
   bats test under `test/`, run with `mise exec -- bats test/<file>.bats`.
 
+## Live phases
+
+A subagent that touches the cluster follows `docs/agents/live-phases.md`: one agent per live
+phase, one live slot, a handover file in `tmp/`.
+
 ## Hooks
 
 The Git hooks and the Claude Code `gh` scan read `confidential-values` from the main worktree, so a
 worktree needs no copy of it. A blocked commit or `gh` call names the placeholder to write instead.
+
+## Integrating a ticket branch
+
+An orchestrator integrates a finished ticket branch with one command, not a merge subagent. From the
+checkout that has the integration branch checked out:
+
+    mise run integrate <ticket-branch> <integration-branch>
+
+It refuses unless that branch is checked out and the tree is clean, fast-forwards (when it cannot,
+it names the fix: the implementer merges the integration tip into the ticket branch first), runs
+`mise run check`, and pushes only after a pass. It prints one line, plus the failing lines when the
+check fails.
