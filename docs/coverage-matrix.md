@@ -46,7 +46,8 @@ Statuses:
   in Notes.
 
 Where holds zero or more repo-relative Markdown links separated by `<br>`. The cross-check reads
-only the path, not any `#anchor`.
+only the path, not any `#anchor`. Evidence links evidence files or pull request comments; an
+`implemented` or `AWS-managed` row needs at least one, and each repo-relative target must exist.
 
 Control titles are the benchmarks' own. CIS text beyond IDs and titles is licensed for private use
 only and is not reproduced here.

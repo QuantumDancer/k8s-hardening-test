@@ -19,8 +19,9 @@ setup() {
   mkdir -p "$ROOT/docs/adr" "$ROOT/infra" "$ROOT/policies"
   git init --quiet --initial-branch=main "$ROOT"
 
-  # The passing tree: a partial row linking two files (one with an anchor), an implemented row,
-  # and planned rows with no Where, each cited where its Where says.
+  # The passing tree: a partial row linking two files (one with an anchor), an implemented row
+  # and an AWS-managed row, each with its evidence, and planned rows with no Where, each cited
+  # where its Where says.
   cat >"$ROOT/docs/coverage-matrix.md" <<MATRIX
 # Coverage matrix
 
@@ -39,16 +40,21 @@ setup() {
 
 | Control | Title | Status | Where | Evidence | Notes |
 | --- | --- | --- | --- | --- | --- |
-| \`$EKSAM 5.4.1\` | Endpoint | implemented | [a](infra/a.tf) | | |
+| \`$EKSAM 5.4.1\` | Endpoint | implemented | [a](infra/a.tf) | [cluster](evidence/cluster.json) | |
 
 ## Delta
 
 | Control | Title | Status | Where | Evidence | Notes |
 | --- | --- | --- | --- | --- | --- |
 | \`$EKS 2.1.1\` | Audit | planned | | | |
+| \`$EKS 3.1.1\` | Kubeconfig | AWS-managed | [collect](scripts/collect.sh) | [bench](evidence/bench.json)<br>[live](https://example.test/pr#1) | |
 MATRIX
   echo "# Controls: $OWASP_K8S K04, $EKSAM 5.4.1" >"$ROOT/infra/a.tf"
   echo "# Controls: $OWASP_K8S K04" >"$ROOT/infra/b.tf"
+  mkdir -p "$ROOT/scripts" "$ROOT/evidence"
+  echo "# Controls: $EKS 3.1.1" >"$ROOT/scripts/collect.sh"
+  echo '{}' >"$ROOT/evidence/cluster.json"
+  echo '{}' >"$ROOT/evidence/bench.json"
   echo "A bare $BARE_CIS is discussed here." >"$ROOT/docs/adr/0001-x.md"
   echo "$BARE_CIS" >"$ROOT/GLOSSARY.md"
   # Prose naming a benchmark, even with its edition, but no control id is not a citation.
@@ -116,6 +122,34 @@ assert_fails_naming() {
   sed -i "s#| implemented | \[a\](infra/a.tf) |#| implemented | |#" "$ROOT/docs/coverage-matrix.md"
   run_check
   assert_fails_naming "docs/coverage-matrix.md" "$EKSAM 5.4.1"
+}
+
+@test "an AWS-managed row with an empty Where fails" {
+  sed -i "s#| AWS-managed | \[collect\](scripts/collect.sh) |#| AWS-managed | |#" "$ROOT/docs/coverage-matrix.md"
+  run_check
+  assert_fails_naming "docs/coverage-matrix.md" "$EKS 3.1.1" "no Where"
+}
+
+# The statuses that claim proof must link it: `implemented` is "backed by evidence" and
+# `AWS-managed` is "defended with evidence" (the matrix's status list). Increment 2's review found
+# AWS-managed rows the ticket required to be complete, missing cells no check looked at.
+
+@test "an implemented row with an empty Evidence fails" {
+  sed -i "s#| \[cluster\](evidence/cluster.json) |#| |#" "$ROOT/docs/coverage-matrix.md"
+  run_check
+  assert_fails_naming "docs/coverage-matrix.md" "$EKSAM 5.4.1" "no Evidence"
+}
+
+@test "an AWS-managed row with an empty Evidence fails" {
+  sed -i "s#| \[bench\](evidence/bench.json)<br>\[live\](https://example.test/pr\#1) |#| |#" "$ROOT/docs/coverage-matrix.md"
+  run_check
+  assert_fails_naming "docs/coverage-matrix.md" "$EKS 3.1.1" "no Evidence"
+}
+
+@test "a repo-relative Evidence target that does not exist fails" {
+  rm "$ROOT/evidence/bench.json"
+  run_check
+  assert_fails_naming "evidence/bench.json" "$EKS 3.1.1"
 }
 
 @test "a partial row with a non-existent Where fails" {
