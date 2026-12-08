@@ -1,0 +1,41 @@
+# No LoadBalancer or NodePort Service (ADR 0004: nothing is exposed outside the platform's
+# Gateway). This file is the pattern every cluster-wide policy follows (see
+# test/policies/disallow-node-exposing-services for its fixtures):
+#
+# - one `ValidatingPolicy` (Kyverno CEL, `policies.kyverno.io/v1`) per file, named after the file;
+# - the `k8s-hardening-test/controls` annotation lists the control tokens it implements, which the
+#   control cross-check ties to the coverage matrix;
+# - "Enforce" is `validationActions: [Deny]` (ValidatingPolicy has no `Enforce` value). The policy
+#   leaves `failurePolicy` unset, which means `Fail`: a Kyverno that is down rejects what the
+#   policy covers instead of admitting it unchecked (ADR 0005);
+# - `kube-system`, `flux-system` and `kyverno` are excluded by name, so that Flux can always repair
+#   Kyverno and AWS-managed components are never blocked. The chart merges the same exclusion
+#   into the webhook;
+# - the message is `<control tokens>: <what is wrong>. Fix: <what to do>.` Kyverno answers a
+#   rejection with `Policy <name> failed: <message>`, so a person sees the tokens after that prefix.
+#
+# UPDATE is matched too, so that an existing ClusterIP Service cannot be switched to either type.
+# The API server has defaulted `spec.type` by the time the webhook runs; the `has()` guard is for
+# the offline fixtures, which may omit it.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: disallow-node-exposing-services
+  annotations:
+    k8s-hardening-test/controls: "OWASP-K8S-2025 K06"
+spec:
+  validationActions: [Deny]
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [services]
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: NotIn
+          values: [kube-system, flux-system, kyverno]
+  validations:
+    - expression: "!has(object.spec.type) || !(object.spec.type in ['LoadBalancer', 'NodePort'])"
+      messageExpression: "'OWASP-K8S-2025 K06: Service ' + object.metadata.name + ' has type ' + object.spec.type + ', which exposes it outside the platform Gateway. Fix: use type ClusterIP and expose the service through the platform Gateway.'"
