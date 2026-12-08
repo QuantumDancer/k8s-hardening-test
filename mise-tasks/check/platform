@@ -14,8 +14,8 @@ set -euo pipefail
 # PolicyExceptions among the rendered objects are picked up with --exceptions-with-resources, so
 # the platform is judged with the exemptions it really ships.
 #
-# Flux substitutes `${...}` from the `flux-runtime-info` ConfigMap (the flux unit writes it) after the
-# render. Placeholder values stand in for it below; a `${...}` without one fails the task, so a
+# Flux substitutes `${...}` from the `flux-runtime-info` ConfigMap (the flux unit writes it) after
+# the render. Placeholder values stand in for it below; a `${...}` without one fails the task, so a
 # variable a layer starts using gets a placeholder here on purpose.
 #
 # Controls: OWASP-K8S-2025 K04

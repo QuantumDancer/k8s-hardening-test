@@ -1,6 +1,6 @@
 # The FluxInstance the `flux` unit's bootstrap applied, now owned by Flux. The values that differ
-# per session (the synced branch's tag above all) come from `flux-runtime-info`, so taking over does not
-# move the sync to `main` while a work branch is under test. Flux syncs the signed platform
+# per session (the synced branch's tag above all) come from `flux-runtime-info`, so taking over
+# does not move the sync to `main` while a work branch is under test. Flux syncs the signed platform
 # artifact of the branch, not Git, because source-controller cannot read this repository's SHA-256
 # object format (ADR 0007), and verifies its cosign signature before applying anything. The
 # `verify` patch is Flux Operator's documented way to add it to the generated `OCIRepository`
@@ -13,8 +13,8 @@
 # Controls: OWASP-K8S-2025 K04, OWASP-K8S-2025 K01 (the PSA labels below)
 #
 # `commonMetadata` keeps the PSA labels of the `flux-system` namespace once Flux owns it and the
-# bootstrap stops writing it. A server-side dry-run of `pod-security.kubernetes.io/enforce=restricted`
-# on the namespace passed with no warnings (#90). The bootstrap's `common_metadata`
+# bootstrap stops writing it. A server-side dry-run of
+# `pod-security.kubernetes.io/enforce=restricted` on the namespace passed with no warnings (#90). The bootstrap's `common_metadata`
 # (infra/modules/flux) carries the same labels.
 apiVersion: fluxcd.controlplane.io/v1
 kind: FluxInstance

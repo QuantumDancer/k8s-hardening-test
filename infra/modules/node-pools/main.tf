@@ -56,8 +56,8 @@ locals {
   # and `do-not-disrupt` included, measured from the start of the deletion. Auto Mode applies 24
   # hours when a pool sets none (EKS user guide, automode/create-node-pool.adoc), and the field is
   # `spec.template.spec.terminationGracePeriod` of karpenter.sh/v1, a duration of `[0-9]+(s|m|h)`
-  # (kubernetes-sigs/karpenter, designs/nodeclaim-termination-grace-period.md). A PodDisruptionBudget
-  # that allows no disruption hung the first stop of increment 3 until the destroy's 10-minute
+  # (kubernetes-sigs/karpenter, designs/nodeclaim-termination-grace-period.md). A
+  # PodDisruptionBudget that allows no disruption hung the first stop of increment 3 until the destroy's 10-minute
   # timeout; with this a blocked drain ends on its own in 5 minutes, well inside it. A backstop
   # beside stop.sh's removal of the Flux layers, which takes the budgets away first; it would also
   # override a budget in a production cluster, which is why a real setup would pick it per pool
