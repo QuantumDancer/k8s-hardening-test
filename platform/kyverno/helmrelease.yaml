@@ -72,6 +72,11 @@ spec:
       enabled: false
     cleanupController:
       enabled: false
+    # The pre-delete hook that deletes Kyverno's webhook configurations on uninstall (chart 3.10.0,
+    # `webhooksCleanup`, default on). Pinned on: this layer is pruned with its Namespace, and
+    # scripts/stop.sh deletes the configurations by name as well, in case the hook cannot run.
+    webhooksCleanup:
+      enabled: true
     features:
       forceFailurePolicyIgnore:
         enabled: false

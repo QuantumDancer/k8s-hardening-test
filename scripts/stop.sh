@@ -25,10 +25,10 @@ status=0
 # The `flux` unit is dropped from state, not destroyed (ADR 0007): destroying it would uninstall
 # Flux from a cluster that is about to be deleted, and Flux's finalizers can hang that. Nothing in
 # the cluster creates AWS resources (no load balancers, Pod Identity is OpenTofu's), so nothing
-# needs pruning first, and the orphan check below is the evidence for it. After the removal the unit's destroy
-# in the run below finds an empty state and does nothing. Removed by address, as `state list`
-# gives them, so that a second stop, which finds no addresses, skips the removal (`state rm`
-# fails on nothing to remove). A removal that fails stops the destroy: the cluster would then
+# needs pruning first, and the orphan check below is the evidence for it. After the removal the
+# unit's destroy in the run below finds an empty state and does nothing. Removed by address, as
+# `state list` gives them, so that a second stop, which finds no addresses, skips the removal
+# (`state rm` fails on nothing to remove). A removal that fails stops the destroy: the cluster would then
 # stay, and the destroy would take the unit down the way this avoids.
 flux_unit="$script_dir/../infra/sandbox/eu-central-1/flux"
 if ! flux_state=$(cd "$flux_unit" && terragrunt state list); then
@@ -67,8 +67,8 @@ fi
 # would apply a deleted layer again from the artifact: the root Kustomization applies the layers
 # and the operator re-creates the root. `access` (RBAC only: no pods, no budget, and people keep
 # their rights during teardown), `flux` and the root are not deleted; nothing is deleted after
-# Kyverno's fail-closed webhooks are gone, which the Kyverno controllers remove themselves when
-# they terminate.
+# Kyverno's fail-closed webhooks are gone: the chart's pre-delete hook and the controllers are
+# meant to remove them, and the step after the layers deletes them by name in case neither did.
 #
 # Only while the cluster is up and the `k8sht` context exists, so that a second stop, which finds
 # neither, still succeeds. Whether the cluster is up is read by session_cluster_state, as
@@ -76,6 +76,10 @@ fi
 # fails or times out is a warning, not a failure: the cluster is about to be deleted, so the
 # destroy goes on, as it did before the layers were removed, and the orphan check below shows what
 # the teardown left behind.
+#
+# The layer deletions run outside the watchdog (scripts/session-watch.sh), on purpose: each is
+# bounded by `kubectl delete --timeout`, and the watcher's stop-mode finding (a NodeClaim being
+# deleted beside a budget that allows no disruption) cannot occur before the NodePools go.
 flux_kept_layers='["access","flux","flux-system"]'
 # Each layer's deletion may take its `spec.timeout` (default: the interval); the client waits this
 # much longer, so that the controller gives up before kubectl does.
@@ -111,6 +115,26 @@ if ((status == 0)) && [[ $(session_cluster_state) != not-running ]] && kubectl c
         echo "stop.sh: warning: Flux layer $layer was not removed within ${seconds}s; going on." >&2
       fi
     done <<<"$layer_order"
+  fi
+
+  # Kyverno's webhook configurations. The `kyverno` layer is pruned with its Namespace, in the
+  # same Kustomization as the HelmRelease, so nothing orders the two: the chart's pre-delete hook
+  # (`webhooksCleanup`, on by default, pinned in platform/kyverno/helmrelease.yaml: a Job that
+  # runs `delete-webhooks`, chart 3.10.0 templates/hooks) may have to start a Job in a Namespace
+  # that is already Terminating, which the NamespaceLifecycle admission plugin refuses (Kubernetes
+  # docs, "Admission Controllers"). The webhook configurations are cluster-scoped, so the Namespace's deletion does not
+  # remove them, and the controllers that delete them on termination (Kyverno docs,
+  # "Uninstalling Kyverno", "Clean up Webhooks": "by default will try to clean up all its webhooks
+  # when terminated for helm based installations") may have lost their RBAC by then. Whether the
+  # hook, the controllers or neither won the race has not been observed live. A fail-closed
+  # webhook with no backend would reject the destroy's NodePool and NodeClass deletions, so they
+  # are deleted here by name: the configurations are the `kyverno-*-webhook-cfg` ones of the
+  # docs' manual-cleanup list. Deleting one that is already gone is no error.
+  mapfile -t kyverno_webhooks < <("${kubectl_flux[@]}" get validatingwebhookconfigurations,mutatingwebhookconfigurations -o name 2>/dev/null |
+    grep -E '/kyverno-.*-webhook-cfg$' || true)
+  if ((${#kyverno_webhooks[@]} > 0)); then
+    "${kubectl_flux[@]}" delete --ignore-not-found "${kyverno_webhooks[@]}" ||
+      echo "stop.sh: warning: could not delete Kyverno's webhook configurations; a fail-closed one with no backend may block the destroy." >&2
   fi
 fi
 

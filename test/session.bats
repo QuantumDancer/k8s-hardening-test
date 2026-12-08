@@ -118,7 +118,7 @@ STUB
   : >"$KUBECTL_CALLS"
   unset STUB_KUBECTL_EXIT STUB_KUBECONFIG STUB_CLUSTERS STUB_WAIT_EXIT STUB_LAYERS STUB_INSTANCE_REF
   unset STUB_STATE_LIST STUB_STATE_RM_EXIT K8SHT_FLUX_REF K8SHT_FLUX_WAIT STUB_CONTEXTS
-  unset STUB_SUSPEND_INSTANCE_EXIT STUB_SUSPEND_ROOT_EXIT STUB_DELETE_FAIL
+  unset STUB_SUSPEND_INSTANCE_EXIT STUB_SUSPEND_ROOT_EXIT STUB_DELETE_FAIL STUB_WEBHOOKS STUB_WEBHOOK_DELETE_EXIT
   cat >"$BATS_TEST_TMPDIR/bin/kubectl" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >>"$KUBECTL_CALLS"
@@ -146,6 +146,19 @@ case "$*" in
   *" patch kustomization flux-system "*)
     echo suspend-root >>"$ORDER_CALLS"
     exit "${STUB_SUSPEND_ROOT_EXIT:-0}"
+    ;;
+  # The webhook configurations the cluster holds, as `-o name` lists them (STUB_WEBHOOKS, one per
+  # line, empty by default), and their deletion, which records the names it was given.
+  # Stub, not recorded: hand-written, as no session has kept this output; capture it at the next
+  # session.
+  *" get validatingwebhookconfigurations,mutatingwebhookconfigurations "*)
+    printf '%s' "${STUB_WEBHOOKS:-}"
+    exit 0
+    ;;
+  *" delete --ignore-not-found "*)
+    args="$*"
+    echo "delete-webhooks:${args#* delete --ignore-not-found }" >>"$ORDER_CALLS"
+    exit "${STUB_WEBHOOK_DELETE_EXIT:-0}"
     ;;
   *" delete kustomization "*)
     args="$*"
@@ -455,6 +468,26 @@ STOP_LAYERS='{"items":[
   ((status == 0))
   [[ "$output" == *"policies"* && "$output" == *"warn"* ]]
   [[ "$(cat "$ORDER_CALLS")" == $'suspend-instance\nsuspend-root\ndelete-tenants\ndelete-platform-services\ndelete-policies\ndelete-kyverno\ndestroy' ]]
+}
+
+# The `kyverno` layer's Namespace is pruned beside its HelmRelease, so the chart's pre-delete hook
+# may never run; a fail-closed webhook with no backend would then reject the destroy's NodePool and
+# NodeClass deletions. Only Kyverno's own configurations go, and only after the layers.
+@test "stop deletes Kyverno's webhook configurations after the layers, before the destroy, and no others" {
+  STUB_CLUSTERS='["k8sht"]' STUB_LAYERS="$STOP_LAYERS" STUB_WEBHOOKS='validatingwebhookconfiguration.admissionregistration.k8s.io/kyverno-resource-validating-webhook-cfg
+mutatingwebhookconfiguration.admissionregistration.k8s.io/kyverno-resource-mutating-webhook-cfg
+validatingwebhookconfiguration.admissionregistration.k8s.io/aws-load-balancer-webhook
+' run "$STOP"
+  ((status == 0))
+  [[ "$(cat "$ORDER_CALLS")" == $'suspend-instance\nsuspend-root\ndelete-tenants\ndelete-platform-services\ndelete-policies\ndelete-kyverno\ndelete-webhooks:validatingwebhookconfiguration.admissionregistration.k8s.io/kyverno-resource-validating-webhook-cfg mutatingwebhookconfiguration.admissionregistration.k8s.io/kyverno-resource-mutating-webhook-cfg\ndestroy' ]]
+}
+
+@test "a webhook configuration that cannot be deleted is a warning, and the destroy still runs" {
+  STUB_CLUSTERS='["k8sht"]' STUB_WEBHOOKS='validatingwebhookconfiguration.admissionregistration.k8s.io/kyverno-resource-validating-webhook-cfg
+' STUB_WEBHOOK_DELETE_EXIT=1 run "$STOP"
+  ((status == 0))
+  [[ "$output" == *"warning"*"webhook"* ]]
+  [[ "$(tail -n 1 "$ORDER_CALLS")" == destroy ]]
 }
 
 @test "a failed suspension skips the layer deletions with a warning, and the destroy still runs" {

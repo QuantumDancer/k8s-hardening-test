@@ -40,6 +40,16 @@
   # 20 minutes each leaves margin for a slow EKS create, more nodes and the units later increments
   # add, while a run still passes for the first 40 minutes of the token's hour; the guard below
   # explains why that hour is all it can see.
+  #
+  # Stop is not sized for its worst case, on purpose. Since the Flux layers are pruned before the
+  # destroy (stop.sh), a stop in which every layer runs into its `spec.timeout` plus the client's
+  # minute takes about 34 minutes for the prune and about 13 for the destroy, some 47 in all. A
+  # guard set to that would refuse a stop in all but the first 13 minutes of the token's hour,
+  # and a refused stop leaves the billable cluster running, which costs more than the stop that
+  # runs out of token: that one fails at the destroy, with the orphan check naming what is left,
+  # and running stop.sh again after signing in finishes the job. A healthy prune takes
+  # seconds to minutes (no prune has been timed yet: capture it at the next session), which the 20
+  # minutes cover. Revisit when a measured prune shows it is slower than that.
   session_start_expected_minutes=20
   session_stop_expected_minutes=20
 }
