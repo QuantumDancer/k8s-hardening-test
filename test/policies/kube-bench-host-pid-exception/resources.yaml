@@ -1,0 +1,111 @@
+# The exemption's own resources: the kube-bench Job and the Pod the Job controller makes from it.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: kube-bench
+  namespace: k8sht-evidence-kube-bench
+spec:
+  template:
+    spec:
+      hostPID: true
+      restartPolicy: Never
+      containers:
+        - name: kube-bench
+          image: registry.k8s.io/pause:3.10.1
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: kube-bench-x7k2p
+  namespace: k8sht-evidence-kube-bench
+  ownerReferences:
+    - apiVersion: batch/v1
+      kind: Job
+      name: kube-bench
+      uid: 6a1c2f0e-0000-4000-8000-000000000001
+spec:
+  hostPID: true
+  restartPolicy: Never
+  containers:
+    - name: kube-bench
+      image: registry.k8s.io/pause:3.10.1
+---
+# Everything below is outside the exemption and is rejected.
+# The same Job under another name, in the same namespace.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: kube-bench-copy
+  namespace: k8sht-evidence-kube-bench
+spec:
+  template:
+    spec:
+      hostPID: true
+      restartPolicy: Never
+      containers:
+        - name: kube-bench
+          image: registry.k8s.io/pause:3.10.1
+---
+# The same Job in another namespace.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: kube-bench
+  namespace: storefront
+spec:
+  template:
+    spec:
+      hostPID: true
+      restartPolicy: Never
+      containers:
+        - name: kube-bench
+          image: registry.k8s.io/pause:3.10.1
+---
+# The Job's Pod in another namespace.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: kube-bench-x7k2p
+  namespace: storefront
+  ownerReferences:
+    - apiVersion: batch/v1
+      kind: Job
+      name: kube-bench
+      uid: 6a1c2f0e-0000-4000-8000-000000000002
+spec:
+  hostPID: true
+  restartPolicy: Never
+  containers:
+    - name: kube-bench
+      image: registry.k8s.io/pause:3.10.1
+---
+# A hostPID Pod of another name, owned by nothing, in the evidence namespace: the case the live
+# dry-run in scripts/evidence.sh sends to the API server.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: host-pid-probe
+  namespace: k8sht-evidence-kube-bench
+spec:
+  hostPID: true
+  containers:
+    - name: probe
+      image: registry.k8s.io/pause:3.10.1
+---
+# A Pod owned by another Job in the evidence namespace.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: other-job-x7k2p
+  namespace: k8sht-evidence-kube-bench
+  ownerReferences:
+    - apiVersion: batch/v1
+      kind: Job
+      name: other-job
+      uid: 6a1c2f0e-0000-4000-8000-000000000003
+spec:
+  hostPID: true
+  restartPolicy: Never
+  containers:
+    - name: kube-bench
+      image: registry.k8s.io/pause:3.10.1

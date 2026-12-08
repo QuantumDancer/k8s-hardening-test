@@ -1,0 +1,40 @@
+# Fixtures of platform/policies/disallow-host-ipc.yaml (layout: see
+# test/policies/disallow-node-exposing-services).
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: disallow-host-ipc
+policies:
+  - ../../../platform/policies/disallow-host-ipc.yaml
+resources:
+  - resources.yaml
+results:
+  - policy: disallow-host-ipc
+    isValidatingPolicy: true
+    kind: Pod
+    resources:
+      - storefront/web
+      - storefront/explicit-false
+    result: pass
+  - policy: disallow-host-ipc
+    isValidatingPolicy: true
+    kind: Pod
+    resources:
+      - storefront/host-ipc
+    result: fail
+  - policy: disallow-host-ipc
+    isValidatingPolicy: true
+    kind: Job
+    resources:
+      - storefront/host-ipc-job
+    result: fail
+checks:
+  - match:
+      policy:
+        kind: ValidatingPolicy
+        metadata:
+          name: disallow-host-ipc
+    assert:
+      "(object.status != 'fail' || object.message.startsWith('CIS-EKSAM-1.1.0 4.2.3: '))": true
+      "(object.status != 'fail' || object.message.contains('. Fix: '))": true
+      "(object.status != 'fail' || object.message.endsWith('.'))": true

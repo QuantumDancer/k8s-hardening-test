@@ -1,0 +1,41 @@
+# Fixtures of platform/policies/disallow-host-pid.yaml (layout: see
+# test/policies/disallow-node-exposing-services). The exemption for the kube-bench evidence Job
+# is tested apart, in test/policies/kube-bench-host-pid-exception.
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: disallow-host-pid
+policies:
+  - ../../../platform/policies/disallow-host-pid.yaml
+resources:
+  - resources.yaml
+results:
+  - policy: disallow-host-pid
+    isValidatingPolicy: true
+    kind: Pod
+    resources:
+      - storefront/web
+      - storefront/explicit-false
+    result: pass
+  - policy: disallow-host-pid
+    isValidatingPolicy: true
+    kind: Pod
+    resources:
+      - storefront/host-pid
+    result: fail
+  - policy: disallow-host-pid
+    isValidatingPolicy: true
+    kind: Job
+    resources:
+      - storefront/host-pid-job
+    result: fail
+checks:
+  - match:
+      policy:
+        kind: ValidatingPolicy
+        metadata:
+          name: disallow-host-pid
+    assert:
+      "(object.status != 'fail' || object.message.startsWith('CIS-EKSAM-1.1.0 4.2.2: '))": true
+      "(object.status != 'fail' || object.message.contains('. Fix: '))": true
+      "(object.status != 'fail' || object.message.endsWith('.'))": true

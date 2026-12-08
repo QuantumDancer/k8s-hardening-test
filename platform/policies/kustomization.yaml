@@ -8,3 +8,9 @@ resources:
   - disallow-node-exposing-services.yaml
   - disallow-workloads-in-default.yaml
   - require-namespace-psa-level.yaml
+  - disallow-privileged-containers.yaml
+  - disallow-host-pid.yaml
+  - disallow-host-ipc.yaml
+  - disallow-host-network.yaml
+  - require-no-privilege-escalation.yaml
+  - exceptions/kube-bench-host-pid.yaml

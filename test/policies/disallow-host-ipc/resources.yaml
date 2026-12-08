@@ -1,0 +1,45 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: web
+  namespace: storefront
+spec:
+  containers:
+    - name: web
+      image: registry.k8s.io/pause:3.10.1
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: explicit-false
+  namespace: storefront
+spec:
+  hostIPC: false
+  containers:
+    - name: web
+      image: registry.k8s.io/pause:3.10.1
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: host-ipc
+  namespace: storefront
+spec:
+  hostIPC: true
+  containers:
+    - name: web
+      image: registry.k8s.io/pause:3.10.1
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: host-ipc-job
+  namespace: storefront
+spec:
+  template:
+    spec:
+      hostIPC: true
+      restartPolicy: Never
+      containers:
+        - name: web
+          image: registry.k8s.io/pause:3.10.1

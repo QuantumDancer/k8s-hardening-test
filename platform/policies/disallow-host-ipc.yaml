@@ -1,0 +1,25 @@
+# Pods must not share the node's IPC namespace (CIS-EKSAM-1.1.0 4.2.3; pattern: see
+# disallow-node-exposing-services.yaml, and disallow-host-pid.yaml for why each 4.2.x control is
+# its own policy and why it matches Pods only).
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: disallow-host-ipc
+  annotations:
+    k8s-hardening-test/controls: "CIS-EKSAM-1.1.0 4.2.3"
+spec:
+  validationActions: [Deny]
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: NotIn
+          values: [kube-system, flux-system, kyverno]
+  validations:
+    - expression: "!has(object.spec.hostIPC) || object.spec.hostIPC == false"
+      messageExpression: "'CIS-EKSAM-1.1.0 4.2.3: ' + object.kind + ' ' + object.metadata.name + ' shares the host IPC namespace (hostIPC is true). Fix: remove hostIPC or set it to false.'"

@@ -1,0 +1,25 @@
+# Pods must not use the node's network namespace (CIS-EKSAM-1.1.0 4.2.4; pattern: see
+# disallow-node-exposing-services.yaml, and disallow-host-pid.yaml for why each 4.2.x control is
+# its own policy and why it matches Pods only).
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: disallow-host-network
+  annotations:
+    k8s-hardening-test/controls: "CIS-EKSAM-1.1.0 4.2.4"
+spec:
+  validationActions: [Deny]
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: NotIn
+          values: [kube-system, flux-system, kyverno]
+  validations:
+    - expression: "!has(object.spec.hostNetwork) || object.spec.hostNetwork == false"
+      messageExpression: "'CIS-EKSAM-1.1.0 4.2.4: ' + object.kind + ' ' + object.metadata.name + ' uses the host network namespace (hostNetwork is true). Fix: remove hostNetwork or set it to false.'"

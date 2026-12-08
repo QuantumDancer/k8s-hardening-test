@@ -1,0 +1,50 @@
+# Fixtures of the PolicyException platform/policies/exceptions/kube-bench-host-pid.yaml against
+# disallow-host-pid: it excuses the kube-bench Job and its Pod in the evidence namespace
+# (`skip`), and nothing else (`fail`, with the policy's message).
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: kube-bench-host-pid-exception
+policies:
+  - ../../../platform/policies/disallow-host-pid.yaml
+exceptions:
+  - ../../../platform/policies/exceptions/kube-bench-host-pid.yaml
+resources:
+  - resources.yaml
+results:
+  - policy: disallow-host-pid
+    isValidatingPolicy: true
+    kind: Job
+    resources:
+      - k8sht-evidence-kube-bench/kube-bench
+    result: skip
+  - policy: disallow-host-pid
+    isValidatingPolicy: true
+    kind: Pod
+    resources:
+      - k8sht-evidence-kube-bench/kube-bench-x7k2p
+    result: skip
+  - policy: disallow-host-pid
+    isValidatingPolicy: true
+    kind: Job
+    resources:
+      - k8sht-evidence-kube-bench/kube-bench-copy
+      - storefront/kube-bench
+    result: fail
+  - policy: disallow-host-pid
+    isValidatingPolicy: true
+    kind: Pod
+    resources:
+      - storefront/kube-bench-x7k2p
+      - k8sht-evidence-kube-bench/host-pid-probe
+      - k8sht-evidence-kube-bench/other-job-x7k2p
+    result: fail
+checks:
+  - match:
+      policy:
+        kind: ValidatingPolicy
+        metadata:
+          name: disallow-host-pid
+    assert:
+      "(object.status != 'fail' || object.message.startsWith('CIS-EKSAM-1.1.0 4.2.2: '))": true
+      "(object.status != 'fail' || object.message.contains('. Fix: '))": true

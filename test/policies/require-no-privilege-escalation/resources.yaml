@@ -1,0 +1,93 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: web
+  namespace: storefront
+spec:
+  containers:
+    - name: web
+      image: registry.k8s.io/pause:3.10.1
+      securityContext:
+        allowPrivilegeEscalation: false
+---
+# Unset: the Kubernetes default is true, so this violates.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: unset
+  namespace: storefront
+spec:
+  containers:
+    - name: web
+      image: registry.k8s.io/pause:3.10.1
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: explicit-true
+  namespace: storefront
+spec:
+  containers:
+    - name: web
+      image: registry.k8s.io/pause:3.10.1
+      securityContext:
+        allowPrivilegeEscalation: true
+---
+# A securityContext without the field.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: other-context-field
+  namespace: storefront
+spec:
+  containers:
+    - name: web
+      image: registry.k8s.io/pause:3.10.1
+      securityContext:
+        runAsNonRoot: true
+---
+# The main container complies, the init container does not.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: unset-init
+  namespace: storefront
+spec:
+  initContainers:
+    - name: setup
+      image: registry.k8s.io/pause:3.10.1
+  containers:
+    - name: web
+      image: registry.k8s.io/pause:3.10.1
+      securityContext:
+        allowPrivilegeEscalation: false
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: unset-job
+  namespace: storefront
+spec:
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: web
+          image: registry.k8s.io/pause:3.10.1
+---
+# The kube-bench evidence Job as scripts/evidence.sh builds it: no exemption from this policy.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: kube-bench
+  namespace: k8sht-evidence-kube-bench
+spec:
+  template:
+    spec:
+      hostPID: true
+      restartPolicy: Never
+      containers:
+        - name: kube-bench
+          image: registry.k8s.io/pause:3.10.1
+          securityContext:
+            allowPrivilegeEscalation: false
