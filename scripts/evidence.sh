@@ -7,7 +7,8 @@
 #
 # - `evidence/aws/`: AWS CLI exports, trimmed by jq to what the controls need;
 # - `evidence/kubescape/`: the Kubescape `cis-eks-t1.8.0` results, one entry per control;
-# - `evidence/kubectl/`: the NodeClass and NodePool specs;
+# - `evidence/kubectl/`: the NodeClass and NodePool specs, and `can-i-<group>.json`, each persona
+#   group's rights from `kubectl auth can-i --list` through impersonation;
 # - `evidence/node-probe/`: the subnet, network interfaces and public IP of a node in each pool;
 # - `evidence/kube-bench/`: kube-bench's `eks-1.8.0` node checks and the kubelet config they read;
 # - `evidence/manifest.json`: collection date, commit SHA, Kubernetes version, tool versions;
@@ -16,9 +17,11 @@
 # It reads as the provisioner, through the `k8sht-provisioner` profile (docs/session.md) and the
 # `k8sht` kubeconfig context that start.sh writes with it, so a run costs at most one assumption.
 # Its only writes are two throwaway namespaces, the node probe's two pods and the kube-bench Job,
-# deleted again even when the run fails. TODO(increment 3 grill): run it as the IT security team persona
-# instead, once RBAC lets that persona read what Kubescape needs; the grill also decides how to
-# cover the Secret-related checks.
+# deleted again even when the run fails. It stays the provisioner, and not the IT security team
+# persona, for two reasons: the run writes (the probe, the kube-bench Job and the dry-runs), which
+# that persona must never be able to do, and a read-only identity would not see Secrets, so
+# Kubescape would understate its findings. Each persona's own reach is exported separately, through
+# impersonation (see Persona reach).
 #
 # Vendor formats are those of the AWS CLI v2 command reference: eks describe-cluster
 # (`cluster.resourcesVpcConfig`, `encryptionConfig`, `logging`, `accessConfig`, `computeConfig`),
@@ -132,6 +135,40 @@ for resource in nodeclasses.eks.amazonaws.com nodepools.karpenter.sh; do
       | sort_by(.name)' <<<"$objects_json" |
     evidence_write "kubectl/${resource%%.*}.json"
 done
+
+# ── Persona reach ───────────────────────────────────────────────────────────────────────────────
+# What each persona group can do, asked of the API server's own authorizer: `kubectl auth can-i
+# --list` as the provisioner impersonating a synthetic user in that group (`--as`, `--as-group`,
+# which the provisioner's cluster-admin allows). That is the answer RBAC gives the real persona,
+# the Secrets rows and the write verbs included or, as designed, absent. The four team groups have
+# no binding until increment 6, so their files show the baseline every authenticated identity
+# has; `platform-elevated` is the identity the platform engineer impersonates (ADR 0002). Group
+# names are the ones the persona access entries carry (infra/modules/cluster).
+#
+# `can-i --list` prints a table (kubectl pkg/cmd/auth/cani.go): a header, then one row per rule
+# with the columns Resources, Non-Resource URLs, Resource Names and Verbs, each list in brackets
+# and blank Resources on non-resource rows. It has no JSON output, so each row becomes an object.
+# Rows are sorted so a re-run's diff shows only a change of rights. A table with no row means the
+# call did not work (kubectl prints its error on stderr or a header only), so it fails the run.
+#
+# Controls: CIS-EKSAM-1.1.0 4.1.2, CIS-EKSAM-1.1.0 4.1.3, CIS-EKSAM-1.1.0 4.1.8
+can_i_json() {
+  jq -R -s '[split("\n")[]
+      | capture("^(?<resources>\\S*)\\s+\\[(?<urls>[^\\]]*)\\]\\s+\\[(?<names>[^\\]]*)\\]\\s+\\[(?<verbs>[^\\]]*)\\]\\s*$")?
+      | {resources, nonResourceURLs: (.urls | split(" ") | map(select(. != ""))),
+         resourceNames: (.names | split(" ") | map(select(. != ""))),
+         verbs: (.verbs | split(" ") | map(select(. != "")))}]
+    | if length == 0 then error("no can-i rows") else sort_by(.resources, .nonResourceURLs) end'
+}
+for persona_group in k8sht:platform-engineer k8sht:it-security k8sht:storefront:lead \
+  k8sht:storefront:developer k8sht:payments:lead k8sht:payments:developer; do
+  can_i=$(kubectl_session auth can-i --list "--as=evidence-${persona_group//:/-}" "--as-group=$persona_group")
+  reach=$(can_i_json <<<"$can_i")
+  evidence_write "kubectl/can-i-${persona_group//:/-}.json" <<<"$reach"
+done
+can_i=$(kubectl_session auth can-i --list --as=platform-elevated --as-group=platform-elevated)
+reach=$(can_i_json <<<"$can_i")
+evidence_write kubectl/can-i-platform-elevated.json <<<"$reach"
 
 # ── Node probe ──────────────────────────────────────────────────────────────────────────────────
 # CIS-EKSAM-1.1.0 5.4.3 evidenced by real nodes, not only by configuration: one pod per pool makes

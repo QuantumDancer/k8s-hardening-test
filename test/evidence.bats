@@ -134,6 +134,7 @@ STUB
   : >"$KUBECTL_APPLIED"
   canned_nodes
   canned_kube_bench
+  canned_can_i
   cat >"$BATS_TEST_TMPDIR/bin/kubectl" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >>"$KUBECTL_CALLS"
@@ -150,6 +151,13 @@ case "$1" in
     done
     ;;
   wait) ;;
+  # `kubectl auth can-i --list --as=<user> --as-group=<group>`: the canned table of the group
+  # (`:` in the group name written as `-`), else the baseline every authenticated identity has.
+  auth)
+    for arg in "$@"; do [[ "$arg" == --as-group=* ]] && group=${arg#--as-group=}; done
+    canned="$CANNED/can-i-${group//:/-}.txt"
+    cat "$([[ -e "$canned" ]] && echo "$canned" || echo "$CANNED/can-i-baseline.txt")"
+    ;;
   get)
     case "$2" in
       nodeclasses.eks.amazonaws.com) cat "$CANNED/nodeclasses.json" ;;
@@ -182,6 +190,33 @@ esac
 STUB
   chmod +x "$BATS_TEST_TMPDIR/bin/kubectl"
   PATH="$BATS_TEST_TMPDIR/bin:$PATH"
+}
+
+# `kubectl auth can-i --list` tables in kubectl's own layout (a header, then one row per rule with
+# the Resources, Non-Resource URLs, Resource Names and Verbs columns; non-resource rows leave
+# Resources blank). The baseline is what every authenticated identity holds; the read-only
+# personas add `get list watch` on nodes and clusterroles, the elevated identity everything.
+canned_can_i() {
+  cat >"$CANNED/can-i-baseline.txt" <<'TABLE'
+Resources                                       Non-Resource URLs   Resource Names   Verbs
+selfsubjectreviews.authentication.k8s.io        []                  []               [create]
+selfsubjectaccessreviews.authorization.k8s.io   []                  []               [create]
+                                                [/api/*]            []               [get]
+                                                [/healthz]          []               [get]
+TABLE
+  for group in k8sht-platform-engineer k8sht-it-security; do
+    { cat "$CANNED/can-i-baseline.txt"
+      echo 'nodes                                           []                  []               [get list watch]'
+      echo 'clusterroles.rbac.authorization.k8s.io          []                  []               [get list watch]'
+    } >"$CANNED/can-i-$group.txt"
+  done
+  echo 'users                                           []                  [platform-elevated]   [impersonate]' \
+    >>"$CANNED/can-i-k8sht-platform-engineer.txt"
+  cat >"$CANNED/can-i-platform-elevated.txt" <<'TABLE'
+Resources   Non-Resource URLs   Resource Names   Verbs
+*.*         []                  []               [*]
+            [*]                 []               [*]
+TABLE
 }
 
 canned_kubescape() {
@@ -415,6 +450,34 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
   [[ "$(jq -r '.controls[] | select(.controlID == "C-0228") | .failedResources[]' "$scan")" == *"ClusterDescribe"*"<sandbox-account-id>"* ]]
   [[ "$(jq '.controls[] | select(.controlID == "C-0229") | .failedResources | length' "$scan")" -eq 0 ]]
   run ! grep -q RAWDUMP "$scan"
+}
+
+@test "each persona group's reach is exported from kubectl auth can-i --list, run through impersonation" {
+  run "$EVIDENCE"
+  ((status == 0))
+  grep -q -- "--context k8sht auth can-i --list --as=evidence-k8sht-platform-engineer --as-group=k8sht:platform-engineer" "$KUBECTL_CALLS"
+  grep -q -- "--context k8sht auth can-i --list --as=platform-elevated --as-group=platform-elevated" "$KUBECTL_CALLS"
+  local dir="$REPO/evidence/kubectl"
+  for file in k8sht-platform-engineer k8sht-it-security k8sht-storefront-lead k8sht-storefront-developer \
+    k8sht-payments-lead k8sht-payments-developer platform-elevated; do
+    [[ -s "$dir/can-i-$file.json" ]]
+  done
+  # Rows are parsed from kubectl's table into one object each, sorted.
+  [[ "$(jq -c '.[] | select(.resources == "nodes")' "$dir/can-i-k8sht-it-security.json")" == \
+    '{"resources":"nodes","nonResourceURLs":[],"resourceNames":[],"verbs":["get","list","watch"]}' ]]
+  [[ "$(jq -c '.[] | select(.nonResourceURLs[0] == "/healthz")' "$dir/can-i-k8sht-it-security.json")" == \
+    '{"resources":"","nonResourceURLs":["/healthz"],"resourceNames":[],"verbs":["get"]}' ]]
+  [[ "$(jq -c '.[] | select(.verbs[0] == "impersonate") | .resourceNames' "$dir/can-i-k8sht-platform-engineer.json")" == '["platform-elevated"]' ]]
+  [[ "$(jq -c '[.[] | select(.resources == "*.*") | .verbs]' "$dir/can-i-platform-elevated.json")" == '[["*"]]' ]]
+  # A group with no binding keeps only the baseline.
+  [[ "$(jq 'length' "$dir/can-i-k8sht-payments-developer.json")" -eq 4 ]]
+}
+
+@test "a can-i answer with no rows fails the run instead of writing an empty file" {
+  echo 'error: You must be logged in' >"$CANNED/can-i-k8sht-it-security.txt"
+  run "$EVIDENCE"
+  ((status != 0))
+  [[ ! -e "$REPO/evidence/kubectl/can-i-k8sht-it-security.json" ]]
 }
 
 @test "the NodeClass and NodePool exports hold each object's spec, not its status or metadata noise" {
