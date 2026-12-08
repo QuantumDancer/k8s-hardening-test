@@ -43,10 +43,16 @@ spec:
     admissionController:
       # Two replicas, one per zone: losing a node must not close the cluster to writes. Spreading
       # over zones is a hard rule (`DoNotSchedule`), over a pool that spans both AZs. The selector
-      # is the chart's pod labels for release `kyverno`.
+      # is the chart's pod labels for release `kyverno`. `minDomains: 2` is needed because the
+      # scheduler counts only zones that hold an eligible node: while one zone has a node, a
+      # single domain exists and both replicas satisfy the skew there (seen live, #90). With
+      # `minDomains` the global minimum counts as 0 below two domains, so the second replica
+      # stays Pending until Karpenter, which honours `minDomains` in its simulation, adds a node
+      # in the other zone.
       replicas: 2
       topologySpreadConstraints:
         - maxSkew: 1
+          minDomains: 2
           topologyKey: topology.kubernetes.io/zone
           whenUnsatisfiable: DoNotSchedule
           labelSelector:
