@@ -51,7 +51,7 @@ echo '{"Version":1}' >"$CACHE"
 case "$1 $2" in
   "state list")
     printf '%s' "${STUB_STATE_LIST-module.flux_operator_bootstrap.helm_release.this
-kubernetes_config_map_v1.cluster_vars
+kubernetes_namespace_v1.bootstrap
 }"
     exit 0
     ;;
@@ -356,15 +356,15 @@ assert_refused() {
   run "$STOP"
   echo "$output"
   ((status == 0))
-  [[ "$(cat "$TERRAGRUNT_CALLS")" == "$REGION_FOLDER/flux|state list|"*$'\n'"$REGION_FOLDER/flux|state rm module.flux_operator_bootstrap.helm_release.this kubernetes_config_map_v1.cluster_vars|"*$'\n'"$REGION_FOLDER|run --all"*"-- destroy|"* ]]
+  [[ "$(cat "$TERRAGRUNT_CALLS")" == "$REGION_FOLDER/flux|state list|"*$'\n'"$REGION_FOLDER/flux|state rm module.flux_operator_bootstrap.helm_release.this kubernetes_namespace_v1.bootstrap|"*$'\n'"$REGION_FOLDER|run --all"*"-- destroy|"* ]]
 }
 
 @test "stop passes each state address whole, including a bracketed one with a space" {
   STUB_STATE_LIST='kubernetes_manifest.x["a b"]
-kubernetes_config_map_v1.cluster_vars
+kubernetes_namespace_v1.bootstrap
 ' run "$STOP"
   ((status == 0))
-  [[ "$(cat "$TERRAGRUNT_CALLS.state-rm-args")" == 'kubernetes_manifest.x["a b"]'$'\n''kubernetes_config_map_v1.cluster_vars' ]]
+  [[ "$(cat "$TERRAGRUNT_CALLS.state-rm-args")" == 'kubernetes_manifest.x["a b"]'$'\n''kubernetes_namespace_v1.bootstrap' ]]
 }
 
 @test "stop skips the state removal when the flux unit holds nothing, and still destroys" {
