@@ -46,7 +46,7 @@ JSON
   mkdir -p "$BATS_TEST_TMPDIR/bin"
   PATH="$BATS_TEST_TMPDIR/bin:$PATH"
   unset K8SHT_PERSONA_PROFILE STUB_NO_PROFILE STUB_ROLE STUB_CLOBBER STUB_S3_OK STUB_PODS_OK \
-    STUB_GROUP STUB_SECRETS_OK STUB_RESTART_OPEN STUB_AUDIT_EMPTY STUB_AUDIT_OTHER_USER STUB_CAN_I_PATCH
+    STUB_GROUP STUB_SECRETS_OK STUB_RESTART_OPEN STUB_AUDIT_EMPTY STUB_AUDIT_FROM STUB_AUDIT_OTHER_USER STUB_CAN_I_PATCH
   # The audit query's polling, without the waits.
   export K8SHT_AUDIT_INTERVAL=0 K8SHT_AUDIT_ATTEMPTS=3
 
@@ -88,9 +88,12 @@ case "$1 $2" in
     [[ -n "$STUB_S3_OK" ]] && exit 0
     echo "An error occurred (AccessDenied) when calling the ListBuckets operation: User: arn:aws:sts::$ACCOUNT:assumed-role/x/test-user is not authorized to perform: s3:ListAllMyBuckets" >&2
     exit 254 ;;
-  "logs start-query") echo '{"queryId": "q-1"}' ;;
+  "logs start-query") echo "{\"queryId\": \"q-$(grep -c '^aws logs start-query' "$CALLS")\"}" ;;
   "logs get-query-results")
-    if [[ -n "$STUB_AUDIT_EMPTY" ]]; then echo '{"status": "Complete", "results": []}'; exit 0; fi
+    # A query sees only the events up to its start: STUB_AUDIT_FROM is the first query that sees the
+    # restart (the query id is q-<n>, the n-th start-query).
+    query_n=${4#q-}
+    if [[ -n "$STUB_AUDIT_EMPTY" || "$query_n" -lt "${STUB_AUDIT_FROM:-1}" ]]; then echo '{"status": "Complete", "results": []}'; exit 0; fi
     echo '{"status": "Complete", "results": [[
       {"field": "user.username", "value": "arn:aws:sts::'"$ACCOUNT"':assumed-role/AWSReservedSSO_k8sht-platform-engineer_0123456789abcdef/'"${STUB_AUDIT_OTHER_USER:-test-user}"'"},
       {"field": "impersonatedUser.username", "value": "platform-elevated"},
@@ -338,6 +341,16 @@ it_run() { STUB_ROLE=k8sht-it-security STUB_GROUP=k8sht:it-security run "$CHECK"
   STUB_AUDIT_EMPTY=1 pe_run
   [ "$status" -eq 1 ]
   [[ "$output" == *"MISMATCH"* ]]
+}
+
+# A finished Logs Insights query is a snapshot: asking for its results again never shows an event
+# that reached the log later, so each attempt starts a query of its own.
+@test "platform engineering: each audit attempt starts a new query, so a late event is found" {
+  STUB_AUDIT_FROM=3 pe_run
+  [ "$status" -eq 0 ]
+  [[ "$(grep -c '^aws logs start-query' "$CALLS")" -eq 3 ]]
+  grep -qE "^aws logs get-query-results --query-id q-3 " "$CALLS"
+  [[ "$output" == *"audit log names test-user"* ]]
 }
 
 @test "platform engineering: fails when the audit log names another person" {

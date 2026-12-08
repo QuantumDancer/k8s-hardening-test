@@ -207,23 +207,19 @@ kubectl_elevated() { kubectl_persona --as platform-elevated --as-group platform-
 
 run_check "kubectl auth whoami names the Kubernetes group $group" ok "$group" kubectl_persona auth whoami
 
-case "$group" in
-  k8sht:platform-engineer | k8sht:it-security)
-    # `k8sht:read-no-secrets`: everything readable except Secrets, nothing writable.
-    run_check "kubectl get pods is allowed: read-no-secrets" ok "" kubectl_persona get pods --all-namespaces
-    run_check "kubectl get secrets is Forbidden: read-no-secrets leaves Secrets out" fail "Forbidden" \
-      kubectl_persona get secrets --all-namespaces
-    run_check "kubectl auth can-i patch deployments says no: no standing write" fail "no" \
-      kubectl_persona auth can-i patch deployments --all-namespaces
-    ;;
-  *)
-    run_check "kubectl get pods is Forbidden: no RBAC grants until increment 6" fail "Forbidden" \
-      kubectl_persona get pods --all-namespaces
-    ;;
-esac
+# `k8sht:read-no-secrets`: everything readable except Secrets, nothing writable. Bound to the
+# platform engineers and IT security alike, so one function serves both branches below.
+check_read_no_secrets() {
+  run_check "kubectl get pods is allowed: read-no-secrets" ok "" kubectl_persona get pods --all-namespaces
+  run_check "kubectl get secrets is Forbidden: read-no-secrets leaves Secrets out" fail "Forbidden" \
+    kubectl_persona get secrets --all-namespaces
+  run_check "kubectl auth can-i patch deployments says no: no standing write" fail "no" \
+    kubectl_persona auth can-i patch deployments --all-namespaces
+}
 
 case "$group" in
   k8sht:platform-engineer)
+    check_read_no_secrets
     # The restart needs `patch` on the workload, so it goes through elevation, and elevation
     # reaches `platform-elevated` and no other identity (`resourceNames` on the impersonate rule).
     restart_target=${K8SHT_RESTART_TARGET:-flux-system/source-controller}
@@ -238,19 +234,36 @@ case "$group" in
     # persona's permission set grants no `logs:*`. The API server audits an impersonated request
     # under the person's own username with `impersonatedUser` beside it (the glossary's
     # elevation). The person is the SSO session name, the last segment of the caller's ARN.
+    #
+    # Formats, from the vendors' documentation: the audit event's `user.username`,
+    # `impersonatedUser.username`, `verb` and `objectRef.name` are fields of the Kubernetes
+    # `audit.k8s.io/v1` Event (Kubernetes docs, "User Impersonation", "Auditing", and the
+    # `apiserver-audit.v1` reference). The log group `/aws/eks/<cluster>/cluster` and the audit
+    # stream `kube-apiserver-audit-<hash>` are from the EKS User Guide, "Send control plane logs
+    # to CloudWatch Logs" ("Viewing control plane logs in CloudWatch"), whose Karpenter query in
+    # the Auto Mode troubleshooting page filters `@logStream like /kube-apiserver-audit/` the same
+    # way. Checked against both with Context7, 2026-12-08.
     person=${signed_in_as##*/}
     audit_profile=${K8SHT_AUDIT_PROFILE:-$session_provisioner_profile}
-    # The log reaches CloudWatch with a delay, so an empty answer is asked again.
+    # The log reaches CloudWatch with a delay, so an empty answer is asked again. A finished Logs
+    # Insights query is a snapshot, so asking for the same query's results again would never show
+    # an event that arrived later: each attempt starts a query of its own.
     # shellcheck disable=SC2329 # run through run_check
     audit_lookup() {
-      local query_id results attempt
-      query_id=$(aws logs start-query --log-group-name "/aws/eks/$session_cluster/cluster" \
-        --start-time $((restart_at - 60)) --end-time $((restart_at + 3600)) \
-        --query-string "fields @timestamp, user.username, impersonatedUser.username, verb, objectRef.name | filter @logStream like /kube-apiserver-audit/ and impersonatedUser.username = \"platform-elevated\" and verb = \"patch\" and objectRef.name = \"${restart_target#*/}\" | sort @timestamp desc | limit 5" \
-        --profile "$audit_profile" --region "$session_region" --output json | jq -r .queryId)
+      local query_id results attempt poll
       for ((attempt = 0; attempt < ${K8SHT_AUDIT_ATTEMPTS:-12}; attempt++)); do
-        results=$(aws logs get-query-results --query-id "$query_id" \
-          --profile "$audit_profile" --region "$session_region" --output json)
+        query_id=$(aws logs start-query --log-group-name "/aws/eks/$session_cluster/cluster" \
+          --start-time $((restart_at - 60)) --end-time $((restart_at + 3600)) \
+          --query-string "fields @timestamp, user.username, impersonatedUser.username, verb, objectRef.name | filter @logStream like /kube-apiserver-audit/ and impersonatedUser.username = \"platform-elevated\" and verb = \"patch\" and objectRef.name = \"${restart_target#*/}\" | sort @timestamp desc | limit 5" \
+          --profile "$audit_profile" --region "$session_region" --output json | jq -r .queryId)
+        # A query runs for a moment; its results are final once its status is no longer
+        # Scheduled or Running (CloudWatch Logs API reference, GetQueryResults).
+        for ((poll = 0; poll < 20; poll++)); do
+          results=$(aws logs get-query-results --query-id "$query_id" \
+            --profile "$audit_profile" --region "$session_region" --output json)
+          [[ $(jq -r .status <<<"$results") =~ ^(Scheduled|Running)$ ]] || break
+          sleep "${K8SHT_AUDIT_POLL_INTERVAL:-2}"
+        done
         if [[ $(jq '.results | length' <<<"$results") -gt 0 ]]; then
           jq -r '.results[] | map("\(.field)=\(.value)") | join(" ")' <<<"$results"
           return 0
@@ -263,8 +276,13 @@ case "$group" in
     run_check "the audit log names $person on the elevated restart" ok "/$person impersonatedUser.username=platform-elevated" audit_lookup
     ;;
   k8sht:it-security)
+    check_read_no_secrets
     run_check "elevation is Forbidden: it is the platform engineers' alone" fail "Forbidden" \
       kubectl_elevated get pods --all-namespaces
+    ;;
+  *)
+    run_check "kubectl get pods is Forbidden: no RBAC grants until increment 6" fail "Forbidden" \
+      kubectl_persona get pods --all-namespaces
     ;;
 esac
 
