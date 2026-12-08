@@ -20,6 +20,9 @@ source "$script_dir/session-lib.sh"
 
 # The expected duration and its measurements are in session-lib.sh, shared with session-status.sh.
 session_guard start.sh "${K8SHT_START_EXPECTED_MINUTES:-$session_start_expected_minutes}"
+# The synced branch's platform artifact must exist and be built from its head on origin (ADR 0008).
+# Before session_begin and any apply, so a refusal changes nothing; no variable skips it.
+session_artifact_guard start.sh
 session_begin start
 
 cd "$script_dir/../infra/sandbox/eu-central-1"
