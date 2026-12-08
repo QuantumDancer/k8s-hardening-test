@@ -262,7 +262,14 @@ cleanup_files+=("$kubescape_report")
 # ECR ones) need AWS credentials, which Kubescape takes from the SDK's defaults: without them it
 # skipped those controls as `cloud-describe-unavailable`. AWS_PROFILE hands it the provisioner.
 # The cost, measured on 2026-12-06: about eight minutes of IAM calls (ListEntitiesForPolicies,
-# PolicyVersion) per scan, during which the probe's nodes keep standing.
+# PolicyVersion) per scan, during which the probe's nodes keep standing (7 min 42 s on 2026-12-08).
+# Only two controls read that IAM data (regolibrary v2.0.39 rule metadata): C-0222, whose rule
+# fails whenever any policy version exists and so says nothing (coverage matrix, 5.1.2), and
+# C-0223, which checks the node role's ECR access. The cluster-describe controls are cheap and
+# are why AWS_PROFILE stays.
+# TODO: at the next cluster session, try `--exclude-controls C-0222,C-0223` (kubescape v4.0.21,
+# `scan framework --help`) and measure whether Kubescape then skips the IAM download. If it does,
+# keep the exclusion and back C-0223 with the node role's managed policies in code instead.
 AWS_PROFILE=$session_provisioner_profile AWS_REGION=$session_region \
   kubescape scan framework cis-eks-t1.8.0 --kube-context "$session_cluster" --keep-local \
   --exclude-namespaces "$probe_namespace_name" \
