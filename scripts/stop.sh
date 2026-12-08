@@ -160,7 +160,14 @@ rm -f "$(provisioner_cache)"
 # After a failed destroy the cluster may still be there, so they stay. The cluster entry is left:
 # it is named by the cluster ARN, which the next session reuses. A kubeconfig that no longer holds
 # them (deleted by hand, say) is not a failed stop, so the commands' status is ignored.
+# `delete-context` leaves `current-context` naming the deleted context when it was the active one,
+# and tools that read the kubeconfig on every prompt (starship's kubernetes module) then warn about
+# it after each command. Unset it rather than pick another context: which cluster the owner wants
+# next is not this script's call.
 if ((status == 0)); then
+  if [[ $(kubectl config current-context 2>/dev/null) == "$session_cluster" ]]; then
+    kubectl config unset current-context >/dev/null 2>&1 || true
+  fi
   kubectl config delete-context "$session_cluster" >/dev/null 2>&1 || true
   kubectl config delete-user "$session_cluster" >/dev/null 2>&1 || true
 fi
