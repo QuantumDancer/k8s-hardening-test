@@ -102,9 +102,23 @@ The cluster's public endpoint admits only the workstation's egress IP. The apply
 and stops, naming the `workstation-ip` key, when it differs from that value in
 `confidential-values`. Update the value there and re-run `start.sh`.
 
-To act in the cluster as a persona, sign in as its test user (`docs/account-bootstrap.md`, step
-11, with `--no-browser` and a private window), then give it a context and a kubeconfig user of
-its own:
+To act in the cluster as a persona, run the guided check with the persona's group name (one of the
+`k8sht-*` groups of `docs/account-bootstrap.md`; the AWS profile defaults to that name, or set
+`K8SHT_PERSONA_PROFILE`):
+
+```sh
+mise run persona-check k8sht-storefront-lead
+```
+
+It has you sign in as the test user with `--no-browser` in a private window, writes the persona's
+own context and kubeconfig user (the `k8sht` ones stay untouched, and it stops when they change),
+runs `kubectl auth whoami`, a `kubectl get pods` that must be `Forbidden` until increment 3's RBAC
+grants something, and the AWS-side `eks list-clusters` (allowed) and `s3 ls` (`AccessDenied`). It
+ends with the output redacted, ready to paste into an issue, and exits 1 when a check does not
+match. It needs the profile from step 11 of the bootstrap and a running cluster.
+
+By hand, the same is: sign in as the test user (`docs/account-bootstrap.md`, step 11, with
+`--no-browser` and a private window), then give it a context and a kubeconfig user of its own:
 
 ```sh
 aws eks update-kubeconfig --name k8sht --alias <persona-alias> --user-alias <persona-alias> \
