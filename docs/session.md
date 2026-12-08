@@ -105,6 +105,42 @@ block the nodes' drain once the NodePools are gone, and the NodeClass destroy wo
 layer that does not finish within its `spec.timeout` plus a minute, or a failed suspension, is a
 warning, and the destroy goes on. `access` and Flux itself stay. Then the rest is destroyed.
 
+### The watchdog
+
+Both scripts run Terragrunt beside a watcher (`scripts/session-watch.sh`, #102). Every 30 seconds
+it reads the cluster and prints a `watch:` line only when something is wrong; a quiet run prints
+none. A **known failure** that has held for its grace window prints `watch: FATAL <diagnosis>` and
+interrupts the run (SIGINT, which stops OpenTofu cleanly), and the script exits non-zero with that
+line last:
+
+- at start, a Flux source or the `FluxInstance` not Ready with a failure reason for 2 minutes, or a
+  pod Pending, in `ImagePullBackOff` or in `CrashLoopBackOff` for 3;
+- at stop, a NodeClaim being deleted for 2 minutes beside a PodDisruptionBudget that allows no
+  disruption, which the line names.
+
+A resource "Still creating" or "Still destroying" past its budget (`session_resource_budget_seconds`
+in `scripts/session-lib.sh`, beside the measured durations) prints `watch: over budget: ...`. That is
+reported, not fatal.
+
+An agent runs each script with its output teed to a file, so a Monitor can follow it, and does not
+wait for the exit alone:
+
+```sh
+scripts/start.sh 2>&1 | tee tmp/start.log        # likewise stop.sh and tmp/stop.log
+```
+
+The Monitor tails `tmp/start.log` for lines that contain `watch:` (`tail -F tmp/start.log | grep
+--line-buffered 'watch:'`) and reports each one at once. A Monitor ends after 30 minutes, and a
+start or stop can outlast it, so the agent starts a new one when the first ends while the script
+still runs. A `watch: FATAL` line means the run has already been interrupted: the agent reads the
+diagnosis, fixes the cause and runs the script again.
+
+The watcher reads the cluster through a kubeconfig of its own in a temporary directory, never the
+owner's, so during a start it works before `start.sh` writes the `k8sht` context. The NodePools
+carry a `terminationGracePeriod` of 5 minutes (`infra/modules/node-pools`), so a drain a budget
+blocks ends on its own; the `flux` unit's bootstrap has a 5-minute `timeout`
+(`infra/modules/flux`).
+
 ### The platform artifact guard
 
 Flux syncs the signed **platform artifact** CI published for the branch (ADR 0008), so after the
