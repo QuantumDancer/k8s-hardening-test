@@ -1,5 +1,5 @@
 # The FluxInstance the `flux` unit's bootstrap applied, now owned by Flux. The values that differ
-# per session (the synced branch's tag above all) come from `cluster-vars`, so taking over does not
+# per session (the synced branch's tag above all) come from `flux-runtime-info`, so taking over does not
 # move the sync to `main` while a work branch is under test. Flux syncs the signed platform
 # artifact of the branch, not Git, because source-controller cannot read this repository's SHA-256
 # object format (ADR 0007), and verifies its cosign signature before applying anything. The
