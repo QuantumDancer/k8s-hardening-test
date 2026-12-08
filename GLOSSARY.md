@@ -80,6 +80,12 @@ One of the **platform**'s ordered Flux units (`access`, `kyverno`, `policies`,
 `platform-services`, `tenants`), each reconciled only after those it depends on are ready.
 _Avoid_: stage, phase, tier
 
+**Platform artifact**:
+The signed snapshot of the **platform**'s manifests, published from one branch at one commit,
+that a cluster's Flux syncs in place of the repository itself. Published from `main` on every
+change, and from a work branch only when a **session** needs it.
+_Avoid_: bundle, image, release
+
 **Product team**:
 A simulated tenant that deploys its own applications to the cluster through Argo CD, within the
 boundaries the platform enforces.
