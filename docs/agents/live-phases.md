@@ -21,7 +21,7 @@ Each phase ends in a state the next phase can check.
 | Phase | Work | Done when |
 |---|---|---|
 | start | `scripts/start.sh`, then `kubectl --context k8sht get nodes` | cluster up, nodes Ready |
-| persona checks | each persona's context, then the checks the increment names (`docs/session.md`, section 3) | every check's result recorded in the handover file, persona contexts removed |
+| persona checks | each persona's context, then the checks the increment names (`docs/session.md`, section 3) | every check's result recorded in the handover file; the wizard removes the persona's context and user itself |
 | evidence | `mise run evidence`, review the diff, commit | evidence committed, no `k8sht-evidence-*` namespace left |
 | stop | `scripts/stop.sh`, which ends with the orphan check (`docs/session.md`, section 4) | cluster down, orphan check exits 0, or each leftover's ARN is in the handover file |
 

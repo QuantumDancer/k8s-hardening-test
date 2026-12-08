@@ -10,8 +10,10 @@
 # persona's test user, writes the persona's own kubeconfig context and user (never the provisioner's
 # `k8sht`), runs the checks its expectations name and prints the output redacted, ready to paste.
 #
-# The library's unused helpers (confirm, set_var) and its `$s$DIM$e[` prompt are the template's.
-# shellcheck disable=SC1087,SC2329
+# Omitted from the template's library, since this wizard asks for no value and writes no file: the
+# prompts (ask, ask_secret, confirm), the .env and GitHub-secret writers (write_env, set_secret,
+# set_var), open_url, and the closing `finish` (it clears the screen, which would wipe the output
+# to paste).
 
 set -euo pipefail
 
@@ -30,10 +32,6 @@ fi
 TOTAL_STAGES=0
 
 _STAGE_INDEX=0
-ENV_FILE="${ENV_FILE:-.env}"
-WRITTEN_ENV=()    # KEYs written to ENV_FILE this run
-WRITTEN_SECRET=() # secret NAMEs set this run
-SKIPPED=()        # things we couldn't do (e.g. gh missing)
 
 # _clear wipes the terminal so only the current step is on screen. No-op when
 # output isn't a terminal, so piped logs stay readable.
@@ -48,9 +46,8 @@ banner() {
   _clear
   printf '\n%s%s  %s%s\n' "$BOLD" "$BLUE" "$1" "$RESET"
   printf '%s  %s stages%s\n\n' "$DIM" "$TOTAL_STAGES" "$RESET"
-  printf '%s  You drive the browser; this wizard tells you exactly what to do and\n' "$DIM"
-  printf '  captures the values you copy back. Stop any time with Ctrl-C and re-run\n'
-  printf '  later, since it remembers values already saved.%s\n' "$RESET"
+  printf '%s  You sign in as the test user in the browser; this wizard tells you exactly what to do.\n' "$DIM"
+  printf '  Stop any time with Ctrl-C and re-run later.%s\n' "$RESET"
   pause "Ready to start?"
 }
 
@@ -70,132 +67,10 @@ step() { printf '  %s•%s %s\n' "$BLUE" "$RESET" "$1"; }
 note() { printf '  %s%s%s\n' "$DIM" "$1" "$RESET"; }
 warn() { printf '  %s⚠ %s%s\n' "$YELLOW" "$1" "$RESET"; }
 
-# open_url URL opens it in the human's browser, cross-platform incl. WSL.
-open_url() {
-  local url="$1"
-  printf '  %s↗ opening%s %s\n' "$GREEN" "$RESET" "$url"
-  { if   command -v wslview     >/dev/null 2>&1; then wslview "$url"
-    elif command -v explorer.exe >/dev/null 2>&1; then explorer.exe "$url"
-    elif command -v xdg-open    >/dev/null 2>&1; then xdg-open "$url"
-    elif command -v open        >/dev/null 2>&1; then open "$url"
-    else false; fi
-  } >/dev/null 2>&1 || warn "couldn't open a browser, so visit it manually: $url"
-}
-
 # pause "msg" waits for the human to confirm they've done the manual part.
 pause() {
   printf '  %s%s%s ' "$DIM" "${1:-Press Enter to continue}" "$RESET"
   read -r _ || true
-}
-
-# confirm "question" is a y/N gate; returns success on yes.
-confirm() {
-  local reply=""
-  printf '  %s? %s [y/N] ' "$YELLOW" "$1"
-  read -r reply || true
-  [[ "$reply" =~ ^[Yy] ]]
-}
-
-# _existing KEY: current value of KEY in ENV_FILE, if any, with write_env's single
-# quotes or a plain dotenv double-quoted value undone.
-_existing() {
-  [[ -f "$ENV_FILE" ]] || return 1
-  local line value sq="'\\''"; line=$(grep -E "^${1}=" "$ENV_FILE" | tail -n1) || return 1
-  value="${line#*=}"
-  if [[ "$value" == \'*\' ]]; then value="${value:1:${#value}-2}"; value="${value//"$sq"/\'}"
-  elif [[ "$value" == \"*\" ]]; then
-    value="${value:1:${#value}-2}"
-    [[ "$value" == *[\\\$\"]* ]] && return 1   # escapes, $ or ": can't decode safely; ask again
-  fi
-  printf '%s' "$value"
-}
-
-# ask KEY "Prompt" reads a value into $KEY. Offers the existing .env value as
-# a default on re-runs (Enter keeps it). Visible input (non-secret), edited
-# with Readline. Fails at EOF with no input.
-ask() {
-  local key="$1" prompt="$2" current input s=$'\001' e=$'\002' p rc=0
-  current=$(_existing "$key" || true)
-  # Readline needs the colour codes wrapped in \001..\002 to place the cursor.
-  p="  $s$BOLD$e$prompt$s$RESET$e "
-  [[ -n "$current" ]] && p+="$s$DIM$e[Enter keeps current]$s$RESET$e "
-  read -e -r -p "$p" input || rc=1
-  if (( rc )) && [[ -z "$input" ]]; then return 1; fi
-  [[ -z "$input" && -n "$current" ]] && input="$current"
-  printf -v "$key" '%s' "$input"
-}
-
-# ask_secret KEY "Prompt" is like ask, but input is hidden.
-ask_secret() {
-  local key="$1" prompt="$2" current input rc=0
-  current=$(_existing "$key" || true)
-  if [[ -n "$current" ]]; then
-    printf '  %s%s%s %s[Enter keeps current]%s ' "$BOLD" "$prompt" "$RESET" "$DIM" "$RESET"
-  else
-    printf '  %s%s%s ' "$BOLD" "$prompt" "$RESET"
-  fi
-  read -rs input || rc=1
-  printf '\n'
-  if (( rc )) && [[ -z "$input" ]]; then return 1; fi
-  [[ -z "$input" && -n "$current" ]] && input="$current"
-  printf -v "$key" '%s' "$input"
-}
-
-# write_env KEY VALUE upserts KEY='VALUE' into ENV_FILE (replaces any existing
-# line) and sets $KEY. Idempotent. Creates ENV_FILE at mode 0600; writes through
-# a symlink and keeps an existing file's mode.
-write_env() {
-  local key="$1" value="$2" tmp sq="'\\''"
-  [[ -e "$ENV_FILE" ]] || (umask 077 && : > "$ENV_FILE")
-  tmp=$(mktemp)
-  grep -vE "^${key}=" "$ENV_FILE" > "$tmp" || true
-  printf "%s='%s'\n" "$key" "${value//\'/$sq}" >> "$tmp"
-  cat "$tmp" > "$ENV_FILE"
-  rm -f "$tmp"
-  printf -v "$key" '%s' "$value"
-  WRITTEN_ENV+=("$key")
-  printf '  %s✓ wrote%s %s → %s\n' "$GREEN" "$RESET" "$key" "$ENV_FILE"
-}
-
-# set_secret NAME VALUE sets a GitHub Actions repo secret via gh. Falls back
-# to a warning (and records it) if gh is unavailable or unauthenticated.
-set_secret() {
-  local name="$1" value="$2"
-  if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
-    if printf '%s' "$value" | gh secret set "$name" >/dev/null 2>&1; then
-      WRITTEN_SECRET+=("$name")
-      printf '  %s✓ set%s GitHub secret %s\n' "$GREEN" "$RESET" "$name"
-      return
-    fi
-  fi
-  SKIPPED+=("GitHub secret $name (set it manually: gh secret set $name)")
-  warn "skipped GitHub secret $name: gh not ready; set it later"
-}
-
-# set_var NAME VALUE sets a GitHub Actions repo variable (non-secret).
-set_var() {
-  local name="$1" value="$2"
-  if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
-    if gh variable set "$name" --body "$value" >/dev/null 2>&1; then
-      printf '  %s✓ set%s GitHub variable %s\n' "$GREEN" "$RESET" "$name"
-      return
-    fi
-  fi
-  SKIPPED+=("GitHub variable $name")
-  warn "skipped GitHub variable $name, gh not ready; set it later"
-}
-
-# finish clears, then shows a closing summary of everything configured.
-finish() {
-  _clear
-  printf '\n%s%s  ✓ Setup complete%s\n' "$BOLD" "$GREEN" "$RESET"
-  (( ${#WRITTEN_ENV[@]} ))    && note "wrote ${#WRITTEN_ENV[@]} value(s) to $ENV_FILE: ${WRITTEN_ENV[*]}"
-  (( ${#WRITTEN_SECRET[@]} )) && note "set ${#WRITTEN_SECRET[@]} GitHub secret(s): ${WRITTEN_SECRET[*]}"
-  if (( ${#SKIPPED[@]} )); then
-    printf '\n'; warn "still to do by hand:"
-    for s in "${SKIPPED[@]}"; do note "  - $s"; done
-  fi
-  printf '\n'
 }
 
 # ──────────────────────────────────────────────────────────────────────────
@@ -289,6 +164,10 @@ step "Sign in as the test user: its password, then its MFA code."
 pause "Private window ready?"
 aws sso login --profile "$profile" --no-browser
 signed_in_as=$(aws sts get-caller-identity --profile "$profile" --query Arn --output text)
+# Identity Center names a permission set's role `AWSReservedSSO_<permission set name>_<suffix>`
+# (IAM Identity Center user guide, "Referencing permission sets in resource policies"; the same
+# citation as infra/modules/cluster/main.tf, above the role lookup). The permission set carries the
+# persona's group name, so the role in the caller's ARN says which persona signed in.
 if [[ "$signed_in_as" != *"AWSReservedSSO_${persona}_"* ]]; then
   echo "The profile $profile signed in as another role, not $persona. Sign in again with --no-browser, opening the URL in a private window where you sign in as the test user." >&2
   exit 1
@@ -299,6 +178,8 @@ pause
 # ── 3. The persona's own kubeconfig context and user ────────────────────────
 stage "Write the persona's kubeconfig context"
 say "The context and user are both named $persona."
+# --user-alias "Defaults to match cluster ARN" (AWS CLI v2 command reference, eks update-kubeconfig,
+# checked 2026-12), so without it every context for the cluster would share one user entry.
 say "Without --user-alias the CLI names the user after the cluster ARN, which the $session_cluster context shares."
 provisioner_before=$(provisioner_kubeconfig)
 aws eks update-kubeconfig --name "$session_cluster" --alias "$persona" --user-alias "$persona" \
@@ -324,9 +205,16 @@ run_check "aws eks list-clusters is allowed" ok "$session_cluster" \
   aws eks list-clusters --profile "$profile"
 run_check "aws s3 ls is AccessDenied" fail "AccessDenied" aws s3 ls --profile "$profile"
 
+# The persona's context and user were this run's; a left-over `--context <persona>` would keep
+# signing in as the persona. Removed by name, whatever the checks said, and only these two: the
+# persona names are checked against the table above, so none can be the provisioner's `k8sht`.
+note "Removing the persona's kubeconfig context and user."
+kubectl config delete-context "$persona" >/dev/null
+kubectl config delete-user "$persona" >/dev/null
+
 # ── The output to paste ─────────────────────────────────────────────────────
 # Redacted by the same step as the evidence files; when it fails, nothing is printed, so that no
-# raw output is pasted by mistake. No `finish`: it clears the screen.
+# raw output is pasted by mistake.
 printf '\n  %sRedacted output, ready to paste into an issue:%s\n\n' "$BOLD" "$RESET"
 if ! "$evidence_redact" "$evidence_values_file" <"$transcript"; then
   echo "persona-check: redaction failed, so no output is shown." >&2

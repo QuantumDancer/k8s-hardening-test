@@ -3,9 +3,14 @@
 # owner runs it from the repo root, with its prompts answered by Enter. `aws` and `kubectl` are
 # stubs on PATH, so nothing signs in or reaches a cluster. Each test builds a throwaway repo with a
 # fake confidential-values file, as evidence.bats does, because the wizard redacts through the file
-# the Git hooks read. The stubs answer in the shapes of the AWS CLI command reference
-# (sts get-caller-identity, eks list-clusters, eks update-kubeconfig) and of kubectl's `config view`
-# JSON, `auth whoami` table and `Forbidden` error.
+# the Git hooks read.
+#
+# Stub, not recorded: the `aws` and `kubectl` answers are hand-written in the shapes of the AWS CLI
+# command reference (sts get-caller-identity, eks list-clusters, eks update-kubeconfig) and of
+# kubectl's `config view` JSON, `auth whoami` table and `Forbidden` error. No live run of this
+# wizard has happened yet, so nothing exists to replay. Capture at the next cluster session, into
+# test/fixtures/ (test/fixtures/README.md): each of those calls, and the `AccessDenied` of
+# `aws s3 ls`.
 #
 # The kubeconfig is a JSON file the stubs share (`$KUBECONFIG_JSON`): `kubectl config view --raw -o
 # json` prints it, and `aws eks update-kubeconfig` edits it the way the real CLI does, so a test can
@@ -88,6 +93,16 @@ STUB
 echo "kubectl $*" >>"$CALLS"
 case "$*" in
   "config view --raw -o json") cat "$KUBECONFIG_JSON" ;;
+  "config delete-context "*)
+    # A copy of what the persona's checks saw, for the test that the entries were its own.
+    cp "$KUBECONFIG_JSON" "$KUBECONFIG_JSON.before-removal"
+    jq --arg n "${3}" '.contexts |= map(select(.name != $n))' "$KUBECONFIG_JSON" >"$KUBECONFIG_JSON.new" \
+      && mv "$KUBECONFIG_JSON.new" "$KUBECONFIG_JSON"
+    echo "deleted context $3 from /home/test/.kube/config" ;;
+  "config delete-user "*)
+    jq --arg n "${3}" '.users |= map(select(.name != $n))' "$KUBECONFIG_JSON" >"$KUBECONFIG_JSON.new" \
+      && mv "$KUBECONFIG_JSON.new" "$KUBECONFIG_JSON"
+    echo "deleted user $3 from /home/test/.kube/config" ;;
   *"auth whoami")
     printf 'ATTRIBUTE   VALUE\nUsername    arn:aws:sts::%s:assumed-role/AWSReservedSSO_k8sht-storefront-lead_0123456789abcdef/test-user\nGroups      [k8sht:storefront:lead system:authenticated]\n' "$ACCOUNT" ;;
   *"get pods"*)
@@ -151,7 +166,7 @@ STUB
   run "$CHECK" "$PERSONA" <<<"$ENTERS"
   [ "$status" -eq 0 ]
   grep -qxF "aws eks update-kubeconfig --name k8sht --alias $PERSONA --user-alias $PERSONA --profile $PERSONA --region eu-central-1" "$CALLS"
-  jq -e --arg p "$PERSONA" '(.contexts[] | select(.name == $p) | .context.user) == $p' "$KUBECONFIG_JSON"
+  jq -e --arg p "$PERSONA" '(.contexts[] | select(.name == $p) | .context.user) == $p' "$KUBECONFIG_JSON.before-removal"
 }
 
 @test "leaves the k8sht context and user untouched, and every kubectl call uses the persona's context" {
@@ -161,8 +176,27 @@ STUB
     <(jq -S '.contexts[] | select(.name == "k8sht")' "$KUBECONFIG_JSON")
   diff <(jq -S '.users[] | select(.name == "k8sht")' "$BATS_TEST_TMPDIR/kubeconfig.before.json") \
     <(jq -S '.users[] | select(.name == "k8sht")' "$KUBECONFIG_JSON")
-  grep -E "^kubectl" "$CALLS" | grep -v "config view" >"$BATS_TEST_TMPDIR/kubectl-calls"
+  # `config view` and the removal at the end take no --context: they work on the file or by name.
+  grep -E "^kubectl" "$CALLS" | grep -vE "config (view|delete-)" >"$BATS_TEST_TMPDIR/kubectl-calls"
   run ! grep -qv -- "--context $PERSONA " "$BATS_TEST_TMPDIR/kubectl-calls"
+}
+
+@test "removes the persona's own context and user once the checks finish, and only those" {
+  run "$CHECK" "$PERSONA" <<<"$ENTERS"
+  [ "$status" -eq 0 ]
+  grep -qxF "kubectl config delete-context $PERSONA" "$CALLS"
+  grep -qxF "kubectl config delete-user $PERSONA" "$CALLS"
+  run ! grep -E "^kubectl config delete-(context|user) k8sht$" "$CALLS"
+  # shellcheck disable=SC2016
+  run ! jq -e --arg p "$PERSONA" '(.contexts[], .users[]) | select(.name == $p)' "$KUBECONFIG_JSON"
+  diff <(jq -S '.contexts[] | select(.name == "k8sht")' "$BATS_TEST_TMPDIR/kubeconfig.before.json") \
+    <(jq -S '.contexts[] | select(.name == "k8sht")' "$KUBECONFIG_JSON")
+}
+
+@test "removes the persona's context and user even when a check did not match" {
+  STUB_PODS_OK=1 run "$CHECK" "$PERSONA" <<<"$ENTERS"
+  [ "$status" -eq 1 ]
+  grep -qxF "kubectl config delete-context $PERSONA" "$CALLS"
 }
 
 @test "fails and names k8sht when the persona's kubeconfig write changed the provisioner's user" {
