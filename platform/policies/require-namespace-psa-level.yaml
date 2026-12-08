@@ -11,7 +11,10 @@
 #   pod-security.kubernetes.io/enforce=restricted`. The label then goes into the `flux` unit's
 #   `common_metadata` and the FluxInstance's `commonMetadata` (clusters/sandbox/flux).
 # - `enforce-version` must be `latest`, so that PSA tightens exactly when the pinned Kubernetes
-#   version moves (ADR 0003) and not when someone remembers to bump a label.
+#   version moves (ADR 0003) and not when someone remembers to bump a label. A missing label is
+#   rejected too, although PSA falls back to `latest` without one: that fallback is the API
+#   server's AdmissionConfiguration default, which EKS manages and does not expose, so the label
+#   states the version instead of trusting a setting we cannot read.
 # - The namespaceSelector matches a Namespace object's own labels. The API server sets
 #   `kubernetes.io/metadata.name` when it decodes a Namespace that has a name
 #   (SetDefaults_Namespace, pkg/apis/core/v1/defaults.go, read at v1.34.0), which is before

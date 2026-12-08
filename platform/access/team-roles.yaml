@@ -14,9 +14,12 @@ aggregationRule:
         rbac.authorization.k8s.io/aggregate-to-view: "true"
 rules: []
 ---
-# The lead holds more authority than a developer (GLOSSARY.md): the developer's reads, plus
-# deleting a pod in the team's namespace so that its controller recreates a stuck one. No `create`
-# on pods (4.1.4).
+# The lead holds more authority than a developer (GLOSSARY.md), but which rights that means is
+# left to increment 6, which designs the Argo CD project roles alongside the bindings: a right
+# granted here would act outside Argo CD's audit trail. Until then the lead reads what a developer
+# reads and nothing more.
+# TODO(increment 6): decide the lead's extra authority (Kubernetes rights, Argo CD project roles,
+# or both) before binding this role.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
@@ -25,17 +28,4 @@ aggregationRule:
   clusterRoleSelectors:
     - matchLabels:
         rbac.authorization.k8s.io/aggregate-to-view: "true"
-    - matchLabels:
-        k8s-hardening-test/aggregate-to-team-lead: "true"
 rules: []
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRole
-metadata:
-  name: k8sht:team-lead-extra
-  labels:
-    k8s-hardening-test/aggregate-to-team-lead: "true"
-rules:
-  - apiGroups: [""]
-    resources: [pods]
-    verbs: [delete]

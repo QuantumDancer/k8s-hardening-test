@@ -86,9 +86,9 @@ k8sht:platform-engineer-read-no-secrets k8sht:read-no-secrets k8sht:platform-eng
 
 @test "no role writes webhook configurations" {
   # Read access to them is deliberate (read-no-secrets); the only verbs any role holds on any
-  # kind are get, list, watch, plus impersonate (elevation) and delete on pods (team lead).
+  # kind are get, list, watch, plus impersonate (elevation).
   verbs=$(grep ' verbs ' "$GRANTS" | awk '{print $3}' | sort -u | tr '\n' ' ')
-  [[ "$verbs" == "[delete] [get] [impersonate] [list] [watch] " ]]
+  [[ "$verbs" == "[get] [impersonate] [list] [watch] " ]]
 }
 
 @test "the team roles exist unbound, and no role can create pods" {
