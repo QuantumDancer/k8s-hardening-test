@@ -89,13 +89,21 @@ patterns=(
   "a 12-digit number next to \"account\""
   'account[^0-9]{0,20}[0-9]{12}([^0-9]|$)|(^|[^0-9])[0-9]{12}[^0-9]{0,20}account'
 )
+pattern_found=0
 for ((i = 0; i < ${#patterns[@]}; i += 2)); do
   if grep --quiet --text --ignore-case --extended-regexp --regexp="${patterns[i + 1]}" -- "$text"; then
     block "matches the pattern for ${patterns[i]}"
+    pattern_found=1
   fi
 done
 
 if ((found)); then
   echo "confidentiality: replace each value with its placeholder, such as <sandbox-account-id>." >&2
+  # A test needs fake IDs, and a fake one written whole matches the patterns like a real one. The
+  # pre-commit hook labels each file with its path, so a pattern match under test/ is most likely
+  # a fixture; name the form the existing tests use (test/redact.bats, test/evidence.bats).
+  if ((pattern_found)) && [[ "$label" == test/* ]]; then
+    echo 'confidentiality: in a test fixture, spell a fake ID in pieces so no 12 digits stand together, as in ACCOUNT="1111""2222""3333".' >&2
+  fi
   exit 1
 fi

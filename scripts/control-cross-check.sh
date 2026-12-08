@@ -5,8 +5,10 @@
 # coverage matrix (docs/coverage-matrix.md under <root>, default the repo root) in agreement, and
 # exits 1, naming file and token, when:
 #   1. a cited token has no matrix row;
-#   2. an `implemented` or `partial` row has an empty Where;
-#   3. a Where target does not exist, or does not contain the row's token;
+#   2. an `implemented`, `partial` or `AWS-managed` row has an empty Where, or an `implemented`
+#      or `AWS-managed` row an empty Evidence;
+#   3. a Where target does not exist, or does not contain the row's token; a repo-relative
+#      Evidence target does not exist;
 #   4. a Kyverno policy lacks the k8s-hardening-test/controls annotation;
 #   5. a citation is malformed: a benchmark name followed by an id with a wrong or missing
 #      edition, or the benchmark's short name alone (the bare form ADR 0009 quotes as forbidden).
@@ -68,14 +70,17 @@ while IFS= read -r line; do
   grep -qxE "$valid_token" <<<"$token" || continue
   status=$(sed -E 's/^[[:space:]]+|[[:space:]]+$//g' <<<"${cells[3]:-}")
   where=${cells[4]:-}
+  evidence=${cells[5]:-}
   row_exists["$token"]=1
 
   # --- Rules 2 and 3: where --------------------------------------------------------------------
   # Targets are repo-relative paths; an #anchor is ignored.
   mapfile -t targets < <(grep -oP '\]\(\K[^)#]+' <<<"$where" || true)
-  if [[ "$status" == implemented || "$status" == partial ]] && ((${#targets[@]} == 0)); then
-    fail "$matrix_rel" "$token is $status but has no Where"
-  fi
+  case "$status" in
+  implemented | partial | AWS-managed)
+    ((${#targets[@]} > 0)) || fail "$matrix_rel" "$token is $status but has no Where"
+    ;;
+  esac
   regex=$(token_regex "$token")
   for target in "${targets[@]}"; do
     if [[ ! -e "$root/$target" ]]; then
@@ -83,6 +88,22 @@ while IFS= read -r line; do
     elif ! grep -rIqP -- "$regex" "$root/$target"; then
       fail "$target" "Where target of $token does not contain $token"
     fi
+  done
+
+  # --- Rules 2 and 3: evidence -----------------------------------------------------------------
+  # The statuses that claim proof must link it: the matrix defines `implemented` as backed by
+  # evidence and `AWS-managed` as defended with it. A `partial` row's evidence may still be to
+  # come, and an exception or a not-applicable row argues in Notes. Evidence may be a pull request
+  # comment rather than a file, so only repo-relative targets are checked for existence; they need
+  # not cite the token, since evidence files are tool output.
+  case "$status" in
+  implemented | AWS-managed)
+    [[ "$evidence" =~ [^[:space:]] ]] || fail "$matrix_rel" "$token is $status but has no Evidence"
+    ;;
+  esac
+  mapfile -t targets < <(grep -oP '\]\(\K[^)#]+' <<<"$evidence" || true)
+  for target in "${targets[@]}"; do
+    [[ "$target" == *://* || -e "$root/$target" ]] || fail "$target" "Evidence target of $token does not exist"
   done
 done <"$matrix"
 

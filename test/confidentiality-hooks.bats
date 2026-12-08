@@ -139,6 +139,38 @@ Sign in at https://<identity-center-id>.awsapps.com/start, then open grafana.<te
   assert_blocked_naming "before.json" "after.md" "12-digit number next to \"account\""
 }
 
+# A test needs fake account IDs, and a fake one written whole trips the generic patterns like a
+# real one. Three implementers in increment 2 each found the repo's way around that only after
+# being blocked, so the block names it, where a test fixture is the likely cause.
+
+@test "a pattern block in a test file names the spelled-in-pieces fixture form" {
+  mkdir test
+  stage test/stub.bats "ROLE=arn:aws:iam::$UNLISTED_ACCOUNT_ID:role/k8sht-provisioner"
+
+  run git commit --quiet --message "test: add stub"
+
+  assert_blocked_naming "test/stub.bats" "ARN with a 12-digit account ID" "spell a fake ID in pieces"
+}
+
+@test "a pattern block outside test/ does not suggest a fixture form" {
+  stage policy.json "{\"Principal\": \"arn:aws:iam::$UNLISTED_ACCOUNT_ID:role/k8sht-provisioner\"}"
+
+  run git commit --quiet --message "feat: add trust policy"
+
+  assert_blocked_naming "policy.json"
+  [[ "$output" != *"in pieces"* ]]
+}
+
+@test "a literal value in a test file does not suggest a fixture form" {
+  mkdir test
+  stage test/stub.bats "DOMAIN=grafana.$FAKE_DOMAIN"
+
+  run git commit --quiet --message "test: add stub"
+
+  assert_blocked_naming "test/stub.bats" "<test-domain>"
+  [[ "$output" != *"in pieces"* ]]
+}
+
 # A fresh clone has no values file. The hooks then fail closed rather than pass unchecked.
 
 @test "a missing values file blocks every commit" {

@@ -1,9 +1,9 @@
 # Coding standards
 
 Judgement rules for review. The mechanical ones are checks, not rules: `mise run check` runs them
-(shellcheck, zizmor, gitleaks, the control cross-check, the bats tests), and the Git hooks enforce
-confidential values and the commit message format. Flag a violation of a mechanical rule as a
-missing check, not as a style finding.
+(shellcheck, zizmor, gitleaks, the control cross-check, the evidence check, the bats tests), and
+the Git hooks enforce confidential values and the commit message format. Flag a violation of a
+mechanical rule as a missing check, not as a style finding.
 
 ## Every file that implements a control cites it
 

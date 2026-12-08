@@ -14,6 +14,7 @@ bats_require_minimum_version 1.5.0
 
 START="$BATS_TEST_DIRNAME/../scripts/start.sh"
 STOP="$BATS_TEST_DIRNAME/../scripts/stop.sh"
+STATUS="$BATS_TEST_DIRNAME/../scripts/session-status.sh"
 REGION_FOLDER=$(realpath "$BATS_TEST_DIRNAME/../infra/sandbox/eu-central-1")
 
 setup() {
@@ -85,19 +86,25 @@ case "$1 $2" in
     fi
     exit 0
     ;;
+  "eks list-clusters") printf '%s\n' "$*" >>"$AWS_CALLS" && echo "{\"clusters\":${STUB_CLUSTERS:-[]}}" && exit 0 ;;
   "logs describe-log-groups") echo '{"logGroups":[]}' && exit 0 ;;
   "iam list-roles") echo '{"Roles":[]}' && exit 0 ;;
 esac
 exit 1
 STUB
-  # kubectl only records the kubeconfig edits stop.sh asks for; STUB_KUBECTL_EXIT stands for a
-  # kubeconfig that no longer holds the context.
+  # kubectl records the kubeconfig edits stop.sh asks for; STUB_KUBECTL_EXIT stands for a
+  # kubeconfig that no longer holds the context. `config view` prints STUB_KUBECONFIG, by default
+  # an empty kubeconfig.
   export KUBECTL_CALLS="$BATS_TEST_TMPDIR/kubectl-calls"
   : >"$KUBECTL_CALLS"
-  unset STUB_KUBECTL_EXIT
+  unset STUB_KUBECTL_EXIT STUB_KUBECONFIG STUB_CLUSTERS
   cat >"$BATS_TEST_TMPDIR/bin/kubectl" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >>"$KUBECTL_CALLS"
+if [[ "$1 $2" == "config view" ]]; then
+  printf '%s\n' "${STUB_KUBECONFIG:-{\"contexts\":[],\"users\":[]\}}"
+  exit 0
+fi
 exit "${STUB_KUBECTL_EXIT:-0}"
 STUB
   chmod +x "$BATS_TEST_TMPDIR/bin/terragrunt" "$BATS_TEST_TMPDIR/bin/aws" "$BATS_TEST_TMPDIR/bin/kubectl"
@@ -298,4 +305,85 @@ LEFTOVER="arn:aws:sns:eu-central-1:fake-account:k8sht-stray"
   ((status != 0))
   [[ "$output" == *"$LEFTOVER"* ]]
   [[ ! -e "$CACHE" ]]
+}
+
+# --- Session status -------------------------------------------------------------------------
+# What an agent holding the live slot checks before a live step. In increment 2 agents read the
+# SSO cache with ad-hoc jq 17 times, and a persona's kubeconfig entry once silently replaced the
+# provisioner's. The status reads the same token the guard reads and never assumes the
+# provisioner, whose every assumption emails the owner (ADR 0014).
+
+# A kubeconfig whose k8sht context authenticates through the given AWS profile.
+kubeconfig_with_profile() {
+  jq -nc --arg profile "$1" '{
+    contexts: [{name: "k8sht", context: {cluster: "k8sht", user: "k8sht"}}],
+    users: [{name: "k8sht", user: {exec: {env: [{name: "AWS_PROFILE", value: $profile}]}}}]
+  }'
+}
+
+@test "status says start and stop would run on a long-lived token, and exits 0" {
+  run "$STATUS"
+  echo "$output"
+  ((status == 0))
+  [[ "$output" == *"start.sh: would run"* && "$output" == *"stop.sh: would run"* ]]
+  [[ -s "$SSO_CALLS" ]]
+}
+
+@test "status says which script would refuse on a short token, with the fix, and exits non-zero" {
+  write_token "$(in_minutes 15)"
+  run "$STATUS"
+  echo "$output"
+  ((status != 0))
+  [[ "$output" == *"start.sh: would refuse"* && "$output" == *"stop.sh: would refuse"* ]]
+  [[ "$output" == *"aws sso login --profile k8sht-sandbox"* ]]
+}
+
+@test "status reports an unreadable token as a refusal" {
+  rm "$TOKEN"
+  run "$STATUS"
+  echo "$output"
+  ((status != 0))
+  [[ "$output" == *"Could not read the SSO token's expiry"* ]]
+}
+
+@test "status reports whether the cluster is up" {
+  run "$STATUS"
+  [[ "$output" == *"Cluster k8sht: not running"* ]]
+
+  STUB_CLUSTERS='["other","k8sht"]' run "$STATUS"
+  echo "$output"
+  [[ "$output" == *"Cluster k8sht: up"* ]]
+}
+
+@test "status names the profile the k8sht kube context authenticates with, and flags a persona's" {
+  STUB_KUBECONFIG=$(kubeconfig_with_profile k8sht-provisioner) run "$STATUS"
+  echo "$output"
+  [[ "$output" == *"Kube context k8sht: authenticates as k8sht-provisioner"* ]]
+  [[ "$output" != *"not the provisioner"* ]]
+
+  STUB_KUBECONFIG=$(kubeconfig_with_profile k8sht-platform-engineer-test) run "$STATUS"
+  echo "$output"
+  [[ "$output" == *"authenticates as k8sht-platform-engineer-test"* && "$output" == *"not the provisioner"* ]]
+}
+
+@test "status reports a kubeconfig without the k8sht context" {
+  run "$STATUS"
+  echo "$output"
+  [[ "$output" == *"Kube context k8sht: none"* ]]
+}
+
+@test "status never assumes the provisioner and leaves its credential cache alone" {
+  run "$STATUS"
+  [[ "$(cat "$AWS_CALLS" "$SSO_CALLS")" != *"k8sht-provisioner"* ]]
+  [[ "$(cat "$AWS_CALLS")" == *"--profile k8sht-sandbox"* ]]
+  # Any kubectl call but reading the kubeconfig would sign in through the k8sht context's exec
+  # plugin, which is the provisioner.
+  run ! grep -qv '^config view' "$KUBECTL_CALLS"
+  [[ -e "$CACHE" ]]
+}
+
+@test "status reports an unreadable kubeconfig as unknown, not as a missing context" {
+  STUB_KUBECONFIG='not json' run "$STATUS"
+  echo "$output"
+  [[ "$output" == *"Kube context k8sht: unknown"* ]]
 }
