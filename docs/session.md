@@ -85,6 +85,14 @@ would pass, whether the cluster is up, and which profile the `k8sht` context sig
 exits 1 when a guard would refuse, and it never assumes the provisioner, so it sends no alert email.
 An agent asks the owner to sign in when it fails, instead of finding out halfway through the step.
 
+`start.sh` also installs Flux (the `flux` unit, ADR 0007), which syncs `clusters/sandbox/` from the
+`main` branch of the public repo. To run a work branch instead, export its name before `start.sh`
+or any apply of the `flux` unit: `export K8SHT_FLUX_REF=<branch>`; `mise run session:status` prints
+that value and the ref a running cluster's `FluxInstance` reports. The branch must be pushed. After
+the apply, `start.sh` waits up to 5 minutes (`K8SHT_FLUX_WAIT`) for the `access` layer to be Ready
+and fails naming it otherwise; the other four layers' states are printed, not waited for.
+`stop.sh` removes the `flux` unit from state instead of destroying it, then destroys the rest.
+
 A failed `start.sh` leaves what it built: run it again to converge, or run `stop.sh`. `stop.sh`
 with nothing to destroy succeeds. After a successful destroy, `stop.sh` also removes the `k8sht`
 kubeconfig context and user that `start.sh` made; after a failed one they stay, since the cluster

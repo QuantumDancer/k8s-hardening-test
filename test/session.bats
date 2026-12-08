@@ -43,6 +43,17 @@ cache=absent
 [[ -e "$CACHE" ]] && cache=present
 printf '%s|%s|session=%s|cache=%s\n' "$PWD" "$*" "${K8SHT_PROVISIONER_SESSION:-}" "$cache" >>"$TERRAGRUNT_CALLS"
 echo '{"Version":1}' >"$CACHE"
+# `state list` prints the unit's addresses, one per line; STUB_STATE_LIST replaces them (empty for
+# a unit with nothing in state). `state rm` fails with STUB_STATE_RM_EXIT.
+case "$1 $2" in
+  "state list")
+    printf '%s' "${STUB_STATE_LIST-module.flux_operator_bootstrap.helm_release.this
+kubernetes_config_map_v1.cluster_vars
+}"
+    exit 0
+    ;;
+  "state rm") exit "${STUB_STATE_RM_EXIT:-0}" ;;
+esac
 exit "${STUB_TERRAGRUNT_EXIT:-0}"
 STUB
   # `aws configure get` prints the value, or exits 1 silently when it is not set. The orphan check's
@@ -97,7 +108,8 @@ STUB
   # an empty kubeconfig.
   export KUBECTL_CALLS="$BATS_TEST_TMPDIR/kubectl-calls"
   : >"$KUBECTL_CALLS"
-  unset STUB_KUBECTL_EXIT STUB_KUBECONFIG STUB_CLUSTERS
+  unset STUB_KUBECTL_EXIT STUB_KUBECONFIG STUB_CLUSTERS STUB_WAIT_EXIT STUB_LAYERS STUB_INSTANCE_REF
+  unset STUB_STATE_LIST STUB_STATE_RM_EXIT K8SHT_FLUX_REF K8SHT_FLUX_WAIT
   cat >"$BATS_TEST_TMPDIR/bin/kubectl" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >>"$KUBECTL_CALLS"
@@ -105,6 +117,14 @@ if [[ "$1 $2" == "config view" ]]; then
   printf '%s\n' "${STUB_KUBECONFIG:-{\"contexts\":[],\"users\":[]\}}"
   exit 0
 fi
+# start.sh's wait on the `access` layer succeeds unless STUB_WAIT_EXIT says it timed out; the
+# layers' states come from STUB_LAYERS (a Kustomization list) and the FluxInstance's sync ref from
+# STUB_INSTANCE_REF.
+case "$*" in
+  *" wait "*) exit "${STUB_WAIT_EXIT:-0}" ;;
+  *"get kustomizations"*) printf '%s\n' "${STUB_LAYERS:-{\"items\":[]\}}" && exit 0 ;;
+  *"get fluxinstance"*) printf '%s' "${STUB_INSTANCE_REF-refs/heads/main}" && exit 0 ;;
+esac
 exit "${STUB_KUBECTL_EXIT:-0}"
 STUB
   chmod +x "$BATS_TEST_TMPDIR/bin/terragrunt" "$BATS_TEST_TMPDIR/bin/aws" "$BATS_TEST_TMPDIR/bin/kubectl"
@@ -213,7 +233,8 @@ assert_refused() {
 @test "stop clears the credential cache, names the session stop, and clears the cache at the end" {
   run "$STOP"
   ((status == 0))
-  [[ "$(call)" == *"|session=stop|cache=absent" ]]
+  # The first Terragrunt call of the run: the stub leaves a cache behind, as a real run would.
+  [[ "$(head -n 1 "$TERRAGRUNT_CALLS")" == *"|session=stop|cache=absent" ]]
   [[ ! -e "$CACHE" ]]
 }
 
@@ -225,8 +246,72 @@ assert_refused() {
 
 @test "stop destroys every unit of the Region folder, and only those, in one non-interactive run" {
   run "$STOP"
-  [[ "$(wc -l <"$TERRAGRUNT_CALLS")" -eq 1 ]]
-  [[ "$(call)" == "$REGION_FOLDER|run --all --non-interactive -- destroy|"* ]]
+  [[ "$(grep -c -- '-- destroy|' "$TERRAGRUNT_CALLS")" -eq 1 ]]
+  [[ "$(tail -n 1 "$TERRAGRUNT_CALLS")" == "$REGION_FOLDER|run --all --non-interactive -- destroy|"* ]]
+}
+
+# --- Flux ------------------------------------------------------------------------------------
+# The `flux` unit installs Flux into the cluster the session is about to delete (ADR 0007).
+
+@test "stop removes the flux unit's state before the destroy, instead of destroying it" {
+  run "$STOP"
+  echo "$output"
+  ((status == 0))
+  [[ "$(cat "$TERRAGRUNT_CALLS")" == "$REGION_FOLDER/flux|state list|"*$'\n'"$REGION_FOLDER/flux|state rm module.flux_operator_bootstrap.helm_release.this kubernetes_config_map_v1.cluster_vars|"*$'\n'"$REGION_FOLDER|run --all"*"-- destroy|"* ]]
+}
+
+@test "stop skips the state removal when the flux unit holds nothing, and still destroys" {
+  STUB_STATE_LIST="" run "$STOP"
+  ((status == 0))
+  [[ "$(cat "$TERRAGRUNT_CALLS")" != *"state rm"* ]]
+  [[ "$(tail -n 1 "$TERRAGRUNT_CALLS")" == *"-- destroy|"* ]]
+}
+
+# A destroy of the flux unit would try to uninstall Flux from a cluster that is about to go, which
+# can hang on finalizers, so a state that cannot be removed stops the destroy.
+@test "a failed state removal skips the destroy, fails the stop and still runs the orphan check" {
+  STUB_STATE_RM_EXIT=1 STUB_LEFTOVER="arn:aws:sns:eu-central-1:fake-account:k8sht-stray" run "$STOP"
+  ((status != 0))
+  [[ "$output" == *"flux"*"state"* ]]
+  [[ "$(cat "$TERRAGRUNT_CALLS")" != *"-- destroy|"* ]]
+  [[ "$output" == *"k8sht-stray"* ]]
+  [[ ! -e "$CACHE" ]]
+}
+
+LAYERS_READY='{"items":[
+  {"metadata":{"name":"access"},"status":{"conditions":[{"type":"Ready","status":"True","message":"Applied revision"}]}},
+  {"metadata":{"name":"kyverno"},"status":{"conditions":[{"type":"Ready","status":"False","message":"HelmRelease not ready"}]}},
+  {"metadata":{"name":"policies"},"status":{"conditions":[{"type":"Ready","status":"True"}]}},
+  {"metadata":{"name":"platform-services"},"status":{"conditions":[{"type":"Ready","status":"True"}]}},
+  {"metadata":{"name":"flux-system"},"status":{"conditions":[{"type":"Ready","status":"True"}]}}
+]}'
+
+@test "start waits for the access layer within a bounded timeout" {
+  K8SHT_FLUX_WAIT=3m run "$START"
+  echo "$output"
+  ((status == 0))
+  grep -q -- '--context k8sht .*-n flux-system wait kustomization/access --for=condition=Ready --timeout=3m' "$KUBECTL_CALLS"
+}
+
+@test "start fails naming the access layer when it is not Ready in time" {
+  STUB_WAIT_EXIT=1 run "$START"
+  echo "$output"
+  ((status != 0))
+  [[ "$output" == *"access"*"not Ready"* ]]
+  # The session itself stands, as after any failed start.
+  [[ "$output" == *"scripts/start.sh"* ]]
+}
+
+@test "start reports the other layers' state without waiting on them" {
+  STUB_LAYERS="$LAYERS_READY" run "$START"
+  echo "$output"
+  ((status == 0))
+  [[ "$output" == *"kyverno: not Ready (HelmRelease not ready)"* ]]
+  [[ "$output" == *"policies: Ready"* ]]
+  # `platform-services` is Ready and `tenants` does not exist yet: both are named, neither waited on.
+  [[ "$output" == *"platform-services: Ready"* ]]
+  [[ "$output" == *"tenants: not found"* ]]
+  run ! grep -E ' wait .*(kyverno|policies|platform-services|tenants)' "$KUBECTL_CALLS"
 }
 
 # --- Kubeconfig -------------------------------------------------------------------------------
@@ -386,4 +471,31 @@ kubeconfig_with_profile() {
   STUB_KUBECONFIG='not json' run "$STATUS"
   echo "$output"
   [[ "$output" == *"Kube context k8sht: unknown"* ]]
+}
+
+# A branch session looks like a `main` session until something says otherwise (ADR 0007).
+@test "status prints the sync ref the next apply of the flux unit uses: main unless K8SHT_FLUX_REF is set" {
+  run "$STATUS"
+  echo "$output"
+  [[ "$output" == *"Flux sync ref: main"* ]]
+
+  K8SHT_FLUX_REF=inc3/84-flux-bootstrap run "$STATUS"
+  echo "$output"
+  [[ "$output" == *"Flux sync ref: inc3/84-flux-bootstrap"* ]]
+}
+
+@test "status prints the ref the FluxInstance syncs when the cluster is up" {
+  STUB_CLUSTERS='["k8sht"]' STUB_INSTANCE_REF=refs/heads/other-branch \
+    STUB_KUBECONFIG=$(kubeconfig_with_profile k8sht-provisioner) run "$STATUS"
+  echo "$output"
+  [[ "$output" == *"FluxInstance syncs: refs/heads/other-branch"* ]]
+  grep -q -- '--context k8sht .*get fluxinstance flux' "$KUBECTL_CALLS"
+}
+
+@test "status asks the cluster for the ref only when it is up and the context is the provisioner's" {
+  run "$STATUS"
+  [[ "$output" != *"FluxInstance syncs"* ]]
+  STUB_CLUSTERS='["k8sht"]' STUB_KUBECONFIG=$(kubeconfig_with_profile k8sht-platform-engineer-test) run "$STATUS"
+  [[ "$output" == *"FluxInstance syncs: unknown"* ]]
+  run ! grep fluxinstance "$KUBECTL_CALLS"
 }

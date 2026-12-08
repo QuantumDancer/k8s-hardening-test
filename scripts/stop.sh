@@ -20,8 +20,36 @@ session_guard stop.sh "${K8SHT_STOP_EXPECTED_MINUTES:-$session_stop_expected_min
 session_begin stop
 
 status=0
-(cd "$script_dir/../infra/sandbox/eu-central-1" && terragrunt run --all --non-interactive -- destroy) || status=$?
-if ((status != 0)); then
+
+# ── Flux ────────────────────────────────────────────────────────────────────────────────────────
+# The `flux` unit is dropped from state, not destroyed (ADR 0007): destroying it would uninstall
+# Flux from a cluster that is about to be deleted, and Flux's finalizers can hang that. Nothing in
+# the cluster creates AWS resources (no load balancers, Pod Identity is OpenTofu's), so nothing
+# needs pruning first, and the orphan check below proves it. After the removal the unit's destroy
+# in the run below finds an empty state and does nothing. Removed by address, as `state list`
+# gives them, so that a second stop, which finds no addresses, skips the removal (`state rm`
+# fails on nothing to remove). A removal that fails stops the destroy: the cluster would then
+# stay, and the destroy would take the unit down the way this avoids.
+flux_unit="$script_dir/../infra/sandbox/eu-central-1/flux"
+if ! flux_addresses=$(cd "$flux_unit" && terragrunt state list); then
+  echo "stop.sh: could not list the flux unit's state, so it was not removed; the destroy was skipped." \
+    "Fix the cause and run scripts/stop.sh again." >&2
+  status=1
+elif [[ -n "$flux_addresses" ]]; then
+  # shellcheck disable=SC2086 # one argument per address, as listed
+  if ! (cd "$flux_unit" && terragrunt state rm $flux_addresses); then
+    echo "stop.sh: could not remove the flux unit from state; the destroy was skipped." \
+      "Fix the cause and run scripts/stop.sh again." >&2
+    status=1
+  fi
+fi
+
+destroy_status=0
+if ((status == 0)); then
+  (cd "$script_dir/../infra/sandbox/eu-central-1" && terragrunt run --all --non-interactive -- destroy) || destroy_status=$?
+  status=$destroy_status
+fi
+if ((destroy_status != 0)); then
   echo "stop.sh: the destroy failed; what it left is still billable. Fix the cause and run scripts/stop.sh again." >&2
 fi
 

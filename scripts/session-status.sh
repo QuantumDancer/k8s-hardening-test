@@ -8,7 +8,8 @@
 #
 # Everything is read through the owner's k8sht-sandbox SSO profile or from local files, never
 # through the provisioner: each assumption of the provisioner emails the owner (ADR 0014), and a
-# status check is no session.
+# status check is no session. The one exception is the FluxInstance's sync ref of a running
+# cluster (see "Flux sync ref" below).
 set -euo pipefail
 
 script_dir=$(dirname "${BASH_SOURCE[0]}")
@@ -43,9 +44,11 @@ fi
 # ── Cluster ─────────────────────────────────────────────────────────────────────────────────────
 # Listed rather than described, so "not running" needs no parsing of an error message; a failed
 # call, such as after the sign-in expired, is reported as unknown.
+cluster_up=false
 if clusters=$(aws eks list-clusters --profile k8sht-sandbox --region "$session_region" --output json 2>/dev/null); then
   if jq -e --arg name "$session_cluster" '.clusters | index($name)' <<<"$clusters" >/dev/null; then
     echo "Cluster $session_cluster: up"
+    cluster_up=true
   else
     echo "Cluster $session_cluster: not running"
   fi
@@ -71,6 +74,24 @@ elif [[ "$profile" == "$session_provisioner_profile" ]]; then
   echo "Kube context $session_cluster: authenticates as $profile"
 else
   echo "Kube context $session_cluster: authenticates as $profile, not the provisioner; start.sh rewrites it"
+fi
+
+# ── Flux sync ref ───────────────────────────────────────────────────────────────────────────────
+# A session on a work branch must not be mistaken for a `main` session (ADR 0007). The first line
+# is what the next apply of the `flux` unit will sync; the second, what a running cluster's
+# FluxInstance syncs now, which differs when the variable changed after the apply. Asking the
+# cluster is the one place this script signs in as the provisioner, which assumes the role and so
+# emails the owner (ADR 0014): it happens only for a running cluster whose context is the
+# provisioner's, and is named `status`. Anything else prints unknown, not an assumption.
+echo "Flux sync ref: ${K8SHT_FLUX_REF:-$session_flux_default_ref}"
+if [[ "$cluster_up" == true ]]; then
+  if [[ "$profile" == "$session_provisioner_profile" ]] &&
+    instance_ref=$(K8SHT_PROVISIONER_SESSION=status kubectl --context "$session_cluster" -n flux-system \
+      get fluxinstance flux -o jsonpath='{.spec.sync.ref}' 2>/dev/null) && [[ -n "$instance_ref" ]]; then
+    echo "FluxInstance syncs: $instance_ref"
+  else
+    echo "FluxInstance syncs: unknown (no FluxInstance yet, or the context is not the provisioner's)"
+  fi
 fi
 
 exit "$status"

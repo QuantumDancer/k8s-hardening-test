@@ -15,6 +15,15 @@
   session_provisioner_profile=k8sht-provisioner
   session_iam_path=/k8sht-session/
 
+  # The platform's Flux layers (GLOSSARY.md), in ADR 0007's order, each a Flux Kustomization in
+  # flux-system. `access` is the one start.sh waits for. The names are declared in
+  # clusters/sandbox/; change both together.
+  session_flux_layers=(access kyverno policies platform-services tenants)
+  session_flux_wait_layer=access
+  # The ref the `flux` unit syncs when K8SHT_FLUX_REF is unset. infra/sandbox/eu-central-1/flux
+  # keeps its own copy of this default.
+  session_flux_default_ref=main
+
   # The expected durations the guard compares the SSO token with, overridable per run by
   # K8SHT_START_EXPECTED_MINUTES and K8SHT_STOP_EXPECTED_MINUTES. Kept here, not in start.sh and
   # stop.sh, so that session-status.sh judges a run exactly as the guard will.
