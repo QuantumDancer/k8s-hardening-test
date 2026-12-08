@@ -96,12 +96,14 @@ work branch instead, export its name before `start.sh` or any apply of the `flux
 platform artifact (ADR 0008). After
 the apply, `start.sh` waits up to 5 minutes (`K8SHT_FLUX_WAIT`) for the `access` layer to be Ready
 and fails naming it otherwise; the other four layers' states are printed, not waited for.
-`stop.sh` removes the `flux` unit from state instead of destroying it, deletes every
-PodDisruptionBudget outside `kube-system`, then destroys the rest. The budgets would otherwise
-block the nodes' drain once the NodePools are gone, and the NodeClass destroy would time out. This
-runs only while the cluster is up and the `k8sht` context exists; a failed deletion skips the
-destroy, like a failed state removal. It is a stopgap until Flux cleans up after itself at
-teardown.
+`stop.sh` removes the `flux` unit from state instead of destroying it. While the cluster is up and
+the `k8sht` context exists, it also has Flux remove the platform layers first (ADR 0007): it
+suspends the `FluxInstance` and the root `flux-system` Kustomization, then deletes the `tenants`,
+`platform-services`, `policies` and `kyverno` Kustomizations in reverse `dependsOn` order, each
+waiting until what it applied is gone. Otherwise a PodDisruptionBudget such as Kyverno's would
+block the nodes' drain once the NodePools are gone, and the NodeClass destroy would time out. A
+layer that does not finish within its `spec.timeout` plus a minute, or a failed suspension, is a
+warning, and the destroy goes on. `access` and Flux itself stay. Then the rest is destroyed.
 
 ### The platform artifact guard
 

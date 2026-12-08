@@ -27,8 +27,9 @@ upstream signature where one exists (ADR 0012).
 
 `stop.sh` deletes the cluster without uninstalling Flux first; the `flux` unit is removed from
 state instead of destroyed. Nothing in the cluster creates AWS resources (there are no load
-balancers, and Pod Identity is owned by OpenTofu), so pruning first would only risk hanging on
-finalizers. The post-destroy orphan check (ADR 0001) still runs.
+balancers, and Pod Identity is owned by OpenTofu), so uninstalling Flux would only risk hanging on
+finalizers. (As amended in increment 3, #100, below, `stop.sh` first has Flux remove the
+platform layers.) The post-destroy orphan check (ADR 0001) still runs.
 
 ## Considered Options
 
@@ -71,3 +72,36 @@ Still true: no write credential and no registry or Git credential in state, in t
 the workstation. Changed: the branch must have a published artifact before a session syncs it, and
 the artifact's certificate casing of the repository owner is confirmed by the first
 `cosign verify` of a published artifact.
+
+As amended in increment 3 (#100), `stop.sh` has Flux remove the platform layers before the nodes
+go. The paragraph above held while nothing in the cluster blocked the teardown, but at the
+increment's gate Kyverno's PodDisruptionBudget (two replicas, `minAvailable: 1`) blocked the last
+node's drain, and `stop.sh` deleted budgets by kind as a stopgap. Every later layer that ships a
+budget would hit the same drain. Now:
+
+- **Flux has no root-app cascade like Argo CD's.** Deleting the `FluxInstance` uninstalls Flux and
+  orphans everything Flux applied (Flux Operator docs), and `dependsOn` orders applies, not
+  deletions. So the cascade is built from per-layer Kustomization deletion.
+- **Order from `dependsOn`.** `stop.sh` reads the layer Kustomizations' `dependsOn` from the cluster
+  and deletes them in the reverse order (today: tenants, platform-services, policies, kyverno), so
+  a new layer needs no change to `stop.sh`.
+- **The root sync is suspended first.** Before any layer is deleted, `stop.sh` sets the
+  `fluxcd.controlplane.io/reconcile: disabled` annotation on the `FluxInstance` and
+  `spec.suspend: true` on the root `flux-system` Kustomization, so that nothing applies a deleted
+  layer again.
+- **`deletionPolicy: WaitForTermination` on every pruned layer.** A deletion then returns once what
+  the layer applied is gone from etcd, or after the layer's `spec.timeout`, whichever comes first.
+  `stop.sh` runs `kubectl delete kustomization <layer> --wait` with a client-side timeout a minute
+  above that `timeout`. When a layer does not finish, `stop.sh` warns, naming it, and goes on to the
+  destroy: it does not fail, because the cluster is about to be deleted and the orphan check shows
+  what was left.
+- **`access` and `flux` are not pruned.** `access` is RBAC only (no pods, no budget), people keep
+  their rights during teardown, and nothing is deleted after Kyverno's fail-closed webhooks are
+  gone. Pruned: tenants, platform-services, policies, kyverno.
+- **The `flux` unit is still dropped from state, not destroyed.** Deleting the `FluxInstance`
+  orphans rather than prunes, so a destroy gains nothing and brings back the risk that Flux's
+  finalizers hang an uninstall. The reason above stands for the unit; what changed is that the
+  layers are gone first, so nothing in the cluster outlives them to block the drain.
+
+Production-grade alternative: none needed beyond this; a real cluster would not be torn down at
+all, and a layer's removal would be a Git change that Flux prunes.
