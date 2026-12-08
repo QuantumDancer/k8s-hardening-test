@@ -67,6 +67,8 @@ jobs:
       MISE_LOCKED: "1"
       # The OCI distribution spec allows only lowercase repository paths, so the owner is written
       # out lowercase here instead of taken from `github.repository_owner`.
+      # Also written in scripts/session-lib.sh and infra/sandbox/eu-central-1/flux/terragrunt.hcl
+      # (as `oci://<this>`); change them together.
       ARTIFACT_REPOSITORY: ghcr.io/quantumdancer/k8s-hardening-test-manifests
     defaults:
       run:
@@ -84,11 +86,14 @@ jobs:
           cache: false
 
       # The branch tag is the branch name with `/` replaced by `-`, the tag the FluxInstance of a
-      # session on that branch syncs. The OCI distribution spec (v1.1.1, "Pulling manifests")
-      # allows a tag of at most 128 characters matching `[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}`; a
-      # Git branch name may hold more, so such a branch fails here instead of being renamed
-      # into a tag nobody derives the same way. The commit tag `sha-<commit>` is immutable and
-      # names exactly what a cluster ran; a SHA-256 commit makes it 68 characters.
+      # session on that branch syncs. The same derivation is in infra/modules/flux/main.tf (and
+      # its variables.tf validation), infra/sandbox/eu-central-1/flux/terragrunt.hcl and
+      # scripts/session-lib.sh; they cannot share code across languages, so change them together.
+      # The OCI distribution spec (v1.1.1, "Pulling manifests") allows a tag of at most 128
+      # characters matching `[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}`; a Git branch name may hold more,
+      # so such a branch fails here instead of being renamed into a tag nobody derives the same
+      # way. The commit tag `sha-<commit>` names the commit a cluster ran; a SHA-256 commit makes
+      # it 68 characters.
       - name: Name the tags and the revision
         id: names
         env:
@@ -103,7 +108,7 @@ jobs:
           branch="${GITHUB_REF#refs/heads/}"
           branch_tag="${branch//\//-}"
           if [[ ! "$branch_tag" =~ ^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$ ]]; then
-            echo "::error::branch '$branch' gives the tag '$branch_tag', which is not a valid OCI tag: at most 128 characters of [a-zA-Z0-9._-], not starting with '.' or '-'. Rename the branch."
+            echo "::error::branch '$branch' gives the tag '$branch_tag', which is not a valid OCI tag: at most 128 characters of [a-zA-Z0-9._-], starting with a letter, a digit or '_'. Rename the branch."
             exit 1
           fi
           # The repository uses SHA-256 object IDs; the revision below names the algorithm, so
@@ -129,8 +134,10 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: cosign login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<<"$GITHUB_TOKEN"
 
-      # Push under the immutable commit tag, sign that digest, and only then move the branch tag
-      # to it, so the tag a cluster follows never points at an unsigned digest.
+      # Push under the commit tag, sign that digest, and only then move the branch tag to it, so
+      # the tag a cluster follows never points at an unsigned digest.
+      #
+      # The commit tag points to whichever publish ran last at that commit.
       #
       # TODO: old tags are never cleaned up. Every dispatch and every push to `main` leaves a
       # `sha-<commit>` tag and its signature in the package; a cleanup would keep each branch

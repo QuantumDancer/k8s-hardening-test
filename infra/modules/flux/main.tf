@@ -59,8 +59,14 @@ provider "helm" {
 locals {
   # Flux syncs the branch's platform artifact from GHCR, not Git: source-controller cannot read
   # this repository's SHA-256 object format (ADR 0007). The variable takes the branch name, and the
-  # module, not the manifest, turns it into the artifact's tag (the branch with `/` as `-`, as the
-  # publish workflow tags it) and into the subject the artifact's cosign signature must carry.
+  # module, not the manifest, turns it into the artifact's tag (the branch with `/` as `-`; the
+  # same derivation as in .github/workflows/publish.yml, scripts/session-lib.sh and this unit's
+  # terragrunt.hcl, so change them together) and into the subject the artifact's cosign signature
+  # must carry. The artifact URL is likewise written in publish.yml (`ARTIFACT_REPOSITORY`),
+  # scripts/session-lib.sh and the unit's terragrunt.hcl.
+  #
+  # `flux_artifact_url` only aliases the variable: test/flux-sync.bats reads the module and the
+  # manifest alike by stripping `local.`, so every value the sync block names must be a `local.`.
   flux_artifact_url = var.artifact_url
   flux_sync_tag     = replace(var.sync_ref, "/", "-")
 
@@ -70,7 +76,7 @@ locals {
   # the server URL (sigstore/fulcio docs/oid-info.md and docs.github.com OIDC reference). The
   # owner's casing here is as GitHub displays it; that the certificate carries the same casing is
   # not yet verified, the first `cosign verify` of a published artifact (#95's live step) confirms
-  # it. Only `.` needs escaping: the tag check below keeps every other regexp metacharacter out.
+  # it. Only `.` needs escaping: the `sync_ref` validation in variables.tf keeps every other regexp metacharacter out.
   flux_verify_subject = "^https://github\\.com/${replace(var.repository, ".", "\\.")}/\\.github/workflows/publish\\.yml@refs/heads/${replace(var.sync_ref, ".", "\\.")}$"
 
   # No `pullSecret`: the package is public and the sync is anonymous. `distribution.registry` is

@@ -103,16 +103,17 @@ and fails naming it otherwise; the other four layers' states are printed, not wa
 Flux syncs the signed **platform artifact** CI published for the branch (ADR 0008), so after the
 SSO check and before any apply, `start.sh` compares it with the branch's head. It reads the
 revision of the branch's tag (the branch name with `/` replaced by `-`) in the public GHCR package
-with `flux list artifacts`, and the branch's head with `git ls-remote origin`. Both reads are
+with `flux list artifacts`, and the branch's head with `git ls-remote` over the repository's public HTTPS URL. Both reads are
 anonymous: no GitHub credential and no GitHub API call.
 
 - **Refuses**, changing nothing, when the tag is missing, when it was built from a commit other
-  than the head on `origin`, or when the branch is not on `origin`. It names the fix:
+  than the head on `origin`, when the branch is not on `origin`, or when GitHub cannot be reached to
+  read the head. It names the fix:
   `gh workflow run publish.yml --ref <branch>`. GHCR answers a package that does not exist and one
   that is still private alike (denied), so the read then fails with a message covering both; a new
   package starts private, so make it public by hand after the first publish.
-- **Warns, and proceeds,** when the local branch has commits that are not pushed: the cluster runs
-  what was published, not your working copy.
+- **Warns, and proceeds,** when the local branch has commits that origin lacks: the cluster runs
+  what was published, not your working copy. A branch merely behind origin gets no warning.
 - **No override.** No environment variable skips the check.
 
 `mise run session:status` prints the artifact's commit next to the head on `origin` and says when
@@ -207,8 +208,8 @@ a session, and each run takes CI time and leaves its tags in the package. The ru
 commit with `mise run check`, then pushes `clusters/` and `platform/` to
 `ghcr.io/quantumdancer/k8s-hardening-test-manifests` with the commit recorded as the revision,
 signs the digest with cosign keyless, and tags it `sha-<commit>` and with the branch name, `/`
-replaced by `-`. A branch whose tag would exceed 128 characters or hold a character outside
-`[a-zA-Z0-9._-]` fails the run; rename the branch. `gh run list --workflow publish.yml --branch
+replaced by `-`. A branch whose tag is not a valid OCI tag, `[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}`,
+fails the run; rename the branch. `gh run list --workflow publish.yml --branch
 <branch>` shows the run.
 
 GitHub dispatches only a workflow whose file is on the default branch: until `publish.yml` is on

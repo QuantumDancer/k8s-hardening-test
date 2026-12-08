@@ -43,6 +43,9 @@ inputs = {
   region      = include.root.locals.region
   aws_profile = include.root.locals.profile
 
+  # The artifact URL is also written in .github/workflows/publish.yml, scripts/session-lib.sh and
+  # infra/modules/flux/main.tf, which also derives the tag from `sync_ref` (the branch with `/` as
+  # `-`) as publish.yml and the guard do; change them together.
   artifact_url = "oci://ghcr.io/quantumdancer/k8s-hardening-test-manifests"
   repository   = "QuantumDancer/k8s-hardening-test"
   sync_ref     = get_env("K8SHT_FLUX_REF", "main")

@@ -37,12 +37,15 @@ variable "sync_ref" {
   description = "The branch whose platform artifact Flux syncs (K8SHT_FLUX_REF, default main), without a refs/heads/ prefix."
   type        = string
 
-  # The artifact's tag is the branch with `/` as `-`, and an OCI tag allows 128 characters of
-  # `[a-zA-Z0-9._-]` only. A branch that does not fit fails here, before an apply, not as a
-  # missing artifact in a session.
+  # The artifact's tag is the branch with `/` as `-` (the same derivation as in
+  # .github/workflows/publish.yml, scripts/session-lib.sh and the `flux` unit's terragrunt.hcl and
+  # main.tf; change them together). The OCI distribution spec (v1.1.1, "Pulling manifests") allows
+  # a tag matching `[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}`: at most 128 characters, not starting with
+  # `.` or `-`; publish.yml checks the same rule. A branch that does not fit fails here, before an
+  # apply, not as a missing artifact in a session.
   validation {
-    condition     = !startswith(var.sync_ref, "refs/") && can(regex("^[a-zA-Z0-9._-]{1,128}$", replace(var.sync_ref, "/", "-")))
-    error_message = "sync_ref is a branch name such as main or inc3/84-flux-bootstrap, without refs/heads/, and with `/` replaced by `-` at most 128 characters of letters, digits, `.`, `_` and `-`, because that is the artifact's tag."
+    condition     = !startswith(var.sync_ref, "refs/") && can(regex("^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$", replace(var.sync_ref, "/", "-")))
+    error_message = "sync_ref is a branch name such as main or inc3/84-flux-bootstrap, without refs/heads/, and with `/` replaced by `-` it must be a valid OCI tag, because that is the artifact's tag: at most 128 characters of letters, digits, `.`, `_` and `-`, not starting with `.` or `-`."
   }
 }
 
