@@ -4,7 +4,7 @@
     "nodePool": "platform",
     "nodeExternalIps": [],
     "subnet": {
-      "name": "k8sht-session-private-a",
+      "name": "k8sht-session-private-b",
       "mapPublicIpOnLaunch": false
     },
     "publicIp": null,
@@ -20,7 +20,7 @@
     "nodePool": "product",
     "nodeExternalIps": [],
     "subnet": {
-      "name": "k8sht-session-private-a",
+      "name": "k8sht-session-private-b",
       "mapPublicIpOnLaunch": false
     },
     "publicIp": null,

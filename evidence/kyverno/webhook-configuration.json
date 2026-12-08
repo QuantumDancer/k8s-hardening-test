@@ -1,0 +1,150 @@
+[
+  {
+    "name": "kyverno-cel-exception-validating-webhook-cfg",
+    "webhooks": [
+      {
+        "name": "kyverno-svc.kyverno.svc",
+        "failurePolicy": "Fail",
+        "namespaceSelector": {}
+      }
+    ]
+  },
+  {
+    "name": "kyverno-exception-validating-webhook-cfg",
+    "webhooks": [
+      {
+        "name": "kyverno-svc.kyverno.svc",
+        "failurePolicy": "Fail",
+        "namespaceSelector": {}
+      }
+    ]
+  },
+  {
+    "name": "kyverno-global-context-validating-webhook-cfg",
+    "webhooks": [
+      {
+        "name": "kyverno-svc.kyverno.svc",
+        "failurePolicy": "Fail",
+        "namespaceSelector": {}
+      }
+    ]
+  },
+  {
+    "name": "kyverno-policy-validating-webhook-cfg",
+    "webhooks": [
+      {
+        "name": "validate-policy.kyverno.svc",
+        "failurePolicy": "Fail",
+        "namespaceSelector": {}
+      }
+    ]
+  },
+  {
+    "name": "kyverno-resource-validating-webhook-cfg",
+    "webhooks": [
+      {
+        "name": "protect-generation-labels.kyverno.svc",
+        "failurePolicy": "Fail",
+        "namespaceSelector": {}
+      },
+      {
+        "name": "vpol.validate.kyverno.svc-fail-7ddc4899",
+        "failurePolicy": "Fail",
+        "namespaceSelector": {
+          "matchExpressions": [
+            {
+              "key": "kubernetes.io/metadata.name",
+              "operator": "In",
+              "values": [
+                "default"
+              ]
+            },
+            {
+              "key": "kubernetes.io/metadata.name",
+              "operator": "NotIn",
+              "values": [
+                "kube-system",
+                "flux-system",
+                "kyverno"
+              ]
+            },
+            {
+              "key": "kubernetes.io/metadata.name",
+              "operator": "NotIn",
+              "values": [
+                "kyverno"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "name": "vpol.validate.kyverno.svc-fail-a80457fe",
+        "failurePolicy": "Fail",
+        "namespaceSelector": {
+          "matchExpressions": [
+            {
+              "key": "kubernetes.io/metadata.name",
+              "operator": "NotIn",
+              "values": [
+                "kube-system",
+                "flux-system",
+                "kyverno"
+              ]
+            },
+            {
+              "key": "kubernetes.io/metadata.name",
+              "operator": "NotIn",
+              "values": [
+                "kube-system",
+                "flux-system",
+                "kyverno"
+              ]
+            },
+            {
+              "key": "kubernetes.io/metadata.name",
+              "operator": "NotIn",
+              "values": [
+                "kyverno"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "name": "vpol.validate.kyverno.svc-fail-ffb7f9d4",
+        "failurePolicy": "Fail",
+        "namespaceSelector": {
+          "matchExpressions": [
+            {
+              "key": "kubernetes.io/metadata.name",
+              "operator": "NotIn",
+              "values": [
+                "kube-system",
+                "flux-system",
+                "flux-operator-bootstrap",
+                "kyverno"
+              ]
+            },
+            {
+              "key": "kubernetes.io/metadata.name",
+              "operator": "NotIn",
+              "values": [
+                "kube-system",
+                "flux-system",
+                "kyverno"
+              ]
+            },
+            {
+              "key": "kubernetes.io/metadata.name",
+              "operator": "NotIn",
+              "values": [
+                "kyverno"
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

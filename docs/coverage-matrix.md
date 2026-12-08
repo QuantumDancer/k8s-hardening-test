@@ -13,7 +13,7 @@ below is a contract: keep the columns, and keep each Control cell exactly the ci
 | CIS Amazon EKS Auto Mode Benchmark | v1.1.0, the target benchmark (ADR 0009) |
 | CIS Amazon EKS Benchmark | v2.1.0, the benchmark delta only (ADR 0009) |
 | Evidence date: | 2026-12-08 |
-| Commit SHA: | `af93eb9e6f94094e34eed0f40f5ae0ef9d26039aef29708e891e5624f6833ca6` |
+| Commit SHA: | `592e2cf9cd422a4eb41367af32a9bb648b41ea5d05c36af560b7a81b9ec0f8af` |
 
 ### v1.8.0 crosswalk
 

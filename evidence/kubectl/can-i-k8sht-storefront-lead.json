@@ -1,0 +1,186 @@
+[
+  {
+    "resources": "",
+    "nonResourceURLs": [
+      "/api"
+    ],
+    "resourceNames": [],
+    "verbs": [
+      "get"
+    ]
+  },
+  {
+    "resources": "",
+    "nonResourceURLs": [
+      "/api/*"
+    ],
+    "resourceNames": [],
+    "verbs": [
+      "get"
+    ]
+  },
+  {
+    "resources": "",
+    "nonResourceURLs": [
+      "/apis"
+    ],
+    "resourceNames": [],
+    "verbs": [
+      "get"
+    ]
+  },
+  {
+    "resources": "",
+    "nonResourceURLs": [
+      "/apis/*"
+    ],
+    "resourceNames": [],
+    "verbs": [
+      "get"
+    ]
+  },
+  {
+    "resources": "",
+    "nonResourceURLs": [
+      "/healthz"
+    ],
+    "resourceNames": [],
+    "verbs": [
+      "get"
+    ]
+  },
+  {
+    "resources": "",
+    "nonResourceURLs": [
+      "/healthz"
+    ],
+    "resourceNames": [],
+    "verbs": [
+      "get"
+    ]
+  },
+  {
+    "resources": "",
+    "nonResourceURLs": [
+      "/livez"
+    ],
+    "resourceNames": [],
+    "verbs": [
+      "get"
+    ]
+  },
+  {
+    "resources": "",
+    "nonResourceURLs": [
+      "/livez"
+    ],
+    "resourceNames": [],
+    "verbs": [
+      "get"
+    ]
+  },
+  {
+    "resources": "",
+    "nonResourceURLs": [
+      "/openapi"
+    ],
+    "resourceNames": [],
+    "verbs": [
+      "get"
+    ]
+  },
+  {
+    "resources": "",
+    "nonResourceURLs": [
+      "/openapi/*"
+    ],
+    "resourceNames": [],
+    "verbs": [
+      "get"
+    ]
+  },
+  {
+    "resources": "",
+    "nonResourceURLs": [
+      "/readyz"
+    ],
+    "resourceNames": [],
+    "verbs": [
+      "get"
+    ]
+  },
+  {
+    "resources": "",
+    "nonResourceURLs": [
+      "/readyz"
+    ],
+    "resourceNames": [],
+    "verbs": [
+      "get"
+    ]
+  },
+  {
+    "resources": "",
+    "nonResourceURLs": [
+      "/version"
+    ],
+    "resourceNames": [],
+    "verbs": [
+      "get"
+    ]
+  },
+  {
+    "resources": "",
+    "nonResourceURLs": [
+      "/version"
+    ],
+    "resourceNames": [],
+    "verbs": [
+      "get"
+    ]
+  },
+  {
+    "resources": "",
+    "nonResourceURLs": [
+      "/version/"
+    ],
+    "resourceNames": [],
+    "verbs": [
+      "get"
+    ]
+  },
+  {
+    "resources": "",
+    "nonResourceURLs": [
+      "/version/"
+    ],
+    "resourceNames": [],
+    "verbs": [
+      "get"
+    ]
+  },
+  {
+    "resources": "selfsubjectaccessreviews.authorization.k8s.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "create"
+    ]
+  },
+  {
+    "resources": "selfsubjectreviews.authentication.k8s.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "create"
+    ]
+  },
+  {
+    "resources": "selfsubjectrulesreviews.authorization.k8s.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "create"
+    ]
+  }
+]

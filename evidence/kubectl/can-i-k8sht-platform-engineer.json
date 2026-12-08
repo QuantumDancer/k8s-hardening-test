@@ -1,0 +1,1266 @@
+[
+  {
+    "resources": "",
+    "nonResourceURLs": [
+      "/api"
+    ],
+    "resourceNames": [],
+    "verbs": [
+      "get"
+    ]
+  },
+  {
+    "resources": "",
+    "nonResourceURLs": [
+      "/api/*"
+    ],
+    "resourceNames": [],
+    "verbs": [
+      "get"
+    ]
+  },
+  {
+    "resources": "",
+    "nonResourceURLs": [
+      "/apis"
+    ],
+    "resourceNames": [],
+    "verbs": [
+      "get"
+    ]
+  },
+  {
+    "resources": "",
+    "nonResourceURLs": [
+      "/apis/*"
+    ],
+    "resourceNames": [],
+    "verbs": [
+      "get"
+    ]
+  },
+  {
+    "resources": "",
+    "nonResourceURLs": [
+      "/healthz"
+    ],
+    "resourceNames": [],
+    "verbs": [
+      "get"
+    ]
+  },
+  {
+    "resources": "",
+    "nonResourceURLs": [
+      "/healthz"
+    ],
+    "resourceNames": [],
+    "verbs": [
+      "get"
+    ]
+  },
+  {
+    "resources": "",
+    "nonResourceURLs": [
+      "/livez"
+    ],
+    "resourceNames": [],
+    "verbs": [
+      "get"
+    ]
+  },
+  {
+    "resources": "",
+    "nonResourceURLs": [
+      "/livez"
+    ],
+    "resourceNames": [],
+    "verbs": [
+      "get"
+    ]
+  },
+  {
+    "resources": "",
+    "nonResourceURLs": [
+      "/openapi"
+    ],
+    "resourceNames": [],
+    "verbs": [
+      "get"
+    ]
+  },
+  {
+    "resources": "",
+    "nonResourceURLs": [
+      "/openapi/*"
+    ],
+    "resourceNames": [],
+    "verbs": [
+      "get"
+    ]
+  },
+  {
+    "resources": "",
+    "nonResourceURLs": [
+      "/readyz"
+    ],
+    "resourceNames": [],
+    "verbs": [
+      "get"
+    ]
+  },
+  {
+    "resources": "",
+    "nonResourceURLs": [
+      "/readyz"
+    ],
+    "resourceNames": [],
+    "verbs": [
+      "get"
+    ]
+  },
+  {
+    "resources": "",
+    "nonResourceURLs": [
+      "/version"
+    ],
+    "resourceNames": [],
+    "verbs": [
+      "get"
+    ]
+  },
+  {
+    "resources": "",
+    "nonResourceURLs": [
+      "/version"
+    ],
+    "resourceNames": [],
+    "verbs": [
+      "get"
+    ]
+  },
+  {
+    "resources": "",
+    "nonResourceURLs": [
+      "/version/"
+    ],
+    "resourceNames": [],
+    "verbs": [
+      "get"
+    ]
+  },
+  {
+    "resources": "",
+    "nonResourceURLs": [
+      "/version/"
+    ],
+    "resourceNames": [],
+    "verbs": [
+      "get"
+    ]
+  },
+  {
+    "resources": "*.helm.toolkit.fluxcd.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "*.image.toolkit.fluxcd.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "*.kustomize.toolkit.fluxcd.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "*.notification.toolkit.fluxcd.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "*.source.extensions.fluxcd.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "*.source.toolkit.fluxcd.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "bindings",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "cleanuppolicies.kyverno.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "clustercleanuppolicies.kyverno.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "clusterephemeralreports.reports.kyverno.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "clusterpolicies.kyverno.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "clusterpolicyreports.wgpolicyk8s.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "clusterrolebindings.rbac.authorization.k8s.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "clusterroles.rbac.authorization.k8s.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "configmaps",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "controllerrevisions.apps",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "cronjobs.batch",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "cronjobs.batch/status",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "csidrivers.storage.k8s.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "csinodes.storage.k8s.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "customresourcedefinitions.apiextensions.k8s.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "daemonsets.apps",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "daemonsets.apps/status",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "daemonsets.extensions",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "daemonsets.extensions/status",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "deletingpolicies.policies.kyverno.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "deployments.apps",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "deployments.apps/scale",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "deployments.apps/status",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "deployments.extensions",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "deployments.extensions/scale",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "deployments.extensions/status",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "endpoints",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "endpointslices.discovery.k8s.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "ephemeralreports.reports.kyverno.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "events",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "events.events.k8s.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "generatingpolicies.policies.kyverno.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "groups",
+    "nonResourceURLs": [],
+    "resourceNames": [
+      "platform-elevated"
+    ],
+    "verbs": [
+      "impersonate"
+    ]
+  },
+  {
+    "resources": "horizontalpodautoscalers.autoscaling",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "horizontalpodautoscalers.autoscaling/status",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "imagevalidatingpolicies.policies.kyverno.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "ingresses.extensions",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "ingresses.extensions/status",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "ingresses.networking.k8s.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "ingresses.networking.k8s.io/status",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "jobs.batch",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "jobs.batch/status",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "limitranges",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "mutatingpolicies.policies.kyverno.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "mutatingwebhookconfigurations.admissionregistration.k8s.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "namespaceddeletingpolicies.policies.kyverno.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "namespacedgeneratingpolicies.policies.kyverno.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "namespacedimagevalidatingpolicies.policies.kyverno.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "namespacedmutatingpolicies.policies.kyverno.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "namespacedvalidatingpolicies.policies.kyverno.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "namespaces",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "namespaces/status",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "networkpolicies.extensions",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "networkpolicies.networking.k8s.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "nodes",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "persistentvolumeclaims",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "persistentvolumeclaims/status",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "persistentvolumes",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "poddisruptionbudgets.policy",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "poddisruptionbudgets.policy/status",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "pods",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "pods/log",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "pods/status",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "policies.kyverno.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "policyexceptions.kyverno.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "policyexceptions.policies.kyverno.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "policyreports.wgpolicyk8s.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "priorityclasses.scheduling.k8s.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "replicasets.apps",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "replicasets.apps/scale",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "replicasets.apps/status",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "replicasets.extensions",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "replicasets.extensions/scale",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "replicasets.extensions/status",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "replicationcontrollers",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "replicationcontrollers.extensions/scale",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "replicationcontrollers/scale",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "replicationcontrollers/status",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "resourceclaims.resource.k8s.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "resourceclaims.resource.k8s.io/status",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "resourceclaimtemplates.resource.k8s.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "resourcequotas",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "resourcequotas/status",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "resourcesetinputproviders.fluxcd.controlplane.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "resourcesets.fluxcd.controlplane.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "rolebindings.rbac.authorization.k8s.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "roles.rbac.authorization.k8s.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "runtimeclasses.node.k8s.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "selfsubjectaccessreviews.authorization.k8s.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "create"
+    ]
+  },
+  {
+    "resources": "selfsubjectreviews.authentication.k8s.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "create"
+    ]
+  },
+  {
+    "resources": "selfsubjectrulesreviews.authorization.k8s.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "create"
+    ]
+  },
+  {
+    "resources": "serviceaccounts",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "services",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "services/status",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "statefulsets.apps",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "statefulsets.apps/scale",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "statefulsets.apps/status",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "storageclasses.storage.k8s.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "updaterequests.kyverno.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "users",
+    "nonResourceURLs": [],
+    "resourceNames": [
+      "platform-elevated"
+    ],
+    "verbs": [
+      "impersonate"
+    ]
+  },
+  {
+    "resources": "validatingadmissionpolicies.admissionregistration.k8s.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "validatingadmissionpolicybindings.admissionregistration.k8s.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "validatingpolicies.policies.kyverno.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "validatingwebhookconfigurations.admissionregistration.k8s.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "volumeattachments.storage.k8s.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  }
+]

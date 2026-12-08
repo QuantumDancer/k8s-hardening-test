@@ -1,0 +1,133 @@
+[
+  {
+    "case": "a Deployment in default",
+    "request": {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "web-in-default",
+        "namespace": "default"
+      },
+      "spec": {
+        "replicas": 1,
+        "selector": {
+          "matchLabels": {
+            "app": "web"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "web"
+            }
+          },
+          "spec": {
+            "securityContext": {
+              "runAsNonRoot": true,
+              "runAsUser": 65535,
+              "seccompProfile": {
+                "type": "RuntimeDefault"
+              }
+            },
+            "containers": [
+              {
+                "name": "web",
+                "image": "registry.k8s.io/pause:3.10.1",
+                "securityContext": {
+                  "allowPrivilegeEscalation": false,
+                  "capabilities": {
+                    "drop": [
+                      "ALL"
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "message": "Error from server: error when creating \"STDIN\": admission webhook \"vpol.validate.kyverno.svc-fail-7ddc4899\" denied the request: Policy disallow-workloads-in-default failed: CIS-EKSAM-1.1.0 4.5.2: Deployment web-in-default is in the default namespace. Fix: deploy it in a namespace that belongs to its team."
+  },
+  {
+    "case": "a Namespace without a PSA level",
+    "request": {
+      "apiVersion": "v1",
+      "kind": "Namespace",
+      "metadata": {
+        "name": "unlabelled-namespace"
+      }
+    },
+    "message": "Error from server: error when creating \"STDIN\": admission webhook \"vpol.validate.kyverno.svc-fail-a80457fe\" denied the request: Policy require-namespace-psa-level failed: OWASP-K8S-2025 K01: Namespace unlabelled-namespace has no PSA enforce level, or one above restricted. Fix: set the label pod-security.kubernetes.io/enforce to restricted (only the namespaces on the allowlist in require-namespace-psa-level may use a higher level)."
+  },
+  {
+    "case": "a NodePort Service in default",
+    "request": {
+      "apiVersion": "v1",
+      "kind": "Service",
+      "metadata": {
+        "name": "nodeport-service",
+        "namespace": "default"
+      },
+      "spec": {
+        "type": "NodePort",
+        "selector": {
+          "app": "web"
+        },
+        "ports": [
+          {
+            "port": 80
+          }
+        ]
+      }
+    },
+    "message": "Error from server: error when creating \"STDIN\": admission webhook \"vpol.validate.kyverno.svc-fail-a80457fe\" denied the request: Policy disallow-node-exposing-services failed: OWASP-K8S-2025 K06: Service nodeport-service has type NodePort, which exposes it outside the platform Gateway. Fix: use type ClusterIP and expose the service through the platform Gateway."
+  },
+  {
+    "case": "a hostPID Pod under another name in the kube-bench namespace",
+    "request": {
+      "apiVersion": "v1",
+      "kind": "Pod",
+      "metadata": {
+        "name": "host-pid-probe",
+        "namespace": "k8sht-evidence-kube-bench"
+      },
+      "spec": {
+        "hostPID": true,
+        "containers": [
+          {
+            "name": "probe",
+            "image": "registry.k8s.io/pause:3.10.1",
+            "securityContext": {
+              "allowPrivilegeEscalation": false
+            }
+          }
+        ]
+      }
+    },
+    "message": "Error from server: error when creating \"STDIN\": admission webhook \"vpol.validate.kyverno.svc-fail-a80457fe\" denied the request: Policy disallow-host-pid failed: CIS-EKSAM-1.1.0 4.2.2: Pod host-pid-probe shares the host process ID namespace (hostPID is true). Fix: remove hostPID or set it to false."
+  },
+  {
+    "case": "a privileged Pod in default",
+    "request": {
+      "apiVersion": "v1",
+      "kind": "Pod",
+      "metadata": {
+        "name": "privileged-pod",
+        "namespace": "default"
+      },
+      "spec": {
+        "containers": [
+          {
+            "name": "app",
+            "image": "registry.k8s.io/pause:3.10.1",
+            "securityContext": {
+              "privileged": true
+            }
+          }
+        ]
+      }
+    },
+    "message": "Error from server (Forbidden): error when creating \"STDIN\": pods \"privileged-pod\" is forbidden: violates PodSecurity \"restricted:latest\": privileged (container \"app\" must not set securityContext.privileged=true), allowPrivilegeEscalation != false (container \"app\" must set securityContext.allowPrivilegeEscalation=false), unrestricted capabilities (container \"app\" must set securityContext.capabilities.drop=[\"ALL\"]), runAsNonRoot != true (pod or container \"app\" must set securityContext.runAsNonRoot=true), seccompProfile (pod or container \"app\" must set securityContext.seccompProfile.type to \"RuntimeDefault\" or \"Localhost\")"
+  }
+]
