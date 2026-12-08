@@ -48,7 +48,11 @@ spec:
       # single domain exists and both replicas satisfy the skew there (seen live, #90). With
       # `minDomains` the global minimum counts as 0 below two domains, so the second replica
       # stays Pending until Karpenter, which honours `minDomains` in its simulation, adds a node
-      # in the other zone.
+      # in the other zone. Sources: the Kubernetes docs, "Pod Topology Spread Constraints",
+      # `minDomains` ("When the number of eligible domains with match topology keys is less than
+      # `minDomains`, Pod topology spread treats global minimum as 0"); kubernetes-sigs/karpenter
+      # `pkg/controllers/provisioning/scheduling/topology.go`, which passes `tsc.MinDomains` into
+      # its topology groups.
       replicas: 2
       topologySpreadConstraints:
         - maxSkew: 1

@@ -10,7 +10,7 @@
 # the patch in step with `local.flux_instance` in infra/modules/flux/main.tf; test/flux-sync.bats
 # compares them.
 #
-# Controls: OWASP-K8S-2025 K04
+# Controls: OWASP-K8S-2025 K04, OWASP-K8S-2025 K01 (the PSA labels below)
 #
 # `commonMetadata` keeps the PSA labels of the `flux-system` namespace once Flux owns it and the
 # bootstrap stops writing it. A server-side dry-run of `pod-security.kubernetes.io/enforce=restricted`

@@ -127,6 +127,10 @@ if [[ "$1 $2" == "config view" ]]; then
 fi
 # stop.sh's check for the k8sht context lists the context names (STUB_CONTEXTS), and its
 # PodDisruptionBudget deletion fails with STUB_PDB_DELETE_EXIT.
+# Stub, not recorded: both answers are hand-written, as no session has kept the output of
+# `kubectl config get-contexts -o name` or of `kubectl delete poddisruptionbudgets
+# --all-namespaces --field-selector=metadata.namespace!=kube-system`; capture them at the next
+# session (the deletion's output also tells whether a no-op run prints "No resources found").
 if [[ "$1 $2 $3" == "config get-contexts -o" ]]; then
   printf '%s\n' "${STUB_CONTEXTS-k8sht}"
   exit 0

@@ -49,6 +49,23 @@ provisioner_cache() {
   printf '%s/%s-credentials.json' "${XDG_RUNTIME_DIR:?XDG_RUNTIME_DIR must name the per-user runtime directory}" "$session_provisioner_profile"
 }
 
+# Usage: session_cluster_state
+#
+# Prints whether the session's EKS cluster exists: `up`, `not-running` or `unknown`. The clusters
+# are listed rather than described, so "not running" needs no parsing of an error message; a failed
+# call, such as after the sign-in expired, is `unknown`. What to do with `unknown` is the caller's:
+# session-status.sh reports it, stop.sh takes it as up.
+session_cluster_state() {
+  local clusters
+  if ! clusters=$(aws eks list-clusters --profile k8sht-sandbox --region "$session_region" --output json 2>/dev/null); then
+    echo unknown
+  elif jq -e --arg name "$session_cluster" '.clusters | index($name)' <<<"$clusters" >/dev/null; then
+    echo up
+  else
+    echo not-running
+  fi
+}
+
 # ── Credential lifetime guard ───────────────────────────────────────────────────────────────────
 # Usage: session_guard <script name> <expected minutes>
 #

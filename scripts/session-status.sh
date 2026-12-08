@@ -42,19 +42,15 @@ else
 fi
 
 # ── Cluster ─────────────────────────────────────────────────────────────────────────────────────
-# Listed rather than described, so "not running" needs no parsing of an error message; a failed
-# call, such as after the sign-in expired, is reported as unknown.
 cluster_up=false
-if clusters=$(aws eks list-clusters --profile k8sht-sandbox --region "$session_region" --output json 2>/dev/null); then
-  if jq -e --arg name "$session_cluster" '.clusters | index($name)' <<<"$clusters" >/dev/null; then
+case $(session_cluster_state) in
+  up)
     echo "Cluster $session_cluster: up"
     cluster_up=true
-  else
-    echo "Cluster $session_cluster: not running"
-  fi
-else
-  echo "Cluster $session_cluster: unknown, the list call failed"
-fi
+    ;;
+  not-running) echo "Cluster $session_cluster: not running" ;;
+  *) echo "Cluster $session_cluster: unknown, the list call failed" ;;
+esac
 
 # ── Kube context ────────────────────────────────────────────────────────────────────────────────
 # start.sh writes a `k8sht` context and user that sign in as the provisioner. A persona's

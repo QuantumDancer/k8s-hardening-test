@@ -515,6 +515,26 @@ dry_run_rejection "a hostPID Pod under another name in the kube-bench namespace"
   "metadata": {"name": "host-pid-probe", "namespace": "'"$kube_bench_namespace"'"},
   "spec": {"hostPID": true, "containers": [{"name": "probe", "image": "registry.k8s.io/pause:3.10.1", "securityContext": {"allowPrivilegeEscalation": false}}]}
 }'
+
+# The live evidence for `require-no-privilege-escalation` (CIS-EKSAM-1.1.0 4.2.5): the policy
+# matches Pods, yet a Deployment's pod template is judged too (seen live on 2026-12-08, #90: a
+# Deployment without the field was rejected by this policy). PSA is `privileged` in this namespace, so PSA
+# cannot object, and the pod sets and avoids everything the other policies look at (no host
+# namespaces, not privileged, not in `default`) but `allowPrivilegeEscalation`. Only 4.2.5 can
+# reject it, as the expected control token checks.
+# Controls: CIS-EKSAM-1.1.0 4.2.5
+dry_run_rejection "a Deployment without allowPrivilegeEscalation in the kube-bench namespace" "CIS-EKSAM-1.1.0 4.2.5" '{
+  "apiVersion": "apps/v1", "kind": "Deployment",
+  "metadata": {"name": "no-escalation-probe", "namespace": "'"$kube_bench_namespace"'"},
+  "spec": {
+    "replicas": 1,
+    "selector": {"matchLabels": {"app": "no-escalation-probe"}},
+    "template": {
+      "metadata": {"labels": {"app": "no-escalation-probe"}},
+      "spec": {"containers": [{"name": "probe", "image": "registry.k8s.io/pause:3.10.1"}]}
+    }
+  }
+}'
 jq -s 'sort_by(.case)' <<<"${dry_run_cases[*]}" | evidence_write kyverno/dry-run-rejections.json
 
 # `kubectl logs` merges kube-bench's stderr into its stdout, so warnings can come before the
