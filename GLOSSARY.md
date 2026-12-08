@@ -68,6 +68,11 @@ Everything the platform owner provides and reconciles: base infrastructure and c
 services, delivered through OpenTofu and Flux.
 _Avoid_: infra, base layer
 
+**Layer**:
+One of the **platform**'s ordered Flux units (`access`, `kyverno`, `policies`,
+`platform-services`, `tenants`), each reconciled only after those it depends on are ready.
+_Avoid_: stage, phase, tier
+
 **Product team**:
 A simulated tenant that deploys its own applications to the cluster through Argo CD, within the
 boundaries the platform enforces.
