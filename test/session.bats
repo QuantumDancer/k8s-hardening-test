@@ -372,7 +372,7 @@ kubernetes_config_map_v1.cluster_vars
   echo "$output"
   ((status == 0))
   [[ "$(cat "$ORDER_CALLS")" == $'pdb-delete\ndestroy' ]]
-  grep -q -- '--context k8sht delete poddisruptionbudgets --all --all-namespaces --field-selector=metadata.namespace!=kube-system' "$KUBECTL_CALLS"
+  grep -q -- '--context k8sht delete poddisruptionbudgets --all-namespaces --field-selector=metadata.namespace!=kube-system' "$KUBECTL_CALLS"
 }
 
 @test "a failed PodDisruptionBudget deletion skips the destroy, fails the stop and names the cause" {

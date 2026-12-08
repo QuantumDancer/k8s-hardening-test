@@ -70,7 +70,9 @@ if ((status == 0)) && clusters=$(aws eks list-clusters --profile k8sht-sandbox -
   cluster_up=0
 fi
 if ((status == 0 && cluster_up)) && kubectl config get-contexts -o name 2>/dev/null | grep -qxF "$session_cluster"; then
-  if ! kubectl --context "$session_cluster" delete poddisruptionbudgets --all --all-namespaces \
+  # No `--all`: kubectl refuses it next to a selector ("setting 'all' parameter but found a non
+  # empty selector", seen in a server dry-run on 2026-12-08); the field selector alone selects.
+  if ! kubectl --context "$session_cluster" delete poddisruptionbudgets --all-namespaces \
     --field-selector=metadata.namespace!=kube-system; then
     echo "stop.sh: could not delete the PodDisruptionBudgets, which would block the nodes' drain; the destroy was skipped." \
       "Fix the cause and run scripts/stop.sh again." >&2
