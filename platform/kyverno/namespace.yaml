@@ -6,7 +6,8 @@ metadata:
   labels:
     # PSA `restricted`, enforced. Chart 3.10.0 renders `restricted`-compatible security contexts on
     # every Deployment and hook Job with the values in helmrelease.yaml (checked by a local render
-    # against the PSA `restricted` rules); the server-side dry-run that confirms it is an open live
-    # criterion of #90. `latest`: PSA tightens only when the pinned Kubernetes version moves (ADR 0003).
+    # against the PSA `restricted` rules). TODO(#90): confirm it with a server-side dry-run of the
+    # chart's rendered pods against this namespace (`helm template ... | kubectl --context k8sht
+    # apply --dry-run=server -n kyverno -f -`). `latest`: PSA tightens only when the pinned Kubernetes version moves (ADR 0003).
     pod-security.kubernetes.io/enforce: restricted
     pod-security.kubernetes.io/enforce-version: latest

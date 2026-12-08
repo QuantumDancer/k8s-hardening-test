@@ -6,14 +6,21 @@
 #   Everything else is capped at `restricted`. Today it holds the kube-bench evidence namespace
 #   (`mise run evidence`), whose Job needs hostPID and host mounts. `kyverno` and `flux-system`
 #   need no entry: both are excluded below, and `kyverno` is labelled `restricted` anyway.
-#   Whether `flux-system` can be labelled `restricted` too is a live dry-run of #90.
+#   TODO(#90): whether `flux-system` can be labelled `restricted` too is a live dry-run:
+#   `kubectl --context k8sht label --dry-run=server --overwrite ns flux-system
+#   pod-security.kubernetes.io/enforce=restricted`. The label then goes into the `flux` unit's
+#   `common_metadata` and the FluxInstance's `commonMetadata` (clusters/sandbox/flux).
 # - `enforce-version` must be `latest`, so that PSA tightens exactly when the pinned Kubernetes
 #   version moves (ADR 0003) and not when someone remembers to bump a label.
-# - The namespaceSelector matches a Namespace object's own labels, and the API server adds
-#   `kubernetes.io/metadata.name` only after admission on CREATE, so the exclusion bites on UPDATE
-#   (the platform's own namespaces are labelled by Flux or created before the policy). The chart's
-#   default resource filters also hide `kube-public` and `kube-node-lease` from admission; Flux
-#   labels them `restricted` (namespaces/psa-labels.yaml) and background scans still report them.
+# - The namespaceSelector matches a Namespace object's own labels. The API server sets
+#   `kubernetes.io/metadata.name` when it decodes a Namespace that has a name
+#   (SetDefaults_Namespace, pkg/apis/core/v1/defaults.go, read at v1.34.0), which is before
+#   admission, so the exclusion applies on CREATE too; a Namespace made with `generateName` gets
+#   the label only afterwards (Canonicalize, pkg/registry/core/namespace/strategy.go) and so is
+#   not excluded on CREATE, which is harmless: none of the excluded names can be generated. The
+#   chart's default resource filters also hide `kube-public` and `kube-node-lease` from admission
+#   (ADR 0005); Flux labels them `restricted` (namespaces/psa-labels.yaml) and background scans
+#   still report them. Read from source, not tried on a cluster.
 # - PSA itself enforces the level on pods. This policy only makes sure a level was chosen.
 apiVersion: policies.kyverno.io/v1
 kind: ValidatingPolicy
