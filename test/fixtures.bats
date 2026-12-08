@@ -36,3 +36,16 @@ recordings() { find "$FIXTURES" -type f -name '*.json' | sort; }
   run "$BATS_TEST_DIRNAME/../scripts/evidence-check.sh" "$root"
   ((status == 0))
 }
+
+@test "no recording holds a confidential value" {
+  # The scan the Git hooks run, with the values file they read: untracked, so in the main worktree
+  # only. A clone without it (CI) has nothing to scan against, and the hooks' own check is the
+  # guard there.
+  local values
+  values="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/confidential-values"
+  [[ -s "$values" ]] || skip "no confidential-values in the main worktree"
+  local file
+  while IFS= read -r -d '' file; do
+    "$BATS_TEST_DIRNAME/../scripts/confidentiality-scan.sh" "$values" "a fixture" <"$file" || return 1
+  done < <(find "$FIXTURES" -type f -print0)
+}

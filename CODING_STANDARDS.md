@@ -28,7 +28,9 @@ live run has already returned a real response for that call. If so, the stub ser
 recording of it from `test/fixtures/` and names the call and date it came from; a hand-written
 answer, even a careful one from the docs, is a finding. If not, a hand-written stub is fine,
 marked `Stub, not recorded:` with the reason, so the next live run knows what to capture. The same
-goes for a response no run has produced yet (an error, an edge state). In increment 2 the
+goes for a response no run has produced yet (an error, an edge state), and for one a live run
+produced but nobody kept: that stub stays hand-written and says "capture at the next session".
+In increment 2 the
 orphan check and `mise run evidence` passed their stubs, and the first live runs found 21 false
 leftovers and three evidence bugs: the stubs had guessed the output shape. How to add a
 recording: `test/fixtures/README.md`.
