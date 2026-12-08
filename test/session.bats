@@ -117,7 +117,7 @@ STUB
   export KUBECTL_CALLS="$BATS_TEST_TMPDIR/kubectl-calls"
   : >"$KUBECTL_CALLS"
   unset STUB_KUBECTL_EXIT STUB_KUBECONFIG STUB_CLUSTERS STUB_WAIT_EXIT STUB_LAYERS STUB_INSTANCE_REF
-  unset STUB_STATE_LIST STUB_STATE_RM_EXIT K8SHT_FLUX_REF K8SHT_FLUX_WAIT STUB_CONTEXTS
+  unset STUB_STATE_LIST STUB_STATE_RM_EXIT K8SHT_FLUX_REF K8SHT_FLUX_WAIT STUB_CONTEXTS STUB_CURRENT_CONTEXT
   unset STUB_SUSPEND_INSTANCE_EXIT STUB_SUSPEND_ROOT_EXIT STUB_DELETE_FAIL STUB_WEBHOOKS STUB_WEBHOOK_DELETE_EXIT
   cat >"$BATS_TEST_TMPDIR/bin/kubectl" <<'STUB'
 #!/usr/bin/env bash
@@ -136,6 +136,13 @@ fi
 # at the next session.
 if [[ "$1 $2 $3" == "config get-contexts -o" ]]; then
   printf '%s\n' "${STUB_CONTEXTS-k8sht}"
+  exit 0
+fi
+# The active context, `k8sht` by default as start.sh leaves it; an empty STUB_CURRENT_CONTEXT
+# stands for none, which kubectl reports by failing.
+if [[ "$1 $2" == "config current-context" ]]; then
+  [[ -n "${STUB_CURRENT_CONTEXT-k8sht}" ]] || exit 1
+  printf '%s\n' "${STUB_CURRENT_CONTEXT-k8sht}"
   exit 0
 fi
 case "$*" in
@@ -526,7 +533,7 @@ validatingwebhookconfiguration.admissionregistration.k8s.io/aws-load-balancer-we
   echo "$output"
   ((status == 0))
   [[ "$(cat "$ORDER_CALLS")" == "destroy" ]]
-  [[ "$(cat "$KUBECTL_CALLS")" == $'config delete-context k8sht\nconfig delete-user k8sht' ]]
+  [[ "$(cat "$KUBECTL_CALLS")" == $'config current-context\nconfig unset current-context\nconfig delete-context k8sht\nconfig delete-user k8sht' ]]
 }
 
 # Flux deletes only what a Kustomization owns once it is told to wait for the removal: the default
@@ -601,7 +608,16 @@ LAYERS_READY='{"items":[
 @test "a successful stop removes the kubeconfig context and user that start made" {
   run "$STOP"
   ((status == 0))
-  [[ "$(cat "$KUBECTL_CALLS")" == $'config delete-context k8sht\nconfig delete-user k8sht' ]]
+  [[ "$(cat "$KUBECTL_CALLS")" == $'config current-context\nconfig unset current-context\nconfig delete-context k8sht\nconfig delete-user k8sht' ]]
+}
+
+# delete-context leaves current-context naming a context that no longer exists, and prompts that
+# read the kubeconfig (starship) then warn after every command. Another active context is the
+# owner's choice and stays.
+@test "a successful stop leaves another active context alone" {
+  STUB_CURRENT_CONTEXT=homelab run "$STOP"
+  ((status == 0))
+  run ! grep -x 'config unset current-context' "$KUBECTL_CALLS"
 }
 
 @test "a stop still succeeds when the kubeconfig no longer holds the context" {
