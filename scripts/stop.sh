@@ -31,13 +31,17 @@ status=0
 # fails on nothing to remove). A removal that fails stops the destroy: the cluster would then
 # stay, and the destroy would take the unit down the way this avoids.
 flux_unit="$script_dir/../infra/sandbox/eu-central-1/flux"
-if ! flux_addresses=$(cd "$flux_unit" && terragrunt state list); then
+if ! flux_state=$(cd "$flux_unit" && terragrunt state list); then
   echo "stop.sh: could not list the flux unit's state, so it was not removed; the destroy was skipped." \
     "Fix the cause and run scripts/stop.sh again." >&2
   status=1
-elif [[ -n "$flux_addresses" ]]; then
-  # shellcheck disable=SC2086 # one argument per address, as listed
-  if ! (cd "$flux_unit" && terragrunt state rm $flux_addresses); then
+else
+  # An array, quoted below: an address can carry brackets and quotes (`kubernetes_manifest.x["a"]`),
+  # which an unquoted expansion would glob or split.
+  mapfile -t flux_addresses <<<"$flux_state"
+fi
+if ((status == 0 && ${#flux_addresses[@]} > 0)) && [[ -n "${flux_addresses[0]}" ]]; then
+  if ! (cd "$flux_unit" && terragrunt state rm "${flux_addresses[@]}"); then
     echo "stop.sh: could not remove the flux unit from state; the destroy was skipped." \
       "Fix the cause and run scripts/stop.sh again." >&2
     status=1

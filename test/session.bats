@@ -52,7 +52,11 @@ kubernetes_config_map_v1.cluster_vars
 }"
     exit 0
     ;;
-  "state rm") exit "${STUB_STATE_RM_EXIT:-0}" ;;
+  "state rm")
+    # One argument per line, to tell an address that was split or globbed from one passed whole.
+    printf '%s\n' "${@:3}" >"$TERRAGRUNT_CALLS.state-rm-args"
+    exit "${STUB_STATE_RM_EXIT:-0}"
+    ;;
 esac
 exit "${STUB_TERRAGRUNT_EXIT:-0}"
 STUB
@@ -258,6 +262,14 @@ assert_refused() {
   echo "$output"
   ((status == 0))
   [[ "$(cat "$TERRAGRUNT_CALLS")" == "$REGION_FOLDER/flux|state list|"*$'\n'"$REGION_FOLDER/flux|state rm module.flux_operator_bootstrap.helm_release.this kubernetes_config_map_v1.cluster_vars|"*$'\n'"$REGION_FOLDER|run --all"*"-- destroy|"* ]]
+}
+
+@test "stop passes each state address whole, including a bracketed one with a space" {
+  STUB_STATE_LIST='kubernetes_manifest.x["a b"]
+kubernetes_config_map_v1.cluster_vars
+' run "$STOP"
+  ((status == 0))
+  [[ "$(cat "$TERRAGRUNT_CALLS.state-rm-args")" == 'kubernetes_manifest.x["a b"]'$'\n''kubernetes_config_map_v1.cluster_vars' ]]
 }
 
 @test "stop skips the state removal when the flux unit holds nothing, and still destroys" {
