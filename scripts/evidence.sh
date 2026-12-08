@@ -255,7 +255,8 @@ dry_run_rejection "a privileged Pod in default" '{
   "metadata": {"name": "privileged-pod", "namespace": "default"},
   "spec": {"containers": [{"name": "app", "image": "registry.k8s.io/pause:3.10.1", "securityContext": {"privileged": true}}]}
 }'
-jq -s 'sort_by(.case)' <<<"${dry_run_cases[*]}" | evidence_write kyverno/dry-run-rejections.json
+# The file is written after the last case, in the kube-bench section: that case needs the
+# kube-bench namespace, which exists only while the Job runs.
 
 # ── Node probe ──────────────────────────────────────────────────────────────────────────────────
 # CIS-EKSAM-1.1.0 5.4.3 evidenced by real nodes, not only by configuration: one pod per pool makes
@@ -469,6 +470,7 @@ jq -n --arg namespace "$kube_bench_namespace" --arg image "$kube_bench_image" --
             name: "kube-bench",
             image: $image,
             command: ["kube-bench", "run", "--targets", "node", "--benchmark", "eks-1.8.0", "--json"],
+            securityContext: {allowPrivilegeEscalation: false},
             volumeMounts: [
               {name: "var-lib-kubelet", mountPath: "/var/lib/kubelet", readOnly: true},
               {name: "etc-systemd", mountPath: "/etc/systemd", readOnly: true},
@@ -485,6 +487,20 @@ jq -n --arg namespace "$kube_bench_namespace" --arg image "$kube_bench_image" --
     }]
   }' | kubectl_session apply -f -
 kubectl_session wait --for=condition=Complete job/kube-bench -n "$kube_bench_namespace" --timeout=5m
+
+# The live proof of Kyverno's 4.2.x policies (#89): PSA `privileged` lets a hostPID Pod through in
+# this namespace, so only Kyverno can reject it, and it does because the policy exemption
+# (platform/policies/exceptions/kube-bench-host-pid.yaml) names the kube-bench Job and its Pod,
+# not this one. The container sets allowPrivilegeEscalation, so the host PID policy is the only
+# one that objects.
+# Controls: CIS-EKSAM-1.1.0 4.2.2
+dry_run_rejection "a hostPID Pod under another name in the kube-bench namespace" '{
+  "apiVersion": "v1", "kind": "Pod",
+  "metadata": {"name": "host-pid-probe", "namespace": "'"$kube_bench_namespace"'"},
+  "spec": {"hostPID": true, "containers": [{"name": "probe", "image": "registry.k8s.io/pause:3.10.1", "securityContext": {"allowPrivilegeEscalation": false}}]}
+}'
+jq -s 'sort_by(.case)' <<<"${dry_run_cases[*]}" | evidence_write kyverno/dry-run-rejections.json
+
 # `kubectl logs` merges kube-bench's stderr into its stdout, so warnings can come before the
 # report, which is one line of JSON (live on 2026-12-06 the log's first line was not JSON;
 # presumably a warning about the Kubernetes version, which it cannot read without a service

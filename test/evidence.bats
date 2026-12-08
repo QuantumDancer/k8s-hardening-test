@@ -374,6 +374,9 @@ TEXT
   cat >"$CANNED/rejection-Deployment-web-in-default.txt" <<'TEXT'
 Error from server (Forbidden): error when creating "STDIN": admission webhook "vpol.validate.kyverno.svc-fail" denied the request: Policy disallow-workloads-in-default failed: CIS-EKSAM-1.1.0 4.5.2: Deployment web-in-default is in the default namespace. Fix: deploy it in a namespace that belongs to its team.
 TEXT
+  cat >"$CANNED/rejection-Pod-host-pid-probe.txt" <<'TEXT'
+Error from server (Forbidden): error when creating "STDIN": admission webhook "vpol.validate.kyverno.svc-fail" denied the request: Policy disallow-host-pid failed: CIS-EKSAM-1.1.0 4.2.2: Pod host-pid-probe shares the host process ID namespace (hostPID is true). Fix: remove hostPID or set it to false.
+TEXT
   # Pod Security Admission answers before any webhook, in the API server's own words (the format
   # of kubernetes.io/docs/concepts/security/pod-security-admission), without Kyverno's prefix.
   cat >"$CANNED/rejection-Pod-privileged-pod.txt" <<'TEXT'
@@ -621,7 +624,9 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
   ((status == 0))
   grep -q -- "--context k8sht apply --dry-run=server -f -" "$KUBECTL_CALLS"
   local rejections="$REPO/evidence/kyverno/dry-run-rejections.json"
-  [[ "$(jq -r '.[] | .case' "$rejections")" == $'a Deployment in default\na Namespace without a PSA level\na NodePort Service in default\na privileged Pod in default' ]]
+  [[ "$(jq -r '.[] | .case' "$rejections")" == $'a Deployment in default\na Namespace without a PSA level\na NodePort Service in default\na hostPID Pod under another name in the kube-bench namespace\na privileged Pod in default' ]]
+  [[ "$(jq -r '.[] | select(.case | startswith("a hostPID Pod")) | .message' "$rejections")" == *'Policy disallow-host-pid failed: CIS-EKSAM-1.1.0 4.2.2: '*'. Fix: remove hostPID'* ]]
+  [[ "$(jq -c '.[] | select(.case | startswith("a hostPID Pod")) | .request | [.metadata.namespace, .metadata.name, .spec.hostPID]' "$rejections")" == '["k8sht-evidence-kube-bench","host-pid-probe",true]' ]]
   [[ "$(jq -c '.[] | select(.case == "a NodePort Service in default") | .request | [.kind, .metadata.namespace, .spec.type]' "$rejections")" == '["Service","default","NodePort"]' ]]
   # Kyverno's own prefix is in the message, with the control token after it.
   [[ "$(jq -r '.[] | select(.case == "a NodePort Service in default") | .message' "$rejections")" == *'denied the request: Policy disallow-node-exposing-services failed: OWASP-K8S-2025 K06: '*'. Fix: use type ClusterIP'* ]]
@@ -755,6 +760,26 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
   [[ "$(jq -c '.spec.template.spec.containers[0].command' <<<"$job")" == '["kube-bench","run","--targets","node","--benchmark","eks-1.8.0","--json"]' ]]
   jq -e 'all(.spec.template.spec.containers[0].volumeMounts[]; .readOnly == true)' <<<"$job" >/dev/null
   [[ "$(jq -r .spec.backoffLimit <<<"$job")" == 0 ]]
+}
+
+# The Job must run under the 4.2.x policies as shipped: the only one it breaks is host PID, which
+# the policy exemption excuses. The Pod the Job controller would create is derived from the
+# Job's template, as the controller does.
+@test "the kube-bench Job and its Pod are admitted by the 4.2.x policies with the kube-bench exemption" {
+  run "$EVIDENCE"
+  ((status == 0))
+  jq -c '.items[] | select(.kind == "Job")' "$KUBECTL_APPLIED" |
+    jq -s '{apiVersion: "v1", kind: "List", items: [.[0], (.[0] | {apiVersion: "v1", kind: "Pod", metadata: {name: "kube-bench-x7k2p", namespace: .metadata.namespace, ownerReferences: [{apiVersion: "batch/v1", kind: "Job", name: "kube-bench", uid: "u1"}]}, spec: .spec.template.spec})]}' \
+      >"$BATS_TEST_TMPDIR/job-and-pod.json"
+  local -a policies=()
+  local file
+  for file in "$BATS_TEST_DIRNAME"/../platform/policies/{disallow-privileged-containers,disallow-host-pid,disallow-host-ipc,disallow-host-network,require-no-privilege-escalation}.yaml; do
+    policies+=("$file")
+  done
+  run kyverno apply "${policies[@]}" --exceptions "$BATS_TEST_DIRNAME/../platform/policies/exceptions/kube-bench-host-pid.yaml" \
+    --resource "$BATS_TEST_TMPDIR/job-and-pod.json" --remove-color
+  ((status == 0))
+  [[ "$output" == *"fail: 0, warn: 0, error: 0, skip: 2"* ]]
 }
 
 # The namespaces the run creates must pass the cluster's own rule: kyverno judges them offline
