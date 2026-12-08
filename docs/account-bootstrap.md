@@ -219,6 +219,20 @@ terragrunt plan -detailed-exitcode
 
 The re-plan's exit code 0 means no changes.
 
+The unit creates six permission sets, one per group and named after it, each assigned to the
+sandbox for its own group only. Every set carries the same 1-hour session and the same inline
+policy. Identity Center gives each its own role in the sandbox, `AWSReservedSSO_<group>_<suffix>`,
+so the two team leads, and the two developers, never share a role, and each gets its own EKS
+access entry later (ADR 0002). Check that all six roles exist:
+
+```sh
+aws iam list-roles --profile k8sht-sandbox --path-prefix /aws-reserved/sso.amazonaws.com/ \
+  --query "Roles[?starts_with(RoleName, 'AWSReservedSSO_k8sht-')].RoleName" --output text
+```
+
+Expect one role per group. The suffixes are account-specific: redact them, as account IDs, before
+pasting the output anywhere public.
+
 **The orphan check cannot find these by tag.** The `aws_identitystore_*` resources (groups, users,
 memberships) take no tags, so the provider's `default_tags` never reach them. A later check for
 leftovers by the `project` tag misses them. Look for them by name instead: the groups and users
@@ -259,7 +273,8 @@ decision: record it where the organization records its changes.
 ## 11. Sign in as a test user
 
 Prove one persona end to end. Add a profile for one test user, with its own `sso-session` so that
-signing in as the test user does not replace your administrator sign-in:
+signing in as the test user does not replace your administrator sign-in. The `sso_role_name` is
+the permission set's name, which is the user's group name; the example uses the storefront lead:
 
 ```ini
 [sso-session <test-sso-session>]
@@ -269,19 +284,28 @@ sso_region = <identity-center-home-region>
 [profile <test-user-profile>]
 sso_session = <test-sso-session>
 sso_account_id = <sandbox-account-id>
-sso_role_name = k8sht-platform-engineer
+sso_role_name = k8sht-storefront-lead
 region = eu-central-1
 ```
 
+Sign in with `--no-browser`, and open the URL it prints in a private browser window where you
+sign in as the test user. In a browser already signed in as the administrator, the sign-in
+silently reuses that session: the token then reaches only `AdministratorAccess`, and the first
+call fails with `GetRoleCredentials: No access`.
+
 ```sh
-aws sso login --profile <test-user-profile>
+aws sso login --profile <test-user-profile> --no-browser
+aws sts get-caller-identity --profile <test-user-profile> --query Arn --output text
 aws eks list-clusters --profile <test-user-profile>
 aws s3 ls --profile <test-user-profile>
 ```
 
-The sign-in asks for the password and the MFA code. `list-clusters` returns a (possibly empty)
-cluster list; `s3 ls` fails with `AccessDenied`. Anything else means the permission set grants
-more, or less, than `eks:DescribeCluster` and `eks:ListClusters`.
+The sign-in asks for the password and the MFA code. `get-caller-identity` names the group's own
+role, `assumed-role/AWSReservedSSO_k8sht-storefront-lead_<suffix>/<session-name>`, where the
+session name is the test user's sign-in name.
+`list-clusters` returns a (possibly empty) cluster list; `s3 ls` fails with `AccessDenied`.
+Anything else means the permission set grants more, or less, than `eks:DescribeCluster` and
+`eks:ListClusters`.
 
 ## 12. Apply the whole bootstrap with one command
 

@@ -19,9 +19,29 @@ locals {
   state_root = "${get_env("XDG_STATE_HOME", "${get_env("HOME")}/.local/state")}/k8s-hardening-test"
   unit       = path_relative_to_include()
 
+  # Units under an account's `_global/` folder are the account bootstrap and keep the account's SSO
+  # profile. Every other unit sits in a Region folder (`<account>/<region>/<unit>`) and is
+  # per-session: it applies as the provisioner, through the cached `credential_process` profile
+  # (scripts/provisioner-credentials.sh, ADR 0002, docs/session.md). A profile set in the provider
+  # wins over exported credentials, so the choice has to be made here, not in start.sh. Only the
+  # sandbox has Region folders; a Region unit in another account would fail the account guard
+  # below, because the provisioner lives in the sandbox.
+  profile = split("/", local.unit)[1] == "_global" ? local.account.locals.profile : "k8sht-provisioner"
+
   # The cluster Region, and the one every account's provider uses. Units that need it read it
   # through `include.root.locals.region`; the alerts module takes it from its provider.
   region = "eu-central-1"
+
+  # Every per-session IAM role lives on this path, so the orphan check can list them by path
+  # rather than rely on tags, which the tagging API does not report for IAM. Units pass it to their
+  # modules as the `session_iam_path` input.
+  session_iam_path = "/k8sht-session/"
+
+  # The session's one EKS cluster. EKS derives the control plane log group from it
+  # (`/aws/eks/<name>/cluster`). HCL cannot source shell, so the session scripts keep their own
+  # copy of this name, the Region, the provisioner profile and the IAM path above in
+  # scripts/session-lib.sh; change both together.
+  cluster_name = "k8sht"
 }
 
 generate "backend" {
@@ -79,7 +99,7 @@ generate "provider" {
   if_exists = "overwrite_terragrunt"
   contents  = <<-HCL
     provider "aws" {
-      profile = "${local.account.locals.profile}"
+      profile = "${local.profile}"
       region  = "${local.region}"
 
       default_tags {
@@ -120,7 +140,7 @@ generate "account_guard" {
       lifecycle {
         postcondition {
           condition     = self.account_id == "${run_cmd("--terragrunt-quiet", "${get_repo_root()}/scripts/confidential-value.sh", local.account.locals.account_id_key)}"
-          error_message = "Profile ${local.account.locals.profile} does not sign into the account that <${local.account.locals.account_id_key}> names in confidential-values. Fix the profile's sso_account_id in the local AWS config, or the value in confidential-values (docs/account-bootstrap.md, step 1)."
+          error_message = "Profile ${local.profile} does not sign into the account that <${local.account.locals.account_id_key}> names in confidential-values. Fix the profile's sso_account_id in the local AWS config, or the value in confidential-values (docs/account-bootstrap.md, step 1)."
         }
       }
     }

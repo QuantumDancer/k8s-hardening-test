@@ -1,0 +1,428 @@
+#!/usr/bin/env bash
+# Collects the **evidence** of a running session (ADR 0010); `mise run evidence` runs it. Run it
+# before stop.sh in any session that changes a control, then commit what it wrote.
+#
+# Every file goes under a fixed `evidence/<tool>/` path that each run overwrites, through the one
+# redaction step (scripts/evidence-lib.sh). It writes:
+#
+# - `evidence/aws/`: AWS CLI exports, trimmed by jq to what the controls need;
+# - `evidence/kubescape/`: the Kubescape `cis-eks-t1.8.0` results, one entry per control;
+# - `evidence/kubectl/`: the NodeClass and NodePool specs;
+# - `evidence/node-probe/`: the subnet, network interfaces and public IP of a node in each pool;
+# - `evidence/kube-bench/`: kube-bench's `eks-1.8.0` node checks and the kubelet config they read;
+# - `evidence/manifest.json`: collection date, commit SHA, Kubernetes version, tool versions;
+# - the coverage matrix header's evidence date and commit SHA.
+#
+# It reads as the provisioner, through the `k8sht-provisioner` profile (docs/session.md) and the
+# `k8sht` kubeconfig context that start.sh writes with it, so a run costs at most one assumption.
+# Its only writes are two throwaway namespaces, the node probe's two pods and the kube-bench Job,
+# deleted again even when the run fails. TODO(increment 3 grill): run it as the IT security team persona
+# instead, once RBAC lets that persona read what Kubescape needs; the grill also decides how to
+# cover the Secret-related checks.
+#
+# Vendor formats are those of the AWS CLI v2 command reference: eks describe-cluster
+# (`cluster.resourcesVpcConfig`, `encryptionConfig`, `logging`, `accessConfig`, `computeConfig`),
+# eks list-access-entries (`accessEntries[]`, principal ARNs), eks list-associated-access-policies
+# (`associatedAccessPolicies[].{policyArn, accessScope}`), iam list-attached-role-policies
+# (`AttachedPolicies[]`), iam list-role-policies (`PolicyNames[]`) and ec2 describe-flow-logs
+# (`FlowLogs[]`).
+set -euo pipefail
+
+script_dir=$(dirname "${BASH_SOURCE[0]}")
+# shellcheck source=scripts/evidence-lib.sh
+source "$script_dir/evidence-lib.sh"
+# shellcheck source=scripts/session-lib.sh
+source "$script_dir/session-lib.sh"
+repo_root=$(dirname "$evidence_root")
+
+# ── Exit ────────────────────────────────────────────────────────────────────────────────────────
+# Whatever ends the run, it removes the unredacted temporary files and the node probe's namespace
+# (see Node probe). A failed collection leaves a mix of new and old files, so it says so; the
+# files of the last good run are in Git. INT and TERM become an exit, so that the EXIT trap runs
+# for them too.
+cleanup_files=()
+probe_started=
+on_exit() {
+  local status=$?
+  rm -f "${cleanup_files[@]}"
+  if [[ -n "$probe_started" ]] && ! delete_probe_namespace; then
+    echo "evidence.sh: the node probe's namespaces may be left behind; delete them with: kubectl --context $session_cluster delete namespace $probe_namespace_name $kube_bench_namespace" >&2
+    status=1
+  fi
+  ((status == 0)) || echo "evidence.sh: collection failed (see above); evidence/ may mix this run with the last. Fix the cause and run it again, or git restore evidence." >&2
+  exit "$status"
+}
+trap on_exit EXIT
+trap 'exit 130' INT TERM
+
+# The cluster, its Region and the provisioner profile are session-lib.sh's constants, as in start.sh.
+cluster=$session_cluster
+aws_provisioner() {
+  aws "$@" --profile "$session_provisioner_profile" --region "$session_region" --output json
+}
+
+# ── AWS exports ─────────────────────────────────────────────────────────────────────────────────
+# Each answer is captured before it is trimmed, so a failed call stops the run before anything is
+# written from it. The trims keep the settings a control is about and drop what changes every
+# session without a control changing (resource IDs, timestamps, the endpoint URL and CA data), so
+# that a diff between sessions shows only real changes. Arrays are sorted for the same reason.
+
+# The cluster: the public endpoint limited to the workstation (CIS-EKSAM-1.1.0 5.4.1, 5.4.2's
+# exception), envelope encryption with the per-session key (5.3.1), the five control plane log
+# types (CIS-EKS-2.1.0 2.1.1) and access entries as the only way in (4.1.7, 5.5.1).
+cluster_json=$(aws_provisioner eks describe-cluster --name "$cluster")
+jq '.cluster | {
+      name,
+      version,
+      endpointAccess: (.resourcesVpcConfig | {endpointPrivateAccess, endpointPublicAccess, publicAccessCidrs}),
+      encryptionConfig,
+      logging,
+      accessConfig
+    }' <<<"$cluster_json" | evidence_write aws/eks-cluster.json
+
+# The access entries, each with its associated access policies: only the provisioner holds one,
+# AmazonEKSClusterAdminPolicy at cluster scope (CIS-EKSAM-1.1.0 4.1.1, ADR 0002).
+entries_json=$(aws_provisioner eks list-access-entries --cluster-name "$cluster")
+entries=()
+while read -r principal; do
+  entries+=("$(aws_provisioner eks list-associated-access-policies --cluster-name "$cluster" --principal-arn "$principal")")
+done < <(jq -r '.accessEntries[]' <<<"$entries_json" | sort)
+printf '%s\n' "${entries[@]}" |
+  jq -s '[.[] | {principalArn, associatedAccessPolicies: ([.associatedAccessPolicies[] | {policyArn, accessScope}] | sort_by(.policyArn))}]' |
+  evidence_write aws/eks-access-entries.json
+
+# The Auto Mode node role, found through the cluster rather than by name: exactly the minimal
+# worker node policy and ECR pull-only, and no inline policy (CIS-EKSAM-1.1.0 5.1.3).
+node_role_arn=$(jq -r '.cluster.computeConfig.nodeRoleArn' <<<"$cluster_json")
+node_role=${node_role_arn##*/}
+attached_json=$(aws_provisioner iam list-attached-role-policies --role-name "$node_role")
+inline_json=$(aws_provisioner iam list-role-policies --role-name "$node_role")
+jq -n --arg roleArn "$node_role_arn" --arg roleName "$node_role" \
+  --argjson attached "$attached_json" --argjson inline "$inline_json" '{
+    roleName: $roleName,
+    roleArn: $roleArn,
+    attachedPolicies: ($attached.AttachedPolicies | sort_by(.PolicyName)),
+    inlinePolicyNames: ($inline.PolicyNames | sort)
+  }' | evidence_write aws/eks-node-role-policies.json
+
+# The flow logs of the cluster's VPC: all traffic, delivered to the per-session log group.
+vpc_id=$(jq -r '.cluster.resourcesVpcConfig.vpcId' <<<"$cluster_json")
+flow_logs_json=$(aws_provisioner ec2 describe-flow-logs --filter "Name=resource-id,Values=$vpc_id")
+jq '[.FlowLogs[] | {TrafficType, LogDestinationType, LogGroupName, DeliverLogsPermissionArn, FlowLogStatus, DeliverLogsStatus, MaxAggregationInterval}]
+    | sort_by(.LogGroupName)' <<<"$flow_logs_json" | evidence_write aws/vpc-flow-logs.json
+
+# ── NodeClass and NodePools ─────────────────────────────────────────────────────────────────────
+# The node settings as configured (ADR 0003): the NodeClass's private subnets, ephemeral-storage
+# key and node role, and each NodePool's taint, capacity types, requirements and limits. Auto
+# Mode's built-in objects are listed too, so the export shows which built-in pools are on. Kinds
+# from the EKS user guide (automode/create-node-class.adoc, create-node-pool.adoc): NodeClass
+# `eks.amazonaws.com/v1`, NodePool `karpenter.sh/v1`. The trim keeps the spec and drops status and
+# server-set metadata.
+kubectl_session() {
+  kubectl --context "$session_cluster" "$@"
+}
+for resource in nodeclasses.eks.amazonaws.com nodepools.karpenter.sh; do
+  objects_json=$(kubectl_session get "$resource" -o json)
+  # The NodeClass names its subnets, security groups and KMS key by ID, which change every session
+  # (ADR 0010: a re-run's diff shows only what changed). Those IDs are replaced, keeping how many
+  # there are and the key ARN's shape; the NodePools hold none, so the same filter leaves them be.
+  jq '[.items[] | {apiVersion, kind, name: .metadata.name, spec}]
+      | map((.spec | (.subnetSelectorTerms[]?.id, .securityGroupSelectorTerms[]?.id)) |= "(per session)"
+            | if .spec.ephemeralStorage.kmsKeyID then .spec.ephemeralStorage.kmsKeyID |= sub("key/.+$"; "key/(per session)") else . end)
+      | sort_by(.name)' <<<"$objects_json" |
+    evidence_write "kubectl/${resource%%.*}.json"
+done
+
+# ── Node probe ──────────────────────────────────────────────────────────────────────────────────
+# CIS-EKSAM-1.1.0 5.4.3 evidenced by real nodes, not only by configuration: one pod per pool makes
+# Auto Mode launch a node there, and the node's EC2 instance shows its subnet, its network
+# interfaces and that it has no public IP. Its nodes also carry the Kubescape scan below.
+# The export drops the instance, subnet and interface IDs, which change every session (the AWS
+# exports above do the same); the subnet keeps its Name tag, and each interface records whether it
+# sits in the node's subnet.
+#
+# The pods meet the PSA `restricted` profile (Pod Security Standards, kubernetes.io), enforced on
+# their own namespace, so they keep working when increment 3 enforces admission cluster-wide. The
+# image is the pause container, which does nothing and runs as UID 65535; its digest is that of
+# the multi-arch index of registry.k8s.io/pause:3.10.1. Pools are targeted by the
+# `karpenter.sh/nodepool` label Auto Mode sets on every node (automode/associate-workload.adoc);
+# only the `platform` pool's pod tolerates that pool's taint.
+#
+# The namespace goes whatever happens: on_exit deletes it while probe_started is set, and
+# deleting a namespace deletes its pods. The normal path deletes it before the manifest, so a
+# deletion that hangs fails the run while the cause is still visible.
+probe_namespace_name=k8sht-evidence-probe
+probe_image=registry.k8s.io/pause:3.10.1@sha256:278fb9dbcca9518083ad1e11276933a2e96f23de604a3a08cc3c80002767d24c
+probe_pools=(platform product)
+# kube-bench (below) runs in a namespace of its own while the probe's nodes stand; the same
+# cleanup takes both namespaces.
+kube_bench_namespace=k8sht-evidence-kube-bench
+delete_probe_namespace() {
+  kubectl_session delete namespace "$probe_namespace_name" "$kube_bench_namespace" \
+    --ignore-not-found --wait=true --timeout=5m
+}
+
+probe_started=1
+jq -n --arg namespace "$probe_namespace_name" --arg image "$probe_image" '{
+    apiVersion: "v1",
+    kind: "List",
+    items: ([{
+      apiVersion: "v1",
+      kind: "Namespace",
+      metadata: {name: $namespace, labels: {"pod-security.kubernetes.io/enforce": "restricted"}}
+    }] + [$ARGS.positional[] as $pool | {
+      apiVersion: "v1",
+      kind: "Pod",
+      metadata: {name: "probe-\($pool)", namespace: $namespace},
+      spec: ({
+        nodeSelector: {"karpenter.sh/nodepool": $pool},
+        automountServiceAccountToken: false,
+        securityContext: {runAsNonRoot: true, runAsUser: 65535, runAsGroup: 65535, seccompProfile: {type: "RuntimeDefault"}},
+        containers: [{
+          name: "pause",
+          image: $image,
+          resources: {requests: {cpu: "10m", memory: "16Mi"}, limits: {memory: "16Mi"}},
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: ["ALL"]}}
+        }]
+      } + if $pool == "platform" then
+        {tolerations: [{key: "k8s-hardening-test/pool", operator: "Equal", value: "platform", effect: "NoSchedule"}]}
+      else {} end)
+    }])
+  }' --args "${probe_pools[@]}" | kubectl_session apply -f -
+
+# A node launch takes a few minutes; ten is generous without hiding a pod that can never schedule.
+kubectl_session wait --for=condition=Ready pod --all -n "$probe_namespace_name" --timeout=10m
+
+# The node's `spec.providerID` is `aws:///<az>/<instance-id>`. EC2 omits PublicIpAddress, and a
+# network interface's Association, when there is no public IP; the trim turns both into null.
+probe_nodes=()
+for pool in "${probe_pools[@]}"; do
+  pod_json=$(kubectl_session get pod "probe-$pool" -n "$probe_namespace_name" -o json)
+  node_json=$(kubectl_session get node "$(jq -r '.spec.nodeName' <<<"$pod_json")" -o json)
+  instance_id=$(jq -r '.spec.providerID | split("/") | last' <<<"$node_json")
+  instance_json=$(aws_provisioner ec2 describe-instances --instance-ids "$instance_id")
+  subnet_json=$(aws_provisioner ec2 describe-subnets \
+    --subnet-ids "$(jq -r '.Reservations[0].Instances[0].SubnetId' <<<"$instance_json")")
+  probe_nodes+=("$(jq -n --arg pool "$pool" --argjson node "$node_json" \
+    --argjson instance "$instance_json" --argjson subnet "$subnet_json" '
+      $instance.Reservations[0].Instances[0] as $i | $subnet.Subnets[0] as $s | {
+        pool: $pool,
+        nodePool: $node.metadata.labels["karpenter.sh/nodepool"],
+        nodeExternalIps: [$node.status.addresses[] | select(.type == "ExternalIP") | .address],
+        subnet: {
+          name: ([$s.Tags[]? | select(.Key == "Name") | .Value][0] // null),
+          mapPublicIpOnLaunch: $s.MapPublicIpOnLaunch
+        },
+        publicIp: ($i.PublicIpAddress // null),
+        networkInterfaces: ([$i.NetworkInterfaces[] | {
+          inNodeSubnet: (.SubnetId == $s.SubnetId),
+          publicIp: (.Association.PublicIp // null)
+        }])
+      }')")
+done
+printf '%s\n' "${probe_nodes[@]}" | jq -s 'sort_by(.pool)' | evidence_write node-probe/nodes.json
+
+# ── Kubescape ───────────────────────────────────────────────────────────────────────────────────
+# The main CIS evidence (ADR 0010): the `cis-eks-t1.8.0` framework (kubescape/regolibrary,
+# frameworks/cis-eks-t1.8.0.json), scanned from the workstation through the `k8sht` context that
+# start.sh writes. --keep-local keeps the results off Kubescape's SaaS backend. Without a threshold
+# flag Kubescape's exit status does not depend on failed controls, so a non-zero exit is a scan
+# that did not run (kubescape docs/cli-reference.md, `kubescape scan framework --help` of v4.0.21).
+#
+# It runs while the probe's nodes stand, because it needs a node: Kubescape learns the cloud
+# provider from the nodes' providerID (core/pkg/resourcehandler/k8sresources.go), and on a cluster
+# without nodes it skipped the whole EKS framework (seen live on 2026-12-06). Auto Mode runs no
+# node until a pod needs one, and consolidates the probe's nodes about 100 s after the pods go.
+# --exclude-namespaces keeps the probe itself out of the results.
+#
+# The controls are pinned like the binary (ADR 0008): without --controls-version Kubescape
+# downloads the newest regolibrary release at every run, so the same cluster could get a different
+# verdict between sessions with nothing changed. Bump the tag deliberately, next to the binary,
+# and re-check the matrix header's crosswalk against its frameworks/cis-eks-t1.8.0.json.
+kubescape_controls_version=v2.0.39
+#
+# The raw report goes to a private temporary file, never under evidence/, because it holds
+# unredacted resource dumps. The trim keeps one entry per control under Kubescape's own IDs and
+# names (`C-0xxx`, `CIS-<v1.8.0 id> <title>`): its status, the reason a skipped control was not
+# evaluated, the resource counters and the IDs of the resources that failed it. The framework's
+# compliance score is rounded to two decimals: two scans of an unchanged cluster differed in its
+# sixth significant digit (2026-12-06), which is float noise, not a change. The matrix
+# header's crosswalk translates the IDs. Report shape: kubescape/opa-utils
+# reporthandling/results/v1/reportsummary (`summaryDetails.controls` keyed by control ID,
+# `statusInfo.{status, info}`, `ResourceCounters`) and resourcesresults (`results[].resourceID`,
+# `results[].controls[].status.status`).
+#
+# The file name ends in `.json` because Kubescape appends the extension to an --output path that
+# lacks it (seen live with v4.0.21 on 2026-12-06): with a bare mktemp name it wrote the report next
+# to the file it was given, the trim read an empty file, and the evidence came out empty.
+kubescape_report=$(mktemp --suffix=.json)
+cleanup_files+=("$kubescape_report")
+#
+# The controls that read the cluster's AWS description (C-0227, C-0228, C-0229, C-0285 and the
+# ECR ones) need AWS credentials, which Kubescape takes from the SDK's defaults: without them it
+# skipped those controls as `cloud-describe-unavailable`. AWS_PROFILE hands it the provisioner.
+# The cost, measured on 2026-12-06: about eight minutes of IAM calls (ListEntitiesForPolicies,
+# PolicyVersion) per scan, during which the probe's nodes keep standing (7 min 42 s on 2026-12-08).
+# Only two controls read that IAM data (regolibrary v2.0.39 rule metadata): C-0222, whose rule
+# fails whenever any policy version exists and so says nothing (coverage matrix, 5.1.2), and
+# C-0223, which checks the node role's ECR access. The cluster-describe controls are cheap and
+# are why AWS_PROFILE stays.
+# TODO: at the next cluster session, try `--exclude-controls C-0222,C-0223` (kubescape v4.0.21,
+# `scan framework --help`) and measure whether Kubescape then skips the IAM download. If it does,
+# keep the exclusion and back C-0223 with the node role's managed policies in code instead.
+AWS_PROFILE=$session_provisioner_profile AWS_REGION=$session_region \
+  kubescape scan framework cis-eks-t1.8.0 --kube-context "$session_cluster" --keep-local \
+  --exclude-namespaces "$probe_namespace_name" \
+  --controls-version "$kubescape_controls_version" --format json --output "$kubescape_report"
+# A scan can exit 0 having scanned nothing ("Kubescape did not scan any resources", seen live on
+# 2026-12-06), and then the report holds no framework. The trim would turn that into an empty
+# file, so it is refused here instead of committed as evidence.
+if ! jq -e '.summaryDetails.frameworks[]? | select(.name == "cis-eks-t1.8.0")' "$kubescape_report" >/dev/null; then
+  echo "evidence.sh: the Kubescape report holds no cis-eks-t1.8.0 results; the scan did not run. Nothing was written for it." >&2
+  exit 1
+fi
+jq '([.results[]? | .resourceID as $resource | .controls[]? | select(.status.status == "failed")
+      | {controlID, $resource}] | group_by(.controlID)
+      | map({key: .[0].controlID, value: (map(.resource) | sort)}) | from_entries) as $failed
+    | {
+        framework: (.summaryDetails.frameworks[] | select(.name == "cis-eks-t1.8.0")
+          | {name, version, complianceScore: (.complianceScore * 100 | round / 100)}),
+        controls: ([.summaryDetails.controls[] | {
+          controlID,
+          name,
+          status: (.statusInfo.status // .status),
+          info: (.statusInfo.info // null),
+          resourceCounters: (.ResourceCounters | {passed: .passedResources, failed: .failedResources, skipped: .skippedResources}),
+          failedResources: ($failed[.controlID] // [])
+        }] | sort_by(.controlID))
+      }' "$kubescape_report" | evidence_write kubescape/cis-eks-t1.8.0.json
+
+# ── kube-bench ──────────────────────────────────────────────────────────────────────────────────
+# The `CIS-EKS-2.1.0` §3 kubelet rows' evidence. Kubescape skips them from the workstation (its
+# host data comes only from the in-cluster operator), so kube-bench checks them on a real node:
+# its `eks-1.8.0` node checks, which number §3 as the matrix header's crosswalk does. ADR 0010
+# planned it as a one-off; it runs on every collection instead, because a per-session cluster
+# gets a fresh node image each time, and the evidence should say what that image does.
+#
+# It runs here, inside the collection, rather than as a task of its own: the probe has just made
+# Auto Mode start nodes, the cleanup already covers its namespace, and the manifest's commit and
+# date then hold for every file. It runs on the `product` probe node; both pools share one
+# NodeClass and so one node image and kubelet config.
+#
+# The Job follows kube-bench v0.17.0's job-eks.yaml: hostPID and the kubelet's files mounted
+# read-only. That needs the PSA `privileged` level, so it gets a namespace of its own, and the
+# probe's namespace stays `restricted`. The image is pinned by digest (ADR 0008): the index
+# docker.io served for aquasec/kube-bench:v0.17.0 on 2026-12-06. --json gives per-check results;
+# the trim keeps each check's ID, title, status, whether it is scored and what it expected, and
+# drops the remediation text and `actual_value`, which is the node's whole kubelet config,
+# providerID included. The config itself is exported beside it, from the API.
+#
+# Controls: CIS-EKS-2.1.0 3.1.1, CIS-EKS-2.1.0 3.1.2, CIS-EKS-2.1.0 3.1.3, CIS-EKS-2.1.0 3.1.4, CIS-EKS-2.1.0 3.2.1, CIS-EKS-2.1.0 3.2.2, CIS-EKS-2.1.0 3.2.3, CIS-EKS-2.1.0 3.2.4, CIS-EKS-2.1.0 3.2.5, CIS-EKS-2.1.0 3.2.6, CIS-EKS-2.1.0 3.2.7, CIS-EKS-2.1.0 3.2.8
+# (the matrix rows are `AWS-managed`: nothing here implements them, this collects their evidence,
+# so it is their Where)
+kube_bench_version=0.17.0
+kube_bench_image=docker.io/aquasec/kube-bench:v$kube_bench_version@sha256:6ec44f70a156bc2b622a421c6848b280bfd514fd28ae198d8e78ea1c943984ea
+kube_bench_node=$(kubectl_session get pod probe-product -n "$probe_namespace_name" -o json | jq -er '.spec.nodeName')
+jq -n --arg namespace "$kube_bench_namespace" --arg image "$kube_bench_image" --arg node "$kube_bench_node" '{
+    apiVersion: "v1",
+    kind: "List",
+    items: [{
+      apiVersion: "v1",
+      kind: "Namespace",
+      metadata: {name: $namespace, labels: {"pod-security.kubernetes.io/enforce": "privileged"}}
+    }, {
+      apiVersion: "batch/v1",
+      kind: "Job",
+      metadata: {name: "kube-bench", namespace: $namespace},
+      spec: {
+        backoffLimit: 0,
+        template: {spec: {
+          hostPID: true,
+          automountServiceAccountToken: false,
+          nodeSelector: {"kubernetes.io/hostname": $node},
+          restartPolicy: "Never",
+          containers: [{
+            name: "kube-bench",
+            image: $image,
+            command: ["kube-bench", "run", "--targets", "node", "--benchmark", "eks-1.8.0", "--json"],
+            volumeMounts: [
+              {name: "var-lib-kubelet", mountPath: "/var/lib/kubelet", readOnly: true},
+              {name: "etc-systemd", mountPath: "/etc/systemd", readOnly: true},
+              {name: "etc-kubernetes", mountPath: "/etc/kubernetes", readOnly: true}
+            ]
+          }],
+          volumes: [
+            {name: "var-lib-kubelet", hostPath: {path: "/var/lib/kubelet"}},
+            {name: "etc-systemd", hostPath: {path: "/etc/systemd"}},
+            {name: "etc-kubernetes", hostPath: {path: "/etc/kubernetes"}}
+          ]
+        }}
+      }
+    }]
+  }' | kubectl_session apply -f -
+kubectl_session wait --for=condition=Complete job/kube-bench -n "$kube_bench_namespace" --timeout=5m
+# `kubectl logs` merges kube-bench's stderr into its stdout, so warnings can come before the
+# report, which is one line of JSON (live on 2026-12-06 the log's first line was not JSON;
+# presumably a warning about the Kubernetes version, which it cannot read without a service
+# account token). The report is the line that starts with `{`.
+kube_bench_logs=$(kubectl_session logs job/kube-bench -n "$kube_bench_namespace")
+kube_bench_json=$(grep -m1 '^{' <<<"$kube_bench_logs" || true)
+jq -e '[.Controls[]?.tests[]?.results[]?] | length > 0' <<<"$kube_bench_json" >/dev/null ||
+  { echo "evidence.sh: kube-bench reported no checks; nothing was written for it." >&2; exit 1; }
+jq '{
+    benchmark: (.Controls[0] | {id, version, text}),
+    totals: .Totals,
+    checks: [.Controls[].tests[].results[] | {id: .test_number, title: .test_desc, status, scored, expected: .expected_result}]
+  }' <<<"$kube_bench_json" | evidence_write kube-bench/eks-1.8.0-node.json
+
+# The kubelet's live configuration, from the API server's node proxy (`/configz`), as the proof
+# behind kube-bench's verdicts, and against its 3.2.9 false positive: kube-bench wants the
+# RotateKubeletServerCertificate feature gate set explicitly, while the kubelet has it on by
+# default and the config sets serverTLSBootstrap. Dropped: the node's providerID, and maxPods and
+# kubeReserved, which follow the instance type Auto Mode happened to pick.
+kubelet_config_json=$(kubectl_session get --raw "/api/v1/nodes/$kube_bench_node/proxy/configz")
+jq '.kubeletconfig | del(.providerID, .maxPods, .kubeReserved)' <<<"$kubelet_config_json" |
+  evidence_write kube-bench/kubelet-config.json
+
+delete_probe_namespace
+probe_started=
+
+# ── Manifest ────────────────────────────────────────────────────────────────────────────────────
+# Freshness is visible, not enforced (ADR 0010). The commit is HEAD when the evidence is collected,
+# taken to be the one the cluster was built from: start.sh and any apply run from the same tree.
+# Each tool that produced a file above names its version here. `aws --version` prints
+# `aws-cli/<version> Python/...`, `jq --version` prints `jq-<version>`, `kubescape version
+# --format json` prints `{"version": "v<version>", ...}` (kubescape cmd/version/version.go) and
+# `kubectl version --client -o json` prints `{"clientVersion": {"gitVersion": "v<version>"}}`.
+collection_date=$(date -u +%Y-%m-%d)
+commit=$(git -C "$repo_root" rev-parse HEAD)
+aws_version=$(aws --version | sed -E 's|^aws-cli/([^ ]+).*|\1|')
+jq_version=$(jq --version | sed 's/^jq-//')
+kubescape_version=$(kubescape version --format json | jq -r '.version | ltrimstr("v")')
+kubectl_version=$(kubectl version --client -o json | jq -r '.clientVersion.gitVersion | ltrimstr("v")')
+jq -n --arg date "$collection_date" --arg commit "$commit" \
+  --arg kubernetes "$(jq -r '.cluster.version' <<<"$cluster_json")" \
+  --arg aws "$aws_version" --arg jq "$jq_version" \
+  --arg kubescape "$kubescape_version" --arg kubectl "$kubectl_version" \
+  --arg kube_bench "$kube_bench_version" '{
+    collectionDate: $date,
+    commit: $commit,
+    kubernetesVersion: $kubernetes,
+    tools: {"aws-cli": $aws, jq: $jq, kubescape: $kubescape, kubectl: $kubectl, "kube-bench": $kube_bench}
+  }' | evidence_write manifest.json
+
+# ── Matrix header ───────────────────────────────────────────────────────────────────────────────
+# The two header rows keep their labels; only the value cells are rewritten. A matrix without
+# either row fails the run, since the header is part of the matrix's format contract.
+matrix="$repo_root/docs/coverage-matrix.md"
+updated=$(mktemp)
+awk -v date="$collection_date" -v commit="$commit" '
+  /^\| Evidence date: \|/ { print "| Evidence date: | " date " |"; seen_date = 1; next }
+  /^\| Commit SHA: \|/ { print "| Commit SHA: | `" commit "` |"; seen_commit = 1; next }
+  { print }
+  END { if (!seen_date || !seen_commit) { print "evidence.sh: the matrix header lacks the Evidence date or Commit SHA row" > "/dev/stderr"; exit 1 } }
+' "$matrix" >"$updated"
+cat "$updated" >"$matrix"
+rm -f "$updated"
+
+echo "evidence.sh: wrote evidence/ and the matrix header for $commit; review the diff, then commit it."

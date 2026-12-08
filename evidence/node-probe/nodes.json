@@ -1,0 +1,34 @@
+[
+  {
+    "pool": "platform",
+    "nodePool": "platform",
+    "nodeExternalIps": [],
+    "subnet": {
+      "name": "k8sht-session-private-a",
+      "mapPublicIpOnLaunch": false
+    },
+    "publicIp": null,
+    "networkInterfaces": [
+      {
+        "inNodeSubnet": true,
+        "publicIp": null
+      }
+    ]
+  },
+  {
+    "pool": "product",
+    "nodePool": "product",
+    "nodeExternalIps": [],
+    "subnet": {
+      "name": "k8sht-session-private-a",
+      "mapPublicIpOnLaunch": false
+    },
+    "publicIp": null,
+    "networkInterfaces": [
+      {
+        "inNodeSubnet": true,
+        "publicIp": null
+      }
+    ]
+  }
+]

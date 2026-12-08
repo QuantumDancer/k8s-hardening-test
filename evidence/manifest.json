@@ -1,0 +1,12 @@
+{
+  "collectionDate": "2026-12-08",
+  "commit": "af93eb9e6f94094e34eed0f40f5ae0ef9d26039aef29708e891e5624f6833ca6",
+  "kubernetesVersion": "1.37",
+  "tools": {
+    "aws-cli": "2.42.5",
+    "jq": "1.8.2",
+    "kubescape": "4.0.21",
+    "kubectl": "1.37.3",
+    "kube-bench": "0.17.0"
+  }
+}

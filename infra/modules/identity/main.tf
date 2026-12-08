@@ -1,5 +1,5 @@
 # The personas' identities in the organization's Identity Center (ADR 0002): one group per persona
-# and team, one test user in each, one permission set per persona, and each group's assignment to
+# and team, one test user in each, one permission set per group, and each group's assignment to
 # the sandbox account.
 #
 # Every resource sets `region` to the Identity Center home Region (AWS provider v6,
@@ -22,7 +22,7 @@ terraform {
 }
 
 locals {
-  # Each group's persona, which picks its permission set. The two teams share the team lead and
+  # Each group's persona, which describes the group. The two teams share the team lead and
   # developer personas; the team names are the tenancy contract's (ADR 0006).
   persona_of_group = {
     "k8sht-platform-engineer"    = "platform-engineer"
@@ -32,9 +32,6 @@ locals {
     "k8sht-payments-lead"        = "team-lead"
     "k8sht-payments-developer"   = "developer"
   }
-
-  # The four personas, one permission set each.
-  personas = toset(values(local.persona_of_group))
 
   instance_arn      = one(data.aws_ssoadmin_instances.this.arns)
   identity_store_id = one(data.aws_ssoadmin_instances.this.identity_store_ids)
@@ -122,20 +119,56 @@ resource "aws_identitystore_group_membership" "test" {
 # Permission sets
 # ---------------------------------------------------------------------------------------------
 
-# One permission set per persona. In each assigned account Identity Center creates a role named
-# `AWSReservedSSO_<permission set name>_<suffix>` (IAM Identity Center user guide, "Referencing
-# permission sets in resource policies"), which the cluster's access entries key on later.
+# One permission set per group, named after it (ADR 0002). In each assigned account Identity
+# Center creates a role named `AWSReservedSSO_<permission set name>_<suffix>` (IAM Identity Center
+# user guide, "Referencing permission sets in resource policies"), and an EKS access entry belongs
+# to exactly one IAM role. A set per persona would give both team leads one role, and so one access
+# entry whose Kubernetes group could not tell `storefront` from `payments`; a set per group gives
+# each persona and team its own role and access entry.
 #
 # A 1-hour session bounds how long stolen portal credentials stay useful (K09). PT1H is the
 # provider default, but it is written out so that the control does not rest on a default.
+#
+# The resource is still named `persona` although there is now one set per group, not per persona.
+# The name stays on purpose: renaming a resource changes its address, so every set, and each
+# resource that references it, would need a `moved` block or be destroyed and recreated, which for
+# a permission set of the same name could race (see the `moved` blocks below). Not worth it for a
+# label.
 resource "aws_ssoadmin_permission_set" "persona" {
-  for_each = local.personas
+  for_each = local.persona_of_group
 
   region           = var.identity_center_region
   instance_arn     = local.instance_arn
-  name             = "k8sht-${each.key}"
-  description      = "k8s-hardening-test ${each.key} persona"
+  name             = each.key
+  description      = "k8s-hardening-test ${each.value} persona"
   session_duration = "PT1H"
+}
+
+# The platform engineer and IT security sets were keyed by persona when there was one set per
+# persona, and their names were already the group names. Moving them keeps the two sets, and with
+# them their roles' suffixes, instead of destroying and recreating a set of the same name, which
+# could race. The team lead and developer sets (`k8sht-team-lead`, `k8sht-developer`) have no
+# successor of the same name and are destroyed.
+#
+# TODO: drop these blocks once every bootstrap state has been applied past them.
+moved {
+  from = aws_ssoadmin_permission_set.persona["platform-engineer"]
+  to   = aws_ssoadmin_permission_set.persona["k8sht-platform-engineer"]
+}
+
+moved {
+  from = aws_ssoadmin_permission_set.persona["it-security"]
+  to   = aws_ssoadmin_permission_set.persona["k8sht-it-security"]
+}
+
+moved {
+  from = aws_ssoadmin_permission_set_inline_policy.persona["platform-engineer"]
+  to   = aws_ssoadmin_permission_set_inline_policy.persona["k8sht-platform-engineer"]
+}
+
+moved {
+  from = aws_ssoadmin_permission_set_inline_policy.persona["it-security"]
+  to   = aws_ssoadmin_permission_set_inline_policy.persona["k8sht-it-security"]
 }
 
 # Every persona gets the same two actions: enough for `aws eks update-kubeconfig`, nothing more.
@@ -145,7 +178,7 @@ resource "aws_ssoadmin_permission_set" "persona" {
 #
 # TODO: IT security's read access to the audit log group arrives with that log group.
 resource "aws_ssoadmin_permission_set_inline_policy" "persona" {
-  for_each = local.personas
+  for_each = local.persona_of_group
 
   region             = var.identity_center_region
   instance_arn       = local.instance_arn
@@ -193,14 +226,14 @@ data "aws_caller_identity" "sandbox" {
   }
 }
 
-# Each group gets its persona's permission set on the sandbox account and on no other account,
-# so the personas reach nothing else in the organization.
+# Each group gets its own permission set on the sandbox account and on no other account, so the
+# personas reach nothing else in the organization, and no group holds another group's role.
 resource "aws_ssoadmin_account_assignment" "sandbox" {
   for_each = local.persona_of_group
 
   region             = var.identity_center_region
   instance_arn       = local.instance_arn
-  permission_set_arn = aws_ssoadmin_permission_set.persona[each.value].arn
+  permission_set_arn = aws_ssoadmin_permission_set.persona[each.key].arn
   principal_type     = "GROUP"
   principal_id       = aws_identitystore_group.persona[each.key].group_id
   target_type        = "AWS_ACCOUNT"

@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+#MISE description="Collect redacted evidence from the running session into evidence/ (ADR 0010)"
+set -euo pipefail
+
+# The logic is in scripts/ so the bats tests can run it against a throwaway repo.
+exec "$(dirname "${BASH_SOURCE[0]}")/../scripts/evidence.sh"

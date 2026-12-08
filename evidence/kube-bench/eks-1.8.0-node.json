@@ -1,0 +1,106 @@
+{
+  "benchmark": {
+    "id": "3",
+    "version": "eks-1.8.0",
+    "text": "Worker Nodes"
+  },
+  "totals": {
+    "total_pass": 12,
+    "total_fail": 1,
+    "total_warn": 0,
+    "total_info": 0
+  },
+  "checks": [
+    {
+      "id": "3.1.1",
+      "title": "Ensure that the kubeconfig file permissions are set to 644 or more restrictive (Automated)",
+      "status": "PASS",
+      "scored": true,
+      "expected": "permissions has permissions 600, expected 644 or more restrictive"
+    },
+    {
+      "id": "3.1.2",
+      "title": "Ensure that the kubelet kubeconfig file ownership is set to root:root (Automated)",
+      "status": "PASS",
+      "scored": true,
+      "expected": "'root:root' is present"
+    },
+    {
+      "id": "3.1.3",
+      "title": "Ensure that the kubelet configuration file has permissions set to 644 or more restrictive (Automated)",
+      "status": "PASS",
+      "scored": true,
+      "expected": "permissions has permissions 600, expected 644 or more restrictive"
+    },
+    {
+      "id": "3.1.4",
+      "title": "Ensure that the kubelet configuration file ownership is set to root:root (Automated)",
+      "status": "PASS",
+      "scored": true,
+      "expected": "'root:root' is present"
+    },
+    {
+      "id": "3.2.1",
+      "title": "Ensure that the Anonymous Auth is Not Enabled (Automated)",
+      "status": "PASS",
+      "scored": true,
+      "expected": "'{.authentication.anonymous.enabled}' is equal to 'false'"
+    },
+    {
+      "id": "3.2.2",
+      "title": "Ensure that the --authorization-mode argument is not set to AlwaysAllow (Automated)",
+      "status": "PASS",
+      "scored": true,
+      "expected": "'{.authorization.mode}' does not have 'AlwaysAllow'"
+    },
+    {
+      "id": "3.2.3",
+      "title": "Ensure that a Client CA File is Configured (Automated)",
+      "status": "PASS",
+      "scored": true,
+      "expected": "'{.authentication.x509.clientCAFile}' is present"
+    },
+    {
+      "id": "3.2.4",
+      "title": "Ensure that the --read-only-port is disabled (Automated)",
+      "status": "PASS",
+      "scored": true,
+      "expected": "'{.readOnlyPort}' is equal to '0'"
+    },
+    {
+      "id": "3.2.5",
+      "title": "Ensure that the --streaming-connection-idle-timeout argument is not set to 0 (Automated)",
+      "status": "PASS",
+      "scored": true,
+      "expected": "'{.streamingConnectionIdleTimeout}' is present OR '{.streamingConnectionIdleTimeout}' is not present"
+    },
+    {
+      "id": "3.2.6",
+      "title": "Ensure that the --make-iptables-util-chains argument is set to true (Automated)",
+      "status": "PASS",
+      "scored": true,
+      "expected": "'{.makeIPTablesUtilChains}' is present OR '{.makeIPTablesUtilChains}' is not present"
+    },
+    {
+      "id": "3.2.7",
+      "title": "Ensure that the --eventRecordQPS argument is set to 0 or a level which ensures appropriate event capture (Automated)",
+      "status": "PASS",
+      "scored": true,
+      "expected": "'{.eventRecordQPS}' is present OR '{.eventRecordQPS}' is not present"
+    },
+    {
+      "id": "3.2.8",
+      "title": "Ensure that the --rotate-certificates argument is not present or is set to true (Automated)",
+      "status": "PASS",
+      "scored": true,
+      "expected": "'{.rotateCertificates}' is present OR '{.rotateCertificates}' is not present"
+    },
+    {
+      "id": "3.2.9",
+      "title": "Ensure that the RotateKubeletServerCertificate argument is set to true (Automated)",
+      "status": "FAIL",
+      "scored": true,
+      "expected": "'{.featureGates.RotateKubeletServerCertificate}' is present"
+    }
+  ]
+}

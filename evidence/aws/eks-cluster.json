@@ -1,0 +1,38 @@
+{
+  "name": "k8sht",
+  "version": "1.37",
+  "endpointAccess": {
+    "endpointPrivateAccess": true,
+    "endpointPublicAccess": true,
+    "publicAccessCidrs": [
+      "<workstation-ip>/32"
+    ]
+  },
+  "encryptionConfig": [
+    {
+      "resources": [
+        "secrets"
+      ],
+      "provider": {
+        "keyArn": "arn:aws:kms:eu-central-1:<sandbox-account-id>:key/a19ae9c3-63b2-4df4-9324-bb23e352bdf8"
+      }
+    }
+  ],
+  "logging": {
+    "clusterLogging": [
+      {
+        "types": [
+          "api",
+          "audit",
+          "authenticator",
+          "controllerManager",
+          "scheduler"
+        ],
+        "enabled": true
+      }
+    ]
+  },
+  "accessConfig": {
+    "authenticationMode": "API"
+  }
+}

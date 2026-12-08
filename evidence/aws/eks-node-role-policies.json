@@ -1,0 +1,15 @@
+{
+  "roleName": "k8sht-eks-node",
+  "roleArn": "arn:aws:iam::<sandbox-account-id>:role/k8sht-session/k8sht-eks-node",
+  "attachedPolicies": [
+    {
+      "PolicyName": "AmazonEC2ContainerRegistryPullOnly",
+      "PolicyArn": "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryPullOnly"
+    },
+    {
+      "PolicyName": "AmazonEKSWorkerNodeMinimalPolicy",
+      "PolicyArn": "arn:aws:iam::aws:policy/AmazonEKSWorkerNodeMinimalPolicy"
+    }
+  ],
+  "inlinePolicyNames": []
+}
