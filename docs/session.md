@@ -82,7 +82,9 @@ that each makes its own assumption, named `start` or `stop`; `stop.sh` deletes i
 Before any live step (a start, a stop, `mise run evidence`, a `kubectl` check), run
 `mise run session:status`. It reports how many minutes the token has left, whether each guard
 would pass, whether the cluster is up, and which profile the `k8sht` context signs in with. It
-exits 1 when a guard would refuse, and it never assumes the provisioner, so it sends no alert email.
+exits 1 when a guard would refuse. It assumes the provisioner, which sends an alert email (ADR 0014),
+only to read the `FluxInstance`'s ref from a cluster that is up and whose `k8sht` context signs in
+as the provisioner, as a session named `status`; in any other state it sends none.
 An agent asks the owner to sign in when it fails, instead of finding out halfway through the step.
 
 `start.sh` also installs Flux (the `flux` unit, ADR 0007), which syncs `clusters/sandbox/` from the

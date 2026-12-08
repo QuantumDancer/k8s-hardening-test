@@ -68,8 +68,17 @@ Flux 2.8 or later (source-controller 1.8, the first to verify cosign v3 bundles)
 through an `OCIRepository` referenced by `chartRef`. Where upstream signs the chart, `verify` with
 `provider: cosign` and `matchOIDCIdentity` pins the upstream release workflow. Charts upstream does
 not sign (Istio) or publishes only over HTTPS (cloudflared) are `OWASP-K8S-2025 K04` partial.
-Kyverno stores its chart signatures in a separate repository; whether Flux can read them is checked
-when the chart is installed.
+Kyverno stores its chart signatures in a separate repository (`ghcr.io/kyverno/signatures`), and
+Flux cannot read them: source-controller looks for a signature only beside the artifact, and the
+`verify` block has no field for another repository (#83, read from source-controller 1.10.2, not
+tried on a cluster). The Kyverno chart is therefore pulled without `verify`, pinned by tag and by
+digest so a re-pushed tag installs nothing, and is `OWASP-K8S-2025 K04` partial. The production
+alternative is to mirror the chart into a registry we sign, and verify that.
+
+The Flux Operator chart's signature sits beside it, so Flux verifies it with `verify`. The
+bootstrap installs the first copy with `helm upgrade --install`, which cannot verify; that copy is
+checked with `cosign verify` when the version is pinned, and the `flux` Kustomization
+(`clusters/sandbox/flux/`) then takes the release over under an `OCIRepository` with `verify`.
 
 ## Evidence
 

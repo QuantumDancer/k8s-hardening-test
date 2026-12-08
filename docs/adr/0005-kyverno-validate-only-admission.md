@@ -19,6 +19,10 @@ workload that cannot comply gets a **policy exemption**: a `PolicyException` tha
 resource, kept in a platform-owned namespace that teams cannot write to. Every policy is enforced
 from the first session, and every rejection message names the control and the fix.
 
+Kyverno's default resource filters also keep `kube-public` and `kube-node-lease` out of admission,
+so no policy judges what is created in them. Their PSA labels, set by Flux
+(`platform/policies/namespaces/psa-labels.yaml`), are the control there.
+
 Every policy is enforced by Kyverno's webhook, and the webhook fails closed. If Kyverno is down,
 the requests it covers are rejected. Flux orders the bootstrap as Kyverno, then the policies, then
 the team namespaces and AppProjects, so no team workload starts unchecked. Two admission replicas

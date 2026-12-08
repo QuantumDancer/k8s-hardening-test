@@ -407,8 +407,8 @@ LEFTOVER="arn:aws:sns:eu-central-1:fake-account:k8sht-stray"
 # --- Session status -------------------------------------------------------------------------
 # What an agent holding the live slot checks before a live step. In increment 2 agents read the
 # SSO cache with ad-hoc jq 17 times, and a persona's kubeconfig entry once silently replaced the
-# provisioner's. The status reads the same token the guard reads and never assumes the
-# provisioner, whose every assumption emails the owner (ADR 0014).
+# provisioner's. The status reads the same token the guard reads and assumes the provisioner only
+# for a running cluster (below), whose every assumption emails the owner (ADR 0014).
 
 # A kubeconfig whose k8sht context authenticates through the given AWS profile.
 kubeconfig_with_profile() {
