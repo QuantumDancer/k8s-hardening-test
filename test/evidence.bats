@@ -135,6 +135,7 @@ STUB
   canned_nodes
   canned_kube_bench
   canned_can_i
+  canned_webhooks
   cat >"$BATS_TEST_TMPDIR/bin/kubectl" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >>"$KUBECTL_CALLS"
@@ -162,6 +163,7 @@ case "$1" in
     case "$2" in
       nodeclasses.eks.amazonaws.com) cat "$CANNED/nodeclasses.json" ;;
       nodepools.karpenter.sh) cat "$CANNED/nodepools.json" ;;
+      validatingwebhookconfigurations) cat "$CANNED/webhooks.json" ;;
       pod) jq '.spec.nodeName = "i-0" + .spec.nodeSelector["karpenter.sh/nodepool"]' "$KSTATE/Pod-$3.json" ;;
       node) cat "$CANNED/node-$3.json" ;;
       --raw) [[ "$3" == /api/v1/nodes/i-0product/proxy/configz ]] && cat "$CANNED/configz.json" ;;
@@ -293,6 +295,30 @@ JSON
 # `test_number`, `test_desc`, `status`, `scored`, `expected_result`, and the remediation and the
 # whole kubelet config (with the node's providerID) in `remediation` and `actual_value`. The
 # kubelet's `/configz` answer wraps its KubeletConfiguration in `kubeletconfig`.
+# `kubectl get validatingwebhookconfigurations -o json`: Kyverno's resource webhook (a policy's
+# `Fail` entry, with the chart's namespace exclusions merged into the selector, and an `Ignore`
+# entry), its policy-validation webhook, and a configuration that is not Kyverno's.
+canned_webhooks() {
+  cat >"$CANNED/webhooks.json" <<'JSON'
+{"apiVersion": "v1", "kind": "List", "items": [
+  {"metadata": {"name": "eks-example-webhook", "uid": "u0", "creationTimestamp": "2026-12-06T09:00:00Z"},
+   "webhooks": [{"name": "example.eks.amazonaws.com", "failurePolicy": "Ignore"}]},
+  {"metadata": {"name": "kyverno-resource-validating-webhook-cfg", "uid": "u1", "creationTimestamp": "2026-12-06T09:00:00Z",
+                "managedFields": [{"manager": "kyverno"}]},
+   "webhooks": [
+     {"name": "vpol.validate.kyverno.svc-ignore", "failurePolicy": "Ignore", "timeoutSeconds": 10,
+      "clientConfig": {"caBundle": "RVhBTVBMRQ=="},
+      "namespaceSelector": {"matchExpressions": [{"key": "kubernetes.io/metadata.name", "operator": "NotIn", "values": ["kube-system", "flux-system", "kyverno"]}]}},
+     {"name": "vpol.validate.kyverno.svc-fail", "failurePolicy": "Fail", "timeoutSeconds": 10,
+      "clientConfig": {"caBundle": "RVhBTVBMRQ=="},
+      "namespaceSelector": {"matchExpressions": [{"key": "kubernetes.io/metadata.name", "operator": "NotIn", "values": ["kube-system", "flux-system", "kyverno"]}]}}
+   ]},
+  {"metadata": {"name": "kyverno-policy-validating-webhook-cfg", "uid": "u2"},
+   "webhooks": [{"name": "validate-policy.kyverno.svc", "failurePolicy": "Fail", "clientConfig": {"caBundle": "RVhBTVBMRQ=="}}]}
+]}
+JSON
+}
+
 canned_kube_bench() {
   cat >"$CANNED/kube-bench.json" <<JSON
 {"Controls": [{"id": "3", "version": "eks-1.8.0", "detected_version": "", "text": "Worker Node Security Configuration",
@@ -498,6 +524,20 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
   [[ "$(jq -c '.[] | select(.name == "platform") | .spec.template.spec.taints' "$pools")" == \
     '[{"key":"k8s-hardening-test/pool","value":"platform","effect":"NoSchedule"}]' ]]
   run ! grep -q -e status -e uid -e managedFields -e resourceVersion "$classes" "$pools"
+}
+
+@test "the Kyverno webhook export shows each webhook's failure policy and the namespaces it excludes, for Kyverno's configurations only" {
+  run "$EVIDENCE"
+  ((status == 0))
+  grep -q -- "--context k8sht get validatingwebhookconfigurations -o json" "$KUBECTL_CALLS"
+  local webhooks="$REPO/evidence/kyverno/webhook-configuration.json"
+  [[ "$(jq -r '.[].name' "$webhooks")" == $'kyverno-policy-validating-webhook-cfg\nkyverno-resource-validating-webhook-cfg' ]]
+  [[ "$(jq -r '.[] | select(.name == "kyverno-resource-validating-webhook-cfg") | .webhooks[] | "\(.name) \(.failurePolicy)"' "$webhooks")" == \
+    $'vpol.validate.kyverno.svc-fail Fail\nvpol.validate.kyverno.svc-ignore Ignore' ]]
+  [[ "$(jq -c '.[] | select(.name == "kyverno-resource-validating-webhook-cfg") | .webhooks[] | select(.name | endswith("-fail")) | .namespaceSelector.matchExpressions[0].values' "$webhooks")" == \
+    '["kube-system","flux-system","kyverno"]' ]]
+  # Only what the controls read: no CA bundle, UID or timestamps.
+  run ! grep -q -e caBundle -e RVhBTVBMRQ -e uid -e creationTimestamp -e managedFields "$webhooks"
 }
 
 @test "the node probe records each pool's node: its private subnet, network interface and no public IP" {

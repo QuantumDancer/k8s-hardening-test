@@ -1,0 +1,12 @@
+# Controls: OWASP-K8S-2025 K01
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kyverno
+  labels:
+    # PSA `restricted`, enforced. Chart 3.10.0 renders `restricted`-compatible security contexts on
+    # every Deployment and hook Job with the values in helmrelease.yaml (checked by a local render
+    # against the PSA `restricted` rules); the server-side dry-run that confirms it is an open live
+    # criterion of #90. `latest`: PSA tightens only when the pinned Kubernetes version moves (ADR 0003).
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest

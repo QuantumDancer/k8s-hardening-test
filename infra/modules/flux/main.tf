@@ -86,6 +86,16 @@ module "flux_operator_bootstrap" {
 
   gitops_resources = {
     instance_yaml = yamlencode(local.flux_instance)
+    # The chart is installed by OpenTofu's `helm_release`, which cannot verify signatures, and no
+    # `OCIRepository` manages it afterwards, so its check happens when the version is pinned
+    # (#83, #86), by cosign against the digest of the pinned version (0.64.1,
+    # sha256:97f91d64c480950d44ce40ea2fd66e90a6c03a45f879a9569590c2a39c16dc84):
+    #
+    #   cosign verify --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+    #     --certificate-identity-regexp '^https://github\.com/controlplaneio-fluxcd/charts/\.github/workflows/release\.yml@refs/tags/v.+$' \
+    #     ghcr.io/controlplaneio-fluxcd/charts/flux-operator@<digest>
+    #
+    # Redo it when the version is bumped. Controls: OWASP-K8S-2025 K04
     operator_chart = {
       version = var.operator_chart_version
     }

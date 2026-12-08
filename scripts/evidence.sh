@@ -9,6 +9,7 @@
 # - `evidence/kubescape/`: the Kubescape `cis-eks-t1.8.0` results, one entry per control;
 # - `evidence/kubectl/`: the NodeClass and NodePool specs, and `can-i-<group>.json`, each persona
 #   group's rights from `kubectl auth can-i --list` through impersonation;
+# - `evidence/kyverno/webhook-configuration.json`: Kyverno's webhooks' failure policy and namespace selectors;
 # - `evidence/node-probe/`: the subnet, network interfaces and public IP of a node in each pool;
 # - `evidence/kube-bench/`: kube-bench's `eks-1.8.0` node checks and the kubelet config they read;
 # - `evidence/manifest.json`: collection date, commit SHA, Kubernetes version, tool versions;
@@ -169,6 +170,21 @@ done
 can_i=$(kubectl_session auth can-i --list --as=platform-elevated --as-group=platform-elevated)
 reach=$(can_i_json <<<"$can_i")
 evidence_write kubectl/can-i-platform-elevated.json <<<"$reach"
+
+# ── Kyverno webhooks ────────────────────────────────────────────────────────────────────────────
+# "Fails closed" evidenced, not only configured (ADR 0005; OWASP-K8S-2025 K04): every webhook of
+# Kyverno's `kyverno-*` ValidatingWebhookConfigurations (names from kyverno pkg/config/config.go),
+# with its failure policy and the namespace selector that keeps `kube-system`, `flux-system` and
+# `kyverno` out. A ValidatingPolicy's webhook entry (`vpol.validate.kyverno.svc-fail*`) exists only
+# once a policy does, and its failure policy is the policy's own, `Fail` unless set otherwise
+# (kyverno 1.20, pkg/controllers/webhook/validating.go). Everything else, timestamps and the CA
+# bundle included, is dropped, so a diff shows only a change of failure policy or exclusions.
+# Controls: OWASP-K8S-2025 K04
+webhooks_json=$(kubectl_session get validatingwebhookconfigurations -o json)
+jq '[.items[] | select(.metadata.name | startswith("kyverno-"))
+      | {name: .metadata.name,
+         webhooks: ([.webhooks[]? | {name, failurePolicy, namespaceSelector}] | sort_by(.name))}]
+    | sort_by(.name)' <<<"$webhooks_json" | evidence_write kyverno/webhook-configuration.json
 
 # ── Node probe ──────────────────────────────────────────────────────────────────────────────────
 # CIS-EKSAM-1.1.0 5.4.3 evidenced by real nodes, not only by configuration: one pod per pool makes
