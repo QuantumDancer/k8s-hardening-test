@@ -1,5 +1,8 @@
 # Flux, installed into the session's cluster by Flux Operator's bootstrap module, which hands
-# everything it installs to Flux once Flux runs (ADR 0007). The `FluxInstance` syncs
+# everything it installs to Flux once Flux runs (ADR 0007): the Flux Operator's Helm release and the
+# `FluxInstance` are taken over by the `flux` Kustomization (clusters/sandbox/flux.yaml), after
+# which the bootstrap leaves them alone. So this unit's bootstrap matters once per session. The
+# `FluxInstance` syncs
 # `clusters/sandbox/` from the public repo over HTTPS without credentials, so no Git credential
 # exists in state, in the cluster or on the workstation. This unit is only ever applied, never
 # destroyed: stop.sh removes it from state, because the cluster it lives in is about to be deleted.
@@ -56,7 +59,7 @@ locals {
   # `ref` of a GitRepository sync is a Git ref name (FluxInstance `spec.sync.ref`); the variable
   # takes the branch name, so the ref is made here. No `pullSecret`: the repo is public and the
   # sync is anonymous. `distribution.registry` is Flux's own image registry. The distribution
-  # manifests ship inside the operator, so no `artifact` is set and nothing else is pulled.
+  # manifests ship inside the Flux Operator, so no `artifact` is set and nothing else is pulled.
   flux_instance = {
     apiVersion = "fluxcd.controlplane.io/v1"
     kind       = "FluxInstance"
@@ -84,12 +87,19 @@ module "flux_operator_bootstrap" {
   # (the ref, the Flux or chart version) re-run it by themselves.
   revision = 1
 
+  # TODO(#90): `common_metadata = { labels = { "pod-security.kubernetes.io/enforce" = ... } }` for
+  # the `flux-system` namespace, and the same label in the FluxInstance's `commonMetadata`
+  # (clusters/sandbox/flux/fluxinstance.yaml), once the server-side dry-run named there has shown
+  # the Flux pods are admitted under it.
+
   gitops_resources = {
     instance_yaml = yamlencode(local.flux_instance)
-    # The chart is installed by OpenTofu's `helm_release`, which cannot verify signatures, and no
-    # `OCIRepository` manages it afterwards, so its check happens when the version is pinned
-    # (#83, #86), by cosign against the digest of the pinned version (0.64.1,
-    # sha256:97f91d64c480950d44ce40ea2fd66e90a6c03a45f879a9569590c2a39c16dc84):
+    # The bootstrap installs the chart with `helm upgrade --install`, which cannot verify
+    # signatures, so for this first install the check happens when the version is pinned (#83), by
+    # cosign against the digest of the pinned version (0.64.1,
+    # sha256:97f91d64c480950d44ce40ea2fd66e90a6c03a45f879a9569590c2a39c16dc84). From then on Flux
+    # manages the chart through an `OCIRepository` with a `verify` block
+    # (clusters/sandbox/flux/ocirepository.yaml), which must name the same version:
     #
     #   cosign verify --certificate-oidc-issuer https://token.actions.githubusercontent.com \
     #     --certificate-identity-regexp '^https://github\.com/controlplaneio-fluxcd/charts/\.github/workflows/release\.yml@refs/tags/v.+$' \
@@ -102,10 +112,11 @@ module "flux_operator_bootstrap" {
   }
 }
 
-# The account-specific values the platform's layers substitute through `postBuild.substituteFrom`
-# (ADR 0007): the cluster name and Region only, today. It is written here rather than through the
-# module's `runtime_info`, whose ConfigMap is always named `flux-runtime-info`. The layers wait
-# for it, so they retry until this exists a moment after the module returns.
+# The values the platform's layers and the `flux` Kustomization substitute through
+# `postBuild.substituteFrom` (ADR 0007): the cluster name and Region, and what the `FluxInstance`
+# manifest in Git needs to match the one the bootstrap applied (flux_*). It is written here rather
+# than through the module's `runtime_info`, whose ConfigMap is always named `flux-runtime-info`.
+# The layers wait for it, so they retry until this exists a moment after the module returns.
 resource "kubernetes_config_map_v1" "cluster_vars" {
   metadata {
     name      = "cluster-vars"
@@ -114,6 +125,10 @@ resource "kubernetes_config_map_v1" "cluster_vars" {
   data = {
     cluster_name   = var.cluster_name
     cluster_region = var.region
+    flux_version   = var.flux_version
+    flux_repo_url  = var.repo_url
+    flux_sync_ref  = var.sync_ref
+    flux_sync_path = var.sync_path
   }
 
   depends_on = [module.flux_operator_bootstrap]

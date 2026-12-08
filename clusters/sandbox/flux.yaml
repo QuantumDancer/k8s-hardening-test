@@ -1,0 +1,30 @@
+# Flux manages itself (ADR 0007): the Flux Operator chart (`OCIRepository` with signature
+# verification, and a HelmRelease) and the FluxInstance. The `flux` unit's bootstrap needs to run
+# once per session only; after this Kustomization has applied these objects, the bootstrap stops
+# touching them.
+#
+# It sits beside the five layers, not among them, and has no place in their order: the layers
+# are the platform's own workloads and policies, which depend on one another, while this keeps
+# Flux itself running and depends on none. It lives in clusters/sandbox/ because that is what the
+# FluxInstance syncs, so no further wiring is needed.
+#
+# `prune: false`: removing the FluxInstance from Git must not uninstall Flux from the cluster.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: flux
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 10m
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  path: ./clusters/sandbox/flux
+  prune: false
+  wait: true
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: cluster-vars

@@ -1,0 +1,25 @@
+# The FluxInstance the `flux` unit's bootstrap applied, now owned by Flux. The values that differ
+# per session (the synced branch above all) come from `cluster-vars`, so taking over does not
+# move the sync to `main` while a work branch is under test. Keep the rest in step with
+# `local.flux_instance` in infra/modules/flux/main.tf.
+#
+# TODO(#90): the PSA label of the `flux-system` namespace (`pod-security.kubernetes.io/enforce`)
+# goes into `spec.commonMetadata.labels` once a server-side dry-run has shown that Flux's pods
+# and the operator's are admitted under it:
+#   kubectl --context k8sht label --dry-run=server --overwrite ns flux-system \
+#     pod-security.kubernetes.io/enforce=restricted
+# The bootstrap's `common_metadata` (infra/modules/flux) must carry the same label.
+apiVersion: fluxcd.controlplane.io/v1
+kind: FluxInstance
+metadata:
+  name: flux
+  namespace: flux-system
+spec:
+  distribution:
+    version: ${flux_version}
+    registry: ghcr.io/fluxcd
+  sync:
+    kind: GitRepository
+    url: ${flux_repo_url}
+    ref: refs/heads/${flux_sync_ref}
+    path: ${flux_sync_path}
