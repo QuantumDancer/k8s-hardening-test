@@ -36,6 +36,9 @@ setup() {
   mkdir -p "$BATS_TEST_TMPDIR/bin"
   export TERRAGRUNT_CALLS="$BATS_TEST_TMPDIR/terragrunt-calls"
   : >"$TERRAGRUNT_CALLS"
+  # The order of the destroy and the PodDisruptionBudget deletion, which the two stubs both append to.
+  export ORDER_CALLS="$BATS_TEST_TMPDIR/order-calls"
+  : >"$ORDER_CALLS"
   # The stub can also leave a fresh cache behind, as a real run's credential_process would.
   cat >"$BATS_TEST_TMPDIR/bin/terragrunt" <<'STUB'
 #!/usr/bin/env bash
@@ -58,6 +61,7 @@ kubernetes_config_map_v1.cluster_vars
     exit "${STUB_STATE_RM_EXIT:-0}"
     ;;
 esac
+[[ "$*" == *"-- destroy" ]] && echo destroy >>"$ORDER_CALLS"
 exit "${STUB_TERRAGRUNT_EXIT:-0}"
 STUB
   # `aws configure get` prints the value, or exits 1 silently when it is not set. The orphan check's
@@ -113,13 +117,23 @@ STUB
   export KUBECTL_CALLS="$BATS_TEST_TMPDIR/kubectl-calls"
   : >"$KUBECTL_CALLS"
   unset STUB_KUBECTL_EXIT STUB_KUBECONFIG STUB_CLUSTERS STUB_WAIT_EXIT STUB_LAYERS STUB_INSTANCE_REF
-  unset STUB_STATE_LIST STUB_STATE_RM_EXIT K8SHT_FLUX_REF K8SHT_FLUX_WAIT
+  unset STUB_STATE_LIST STUB_STATE_RM_EXIT K8SHT_FLUX_REF K8SHT_FLUX_WAIT STUB_CONTEXTS STUB_PDB_DELETE_EXIT
   cat >"$BATS_TEST_TMPDIR/bin/kubectl" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >>"$KUBECTL_CALLS"
 if [[ "$1 $2" == "config view" ]]; then
   printf '%s\n' "${STUB_KUBECONFIG:-{\"contexts\":[],\"users\":[]\}}"
   exit 0
+fi
+# stop.sh's check for the k8sht context lists the context names (STUB_CONTEXTS), and its
+# PodDisruptionBudget deletion fails with STUB_PDB_DELETE_EXIT.
+if [[ "$1 $2 $3" == "config get-contexts -o" ]]; then
+  printf '%s\n' "${STUB_CONTEXTS-k8sht}"
+  exit 0
+fi
+if [[ "$*" == *" delete poddisruptionbudgets "* ]]; then
+  echo pdb-delete >>"$ORDER_CALLS"
+  exit "${STUB_PDB_DELETE_EXIT:-0}"
 fi
 # start.sh's wait on the `access` layer succeeds unless STUB_WAIT_EXIT says it timed out; the
 # layers' states come from STUB_LAYERS (a Kustomization list) and the FluxInstance's sync ref from
@@ -346,6 +360,41 @@ kubernetes_config_map_v1.cluster_vars
   [[ "$(cat "$TERRAGRUNT_CALLS")" != *"-- destroy|"* ]]
   [[ "$output" == *"k8sht-stray"* ]]
   [[ ! -e "$CACHE" ]]
+}
+
+# --- PodDisruptionBudgets ---------------------------------------------------------------------
+# With the NodePools destroyed first, a PodDisruptionBudget that allows no disruption (Kyverno's
+# admission controller) blocks Karpenter's drain for good, and the NodeClass destroy then times out
+# (seen live on 2026-12-08), so stop.sh deletes them before the destroy while the cluster is up.
+
+@test "stop deletes the PodDisruptionBudgets outside kube-system before the destroy" {
+  STUB_CLUSTERS='["k8sht"]' run "$STOP"
+  echo "$output"
+  ((status == 0))
+  [[ "$(cat "$ORDER_CALLS")" == $'pdb-delete\ndestroy' ]]
+  grep -q -- '--context k8sht delete poddisruptionbudgets --all --all-namespaces --field-selector=metadata.namespace!=kube-system' "$KUBECTL_CALLS"
+}
+
+@test "a failed PodDisruptionBudget deletion skips the destroy, fails the stop and names the cause" {
+  STUB_CLUSTERS='["k8sht"]' STUB_PDB_DELETE_EXIT=1 STUB_LEFTOVER="arn:aws:sns:eu-central-1:fake-account:k8sht-stray" run "$STOP"
+  ((status != 0))
+  [[ "$output" == *"PodDisruptionBudgets"* ]]
+  [[ "$(cat "$ORDER_CALLS")" == "pdb-delete" ]]
+  # The orphan check still runs, and the credentials are still removed.
+  [[ "$output" == *"k8sht-stray"* ]]
+  [[ ! -e "$CACHE" ]]
+}
+
+@test "a stop with no cluster running skips the PodDisruptionBudget deletion and still succeeds" {
+  STUB_PDB_DELETE_EXIT=1 run "$STOP"
+  ((status == 0))
+  [[ "$(cat "$ORDER_CALLS")" == "destroy" ]]
+}
+
+@test "a stop with the cluster up but no k8sht context skips the deletion and still destroys" {
+  STUB_CLUSTERS='["k8sht"]' STUB_CONTEXTS="" run "$STOP"
+  ((status == 0))
+  [[ "$(cat "$ORDER_CALLS")" == "destroy" ]]
 }
 
 LAYERS_READY='{"items":[

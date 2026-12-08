@@ -48,6 +48,36 @@ if ((status == 0 && ${#flux_addresses[@]} > 0)) && [[ -n "${flux_addresses[0]}" 
   fi
 fi
 
+# ── PodDisruptionBudgets ────────────────────────────────────────────────────────────────────────
+# The destroy takes the NodePools down before the NodeClass, and Karpenter then drains the nodes.
+# A PodDisruptionBudget that allows no disruption (the Kyverno chart's admission controller: one
+# replica, `minAvailable: 1`) blocks evicting its last pod, and with the NodePools gone no
+# replacement can schedule. The NodeClaim then never goes away and the NodeClass finalizer waits
+# until the destroy times out (seen live on 2026-12-08: 10 minutes, then failure). The NodePools set
+# no `terminationGracePeriod`, so nothing caps the drain. The cluster is about to be deleted, so the
+# budgets protect nothing: delete every one outside `kube-system` (EKS's own) first.
+# TODO(retro, increment 3): this is a stopgap. The owner wants Flux to clean up after itself at
+# teardown, so the platform layers go before the nodes do; decide how in the increment's retro.
+#
+# Only while the cluster is up and the `k8sht` context exists, so that a second stop, which finds
+# neither, still succeeds. Whether the cluster is up is read as session-status.sh does, through the
+# owner's profile; a list call that fails is taken as up, so that a deletion is tried and a failure
+# stops the destroy rather than letting it hang. When the cluster is up but the deletion fails, the
+# destroy is skipped, as after a failed state removal: it would hang the same way.
+cluster_up=1
+if ((status == 0)) && clusters=$(aws eks list-clusters --profile k8sht-sandbox --region "$session_region" --output json 2>/dev/null) &&
+  ! jq -e --arg name "$session_cluster" '.clusters | index($name)' <<<"$clusters" >/dev/null; then
+  cluster_up=0
+fi
+if ((status == 0 && cluster_up)) && kubectl config get-contexts -o name 2>/dev/null | grep -qxF "$session_cluster"; then
+  if ! kubectl --context "$session_cluster" delete poddisruptionbudgets --all --all-namespaces \
+    --field-selector=metadata.namespace!=kube-system; then
+    echo "stop.sh: could not delete the PodDisruptionBudgets, which would block the nodes' drain; the destroy was skipped." \
+      "Fix the cause and run scripts/stop.sh again." >&2
+    status=1
+  fi
+fi
+
 destroy_status=0
 if ((status == 0)); then
   (cd "$script_dir/../infra/sandbox/eu-central-1" && terragrunt run --all --non-interactive -- destroy) || destroy_status=$?

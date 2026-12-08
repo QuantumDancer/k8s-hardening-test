@@ -96,7 +96,12 @@ work branch instead, export its name before `start.sh` or any apply of the `flux
 platform artifact (ADR 0008). After
 the apply, `start.sh` waits up to 5 minutes (`K8SHT_FLUX_WAIT`) for the `access` layer to be Ready
 and fails naming it otherwise; the other four layers' states are printed, not waited for.
-`stop.sh` removes the `flux` unit from state instead of destroying it, then destroys the rest.
+`stop.sh` removes the `flux` unit from state instead of destroying it, deletes every
+PodDisruptionBudget outside `kube-system`, then destroys the rest. The budgets would otherwise
+block the nodes' drain once the NodePools are gone, and the NodeClass destroy would time out. This
+runs only while the cluster is up and the `k8sht` context exists; a failed deletion skips the
+destroy, like a failed state removal. It is a stopgap until Flux cleans up after itself at
+teardown.
 
 ### The platform artifact guard
 
