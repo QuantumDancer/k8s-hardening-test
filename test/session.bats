@@ -127,7 +127,7 @@ fi
 case "$*" in
   *" wait "*) exit "${STUB_WAIT_EXIT:-0}" ;;
   *"get kustomizations"*) printf '%s\n' "${STUB_LAYERS:-{\"items\":[]\}}" && exit 0 ;;
-  *"get fluxinstance"*) printf '%s' "${STUB_INSTANCE_REF-refs/heads/main}" && exit 0 ;;
+  *"get fluxinstance"*) printf '%s' "${STUB_INSTANCE_REF-main}" && exit 0 ;;
 esac
 exit "${STUB_KUBECTL_EXIT:-0}"
 STUB
@@ -496,11 +496,11 @@ kubeconfig_with_profile() {
   [[ "$output" == *"Flux sync ref: inc3/84-flux-bootstrap"* ]]
 }
 
-@test "status prints the ref the FluxInstance syncs when the cluster is up" {
-  STUB_CLUSTERS='["k8sht"]' STUB_INSTANCE_REF=refs/heads/other-branch \
+@test "status prints the platform artifact tag the FluxInstance syncs when the cluster is up" {
+  STUB_CLUSTERS='["k8sht"]' STUB_INSTANCE_REF=other-branch \
     STUB_KUBECONFIG=$(kubeconfig_with_profile k8sht-provisioner) run "$STATUS"
   echo "$output"
-  [[ "$output" == *"FluxInstance syncs: refs/heads/other-branch"* ]]
+  [[ "$output" == *"FluxInstance syncs the platform artifact tag: other-branch"* ]]
   grep -q -- '--context k8sht .*get fluxinstance flux' "$KUBECTL_CALLS"
 }
 
@@ -508,6 +508,6 @@ kubeconfig_with_profile() {
   run "$STATUS"
   [[ "$output" != *"FluxInstance syncs"* ]]
   STUB_CLUSTERS='["k8sht"]' STUB_KUBECONFIG=$(kubeconfig_with_profile k8sht-platform-engineer-test) run "$STATUS"
-  [[ "$output" == *"FluxInstance syncs: unknown"* ]]
+  [[ "$output" == *"FluxInstance syncs the platform artifact tag: unknown"* ]]
   run ! grep fluxinstance "$KUBECTL_CALLS"
 }

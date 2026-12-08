@@ -13,7 +13,7 @@ spec:
   dependsOn:
     - name: platform-services
   sourceRef:
-    kind: GitRepository
+    kind: OCIRepository
     name: flux-system
   path: ./platform/tenants
   prune: true

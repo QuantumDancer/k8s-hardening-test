@@ -13,7 +13,7 @@ spec:
   dependsOn:
     - name: policies
   sourceRef:
-    kind: GitRepository
+    kind: OCIRepository
     name: flux-system
   path: ./platform/platform-services
   prune: true

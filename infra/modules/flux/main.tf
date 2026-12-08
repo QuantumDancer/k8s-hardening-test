@@ -3,8 +3,9 @@
 # `FluxInstance` are taken over by the `flux` Kustomization (clusters/sandbox/flux.yaml), after
 # which the bootstrap leaves them alone. So this unit's bootstrap matters once per session. The
 # `FluxInstance` syncs
-# `clusters/sandbox/` from the public repo over HTTPS without credentials, so no Git credential
-# exists in state, in the cluster or on the workstation. This unit is only ever applied, never
+# `clusters/sandbox/` from the branch's signed platform artifact in the public GHCR package,
+# anonymously and after verifying its cosign signature, so no registry or Git credential exists in
+# state, in the cluster or on the workstation. This unit is only ever applied, never
 # destroyed: stop.sh removes it from state, because the cluster it lives in is about to be deleted.
 #
 # Vendor formats were checked against the module's v0.10.0 sources
@@ -56,10 +57,28 @@ provider "helm" {
 }
 
 locals {
-  # `ref` of a GitRepository sync is a Git ref name (FluxInstance `spec.sync.ref`); the variable
-  # takes the branch name, so the ref is made here. No `pullSecret`: the repo is public and the
-  # sync is anonymous. `distribution.registry` is Flux's own image registry. The distribution
-  # manifests ship inside the Flux Operator, so no `artifact` is set and nothing else is pulled.
+  # Flux syncs the branch's platform artifact from GHCR, not Git: source-controller cannot read
+  # this repository's SHA-256 object format (ADR 0007). The variable takes the branch name, and the
+  # module, not the manifest, turns it into the artifact's tag (the branch with `/` as `-`, as the
+  # publish workflow tags it) and into the subject the artifact's cosign signature must carry.
+  flux_artifact_url = var.artifact_url
+  flux_sync_tag     = replace(var.sync_ref, "/", "-")
+
+  # The certificate subject of the publish workflow run on exactly the synced branch, as an
+  # anchored regexp (Go RE2) with the dots escaped; the branch keeps its `/`. Fulcio's SAN for a
+  # GitHub Actions run is `job_workflow_ref`, `<owner>/<repo>/<workflow path>@<ref>`, prefixed with
+  # the server URL (sigstore/fulcio docs/oid-info.md and docs.github.com OIDC reference). The
+  # owner's casing here is as GitHub displays it; that the certificate carries the same casing is
+  # not yet verified, the first `cosign verify` of a published artifact (#95's live step) confirms
+  # it. Only `.` needs escaping: the tag check below keeps every other regexp metacharacter out.
+  flux_verify_subject = "^https://github\\.com/${replace(var.repository, ".", "\\.")}/\\.github/workflows/publish\\.yml@refs/heads/${replace(var.sync_ref, ".", "\\.")}$"
+
+  # No `pullSecret`: the package is public and the sync is anonymous. `distribution.registry` is
+  # Flux's own image registry. The distribution manifests ship inside the Flux Operator, so no
+  # `artifact` is set and nothing else is pulled. The `verify` patch is Flux Operator's documented
+  # way to add cosign keyless verification to the generated `OCIRepository` (v0.64.1
+  # docs/guides/instance/instance-customization.md); a patch target must not name a namespace.
+  # Keep this and clusters/sandbox/flux/fluxinstance.yaml in step: test/flux-sync.bats compares them.
   flux_instance = {
     apiVersion = "fluxcd.controlplane.io/v1"
     kind       = "FluxInstance"
@@ -70,10 +89,24 @@ locals {
         registry = "ghcr.io/fluxcd"
       }
       sync = {
-        kind = "GitRepository"
-        url  = var.repo_url
-        ref  = "refs/heads/${var.sync_ref}"
+        kind = "OCIRepository"
+        url  = local.flux_artifact_url
+        ref  = local.flux_sync_tag
         path = var.sync_path
+      }
+      kustomize = {
+        patches = [{
+          patch  = <<-EOT
+            - op: add
+              path: /spec/verify
+              value:
+                provider: cosign
+                matchOIDCIdentity:
+                  - issuer: ^https://token\.actions\.githubusercontent\.com$
+                    subject: ${local.flux_verify_subject}
+          EOT
+          target = { kind = "OCIRepository", name = "flux-system" }
+        }]
       }
     }
   }
@@ -123,12 +156,13 @@ resource "kubernetes_config_map_v1" "cluster_vars" {
     namespace = "flux-system"
   }
   data = {
-    cluster_name   = var.cluster_name
-    cluster_region = var.region
-    flux_version   = var.flux_version
-    flux_repo_url  = var.repo_url
-    flux_sync_ref  = var.sync_ref
-    flux_sync_path = var.sync_path
+    cluster_name        = var.cluster_name
+    cluster_region      = var.region
+    flux_version        = var.flux_version
+    flux_artifact_url   = local.flux_artifact_url
+    flux_sync_tag       = local.flux_sync_tag
+    flux_sync_path      = var.sync_path
+    flux_verify_subject = local.flux_verify_subject
   }
 
   depends_on = [module.flux_operator_bootstrap]

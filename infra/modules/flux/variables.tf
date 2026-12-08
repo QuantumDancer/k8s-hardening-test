@@ -23,18 +23,26 @@ variable "aws_profile" {
   type        = string
 }
 
-variable "repo_url" {
-  description = "HTTPS URL of the public repo that Flux syncs anonymously."
+variable "artifact_url" {
+  description = "The oci:// URL of the public GHCR package that holds the platform artifact. Lowercase, as GHCR requires."
+  type        = string
+}
+
+variable "repository" {
+  description = "Owner and name of the repo whose publish workflow signs the platform artifact, as GitHub displays them (the certificate subject is case-sensitive)."
   type        = string
 }
 
 variable "sync_ref" {
-  description = "The branch of the repo that Flux syncs (K8SHT_FLUX_REF, default main), without a refs/heads/ prefix."
+  description = "The branch whose platform artifact Flux syncs (K8SHT_FLUX_REF, default main), without a refs/heads/ prefix."
   type        = string
 
+  # The artifact's tag is the branch with `/` as `-`, and an OCI tag allows 128 characters of
+  # `[a-zA-Z0-9._-]` only. A branch that does not fit fails here, before an apply, not as a
+  # missing artifact in a session.
   validation {
-    condition     = length(var.sync_ref) > 0 && !startswith(var.sync_ref, "refs/")
-    error_message = "sync_ref is a branch name such as main or inc3/84-flux-bootstrap, without refs/heads/."
+    condition     = !startswith(var.sync_ref, "refs/") && can(regex("^[a-zA-Z0-9._-]{1,128}$", replace(var.sync_ref, "/", "-")))
+    error_message = "sync_ref is a branch name such as main or inc3/84-flux-bootstrap, without refs/heads/, and with `/` replaced by `-` at most 128 characters of letters, digits, `.`, `_` and `-`, because that is the artifact's tag."
   }
 }
 
