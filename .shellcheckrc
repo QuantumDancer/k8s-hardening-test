@@ -1,0 +1,5 @@
+# Read by every bare `shellcheck <file>` run from the repo root, so it gives the same result as
+# `mise run check:shell`. Without it a bare run does not follow `source`, and reports SC1091 and
+# SC2154 for everything defined in scripts/session-lib.sh.
+# check:shell passes --external-sources too; it stays there so the task is correct on its own.
+external-sources=true

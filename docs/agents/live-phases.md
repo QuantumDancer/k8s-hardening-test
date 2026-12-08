@@ -1,0 +1,55 @@
+# Running live phases
+
+An orchestrator running an increment's live work, the closing gate above all, hands each phase
+to a fresh agent. The phases pass on through a handover file, never through a shared context. In
+increment 2 one agent carried every closing-gate phase and a resume after the usage limit: 572
+turns and about 3.2M uncached tokens, roughly a third of the increment. Its context grew with
+each phase, though each phase needed only the previous one's outcome.
+
+`docs/session.md` holds the commands; this page holds the split.
+
+## The live slot
+
+One agent holds the live slot at a time. The cluster, the SSO token and the kubeconfig are
+per-session state shared by every worktree, so two live agents overwrite each other. The
+orchestrator spawns the next phase's agent after the previous one has reported done.
+
+## The phases
+
+Each phase ends in a state the next phase can check.
+
+| Phase | Work | Done when |
+|---|---|---|
+| start | `scripts/start.sh`, then `kubectl --context k8sht get nodes` | cluster up, nodes Ready |
+| persona checks | each persona's context, then the checks the increment names (`docs/session.md`, section 3) | every check's result recorded in the handover file; the wizard removes the persona's context and user itself |
+| evidence | `mise run evidence`, review the diff, commit | evidence committed, no `k8sht-evidence-*` namespace left |
+| stop | `scripts/stop.sh`, which ends with the orphan check (`docs/session.md`, section 4) | cluster down, orphan check exits 0, or each leftover's ARN is in the handover file |
+
+A phase that fails leaves its end state unreached and says so in the handover file. The
+orchestrator then decides between a fresh agent for the same phase and asking the owner.
+
+## Gating
+
+Every live phase starts with `mise run session:status`. A failure is the owner's to fix (usually
+`aws sso login --profile k8sht-sandbox`): the agent reports it and stops without starting the
+phase.
+
+## The handover file
+
+`tmp/handover-<increment>.md`, one file the orchestrator names in each agent's brief. Each phase
+agent reads it first and rewrites it as its last act. It holds:
+
+- **Cluster:** up or down, and the time of the last `session:status` that said so.
+- **Committed:** the branch, the last commit's subject, and whether it is pushed.
+- **Done:** the phases finished, each with its outcome in one line.
+- **Open:** what is unresolved, such as a failed check, a leftover ARN or a namespace to delete,
+  each with the command or decision that closes it.
+
+Redact it as for any note on a public repo (`CLAUDE.md`, Confidentiality); it stays in `tmp/`,
+which Git ignores.
+
+## When to start a fresh agent
+
+Start one at every phase boundary above, and after a resume (usage limit, killed session): the
+new agent reads the handover file and `session:status`, trusts neither its memory nor the old
+transcript, and carries on from the first phase not listed under Done.
