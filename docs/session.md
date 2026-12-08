@@ -152,11 +152,45 @@ mise run persona-check k8sht-storefront-lead
 
 It has you sign in as the test user with `--no-browser` in a private window, writes the persona's
 own context and kubeconfig user (the `k8sht` ones stay untouched, and it stops when they change),
-runs `kubectl auth whoami`, a `kubectl get pods` that must be `Forbidden` until increment 3's RBAC
-grants something, and the AWS-side `eks list-clusters` (allowed) and `s3 ls` (`AccessDenied`). When
-the checks finish, whatever their result, it removes the persona's own context and user again. It
-ends with the output redacted, ready to paste into an issue, and exits 1 when a check does not
-match. It needs the profile from step 11 of the bootstrap and a running cluster.
+runs `kubectl auth whoami`, the Kubernetes checks of that persona's bindings (below), and the
+AWS-side `eks list-clusters` (allowed) and `s3 ls` (`AccessDenied`). When the checks finish,
+whatever their result, it removes the persona's own context and user again. It ends with the
+output redacted, ready to paste into an issue, and exits 1 when a check does not match. It needs
+the profile from step 11 of the bootstrap and a running cluster.
+
+What each persona is checked against follows `platform/access/bindings.yaml`:
+
+| Persona | Must be allowed | Must be refused |
+|---|---|---|
+| `k8sht-platform-engineer` | `get pods` | `get secrets`; `can-i patch deployments` (says `no`); the rollout restart without elevation; impersonating any identity but `platform-elevated` |
+| `k8sht-platform-engineer`, elevated | the same rollout restart, with `--as platform-elevated --as-group platform-elevated` | |
+| `k8sht-it-security` | `get pods` | `get secrets`; `can-i patch deployments`; elevation |
+| team leads and developers | | `get pods` (no bindings until increment 6) |
+
+The platform engineering check also proves two behaviours live (issue #101). The rollout restart
+is `flux-system/source-controller`, which restarts Flux's source controller for a moment; name
+another `<namespace>/<deployment>` in `K8SHT_RESTART_TARGET` to restart something else. Then it
+asks CloudWatch Logs Insights, through the `k8sht-provisioner` profile (`K8SHT_AUDIT_PROFILE`
+names another; the persona's permission set grants no `logs:*`), for the elevated `patch` on
+`/aws/eks/k8sht/cluster`, and expects the `user.username` to end with the signed-in person's SSO
+session name beside `impersonatedUser.username=platform-elevated`. The log arrives with a delay,
+so it asks again for about three minutes (`K8SHT_AUDIT_ATTEMPTS` times `K8SHT_AUDIT_INTERVAL`
+seconds).
+
+To record at a session, with a cluster up and the `access` layer synced, for
+`k8sht-platform-engineer` and `k8sht-it-security`:
+
+```sh
+mise run persona-check k8sht-platform-engineer
+mise run persona-check k8sht-it-security
+```
+
+Paste each redacted output into the evidence issue. For the platform engineer, the restart pair
+(refused, then `restarted`) and the audit-log line (the person beside `platform-elevated`) are the
+evidence of issue #85's "the audit log names the person"; a mismatch there may be a wrong guess
+at the `user.username` shape rather than a missing control, so look at the printed query result
+before judging. The `can-i` evidence of `mise run evidence` stays the record of each group's
+reach.
 
 By hand, the same is (and the entries stay until you run `kubectl config delete-context` and
 `delete-user` for the alias): sign in as the test user (`docs/account-bootstrap.md`, step 11, with
