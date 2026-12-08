@@ -1,0 +1,72 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: storefront
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+---
+# The allowlisted evidence namespace at its permitted level.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: k8sht-evidence-kube-bench
+  labels:
+    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/enforce-version: latest
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: unlabelled
+---
+# Other labels, but no enforce level.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: warn-only
+  labels:
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+---
+# Off the allowlist, a level above `restricted` fails.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: baseline-team
+  labels:
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/enforce-version: latest
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: privileged-team
+  labels:
+    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/enforce-version: latest
+---
+# Not a PSA level at all.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: unknown-level
+  labels:
+    pod-security.kubernetes.io/enforce: unconfined
+    pod-security.kubernetes.io/enforce-version: latest
+---
+# A pinned version would stop tightening when the Kubernetes version moves (ADR 0003).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: pinned-version
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: v1.30
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: no-version
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
