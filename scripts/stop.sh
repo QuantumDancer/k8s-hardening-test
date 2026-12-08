@@ -116,7 +116,9 @@ fi
 
 destroy_status=0
 if ((status == 0)); then
-  (cd "$script_dir/../infra/sandbox/eu-central-1" && terragrunt run --all --non-interactive -- destroy) || destroy_status=$?
+  # Watched (scripts/session-watch.sh): a NodeClaim that cannot drain interrupts the destroy,
+  # and the diagnosis is printed again as the last line of the script.
+  session_run_watched stop "$script_dir/../infra/sandbox/eu-central-1" terragrunt run --all --non-interactive -- destroy || destroy_status=$?
   status=$destroy_status
 fi
 if ((destroy_status != 0)); then
@@ -142,4 +144,5 @@ fi
 if ((status == 0 && orphan_status != 0)); then
   status=$orphan_status
 fi
+session_watch_report
 exit "$status"

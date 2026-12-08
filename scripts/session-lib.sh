@@ -280,3 +280,65 @@ session_artifact_guard() {
     fi
   fi
 }
+
+# ── Watchdog ────────────────────────────────────────────────────────────────────────────────────
+# start.sh and stop.sh run their Terragrunt command through session_run_watched, which has
+# scripts/session-watch.sh read the cluster beside it (#102).
+
+# Usage: session_resource_budget_seconds <resource type> <creating|destroying|modifying>
+#
+# How long one resource may be "Still creating" or "Still destroying" before the watchdog reports
+# it. Measured on 2026-12-06 (see the durations above): the EKS cluster takes 696 s to create and
+# 189 s to destroy, and every other resource in the network, cluster and node-pools units under
+# two minutes (the network's whole destroy takes 69 s). The budget is about 1.3 times the measured
+# time for the cluster's create, twice for its destroy, and 5 minutes for the rest. The bootstrap's
+# Helm release gets 6: its module's `timeout` is 5 minutes (infra/modules/flux), and the watchdog
+# should speak just after OpenTofu's own timeout does. A resource over its budget is reported, not
+# stopped; only a known failure in the cluster stops a run.
+session_resource_budget_seconds() {
+  case "$1/$2" in
+    aws_eks_cluster/creating) echo 900 ;;
+    aws_eks_cluster/destroying) echo 420 ;;
+    helm_release/creating) echo 360 ;;
+    *) echo 300 ;;
+  esac
+}
+
+# Usage: session_run_watched <start|stop> <directory> <command...>
+#
+# Runs the command in the directory with its output teed through to the caller's and a watcher beside it. It
+# returns the command's status, or 1 when the watcher interrupted the run, whatever the
+# interrupted tool exited with; then `session_watch_fatal` holds the watcher's `watch: FATAL`
+# line. The command is started through `bash -c 'echo $$ >pidfile; exec ...'` so that the watcher
+# knows the process to interrupt (a pipeline gives no pid); it signals Terragrunt alone, not a
+# process group, which stops OpenTofu the way Ctrl-C does. The watcher is killed on every way out,
+# and also ends by itself when this script does.
+#
+# The caller prints the diagnosis last (session_watch_report), after whatever the tool and the
+# script said on the way out.
+session_run_watched() {
+  local mode=$1 directory=$2 state watcher status=0
+  shift 2
+  state=$(mktemp -d)
+  : >"$state/terragrunt.log"
+  session_watch_fatal=''
+  "${BASH_SOURCE[0]%/*}/session-watch.sh" run "$mode" "$state" "$$" &
+  watcher=$!
+  # shellcheck disable=SC2064 # the values are fixed now, deliberately
+  trap "kill $watcher 2>/dev/null || true; rm -rf '$state'" EXIT
+  bash -c 'echo $$ >"$1"; cd "$2" && shift 2 && exec "$@"' _ "$state/terragrunt.pid" "$directory" "$@" 2>&1 | tee "$state/terragrunt.log" || status=$?
+  kill "$watcher" 2>/dev/null || true
+  wait "$watcher" 2>/dev/null || true
+  if [[ -s "$state/fatal" ]]; then
+    session_watch_fatal=$(<"$state/fatal")
+    status=1
+  fi
+  rm -rf "$state"
+  trap - EXIT
+  return "$status"
+}
+
+# Prints the watchdog's diagnosis, if it stopped the run.
+session_watch_report() {
+  [[ -z "${session_watch_fatal:-}" ]] || echo "$session_watch_fatal"
+}

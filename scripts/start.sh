@@ -26,9 +26,12 @@ session_artifact_guard start.sh
 session_begin start
 
 cd "$script_dir/../infra/sandbox/eu-central-1"
-if ! terragrunt run --all --non-interactive -- apply; then
+# Watched (scripts/session-watch.sh): a known failure in the cluster, such as a Flux source that
+# cannot pull its artifact, interrupts the run, and its diagnosis is the last line printed.
+if ! session_run_watched start . terragrunt run --all --non-interactive -- apply; then
   echo "start.sh failed; nothing was torn down. Re-run scripts/start.sh to converge what is there," \
     "or run scripts/stop.sh to remove it." >&2
+  session_watch_report
   exit 1
 fi
 

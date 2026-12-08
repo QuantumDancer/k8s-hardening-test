@@ -160,6 +160,9 @@ esac
 # STUB_INSTANCE_REF.
 case "$*" in
   *" wait "*) exit "${STUB_WAIT_EXIT:-0}" ;;
+  *"get ocirepositories"*) [[ -r "$STUB_WATCH_DIR/flux.json" ]] && cat "$STUB_WATCH_DIR/flux.json" && exit 0 || exit 1 ;;
+  *"get nodeclaims"*) [[ -r "$STUB_WATCH_DIR/nodeclaims.json" ]] && cat "$STUB_WATCH_DIR/nodeclaims.json" && exit 0 || exit 1 ;;
+  *"get pdb"*) [[ -r "$STUB_WATCH_DIR/pdb.json" ]] && cat "$STUB_WATCH_DIR/pdb.json" && exit 0 || exit 1 ;;
   *"get kustomizations"*) printf '%s\n' "${STUB_LAYERS:-{\"items\":[]\}}" && exit 0 ;;
   *"get fluxinstance"*) printf '%s' "${STUB_INSTANCE_REF-main}" && exit 0 ;;
 esac
@@ -598,6 +601,53 @@ LAYERS_READY='{"items":[
   STUB_TERRAGRUNT_EXIT=1 run "$STOP"
   ((status != 0))
   [[ ! -e "$CACHE" ]]
+}
+
+# --- Watchdog -----------------------------------------------------------------------------------
+# scripts/session-watch.sh has its own tests; these cover how start.sh and stop.sh run it (#102).
+# The Terragrunt stub hangs until interrupted, as a stuck apply does, and answers SIGINT with a
+# clean shutdown, as OpenTofu did in the first incident. The watcher looks every 0.2 s, and the
+# grace windows are 0.
+
+watched_env() {
+  export STUB_WATCH_DIR="$BATS_TEST_TMPDIR/watch"
+  mkdir -p "$STUB_WATCH_DIR"
+  export K8SHT_WATCH_INTERVAL=0.2 K8SHT_WATCH_FLUX_GRACE=0 K8SHT_WATCH_PDB_GRACE=0
+  cat >"$BATS_TEST_TMPDIR/bin/terragrunt" <<'STUB'
+#!/usr/bin/env bash
+trap 'echo "tofu: interrupt received, stopping"; exit 1' INT
+for _ in $(seq 150); do sleep 0.1; done
+STUB
+}
+
+@test "a start whose Flux source fails is interrupted, exits non-zero and ends with the diagnosis" {
+  watched_env
+  jq -n '{items: [{kind: "OCIRepository", metadata: {namespace: "flux-system", name: "flux-system"},
+    status: {conditions: [{type: "Ready", status: "False", reason: "ArtifactFailed", message: "no such artifact"}]}}]}' \
+    >"$STUB_WATCH_DIR/flux.json"
+  run timeout 20 "$START"
+  ((status != 0))
+  [[ "$output" == *"tofu: interrupt received"* ]]
+  [[ "${lines[-1]}" == "watch: FATAL OCIRepository flux-system/flux-system"*"no such artifact"* ]]
+}
+
+@test "a stop whose NodeClaim cannot drain is interrupted, ends with the diagnosis, and runs the orphan check" {
+  watched_env
+  echo '{"items":[{"metadata":{"name":"default-x7k2p","deletionTimestamp":"2026-12-08T10:00:00Z"}}]}' >"$STUB_WATCH_DIR/nodeclaims.json"
+  echo '{"items":[{"metadata":{"namespace":"kyverno","name":"admission"},"status":{"disruptionsAllowed":0}}]}' >"$STUB_WATCH_DIR/pdb.json"
+  run timeout 20 "$STOP"
+  ((status != 0))
+  [[ "$output" == *"tofu: interrupt received"* ]]
+  [[ "${lines[-1]}" == "watch: FATAL NodeClaim default-x7k2p"*"PodDisruptionBudget kyverno/admission"* ]]
+  [[ ! -e "$CACHE" ]]
+}
+
+@test "the watcher does not outlive a script that ends before its first look" {
+  run "$STOP"
+  ((status == 0))
+  [[ "$output" != *"watch:"* ]]
+  run pgrep -f "session-watch.sh run"
+  ((status != 0))
 }
 
 # --- Orphan check -----------------------------------------------------------------------------
