@@ -1,5 +1,5 @@
 variable "cluster_name" {
-  description = "Name of the session's EKS cluster, for the providers' token and for cluster-vars."
+  description = "Name of the session's EKS cluster, for the providers' token and for flux-runtime-info."
   type        = string
 }
 
@@ -14,7 +14,7 @@ variable "certificate_authority_data" {
 }
 
 variable "region" {
-  description = "The cluster Region (root.hcl), for the providers' token and for cluster-vars."
+  description = "The cluster Region (root.hcl), for the providers' token and for flux-runtime-info."
   type        = string
 }
 

@@ -14,8 +14,8 @@ set -euo pipefail
 # PolicyExceptions among the rendered objects are picked up with --exceptions-with-resources, so
 # the platform is judged with the exemptions it really ships.
 #
-# Flux substitutes `${...}` from the `cluster-vars` ConfigMap (the flux unit writes it) after the
-# render. Placeholder values stand in for it below; a `${...}` without one fails the task, so a
+# Flux substitutes `${...}` from the `flux-runtime-info` ConfigMap (the flux unit writes it) after
+# the render. Placeholder values stand in for it below; a `${...}` without one fails the task, so a
 # variable a layer starts using gets a placeholder here on purpose.
 #
 # Controls: OWASP-K8S-2025 K04
@@ -35,7 +35,7 @@ rendered=$(mktemp)
 trap 'rm -f "$rendered"' EXIT
 
 # `clusters/sandbox/flux/` joins the layers: Flux's own objects, with the FluxInstance whose sync
-# block takes the artifact's tag and verify subject from `cluster-vars`, are judged and
+# block takes the artifact's tag and verify subject from `flux-runtime-info`, are judged and
 # substituted like the platform's.
 for layer in platform/*/ clusters/sandbox/flux/; do
   # A layer with no resources yet renders nothing, and an empty document is an error for the
@@ -52,7 +52,7 @@ done
 # The pattern is a grep regex, not a shell expansion.
 # shellcheck disable=SC2016
 if leftover=$(grep -n '\${[a-z_]*}' "$rendered"); then
-  echo "check:platform: a rendered manifest uses a cluster-vars variable with no placeholder in mise-tasks/check/platform:" >&2
+  echo "check:platform: a rendered manifest uses a flux-runtime-info variable with no placeholder in mise-tasks/check/platform:" >&2
   echo "$leftover" >&2
   exit 1
 fi

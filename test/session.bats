@@ -36,7 +36,7 @@ setup() {
   mkdir -p "$BATS_TEST_TMPDIR/bin"
   export TERRAGRUNT_CALLS="$BATS_TEST_TMPDIR/terragrunt-calls"
   : >"$TERRAGRUNT_CALLS"
-  # The order of the destroy and the PodDisruptionBudget deletion, which the two stubs both append to.
+  # The order of the destroy and the Flux teardown's calls, which the stubs append to.
   export ORDER_CALLS="$BATS_TEST_TMPDIR/order-calls"
   : >"$ORDER_CALLS"
   # The stub can also leave a fresh cache behind, as a real run's credential_process would.
@@ -51,7 +51,7 @@ echo '{"Version":1}' >"$CACHE"
 case "$1 $2" in
   "state list")
     printf '%s' "${STUB_STATE_LIST-module.flux_operator_bootstrap.helm_release.this
-kubernetes_config_map_v1.cluster_vars
+kubernetes_namespace_v1.bootstrap
 }"
     exit 0
     ;;
@@ -117,7 +117,8 @@ STUB
   export KUBECTL_CALLS="$BATS_TEST_TMPDIR/kubectl-calls"
   : >"$KUBECTL_CALLS"
   unset STUB_KUBECTL_EXIT STUB_KUBECONFIG STUB_CLUSTERS STUB_WAIT_EXIT STUB_LAYERS STUB_INSTANCE_REF
-  unset STUB_STATE_LIST STUB_STATE_RM_EXIT K8SHT_FLUX_REF K8SHT_FLUX_WAIT STUB_CONTEXTS STUB_PDB_DELETE_EXIT
+  unset STUB_STATE_LIST STUB_STATE_RM_EXIT K8SHT_FLUX_REF K8SHT_FLUX_WAIT STUB_CONTEXTS
+  unset STUB_SUSPEND_INSTANCE_EXIT STUB_SUSPEND_ROOT_EXIT STUB_DELETE_FAIL STUB_WEBHOOKS STUB_WEBHOOK_DELETE_EXIT
   cat >"$BATS_TEST_TMPDIR/bin/kubectl" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >>"$KUBECTL_CALLS"
@@ -125,25 +126,56 @@ if [[ "$1 $2" == "config view" ]]; then
   printf '%s\n' "${STUB_KUBECONFIG:-{\"contexts\":[],\"users\":[]\}}"
   exit 0
 fi
-# stop.sh's check for the k8sht context lists the context names (STUB_CONTEXTS), and its
-# PodDisruptionBudget deletion fails with STUB_PDB_DELETE_EXIT.
-# Stub, not recorded: both answers are hand-written, as no session has kept the output of
-# `kubectl config get-contexts -o name` or of `kubectl delete poddisruptionbudgets
-# --all-namespaces --field-selector=metadata.namespace!=kube-system`; capture them at the next
-# session (the deletion's output also tells whether a no-op run prints "No resources found").
+# stop.sh's check for the k8sht context lists the context names (STUB_CONTEXTS). Its Flux
+# teardown suspends the FluxInstance (`annotate`, failing with STUB_SUSPEND_INSTANCE_EXIT) and the
+# root Kustomization (`patch`, STUB_SUSPEND_ROOT_EXIT), then deletes the layers one by one
+# (`delete kustomization <layer>`; the layers named in STUB_DELETE_FAIL fail, as kubectl does when
+# its --timeout passes). Each is recorded in ORDER_CALLS.
+# Stub, not recorded: the answers are hand-written, as no session has kept the output of
+# `kubectl config get-contexts -o name` or of `kubectl delete kustomization --wait`; capture them
+# at the next session.
 if [[ "$1 $2 $3" == "config get-contexts -o" ]]; then
   printf '%s\n' "${STUB_CONTEXTS-k8sht}"
   exit 0
 fi
-if [[ "$*" == *" delete poddisruptionbudgets "* ]]; then
-  echo pdb-delete >>"$ORDER_CALLS"
-  exit "${STUB_PDB_DELETE_EXIT:-0}"
-fi
+case "$*" in
+  *" annotate fluxinstance "*)
+    echo suspend-instance >>"$ORDER_CALLS"
+    exit "${STUB_SUSPEND_INSTANCE_EXIT:-0}"
+    ;;
+  *" patch kustomization flux-system "*)
+    echo suspend-root >>"$ORDER_CALLS"
+    exit "${STUB_SUSPEND_ROOT_EXIT:-0}"
+    ;;
+  # The webhook configurations the cluster holds, as `-o name` lists them (STUB_WEBHOOKS, one per
+  # line, empty by default), and their deletion, which records the names it was given.
+  # Stub, not recorded: hand-written, as no session has kept this output; capture it at the next
+  # session.
+  *" get validatingwebhookconfigurations,mutatingwebhookconfigurations "*)
+    printf '%s' "${STUB_WEBHOOKS:-}"
+    exit 0
+    ;;
+  *" delete --ignore-not-found "*)
+    args="$*"
+    echo "delete-webhooks:${args#* delete --ignore-not-found }" >>"$ORDER_CALLS"
+    exit "${STUB_WEBHOOK_DELETE_EXIT:-0}"
+    ;;
+  *" delete kustomization "*)
+    args="$*"
+    layer=${args#* delete kustomization }
+    echo "delete-${layer%% *}" >>"$ORDER_CALLS"
+    [[ " ${STUB_DELETE_FAIL:-} " != *" ${layer%% *} "* ]] || exit 1
+    exit 0
+    ;;
+esac
 # start.sh's wait on the `access` layer succeeds unless STUB_WAIT_EXIT says it timed out; the
 # layers' states come from STUB_LAYERS (a Kustomization list) and the FluxInstance's sync ref from
 # STUB_INSTANCE_REF.
 case "$*" in
   *" wait "*) exit "${STUB_WAIT_EXIT:-0}" ;;
+  *"get ocirepositories"*) [[ -r "$STUB_WATCH_DIR/flux.json" ]] && cat "$STUB_WATCH_DIR/flux.json" && exit 0 || exit 1 ;;
+  *"get nodeclaims"*) [[ -r "$STUB_WATCH_DIR/nodeclaims.json" ]] && cat "$STUB_WATCH_DIR/nodeclaims.json" && exit 0 || exit 1 ;;
+  *"get pdb"*) [[ -r "$STUB_WATCH_DIR/pdb.json" ]] && cat "$STUB_WATCH_DIR/pdb.json" && exit 0 || exit 1 ;;
   *"get kustomizations"*) printf '%s\n' "${STUB_LAYERS:-{\"items\":[]\}}" && exit 0 ;;
   *"get fluxinstance"*) printf '%s' "${STUB_INSTANCE_REF-main}" && exit 0 ;;
 esac
@@ -337,15 +369,15 @@ assert_refused() {
   run "$STOP"
   echo "$output"
   ((status == 0))
-  [[ "$(cat "$TERRAGRUNT_CALLS")" == "$REGION_FOLDER/flux|state list|"*$'\n'"$REGION_FOLDER/flux|state rm module.flux_operator_bootstrap.helm_release.this kubernetes_config_map_v1.cluster_vars|"*$'\n'"$REGION_FOLDER|run --all"*"-- destroy|"* ]]
+  [[ "$(cat "$TERRAGRUNT_CALLS")" == "$REGION_FOLDER/flux|state list|"*$'\n'"$REGION_FOLDER/flux|state rm module.flux_operator_bootstrap.helm_release.this kubernetes_namespace_v1.bootstrap|"*$'\n'"$REGION_FOLDER|run --all"*"-- destroy|"* ]]
 }
 
 @test "stop passes each state address whole, including a bracketed one with a space" {
   STUB_STATE_LIST='kubernetes_manifest.x["a b"]
-kubernetes_config_map_v1.cluster_vars
+kubernetes_namespace_v1.bootstrap
 ' run "$STOP"
   ((status == 0))
-  [[ "$(cat "$TERRAGRUNT_CALLS.state-rm-args")" == 'kubernetes_manifest.x["a b"]'$'\n''kubernetes_config_map_v1.cluster_vars' ]]
+  [[ "$(cat "$TERRAGRUNT_CALLS.state-rm-args")" == 'kubernetes_manifest.x["a b"]'$'\n''kubernetes_namespace_v1.bootstrap' ]]
 }
 
 @test "stop skips the state removal when the flux unit holds nothing, and still destroys" {
@@ -366,39 +398,145 @@ kubernetes_config_map_v1.cluster_vars
   [[ ! -e "$CACHE" ]]
 }
 
-# --- PodDisruptionBudgets ---------------------------------------------------------------------
+# --- Flux teardown ----------------------------------------------------------------------------
 # With the NodePools destroyed first, a PodDisruptionBudget that allows no disruption (Kyverno's
-# admission controller) blocks Karpenter's drain for good, and the NodeClass destroy then times out
-# (seen live on 2026-12-08), so stop.sh deletes them before the destroy while the cluster is up.
+# admission controller) blocks Karpenter's drain for good (seen live on 2026-12-08), so Flux removes
+# the layers before the destroy: Flux has no root-app cascade, so stop.sh deletes the layer
+# Kustomizations in reverse `dependsOn` order (ADR 0007). The list is deliberately out of order.
 
-@test "stop deletes the PodDisruptionBudgets outside kube-system before the destroy" {
-  STUB_CLUSTERS='["k8sht"]' run "$STOP"
+STOP_LAYERS='{"items":[
+  {"metadata":{"name":"tenants"},"spec":{"timeout":"5m","dependsOn":[{"name":"platform-services"}]}},
+  {"metadata":{"name":"flux"},"spec":{"timeout":"10m"}},
+  {"metadata":{"name":"kyverno"},"spec":{"timeout":"10m"}},
+  {"metadata":{"name":"flux-system"},"spec":{"timeout":"10m"}},
+  {"metadata":{"name":"platform-services"},"spec":{"timeout":"10m","dependsOn":[{"name":"policies"}]}},
+  {"metadata":{"name":"access"},"spec":{"timeout":"5m"}},
+  {"metadata":{"name":"policies"},"spec":{"timeout":"5m","dependsOn":[{"name":"kyverno"}]}}
+]}'
+
+@test "stop suspends the FluxInstance and the root sync, then deletes the layers in reverse dependsOn order, then destroys" {
+  STUB_CLUSTERS='["k8sht"]' STUB_LAYERS="$STOP_LAYERS" run "$STOP"
   echo "$output"
   ((status == 0))
-  [[ "$(cat "$ORDER_CALLS")" == $'pdb-delete\ndestroy' ]]
-  grep -q -- '--context k8sht delete poddisruptionbudgets --all-namespaces --field-selector=metadata.namespace!=kube-system' "$KUBECTL_CALLS"
+  [[ "$(cat "$ORDER_CALLS")" == $'suspend-instance\nsuspend-root\ndelete-tenants\ndelete-platform-services\ndelete-policies\ndelete-kyverno\ndestroy' ]]
 }
 
-@test "a failed PodDisruptionBudget deletion skips the destroy, fails the stop and names the cause" {
-  STUB_CLUSTERS='["k8sht"]' STUB_PDB_DELETE_EXIT=1 STUB_LEFTOVER="arn:aws:sns:eu-central-1:fake-account:k8sht-stray" run "$STOP"
-  ((status != 0))
-  [[ "$output" == *"PodDisruptionBudgets"* ]]
-  [[ "$(cat "$ORDER_CALLS")" == "pdb-delete" ]]
-  # The orphan check still runs, and the credentials are still removed.
-  [[ "$output" == *"k8sht-stray"* ]]
-  [[ ! -e "$CACHE" ]]
+@test "stop suspends through the operator's reconcile annotation and the Kustomization's suspend field" {
+  STUB_CLUSTERS='["k8sht"]' STUB_LAYERS="$STOP_LAYERS" run "$STOP"
+  ((status == 0))
+  grep -q -- '--context k8sht -n flux-system annotate fluxinstance flux fluxcd.controlplane.io/reconcile=disabled --overwrite' "$KUBECTL_CALLS"
+  grep -qF -- '--context k8sht -n flux-system patch kustomization flux-system --type=merge -p {"spec":{"suspend":true}}' "$KUBECTL_CALLS"
 }
 
-@test "a stop with no cluster running skips the PodDisruptionBudget deletion and still succeeds" {
-  STUB_PDB_DELETE_EXIT=1 run "$STOP"
+# Nothing in stop.sh names a layer, so the next layer needs no change there: here a `mesh` layer
+# between platform-services and tenants appears from the cluster alone.
+@test "stop orders a layer it has never heard of by its dependsOn" {
+  local layers='{"items":[
+    {"metadata":{"name":"kyverno"},"spec":{"timeout":"10m"}},
+    {"metadata":{"name":"mesh"},"spec":{"timeout":"5m","dependsOn":[{"name":"kyverno"}]}},
+    {"metadata":{"name":"tenants"},"spec":{"timeout":"5m","dependsOn":[{"name":"mesh"}]}}
+  ]}'
+  STUB_CLUSTERS='["k8sht"]' STUB_LAYERS="$layers" run "$STOP"
+  ((status == 0))
+  [[ "$(cat "$ORDER_CALLS")" == $'suspend-instance\nsuspend-root\ndelete-tenants\ndelete-mesh\ndelete-kyverno\ndestroy' ]]
+}
+
+# `access` is RBAC only and people keep their rights during teardown; `flux` and `flux-system` are
+# Flux itself, which stays (ADR 0007).
+@test "stop never deletes access, flux or flux-system" {
+  STUB_CLUSTERS='["k8sht"]' STUB_LAYERS="$STOP_LAYERS" run "$STOP"
+  run ! grep -E 'delete kustomization (access|flux|flux-system) ' "$KUBECTL_CALLS"
+}
+
+# The layer's own `spec.timeout` is its teardown budget (WaitForTermination), and the client waits a
+# little longer so that the controller's give-up comes first.
+@test "stop waits for each deletion for its layer's timeout plus a minute" {
+  STUB_CLUSTERS='["k8sht"]' STUB_LAYERS="$STOP_LAYERS" run "$STOP"
+  ((status == 0))
+  grep -q -- '--context k8sht -n flux-system delete kustomization tenants --wait --timeout=360s' "$KUBECTL_CALLS"
+  grep -q -- '--context k8sht -n flux-system delete kustomization kyverno --wait --timeout=660s' "$KUBECTL_CALLS"
+}
+
+@test "stop no longer deletes PodDisruptionBudgets by kind" {
+  STUB_CLUSTERS='["k8sht"]' STUB_LAYERS="$STOP_LAYERS" run "$STOP"
+  run ! grep -i 'poddisruptionbudget' "$KUBECTL_CALLS"
+}
+
+@test "a layer that does not finish in time is named, and the teardown and the destroy go on" {
+  STUB_CLUSTERS='["k8sht"]' STUB_LAYERS="$STOP_LAYERS" STUB_DELETE_FAIL="policies" run "$STOP"
+  echo "$output"
+  ((status == 0))
+  [[ "$output" == *"policies"* && "$output" == *"warn"* ]]
+  [[ "$(cat "$ORDER_CALLS")" == $'suspend-instance\nsuspend-root\ndelete-tenants\ndelete-platform-services\ndelete-policies\ndelete-kyverno\ndestroy' ]]
+}
+
+# The `kyverno` layer's Namespace is pruned beside its HelmRelease, so the chart's pre-delete hook
+# may never run; a fail-closed webhook with no backend would then reject the destroy's NodePool and
+# NodeClass deletions. Only Kyverno's own configurations go, and only after the layers.
+@test "stop deletes Kyverno's webhook configurations after the layers, before the destroy, and no others" {
+  STUB_CLUSTERS='["k8sht"]' STUB_LAYERS="$STOP_LAYERS" STUB_WEBHOOKS='validatingwebhookconfiguration.admissionregistration.k8s.io/kyverno-resource-validating-webhook-cfg
+mutatingwebhookconfiguration.admissionregistration.k8s.io/kyverno-resource-mutating-webhook-cfg
+validatingwebhookconfiguration.admissionregistration.k8s.io/aws-load-balancer-webhook
+' run "$STOP"
+  ((status == 0))
+  [[ "$(cat "$ORDER_CALLS")" == $'suspend-instance\nsuspend-root\ndelete-tenants\ndelete-platform-services\ndelete-policies\ndelete-kyverno\ndelete-webhooks:validatingwebhookconfiguration.admissionregistration.k8s.io/kyverno-resource-validating-webhook-cfg mutatingwebhookconfiguration.admissionregistration.k8s.io/kyverno-resource-mutating-webhook-cfg\ndestroy' ]]
+}
+
+@test "a webhook configuration that cannot be deleted is a warning, and the destroy still runs" {
+  STUB_CLUSTERS='["k8sht"]' STUB_WEBHOOKS='validatingwebhookconfiguration.admissionregistration.k8s.io/kyverno-resource-validating-webhook-cfg
+' STUB_WEBHOOK_DELETE_EXIT=1 run "$STOP"
+  ((status == 0))
+  [[ "$output" == *"warning"*"webhook"* ]]
+  [[ "$(tail -n 1 "$ORDER_CALLS")" == destroy ]]
+}
+
+@test "a failed suspension skips the layer deletions with a warning, and the destroy still runs" {
+  STUB_CLUSTERS='["k8sht"]' STUB_LAYERS="$STOP_LAYERS" STUB_SUSPEND_ROOT_EXIT=1 run "$STOP"
+  ((status == 0))
+  [[ "$output" == *"warn"* ]]
+  [[ "$(cat "$ORDER_CALLS")" == $'suspend-instance\nsuspend-root\ndestroy' ]]
+}
+
+@test "a cluster without Flux layers is torn down with a warning-free destroy" {
+  STUB_CLUSTERS='["k8sht"]' run "$STOP"
+  ((status == 0))
+  [[ "$(cat "$ORDER_CALLS")" == $'suspend-instance\nsuspend-root\ndestroy' ]]
+}
+
+@test "a stop with no cluster running skips the Flux teardown and still succeeds" {
+  STUB_LAYERS="$STOP_LAYERS" run "$STOP"
   ((status == 0))
   [[ "$(cat "$ORDER_CALLS")" == "destroy" ]]
 }
 
-@test "a stop with the cluster up but no k8sht context skips the deletion and still destroys" {
-  STUB_CLUSTERS='["k8sht"]' STUB_CONTEXTS="" run "$STOP"
+@test "a stop with the cluster up but no k8sht context skips the teardown and still destroys" {
+  STUB_CLUSTERS='["k8sht"]' STUB_CONTEXTS="" STUB_LAYERS="$STOP_LAYERS" run "$STOP"
   ((status == 0))
   [[ "$(cat "$ORDER_CALLS")" == "destroy" ]]
+}
+
+# The state is empty and the cluster gone after the first stop: the second must change nothing and
+# still succeed.
+@test "a second stop on a stopped session succeeds and tears nothing down" {
+  STUB_CLUSTERS='["k8sht"]' STUB_LAYERS="$STOP_LAYERS" run "$STOP"
+  ((status == 0))
+  : >"$ORDER_CALLS"
+  : >"$KUBECTL_CALLS"
+  STUB_STATE_LIST="" STUB_CONTEXTS="" STUB_LAYERS="$STOP_LAYERS" run "$STOP"
+  echo "$output"
+  ((status == 0))
+  [[ "$(cat "$ORDER_CALLS")" == "destroy" ]]
+  [[ "$(cat "$KUBECTL_CALLS")" == $'config delete-context k8sht\nconfig delete-user k8sht' ]]
+}
+
+# Flux deletes only what a Kustomization owns once it is told to wait for the removal: the default
+# policy mirrors `prune` and does not wait, so the next layer's removal would start too early.
+@test "every pruned layer in the platform waits for termination, and access and flux do not" {
+  local layer
+  for layer in kyverno policies platform-services tenants; do
+    grep -qx '  deletionPolicy: WaitForTermination' "$BATS_TEST_DIRNAME/../clusters/sandbox/$layer.yaml"
+  done
+  run ! grep -l 'deletionPolicy' "$BATS_TEST_DIRNAME/../clusters/sandbox/access.yaml" "$BATS_TEST_DIRNAME/../clusters/sandbox/flux.yaml"
 }
 
 LAYERS_READY='{"items":[
@@ -496,6 +634,53 @@ LAYERS_READY='{"items":[
   STUB_TERRAGRUNT_EXIT=1 run "$STOP"
   ((status != 0))
   [[ ! -e "$CACHE" ]]
+}
+
+# --- Watchdog -----------------------------------------------------------------------------------
+# scripts/session-watch.sh has its own tests; these cover how start.sh and stop.sh run it (#102).
+# The Terragrunt stub hangs until interrupted, as a stuck apply does, and answers SIGINT with a
+# clean shutdown, as OpenTofu did in the first incident. The watcher looks every 0.2 s, and the
+# grace windows are 0.
+
+watched_env() {
+  export STUB_WATCH_DIR="$BATS_TEST_TMPDIR/watch"
+  mkdir -p "$STUB_WATCH_DIR"
+  export K8SHT_WATCH_INTERVAL=0.2 K8SHT_WATCH_FLUX_GRACE=0 K8SHT_WATCH_PDB_GRACE=0
+  cat >"$BATS_TEST_TMPDIR/bin/terragrunt" <<'STUB'
+#!/usr/bin/env bash
+trap 'echo "tofu: interrupt received, stopping"; exit 1' INT
+for _ in $(seq 150); do sleep 0.1; done
+STUB
+}
+
+@test "a start whose Flux source fails is interrupted, exits non-zero and ends with the diagnosis" {
+  watched_env
+  jq -n '{items: [{kind: "OCIRepository", metadata: {namespace: "flux-system", name: "flux-system"},
+    status: {conditions: [{type: "Ready", status: "False", reason: "ArtifactFailed", message: "no such artifact"}]}}]}' \
+    >"$STUB_WATCH_DIR/flux.json"
+  run timeout 20 "$START"
+  ((status != 0))
+  [[ "$output" == *"tofu: interrupt received"* ]]
+  [[ "${lines[-1]}" == "watch: FATAL OCIRepository flux-system/flux-system"*"no such artifact"* ]]
+}
+
+@test "a stop whose NodeClaim cannot drain is interrupted, ends with the diagnosis, and runs the orphan check" {
+  watched_env
+  echo '{"items":[{"metadata":{"name":"default-x7k2p","deletionTimestamp":"2026-12-08T10:00:00Z"}}]}' >"$STUB_WATCH_DIR/nodeclaims.json"
+  echo '{"items":[{"metadata":{"namespace":"kyverno","name":"admission"},"status":{"disruptionsAllowed":0}}]}' >"$STUB_WATCH_DIR/pdb.json"
+  run timeout 20 "$STOP"
+  ((status != 0))
+  [[ "$output" == *"tofu: interrupt received"* ]]
+  [[ "${lines[-1]}" == "watch: FATAL NodeClaim default-x7k2p"*"PodDisruptionBudget kyverno/admission"* ]]
+  [[ ! -e "$CACHE" ]]
+}
+
+@test "the watcher does not outlive a script that ends before its first look" {
+  run "$STOP"
+  ((status == 0))
+  [[ "$output" != *"watch:"* ]]
+  run pgrep -f "session-watch.sh run"
+  ((status != 0))
 }
 
 # --- Orphan check -----------------------------------------------------------------------------

@@ -20,13 +20,21 @@ Each phase ends in a state the next phase can check.
 
 | Phase | Work | Done when |
 |---|---|---|
-| start | `scripts/start.sh`, then `kubectl --context k8sht get nodes` | cluster up, nodes Ready |
+| start | `scripts/start.sh 2>&1 \| tee tmp/start.log` with a Monitor on its `watch:` lines, then `kubectl --context k8sht get nodes` | cluster up, nodes Ready |
 | persona checks | each persona's context, then the checks the increment names (`docs/session.md`, section 3) | every check's result recorded in the handover file; the wizard removes the persona's context and user itself |
 | evidence | `mise run evidence`, review the diff, commit | evidence committed, no `k8sht-evidence-*` namespace left |
-| stop | `scripts/stop.sh`, which ends with the orphan check (`docs/session.md`, section 4) | cluster down, orphan check exits 0, or each leftover's ARN is in the handover file |
+| stop | `scripts/stop.sh 2>&1 \| tee tmp/stop.log` with a Monitor on its `watch:` lines, which ends with the orphan check (`docs/session.md`, section 4) | cluster down, orphan check exits 0, or each leftover's ARN is in the handover file |
 
 A phase that fails leaves its end state unreached and says so in the handover file. The
 orchestrator then decides between a fresh agent for the same phase and asking the owner.
+
+## Watching a start or stop
+
+The agent never waits on a start or stop for its exit alone: it runs the script with its output
+teed to `tmp/<script>.log` and follows the `watch:` lines with a Monitor, re-armed whenever it
+ends (30 minutes) while the script still runs. A `watch: FATAL` line has already interrupted the
+run; the agent reports its diagnosis and records it in the handover file. `docs/session.md`,
+"The watchdog", lists what is watched.
 
 ## Gating
 

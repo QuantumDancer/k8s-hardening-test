@@ -45,7 +45,10 @@ JSON
   : >"$CALLS"
   mkdir -p "$BATS_TEST_TMPDIR/bin"
   PATH="$BATS_TEST_TMPDIR/bin:$PATH"
-  unset K8SHT_PERSONA_PROFILE STUB_NO_PROFILE STUB_ROLE STUB_CLOBBER STUB_S3_OK STUB_PODS_OK
+  unset K8SHT_PERSONA_PROFILE STUB_NO_PROFILE STUB_ROLE STUB_CLOBBER STUB_S3_OK STUB_PODS_OK \
+    STUB_GROUP STUB_SECRETS_OK STUB_RESTART_OPEN STUB_AUDIT_EMPTY STUB_AUDIT_FROM STUB_AUDIT_OTHER_USER STUB_CAN_I_PATCH
+  # The audit query's polling, without the waits.
+  export K8SHT_AUDIT_INTERVAL=0 K8SHT_AUDIT_ATTEMPTS=3
 
   cat >"$BATS_TEST_TMPDIR/bin/aws" <<'STUB'
 #!/usr/bin/env bash
@@ -85,6 +88,16 @@ case "$1 $2" in
     [[ -n "$STUB_S3_OK" ]] && exit 0
     echo "An error occurred (AccessDenied) when calling the ListBuckets operation: User: arn:aws:sts::$ACCOUNT:assumed-role/x/test-user is not authorized to perform: s3:ListAllMyBuckets" >&2
     exit 254 ;;
+  "logs start-query") echo "{\"queryId\": \"q-$(grep -c '^aws logs start-query' "$CALLS")\"}" ;;
+  "logs get-query-results")
+    # A query sees only the events up to its start: STUB_AUDIT_FROM is the first query that sees the
+    # restart (the query id is q-<n>, the n-th start-query).
+    query_n=${4#q-}
+    if [[ -n "$STUB_AUDIT_EMPTY" || "$query_n" -lt "${STUB_AUDIT_FROM:-1}" ]]; then echo '{"status": "Complete", "results": []}'; exit 0; fi
+    echo '{"status": "Complete", "results": [[
+      {"field": "user.username", "value": "arn:aws:sts::'"$ACCOUNT"':assumed-role/AWSReservedSSO_k8sht-platform-engineer_0123456789abcdef/'"${STUB_AUDIT_OTHER_USER:-test-user}"'"},
+      {"field": "impersonatedUser.username", "value": "platform-elevated"},
+      {"field": "verb", "value": "patch"}]]}' ;;
   *) echo "aws stub: unexpected call: $*" >&2; exit 99 ;;
 esac
 STUB
@@ -104,9 +117,27 @@ case "$*" in
       && mv "$KUBECONFIG_JSON.new" "$KUBECONFIG_JSON"
     echo "deleted user $3 from /home/test/.kube/config" ;;
   *"auth whoami")
-    printf 'ATTRIBUTE   VALUE\nUsername    arn:aws:sts::%s:assumed-role/AWSReservedSSO_k8sht-storefront-lead_0123456789abcdef/test-user\nGroups      [k8sht:storefront:lead system:authenticated]\n' "$ACCOUNT" ;;
+    printf 'ATTRIBUTE   VALUE\nUsername    arn:aws:sts::%s:assumed-role/AWSReservedSSO_%s_0123456789abcdef/test-user\nGroups      [%s system:authenticated]\n' \
+      "$ACCOUNT" "${STUB_ROLE:-k8sht-storefront-lead}" "${STUB_GROUP:-k8sht:storefront:lead}" ;;
+  *"--as platform-elevated --as-group platform-elevated"*"rollout restart"*)
+    echo "deployment.apps/source-controller restarted" ;;
+  *"--as "*)
+    echo 'Error from server (Forbidden): users "x" is forbidden: User "test-user" cannot impersonate resource "users" in API group "" at the cluster scope' >&2
+    exit 1 ;;
+  *"rollout restart"*)
+    [[ -n "$STUB_RESTART_OPEN" ]] && { echo "deployment.apps/source-controller restarted"; exit 0; }
+    echo 'Error from server (Forbidden): deployments.apps "source-controller" is forbidden: User "test-user" cannot patch resource "deployments" in API group "apps" in the namespace "flux-system"' >&2
+    exit 1 ;;
+  *"auth can-i patch deployments"*)
+    [[ -n "$STUB_CAN_I_PATCH" ]] && { echo yes; exit 0; }
+    echo no; exit 1 ;;
+  *"get secrets"*)
+    [[ -n "$STUB_SECRETS_OK" ]] && { echo "No resources found"; exit 0; }
+    echo 'Error from server (Forbidden): secrets is forbidden: User "test-user" cannot list resource "secrets" in API group "" at the cluster scope' >&2
+    exit 1 ;;
   *"get pods"*)
-    [[ -n "$STUB_PODS_OK" ]] && { echo "No resources found"; exit 0; }
+    case "${STUB_GROUP:-}" in k8sht:platform-engineer | k8sht:it-security) STUB_PODS_OK=1 ;; esac
+    [[ -n "$STUB_PODS_OK" ]] && { echo "NAMESPACE   NAME"; exit 0; }
     echo 'Error from server (Forbidden): pods is forbidden: User "test-user" cannot list resource "pods" in API group "" at the cluster scope' >&2
     exit 1 ;;
   *) echo "kubectl stub: unexpected call: $*" >&2; exit 99 ;;
@@ -245,4 +276,116 @@ STUB
   run "$CHECK" "$PERSONA" <<<"$ENTERS"
   [ "$status" -ne 0 ]
   [[ "$output" != *"Username"* ]]
+}
+
+# ── Per persona, increment 3's RBAC (platform/access/bindings.yaml) ──────────────────────────
+
+# pe_run and its sibling run the wizard as the platform engineering or the IT security persona.
+pe_run() { STUB_ROLE=k8sht-platform-engineer STUB_GROUP=k8sht:platform-engineer run "$CHECK" k8sht-platform-engineer <<<"$ENTERS"; }
+it_run() { STUB_ROLE=k8sht-it-security STUB_GROUP=k8sht:it-security run "$CHECK" k8sht-it-security <<<"$ENTERS"; }
+
+@test "platform engineering: reads pods, Secrets are Forbidden, and no standing write" {
+  pe_run
+  [ "$status" -eq 0 ]
+  grep -qxF "kubectl --context k8sht-platform-engineer get pods --all-namespaces" "$CALLS"
+  grep -qxF "kubectl --context k8sht-platform-engineer get secrets --all-namespaces" "$CALLS"
+  grep -qxF "kubectl --context k8sht-platform-engineer auth can-i patch deployments --all-namespaces" "$CALLS"
+}
+
+@test "platform engineering: the rollout restart is refused without elevation and done with it" {
+  pe_run
+  [ "$status" -eq 0 ]
+  grep -qxF "kubectl --context k8sht-platform-engineer -n flux-system rollout restart deployment/source-controller" "$CALLS"
+  grep -qxF "kubectl --context k8sht-platform-engineer --as platform-elevated --as-group platform-elevated -n flux-system rollout restart deployment/source-controller" "$CALLS"
+}
+
+@test "platform engineering: K8SHT_RESTART_TARGET names another deployment" {
+  K8SHT_RESTART_TARGET=kyverno/kyverno-admission-controller pe_run
+  [ "$status" -eq 0 ]
+  grep -qF -- "-n kyverno rollout restart deployment/kyverno-admission-controller" "$CALLS"
+}
+
+@test "platform engineering: fails when the restart works without elevation" {
+  STUB_RESTART_OPEN=1 pe_run
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"MISMATCH"* ]]
+}
+
+@test "platform engineering: fails when it may write without elevation" {
+  STUB_CAN_I_PATCH=1 pe_run
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"MISMATCH"* ]]
+}
+
+@test "platform engineering: fails when it can read Secrets" {
+  STUB_SECRETS_OK=1 pe_run
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"MISMATCH"* ]]
+}
+
+@test "platform engineering: may impersonate platform-elevated only" {
+  pe_run
+  grep -qxF "kubectl --context k8sht-platform-engineer --as cluster-admin get pods --all-namespaces" "$CALLS"
+}
+
+@test "platform engineering: the audit log query runs as the provisioner and finds the person on the elevated request" {
+  pe_run
+  [ "$status" -eq 0 ]
+  grep -qE "^aws logs start-query --log-group-name /aws/eks/k8sht/cluster .*--profile k8sht-provisioner" "$CALLS"
+  grep -qF 'impersonatedUser.username = "platform-elevated"' "$CALLS"
+  grep -qE "^aws logs get-query-results --query-id q-1 .*--profile k8sht-provisioner" "$CALLS"
+  [[ "$output" == *"audit log names test-user"* ]]
+}
+
+@test "platform engineering: fails when the audit log shows no such request" {
+  STUB_AUDIT_EMPTY=1 pe_run
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"MISMATCH"* ]]
+}
+
+# A finished Logs Insights query is a snapshot: asking for its results again never shows an event
+# that reached the log later, so each attempt starts a query of its own.
+@test "platform engineering: each audit attempt starts a new query, so a late event is found" {
+  STUB_AUDIT_FROM=3 pe_run
+  [ "$status" -eq 0 ]
+  [[ "$(grep -c '^aws logs start-query' "$CALLS")" -eq 3 ]]
+  grep -qE "^aws logs get-query-results --query-id q-3 " "$CALLS"
+  [[ "$output" == *"audit log names test-user"* ]]
+}
+
+@test "platform engineering: fails when the audit log names another person" {
+  STUB_AUDIT_OTHER_USER=someone-else pe_run
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"MISMATCH"* ]]
+}
+
+@test "K8SHT_AUDIT_PROFILE names another profile for the audit query" {
+  K8SHT_AUDIT_PROFILE=k8sht-sandbox pe_run
+  [ "$status" -eq 0 ]
+  grep -qE "^aws logs start-query .*--profile k8sht-sandbox" "$CALLS"
+}
+
+@test "IT security: reads pods, Secrets are Forbidden, no write, and no elevation" {
+  it_run
+  [ "$status" -eq 0 ]
+  grep -qxF "kubectl --context k8sht-it-security get pods --all-namespaces" "$CALLS"
+  grep -qxF "kubectl --context k8sht-it-security get secrets --all-namespaces" "$CALLS"
+  grep -qxF "kubectl --context k8sht-it-security auth can-i patch deployments --all-namespaces" "$CALLS"
+  grep -qxF "kubectl --context k8sht-it-security --as platform-elevated --as-group platform-elevated get pods --all-namespaces" "$CALLS"
+}
+
+@test "IT security: runs neither the restart nor the audit query" {
+  it_run
+  run ! grep -qE "rollout restart|aws logs" "$CALLS"
+}
+
+@test "IT security: fails when it can read Secrets" {
+  STUB_SECRETS_OK=1 it_run
+  [ "$status" -eq 1 ]
+}
+
+@test "a persona without bindings yet (increment 6) still has pods Forbidden and no elevation checks" {
+  run "$CHECK" "$PERSONA" <<<"$ENTERS"
+  [ "$status" -eq 0 ]
+  run ! grep -qE "rollout restart|aws logs|--as " "$CALLS"
 }

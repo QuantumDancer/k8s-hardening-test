@@ -40,6 +40,16 @@
   # 20 minutes each leaves margin for a slow EKS create, more nodes and the units later increments
   # add, while a run still passes for the first 40 minutes of the token's hour; the guard below
   # explains why that hour is all it can see.
+  #
+  # Stop is not sized for its worst case, on purpose. Since the Flux layers are pruned before the
+  # destroy (stop.sh), a stop in which every layer runs into its `spec.timeout` plus the client's
+  # minute takes about 34 minutes for the prune and about 13 for the destroy, some 47 in all. A
+  # guard set to that would refuse a stop in all but the first 13 minutes of the token's hour,
+  # and a refused stop leaves the billable cluster running, which costs more than the stop that
+  # runs out of token: that one fails at the destroy, with the orphan check naming what is left,
+  # and running stop.sh again after signing in finishes the job. A healthy prune takes
+  # seconds to minutes (no prune has been timed yet: capture it at the next session), which the 20
+  # minutes cover. Revisit when a measured prune shows it is slower than that.
   session_start_expected_minutes=20
   session_stop_expected_minutes=20
 }
@@ -279,4 +289,67 @@ session_artifact_guard() {
       echo "$script: warning: local $artifact_branch ($local_commit) has commits not pushed to origin; the session runs the published commit $artifact_commit, not your working copy." >&2
     fi
   fi
+}
+
+# ── Watchdog ────────────────────────────────────────────────────────────────────────────────────
+# start.sh and stop.sh run their Terragrunt command through session_run_watched, which has
+# scripts/session-watch.sh read the cluster beside it (#102).
+
+# Usage: session_resource_budget_seconds <resource type> <creating|destroying|modifying>
+#
+# How long one resource may be "Still creating" or "Still destroying" before the watchdog reports
+# it. Measured on 2026-12-06 (see the durations above): the EKS cluster takes 696 s to create and
+# 189 s to destroy, and every other resource in the network, cluster and node-pools units under
+# two minutes (the network's whole destroy takes 69 s). The budget is about 1.3 times the measured
+# time for the cluster's create, twice for its destroy, and 5 minutes for the rest. The bootstrap's
+# Helm release gets 6: its module's `timeout` is 5 minutes (infra/modules/flux), and the watchdog
+# should speak just after OpenTofu's own timeout does; test/session-watch.bats fails when the two
+# drift apart. A resource over its budget is reported, not
+# stopped; only a known failure in the cluster stops a run.
+session_resource_budget_seconds() {
+  case "$1/$2" in
+    aws_eks_cluster/creating) echo 900 ;;
+    aws_eks_cluster/destroying) echo 420 ;;
+    helm_release/creating) echo 360 ;;
+    *) echo 300 ;;
+  esac
+}
+
+# Usage: session_run_watched <start|stop> <directory> <command...>
+#
+# Runs the command in the directory with its output teed through to the caller's and a watcher
+# beside it. It returns the command's status, or 1 when the watcher interrupted the run, whatever
+# the interrupted tool exited with; then `session_watch_fatal` holds the watcher's `watch: FATAL`
+# line. The command is started through `bash -c 'echo $$ >pidfile; exec ...'` so that the watcher
+# knows the process to interrupt (a pipeline gives no pid); it signals Terragrunt alone, not a
+# process group, which stops OpenTofu the way Ctrl-C does. The watcher is killed on every way out,
+# and also ends by itself when this script does.
+#
+# The caller prints the diagnosis last (session_watch_report), after whatever the tool and the
+# script said on the way out.
+session_run_watched() {
+  local mode=$1 directory=$2 state watcher status=0
+  shift 2
+  state=$(mktemp -d)
+  : >"$state/terragrunt.log"
+  session_watch_fatal=''
+  "${BASH_SOURCE[0]%/*}/session-watch.sh" run "$mode" "$state" "$$" &
+  watcher=$!
+  # shellcheck disable=SC2064 # the values are fixed now, deliberately
+  trap "kill $watcher 2>/dev/null || true; rm -rf '$state'" EXIT
+  bash -c 'echo $$ >"$1"; cd "$2" && shift 2 && exec "$@"' _ "$state/terragrunt.pid" "$directory" "$@" 2>&1 | tee "$state/terragrunt.log" || status=$?
+  kill "$watcher" 2>/dev/null || true
+  wait "$watcher" 2>/dev/null || true
+  if [[ -s "$state/fatal" ]]; then
+    session_watch_fatal=$(<"$state/fatal")
+    status=1
+  fi
+  rm -rf "$state"
+  trap - EXIT
+  return "$status"
+}
+
+# Prints the watchdog's diagnosis, if it stopped the run.
+session_watch_report() {
+  [[ -z "${session_watch_fatal:-}" ]] || echo "$session_watch_fatal"
 }

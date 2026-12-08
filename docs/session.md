@@ -96,12 +96,50 @@ work branch instead, export its name before `start.sh` or any apply of the `flux
 platform artifact (ADR 0008). After
 the apply, `start.sh` waits up to 5 minutes (`K8SHT_FLUX_WAIT`) for the `access` layer to be Ready
 and fails naming it otherwise; the other four layers' states are printed, not waited for.
-`stop.sh` removes the `flux` unit from state instead of destroying it, deletes every
-PodDisruptionBudget outside `kube-system`, then destroys the rest. The budgets would otherwise
-block the nodes' drain once the NodePools are gone, and the NodeClass destroy would time out. This
-runs only while the cluster is up and the `k8sht` context exists; a failed deletion skips the
-destroy, like a failed state removal. It is a stopgap until Flux cleans up after itself at
-teardown.
+`stop.sh` removes the `flux` unit from state instead of destroying it. While the cluster is up and
+the `k8sht` context exists, it also has Flux remove the platform layers first (ADR 0007): it
+suspends the `FluxInstance` and the root `flux-system` Kustomization, then deletes the `tenants`,
+`platform-services`, `policies` and `kyverno` Kustomizations in reverse `dependsOn` order, each
+waiting until what it applied is gone. Otherwise a PodDisruptionBudget such as Kyverno's would
+block the nodes' drain once the NodePools are gone, and the NodeClass destroy would time out. A
+layer that does not finish within its `spec.timeout` plus a minute, or a failed suspension, is a
+warning, and the destroy goes on. `access` and Flux itself stay. Then the rest is destroyed.
+
+### The watchdog
+
+Both scripts run Terragrunt beside a watcher (`scripts/session-watch.sh`, #102). Every 30 seconds
+it reads the cluster and prints a `watch:` line only when something is wrong; a quiet run prints
+none. A **known failure** that has held for its grace window prints `watch: FATAL <diagnosis>` and
+interrupts the run (SIGINT, which stops OpenTofu cleanly), and the script exits non-zero with that
+line last:
+
+- at start, a Flux source or the `FluxInstance` not Ready with a failure reason for 2 minutes, or a
+  pod Pending, in `ImagePullBackOff` or in `CrashLoopBackOff` for 3;
+- at stop, a NodeClaim being deleted for 2 minutes beside a PodDisruptionBudget that allows no
+  disruption, which the line names.
+
+A resource "Still creating" or "Still destroying" past its budget (`session_resource_budget_seconds`
+in `scripts/session-lib.sh`, beside the measured durations) prints `watch: over budget: ...`. That is
+reported, not fatal.
+
+An agent runs each script with its output teed to a file, so a Monitor can follow it, and does not
+wait for the exit alone:
+
+```sh
+scripts/start.sh 2>&1 | tee tmp/start.log        # likewise stop.sh and tmp/stop.log
+```
+
+The Monitor tails `tmp/start.log` for lines that contain `watch:` (`tail -F tmp/start.log | grep
+--line-buffered 'watch:'`) and reports each one at once. A Monitor ends after 30 minutes, and a
+start or stop can outlast it, so the agent starts a new one when the first ends while the script
+still runs. A `watch: FATAL` line means the run has already been interrupted: the agent reads the
+diagnosis, fixes the cause and runs the script again.
+
+The watcher reads the cluster through a kubeconfig of its own in a temporary directory, never the
+owner's, so during a start it works before `start.sh` writes the `k8sht` context. The NodePools
+carry a `terminationGracePeriod` of 5 minutes (`infra/modules/node-pools`), so a drain a budget
+blocks ends on its own; the `flux` unit's bootstrap has a 5-minute `timeout`
+(`infra/modules/flux`).
 
 ### The platform artifact guard
 
@@ -152,11 +190,45 @@ mise run persona-check k8sht-storefront-lead
 
 It has you sign in as the test user with `--no-browser` in a private window, writes the persona's
 own context and kubeconfig user (the `k8sht` ones stay untouched, and it stops when they change),
-runs `kubectl auth whoami`, a `kubectl get pods` that must be `Forbidden` until increment 3's RBAC
-grants something, and the AWS-side `eks list-clusters` (allowed) and `s3 ls` (`AccessDenied`). When
-the checks finish, whatever their result, it removes the persona's own context and user again. It
-ends with the output redacted, ready to paste into an issue, and exits 1 when a check does not
-match. It needs the profile from step 11 of the bootstrap and a running cluster.
+runs `kubectl auth whoami`, the Kubernetes checks of that persona's bindings (below), and the
+AWS-side `eks list-clusters` (allowed) and `s3 ls` (`AccessDenied`). When the checks finish,
+whatever their result, it removes the persona's own context and user again. It ends with the
+output redacted, ready to paste into an issue, and exits 1 when a check does not match. It needs
+the profile from step 11 of the bootstrap and a running cluster.
+
+What each persona is checked against follows `platform/access/bindings.yaml`:
+
+| Persona | Must be allowed | Must be refused |
+|---|---|---|
+| `k8sht-platform-engineer` | `get pods` | `get secrets`; `can-i patch deployments` (says `no`); the rollout restart without elevation; impersonating any identity but `platform-elevated` |
+| `k8sht-platform-engineer`, elevated | the same rollout restart, with `--as platform-elevated --as-group platform-elevated` | |
+| `k8sht-it-security` | `get pods` | `get secrets`; `can-i patch deployments`; elevation |
+| team leads and developers | | `get pods` (no bindings until increment 6) |
+
+The platform engineering check also proves two behaviours live (issue #101). The rollout restart
+is `flux-system/source-controller`, which restarts Flux's source controller for a moment; name
+another `<namespace>/<deployment>` in `K8SHT_RESTART_TARGET` to restart something else. Then it
+asks CloudWatch Logs Insights, through the `k8sht-provisioner` profile (`K8SHT_AUDIT_PROFILE`
+names another; the persona's permission set grants no `logs:*`), for the elevated `patch` on
+`/aws/eks/k8sht/cluster`, and expects the `user.username` to end with the signed-in person's SSO
+session name beside `impersonatedUser.username=platform-elevated`. The log arrives with a delay,
+so it asks again for about three minutes (`K8SHT_AUDIT_ATTEMPTS` times `K8SHT_AUDIT_INTERVAL`
+seconds).
+
+To record at a session, with a cluster up and the `access` layer synced, for
+`k8sht-platform-engineer` and `k8sht-it-security`:
+
+```sh
+mise run persona-check k8sht-platform-engineer
+mise run persona-check k8sht-it-security
+```
+
+Paste each redacted output into the evidence issue. For the platform engineer, the restart pair
+(refused, then `restarted`) and the audit-log line (the person beside `platform-elevated`) are the
+evidence of issue #85's "the audit log names the person"; a mismatch there may be a wrong guess
+at the `user.username` shape rather than a missing control, so look at the printed query result
+before judging. The `can-i` evidence of `mise run evidence` stays the record of each group's
+reach.
 
 By hand, the same is (and the entries stay until you run `kubectl config delete-context` and
 `delete-user` for the alias): sign in as the test user (`docs/account-bootstrap.md`, step 11, with

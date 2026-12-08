@@ -52,6 +52,18 @@ locals {
     { key = "eks.amazonaws.com/instance-size", operator = "In", values = ["large", "xlarge", "2xlarge"] },
   ]
 
+  # How long Karpenter drains a node being deleted before it force-deletes what is left, budgets
+  # and `do-not-disrupt` included, measured from the start of the deletion. Auto Mode applies 24
+  # hours when a pool sets none (EKS user guide, automode/create-node-pool.adoc), and the field is
+  # `spec.template.spec.terminationGracePeriod` of karpenter.sh/v1, a duration of `[0-9]+(s|m|h)`
+  # (kubernetes-sigs/karpenter, designs/nodeclaim-termination-grace-period.md). A
+  # PodDisruptionBudget that allows no disruption hung the first stop of increment 3 until the destroy's 10-minute
+  # timeout; with this a blocked drain ends on its own in 5 minutes, well inside it. A backstop
+  # beside stop.sh's removal of the Flux layers, which takes the budgets away first; it would also
+  # override a budget in a production cluster, which is why a real setup would pick it per pool
+  # and workload. Changing it replaces the pool's nodes (drift), which a session accepts.
+  termination_grace_period = "5m"
+
   # Both pools: at most 8 vCPU each, so a runaway Deployment cannot scale a sandbox bill up, and
   # idle or underused nodes go away a minute after they become so.
   common_pool_spec = {
@@ -114,8 +126,9 @@ resource "kubernetes_manifest" "platform_pool" {
     spec = merge(local.common_pool_spec, {
       template = {
         spec = {
-          nodeClassRef = { group = "eks.amazonaws.com", kind = "NodeClass", name = local.node_class_name }
-          taints       = [{ key = "k8s-hardening-test/pool", value = "platform", effect = "NoSchedule" }]
+          nodeClassRef           = { group = "eks.amazonaws.com", kind = "NodeClass", name = local.node_class_name }
+          terminationGracePeriod = local.termination_grace_period
+          taints                 = [{ key = "k8s-hardening-test/pool", value = "platform", effect = "NoSchedule" }]
           requirements = concat(local.common_requirements, [
             { key = "karpenter.sh/capacity-type", operator = "In", values = ["on-demand"] },
           ])
@@ -137,7 +150,8 @@ resource "kubernetes_manifest" "product_pool" {
     spec = merge(local.common_pool_spec, {
       template = {
         spec = {
-          nodeClassRef = { group = "eks.amazonaws.com", kind = "NodeClass", name = local.node_class_name }
+          nodeClassRef           = { group = "eks.amazonaws.com", kind = "NodeClass", name = local.node_class_name }
+          terminationGracePeriod = local.termination_grace_period
           requirements = concat(local.common_requirements, [
             { key = "karpenter.sh/capacity-type", operator = "In", values = ["spot", "on-demand"] },
           ])

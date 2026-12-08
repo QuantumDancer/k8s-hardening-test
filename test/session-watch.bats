@@ -1,0 +1,248 @@
+#!/usr/bin/env bats
+# scripts/session-watch.sh, the watchdog that start.sh and stop.sh run beside Terragrunt (#102).
+# `kubectl` and `aws` are stubs on PATH: kubectl prints the file $KDIR/<resource>.json for the
+# resource named after `get` (no file, a failing call, as before the cluster exists), and the
+# Terragrunt log is a file the test writes. The clock is K8SHT_WATCH_NOW, so a grace window passes
+# without sleeping.
+#
+# Stub, not recorded: the kubectl answers are hand-written to the fields the watcher reads (status
+# conditions, container states, deletionTimestamp, disruptionsAllowed), and the Terragrunt log
+# lines to the OpenTofu format documented in session-watch.sh. No session has kept the JSON of a
+# failing run or an apply's log; capture both at the next session, at the first live failure.
+
+bats_require_minimum_version 1.5.0
+
+WATCH="$BATS_TEST_DIRNAME/../scripts/session-watch.sh"
+
+setup() {
+  export HOME="$BATS_TEST_TMPDIR/home"
+  export XDG_RUNTIME_DIR="$BATS_TEST_TMPDIR/runtime"
+  mkdir -p "$HOME" "$XDG_RUNTIME_DIR" "$BATS_TEST_TMPDIR/bin"
+  export KDIR="$BATS_TEST_TMPDIR/kube"
+  mkdir -p "$KDIR"
+  STATE="$BATS_TEST_TMPDIR/state"
+  mkdir -p "$STATE"
+  LOG="$BATS_TEST_TMPDIR/terragrunt.log"
+  : >"$LOG"
+  unset K8SHT_WATCH_INTERVAL
+
+  cat >"$BATS_TEST_TMPDIR/bin/kubectl" <<'STUB'
+#!/usr/bin/env bash
+while [[ "$1" != get && $# -gt 0 ]]; do shift; done
+[[ -r "$KDIR/$2.json" ]] || exit 1
+cat "$KDIR/$2.json"
+STUB
+  cat >"$BATS_TEST_TMPDIR/bin/aws" <<'STUB'
+#!/usr/bin/env bash
+exit 0
+STUB
+  chmod +x "$BATS_TEST_TMPDIR/bin/kubectl" "$BATS_TEST_TMPDIR/bin/aws"
+  export PATH="$BATS_TEST_TMPDIR/bin:$PATH"
+  T0=1000000
+}
+
+# tick <seconds after T0> [mode]: one look at the cluster.
+tick() {
+  K8SHT_WATCH_NOW=$((T0 + $1)) run "$WATCH" once "${2:-start}" "$STATE" "$LOG"
+}
+
+# A source and an instance, each with the Ready condition given: status, reason, message.
+flux() {
+  jq -n --arg s "$1" --arg r "$2" --arg m "$3" '{items: [
+    {kind: "OCIRepository", metadata: {namespace: "flux-system", name: "flux-system"},
+     status: {conditions: [{type: "Ready", status: $s, reason: $r, message: $m}]}}]}' >"$KDIR/ocirepositories,fluxinstances.json"
+}
+
+pods() { # pods <name> <phase> [waiting reason]
+  jq -n --arg n "$1" --arg p "$2" --arg w "${3:-}" '{items: [
+    {metadata: {namespace: "kyverno", name: $n}, status: ({phase: $p} +
+      (if $w == "" then {} else {containerStatuses: [{state: {waiting: {reason: $w}}}]} end))}]}' >"$KDIR/pods.json"
+}
+
+nodeclaim() { # nodeclaim <name> [deleting]
+  jq -n --arg n "$1" --arg d "${2:-}" '{items: [
+    {metadata: ({name: $n} + (if $d == "" then {} else {deletionTimestamp: "2026-12-08T10:00:00Z"} end))}]}' >"$KDIR/nodeclaims.json"
+}
+
+budget() { # budget <namespace/name> <disruptionsAllowed>
+  jq -n --arg ref "$1" --argjson n "$2" '{items: [
+    {metadata: {namespace: ($ref | split("/")[0]), name: ($ref | split("/")[1])}, status: {disruptionsAllowed: $n}}]}' >"$KDIR/pdb.json"
+}
+
+# --- Flux ---------------------------------------------------------------------------------------
+
+@test "a Flux source not Ready with a failure reason for over 2 minutes is fatal, and names it" {
+  flux False ArtifactFailed "failed to pull artifact"
+  tick 0
+  tick 121
+  ((status != 0))
+  [[ "$output" == "watch: FATAL "*"OCIRepository flux-system/flux-system"*"ArtifactFailed"*"failed to pull artifact"* ]]
+  [[ "$(wc -l <<<"$output")" -eq 1 ]]
+}
+
+# #102: the watcher "prints a `watch:` line only when something changes", so a failure that has
+# just appeared is announced, without ending the run.
+@test "a failure is announced when it first appears, not fatal yet, and only once" {
+  flux False ArtifactFailed "failed to pull artifact"
+  tick 0
+  ((status == 0))
+  [[ "$output" == "watch: OCIRepository flux-system/flux-system is not Ready"*"ArtifactFailed"*"fatal if it lasts 120s)" ]]
+  [[ "$output" != *FATAL* ]]
+  tick 30
+  [[ -z "$output" ]]
+}
+
+@test "a Flux source still progressing is not a failure, however long it takes" {
+  flux Unknown Progressing "reconciliation in progress"
+  tick 0
+  tick 600
+  [[ -z "$output" && $status -eq 0 ]]
+}
+
+@test "a failure inside its grace window is not fatal, and an unchanged state stays silent" {
+  flux False ArtifactFailed "failed to pull artifact"
+  tick 0
+  tick 60
+  [[ -z "$output" && $status -eq 0 ]]
+  tick 119
+  [[ -z "$output" && $status -eq 0 ]]
+}
+
+@test "a failure that clears within its grace window restarts the window" {
+  flux False ArtifactFailed "failed to pull artifact"
+  tick 0
+  flux True Succeeded "stored artifact"
+  tick 100
+  flux False ArtifactFailed "failed to pull artifact"
+  tick 150
+  tick 250
+  [[ -z "$output" && $status -eq 0 ]]
+}
+
+@test "a FluxInstance that fails for over 2 minutes is fatal" {
+  jq -n '{items: [{kind: "FluxInstance", metadata: {namespace: "flux-system", name: "flux"},
+    status: {conditions: [{type: "Ready", status: "False", reason: "ReconciliationFailed", message: "verification failed"}]}}]}' \
+    >"$KDIR/ocirepositories,fluxinstances.json"
+  tick 0
+  tick 130
+  [[ "$output" == "watch: FATAL "*"FluxInstance flux-system/flux"*"verification failed"* ]]
+}
+
+@test "a cluster that cannot be read yet is not a failure" {
+  tick 0
+  tick 600
+  [[ -z "$output" && $status -eq 0 ]]
+}
+
+# --- Pods ---------------------------------------------------------------------------------------
+
+@test "a pod Pending for over 3 minutes is fatal, and names it" {
+  pods kyverno-admission-0 Pending
+  tick 0
+  tick 170
+  [[ -z "$output" ]]
+  tick 181
+  [[ "$output" == "watch: FATAL "*"kyverno/kyverno-admission-0"*"Pending"* ]]
+}
+
+@test "a pod in ImagePullBackOff or CrashLoopBackOff for over 3 minutes is fatal" {
+  pods api-0 Running ImagePullBackOff
+  tick 0
+  tick 181
+  [[ "$output" == "watch: FATAL "*"kyverno/api-0"*"ImagePullBackOff"* ]]
+  rm -f "$STATE"/*
+  pods api-0 Running CrashLoopBackOff
+  tick 0
+  tick 181
+  [[ "$output" == "watch: FATAL "*"kyverno/api-0"*"CrashLoopBackOff"* ]]
+}
+
+@test "a Running pod is not a failure" {
+  pods api-0 Running
+  tick 0
+  tick 1000
+  [[ -z "$output" && $status -eq 0 ]]
+}
+
+@test "pods and Flux are not judged at stop, where Flux is suspended and pods are drained" {
+  pods api-0 Pending
+  flux False ArtifactFailed "x"
+  tick 0 stop
+  tick 1000 stop
+  [[ -z "$output" && $status -eq 0 ]]
+}
+
+# --- NodeClaims at stop -----------------------------------------------------------------------
+
+@test "a NodeClaim deleting for over 2 minutes beside a budget allowing no disruption is fatal, naming both" {
+  nodeclaim default-x7k2p deleting
+  budget kyverno/kyverno-admission-controller 0
+  tick 0 stop
+  tick 121 stop
+  ((status != 0))
+  [[ "$output" == "watch: FATAL "*"NodeClaim default-x7k2p"*"PodDisruptionBudget kyverno/kyverno-admission-controller"* ]]
+}
+
+@test "a NodeClaim deleting beside budgets that allow disruption is not a failure" {
+  nodeclaim default-x7k2p deleting
+  budget kyverno/kyverno-admission-controller 1
+  tick 0 stop
+  tick 600 stop
+  [[ -z "$output" && $status -eq 0 ]]
+}
+
+@test "a budget allowing no disruption without a NodeClaim being deleted is not a failure" {
+  nodeclaim default-x7k2p
+  budget kyverno/kyverno-admission-controller 0
+  tick 0 stop
+  tick 600 stop
+  [[ -z "$output" && $status -eq 0 ]]
+}
+
+@test "NodeClaims are not judged at start" {
+  nodeclaim default-x7k2p deleting
+  budget kyverno/kyverno-admission-controller 0
+  tick 0
+  tick 600
+  [[ -z "$output" && $status -eq 0 ]]
+}
+
+# --- Budgets ------------------------------------------------------------------------------------
+
+@test "a resource still creating past its budget is reported once, and is not fatal" {
+  printf '%s\n' '[cluster] aws_eks_cluster.this: Still creating... [14m50s elapsed]' >"$LOG"
+  tick 0
+  [[ -z "$output" && $status -eq 0 ]]
+  printf '%s\n' '[cluster] aws_eks_cluster.this: Still creating... [15m10s elapsed]' >>"$LOG"
+  tick 30
+  [[ $status -eq 0 && "$output" == "watch: over budget: aws_eks_cluster.this still creating after 15m10s"* ]]
+  [[ "$(wc -l <<<"$output")" -eq 1 ]]
+  printf '%s\n' '[cluster] aws_eks_cluster.this: Still creating... [15m20s elapsed]' >>"$LOG"
+  tick 60
+  [[ -z "$output" ]]
+}
+
+@test "a resource still destroying past its budget is reported" {
+  printf '%s\n' 'aws_eks_cluster.this: Still destroying... [10m0s elapsed]' >"$LOG"
+  tick 0 stop
+  [[ "$output" == "watch: over budget: aws_eks_cluster.this still destroying after 10m0s"* ]]
+}
+
+# The bootstrap's Helm release is the one resource whose budget is tied to a number elsewhere: the
+# flux module's `timeout`, which ends it. The watchdog should speak a minute after OpenTofu's own
+# timeout does (session-lib.sh), so a change to either alone is caught here.
+@test "the helm_release creating budget is the flux module's timeout plus a minute" {
+  local timeout_minutes
+  timeout_minutes=$(sed -n 's/^  timeout = "\([0-9]*\)m"$/\1/p' "$BATS_TEST_DIRNAME/../infra/modules/flux/main.tf")
+  [[ -n "$timeout_minutes" ]]
+  # shellcheck source=scripts/session-lib.sh
+  source "$BATS_TEST_DIRNAME/../scripts/session-lib.sh"
+  [[ "$(session_resource_budget_seconds helm_release creating)" -eq $((timeout_minutes * 60 + 60)) ]]
+}
+
+@test "a resource that finished is not reported" {
+  printf '%s\n' 'aws_eks_cluster.this: Still creating... [20m0s elapsed]' \
+    'aws_eks_cluster.this: Creation complete after 20m3s [id=k8sht]' >"$LOG"
+  tick 0
+  [[ -z "$output" ]]
+}

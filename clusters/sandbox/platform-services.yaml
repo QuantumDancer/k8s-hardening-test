@@ -17,8 +17,11 @@ spec:
     name: flux-system
   path: ./platform/platform-services
   prune: true
+  # Teardown (stop.sh, ADR 0007): deleting this layer waits, up to `timeout`, until what it applied
+  # is gone.
+  deletionPolicy: WaitForTermination
   wait: true
   postBuild:
     substituteFrom:
       - kind: ConfigMap
-        name: cluster-vars
+        name: flux-runtime-info

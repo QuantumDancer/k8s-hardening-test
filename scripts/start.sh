@@ -26,9 +26,12 @@ session_artifact_guard start.sh
 session_begin start
 
 cd "$script_dir/../infra/sandbox/eu-central-1"
-if ! terragrunt run --all --non-interactive -- apply; then
+# Watched (scripts/session-watch.sh): a known failure in the cluster, such as a Flux source that
+# cannot pull its artifact, interrupts the run, and its diagnosis is the last line printed.
+if ! session_run_watched start . terragrunt run --all --non-interactive -- apply; then
   echo "start.sh failed; nothing was torn down. Re-run scripts/start.sh to converge what is there," \
     "or run scripts/stop.sh to remove it." >&2
+  session_watch_report
   exit 1
 fi
 
@@ -55,10 +58,12 @@ fi
 # naming the layer. The other layers are only reported: a broken policy must not stop a session
 # from starting, and the report shows what to look at. `--for=create` first, because `kubectl wait`
 # fails at once on an object that does not exist yet, and Flux creates the layers a moment after
-# the FluxInstance is Ready. The timeout is bounded and overridable with K8SHT_FLUX_WAIT.
+# the FluxInstance is Ready. Both waits print the same "condition met" line, so the first one's
+# stdout is dropped; its errors still reach stderr. The timeout is bounded and overridable with
+# K8SHT_FLUX_WAIT.
 flux_wait=${K8SHT_FLUX_WAIT:-5m}
 kubectl_flux=(kubectl --context "$session_cluster" -n flux-system)
-if ! "${kubectl_flux[@]}" wait "kustomization/$session_flux_wait_layer" --for=create --timeout="$flux_wait" ||
+if ! "${kubectl_flux[@]}" wait "kustomization/$session_flux_wait_layer" --for=create --timeout="$flux_wait" >/dev/null ||
   ! "${kubectl_flux[@]}" wait "kustomization/$session_flux_wait_layer" --for=condition=Ready --timeout="$flux_wait"; then
   echo "start.sh: the session is up, but the Flux layer $session_flux_wait_layer is not Ready after $flux_wait." \
     "Look at it with: kubectl --context $session_cluster -n flux-system describe kustomization $session_flux_wait_layer." \
