@@ -727,7 +727,9 @@ kyverno_pod_ip=$(kubectl_session get pods -n kyverno -l app.kubernetes.io/compon
 #   7   a refused connection;
 #   35, 52, 55, 56  a handshake that failed, an empty reply, a failed send, a failed receive: the
 #       probe is meshed, so its own ztunnel may take the connection and then reset it, which a
-#       blocked call can look like from inside the pod.
+#       blocked call can look like from inside the pod. Live (closing gate, 2026-12-12), the
+#       mesh's `AuthorizationPolicy` refusal came as 56; 35, 52 and 55 were not seen, and stay
+#       listed as the same kind of failure.
 # Only an answer (exit 0, whatever its HTTP status) means the platform let the call through, and the
 # run fails before it writes anything, as an admitted dry-run does. Exit 6, a failed name lookup,
 # says nothing about the network (DNS being accepted everywhere should prevent it), nor does any
@@ -799,7 +801,9 @@ done
 # ── Admin rule ordering ─────────────────────────────────────────────────────────────────────────
 # ADR 0011 assumed, and the EKS user guide says ("Evaluation order": every `Deny` before any
 # `Accept`, whatever the priorities), that the agent evaluates an Admin `Deny` first; the
-# platform's rules are disjoint, so they do not depend on it. This observes it. Two throwaway
+# platform's rules are disjoint, so they do not depend on it. This observes it. Live (closing
+# gate, 2026-12-12) the `Accept` won: priority alone decides, so the guide is wrong or outdated
+# for this agent. Two throwaway
 # rules match the same call, probe to target, which the probes' mesh carries as HBONE on TCP 15008
 # (the target listens on nothing): an `Accept` at priority 5 (with the matching ingress rule,
 # because the target's own `platform-default-deny` would otherwise drop the call after the

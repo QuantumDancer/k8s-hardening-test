@@ -17,8 +17,9 @@
 #
 # Why both policies are `Accept` and select addresses or namespaces by name: the platform's Admin
 # `Deny` (team namespaces to platform namespaces) and these `Accept`s never match the same
-# traffic, so the result does not depend on whether the agent evaluates `Deny` before `Accept` or
-# by priority alone, which is unverified (ADR 0011).
+# traffic, so the result would not depend on the order. The agent evaluates by priority alone,
+# whatever the action (measured at the closing gate, ADR 0011), and these `Accept`s sit at 10 and
+# 20, ahead of the `Deny` at 40.
 #
 # Controls: CIS-EKSAM-1.1.0 4.3.2, OWASP-K8S-2025 K07
 

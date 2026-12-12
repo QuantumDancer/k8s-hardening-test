@@ -51,6 +51,12 @@
   # minute: about 9 to 10 minutes. Twelve covers that with a slow destroy, and a stop is the run
   # that must not be refused: a refused stop leaves the billable cluster running.
   #
+  # Closing gate of increment 4 (#115), 2026-12-12, from stopped with every increment so far:
+  # start 13m55s, `mise run evidence` 12m47s, stop 12m35s (the cluster's destroy alone took 6m57s,
+  # against 3m19s the first time), the orphan check clean: some 46 minutes in all. That stop ran
+  # past the 12 minutes below. It still finished, since the guard only reads the token's remaining
+  # time at the start; a stop begun with under 13 minutes left could run out of token.
+  #
   # Stop is not sized for its worst case, on purpose. Since the Flux layers are pruned before the
   # destroy (stop.sh), a stop in which every layer runs into its `spec.timeout` plus the client's
   # minute takes about 34 minutes for the prune and about 13 for the destroy, some 47 in all. A

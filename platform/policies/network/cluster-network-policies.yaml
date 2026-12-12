@@ -4,12 +4,13 @@
 # (infra/modules/flux/network-policy.tf, priorities 10 and 20); these three follow at 30, 40 and
 # 100, the `Pass` last. Lower numbers are evaluated first.
 #
-# Why the order of the first two never matters: the `Accept` matches an address (the Pod Identity
-# agent's link-local address) and the `Deny` matches namespaces, so no traffic matches both. The
-# EKS user guide says the agent evaluates every `Deny` before any `Accept` whatever their
-# priorities (automode/auto-configure-networking.adoc, "Evaluation order"), and the evidence run
-# observes which it does (scripts/evidence.sh, "Admin rule ordering"); with disjoint rules the
-# result is the same either way.
+# The agent orders Admin rules by priority alone, whatever the action: the closing gate's
+# experiment (evidence/network-policy/admin-rule-ordering.json) let an `Accept` at priority 5
+# through a `Deny` at 6, although the EKS user guide says every `Deny` is evaluated before any
+# `Accept` (automode/auto-configure-networking.adoc, "Evaluation order"). So the `Accept`s at 10 to
+# 30 come before the `Deny` at 40, as intended. They also never overlap it: the Pod Identity
+# `Accept` matches an address (the agent's link-local address) and the `Deny` matches
+# namespaces, so no traffic matches both, and the result would be the same under either order.
 #
 # Shapes checked against the EKS user guide (awsdocs/amazon-eks-user-guide, December 2026):
 # `ClusterNetworkPolicy` `networking.k8s.aws/v1alpha1` with `tier: Admin`, `priority`,
