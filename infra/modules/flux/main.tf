@@ -77,7 +77,10 @@ locals {
   # owner's casing here is as GitHub displays it; that the certificate carries the same casing is
   # not yet verified, the first `cosign verify` of a published artifact (#95's live step) confirms
   # it. Only `.` needs escaping: the `sync_ref` validation in variables.tf keeps every other regexp metacharacter out.
-  flux_verify_subject = "^https://github\\.com/${replace(var.repository, ".", "\\.")}/\\.github/workflows/publish\\.yml@refs/heads/${replace(var.sync_ref, ".", "\\.")}$"
+  # The dots are escaped as the class `[.]`, not `\.`: the value also travels through the
+  # bootstrap Job's runtime-info ConfigMap, which writes it into a double-quoted YAML scalar, where
+  # `\.` is an invalid escape that failed the first live bootstrap (#107).
+  flux_verify_subject = "^https://github[.]com/${replace(var.repository, ".", "[.]")}/[.]github/workflows/publish[.]yml@refs/heads/${replace(var.sync_ref, ".", "[.]")}$"
 
   # The PSA and classification labels of `flux-system` (the latter satisfy
   # platform/policies/require-namespace-classification.yaml once Kyverno runs, OWASP-K8S-2025
