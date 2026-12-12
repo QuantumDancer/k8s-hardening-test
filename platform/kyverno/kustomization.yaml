@@ -1,5 +1,3 @@
-# The `kyverno` layer's manifests (clusters/sandbox/kyverno.yaml): Kyverno's namespace, network
-# policies, chart source and release, and read access to the kind the team-policy checks judge.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:

@@ -1,8 +1,4 @@
 #!/usr/bin/env bats
-# scripts/confidential-value.sh, which feeds the account guard (infra/root.hcl). It finds the values
-# file through the shared Git directory, so each test builds a throwaway main repo plus a linked
-# worktree and runs the script from the worktree, as a unit's `run_cmd` would.
-
 bats_require_minimum_version 1.5.0
 
 SCRIPT="$BATS_TEST_DIRNAME/../scripts/confidential-value.sh"

@@ -3,5 +3,4 @@
 #USAGE arg "<persona>" help "The persona's group, such as k8sht-storefront-lead"
 set -euo pipefail
 
-# The logic is in scripts/ so the bats tests can run it against a throwaway repo.
 exec "$(dirname "${BASH_SOURCE[0]}")/../scripts/persona-check.sh" "$@"

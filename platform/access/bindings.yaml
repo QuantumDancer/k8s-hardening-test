@@ -1,10 +1,4 @@
-# Who holds what (ADR 0002). The subjects are the Kubernetes group names that the persona access
-# entries carry (infra/modules/cluster); no access policy grants anything, so RBAC is the one
-# authorization method.
-#
 # Controls: CIS-EKSAM-1.1.0 4.1.8, CIS-EKS-2.1.0 4.1.1
-#
-# IT security: read everything except Secrets, nothing more.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
@@ -18,9 +12,8 @@ subjects:
     kind: Group
     name: k8sht:it-security
 ---
-# Platform engineering, everyday rights: the same read-only role, with no standing write. A
-# rollout restart needs `patch` on workloads, which RBAC cannot narrow to the restart annotation,
-# so it goes through elevation (ADR 0002, as amended).
+# Platform engineers have no standing write: a rollout restart needs `patch` on workloads, which
+# RBAC cannot narrow to the restart annotation, so it goes through elevation (ADR 0002).
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
@@ -34,10 +27,7 @@ subjects:
     kind: Group
     name: k8sht:platform-engineer
 ---
-# Elevation: the platform engineer may impersonate exactly `platform-elevated`, as user and as
-# group (`kubectl --as platform-elevated --as-group platform-elevated`), and no other identity.
-# The API server audits the request under the person's own name with the impersonated identity
-# beside it. `resourceNames` is what keeps this from being a skeleton key (4.1.8); no `bind`,
+# `resourceNames` is what keeps impersonation from being a skeleton key (4.1.8); no `bind`,
 # `escalate` or wildcard is involved.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole

@@ -1,10 +1,4 @@
 #!/usr/bin/env bats
-# scripts/mesh-check.sh with a `kubectl` stub on PATH. The stub plays the cluster: `wait` says
-# whether the pod became Ready, `get pod` whether istio-cni redirected it, and `exec` is curl's exit
-# status per host. So the tests judge what a person reads, the PASS and FAIL lines, and that the
-# script leaves nothing behind. Whether the real kubelet probe, ztunnel and the node's FQDN policy
-# behave as the PASS lines claim is for the live run (ADR 0011, "First-session checks").
-#
 # Stub, not recorded: every kubectl answer below (`wait`, the pod's annotation, curl's exit status per
 # host) is hand-written, as no live run has made these checks yet; capture them at the first live
 # session (ADR 0011, "First-session checks").
@@ -26,7 +20,6 @@ case "$1" in
   apply) cat >"$BATS_TEST_TMPDIR/applied.json" ;;
   wait) [[ -z "${STUB_NOT_READY:-}" ]] ;;
   get) jq -n --arg annotation "${STUB_REDIRECTION:-enabled}" '{metadata: {annotations: {"ambient.istio.io/redirection": $annotation}}}' ;;
-  # `exec <pod> -n <ns> -- curl ... https://<host>/`: the stub's exit status for the host.
   exec)
     url="${*: -1}"
     case "$url" in

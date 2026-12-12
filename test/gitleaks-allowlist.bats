@@ -9,8 +9,7 @@ setup() {
   # The allowlisted command, assembled so no line of this file is itself the command.
   STORE_LINE="$(printf '%s ' secret-tool store "--label='k8s-hardening-test state'" project k8s-hardening-test purpose)tofu-state"
   mkdir -p "$BATS_TEST_TMPDIR/scan"
-  # High-entropy value assembled from parts, as a generic-api-key assignment.
-  KEY_LINE="api_key = \"$(printf '%s' 'q8Xv2LmZp4' 'R7tNb3KcW9' 'yH5dFs1JgA')\""
+    KEY_LINE="api_key = \"$(printf '%s' 'q8Xv2LmZp4' 'R7tNb3KcW9' 'yH5dFs1JgA')\""
 }
 
 scan() {

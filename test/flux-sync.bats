@@ -1,11 +1,6 @@
 #!/usr/bin/env bats
-# The FluxInstance in Git (clusters/sandbox/flux/fluxinstance.yaml) and the one the `flux` unit's
-# bootstrap applies (infra/modules/flux/main.tf) must agree on the sync, or Flux taking the
-# instance over moves it (ADR 0007). `tofu console` could read the module's rendered instance, but
-# it needs the providers downloaded, which CI does not do (mise-tasks/check/iac). So the two texts
-# are compared: each is reduced to `<field> <value>` lines in which a `${flux_x}` of the manifest
-# and a `local.flux_x` of the module read the same, as the module writes the same `flux_x` into
-# `flux-runtime-info`.
+# `tofu console` could read the module's rendered FluxInstance, but it needs the providers
+# downloaded, which CI does not do (mise-tasks/check/iac). So the two texts are compared.
 #
 # Controls: OWASP-K8S-2025 K04
 
@@ -17,22 +12,18 @@ setup() {
   MODULE=infra/modules/flux/main.tf
 }
 
-# The sync block's kind, url, ref and path as the manifest writes them.
 git_sync() {
   awk '/^  sync:/ { in_sync = 1; next } in_sync && /^  [a-z]/ { in_sync = 0 }
     in_sync && NF { gsub(/^ +/, ""); sub(/: /, " "); gsub(/[${}]/, ""); print }' "$GIT_INSTANCE"
 }
 
-# The same four fields from the module's `sync = { ... }` object, sorted into the manifest's order.
 module_sync() {
   awk '/^      sync = \{/ { in_sync = 1; next } in_sync && /^      \}/ { in_sync = 0 }
     in_sync && NF { gsub(/^ +/, ""); sub(/ *= */, " "); gsub(/"/, ""); sub(/^path var\.sync_path$/, "path flux_sync_path");
       gsub(/local\./, ""); print }' "$MODULE"
 }
 
-# The text of the Nth (1-based) entry of `kustomize.patches`, indentation stripped, from the
-# manifest's block scalar and from the module's heredoc. The `verify` patch is the first, the
-# scheduling patch the second.
+# The `verify` patch is the first entry of `kustomize.patches`, the scheduling patch the second.
 git_patch() {
   awk -v want="$1" '/^      - patch: \|/ { n++; in_patch = (n == want); next }
     in_patch && /^        target:/ { in_patch = 0 }
@@ -57,8 +48,6 @@ module_patch() {
   [[ "$(git_patch 1)" == *'issuer: ^https://token\.actions\.githubusercontent\.com$'* ]]
 }
 
-# Flux's controllers run on the tainted `platform` pool (ADR 0003). If the module's instance
-# placed them differently, Flux taking the instance over would reschedule them.
 @test "the two FluxInstances carry the same scheduling patch, which places Flux on the platform pool" {
   [[ -n "$(git_patch 2)" ]]
   [[ "$(git_patch 2)" == "$(module_patch 2)" ]]
@@ -66,9 +55,6 @@ module_patch() {
   [[ "$(git_patch 2)" == *"key: k8s-hardening-test/pool"* ]]
 }
 
-# The labels of `flux-system` (PSA and classification) as `<label> <value>` lines: the manifest's
-# `commonMetadata.labels` and the module's `flux_system_labels`, which is both the module's
-# `common_metadata` and its instance's `commonMetadata`.
 git_labels() {
   awk '/^  commonMetadata:/ { in_meta = 1; next } in_meta && /^  [a-z]/ { in_meta = 0 }
     in_meta && !/labels:/ && /: / { gsub(/^ +/, ""); sub(/: /, " "); print }' "$GIT_INSTANCE"

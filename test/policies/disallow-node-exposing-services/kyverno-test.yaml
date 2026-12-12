@@ -1,7 +1,6 @@
-# Fixtures of the ValidatingPolicy platform/policies/disallow-node-exposing-services.yaml, run by
-# `mise run check:policies` (`kyverno test test/policies`). Every policy gets a directory like this
-# one, named after it: `kyverno-test.yaml`, the resources it judges, and, for a policy with
-# exemptions, the PolicyException files. They live outside platform/ so that no layer applies them.
+# Every policy gets a directory named after it: `kyverno-test.yaml`, the resources it judges, and,
+# for a policy with exemptions, the PolicyException files. They live outside platform/ so that no
+# layer applies them.
 #
 # `results` say pass or fail per resource; only `checks` can assert the message, so each failing
 # resource gets one that holds the control token first and the fix last (the message template).

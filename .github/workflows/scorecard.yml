@@ -1,8 +1,6 @@
 name: scorecard
 
-# A workflow of its own with no other tool (ADR 0008): the published result rests on an
-# OIDC-attested run, and the Scorecard service rejects a workflow that runs anything else. Part
-# of K04's CI supply-chain aspect: an outside assessment of the repo's practices.
+# The Scorecard service rejects a workflow that runs anything but its own action (ADR 0008).
 #
 # Controls: OWASP-K8S-2025 K04
 on:
@@ -18,7 +16,6 @@ jobs:
     name: scorecard
     runs-on: ubuntu-latest
     permissions:
-      # Publishing the result needs the OIDC token.
       id-token: write
       contents: read
     steps:

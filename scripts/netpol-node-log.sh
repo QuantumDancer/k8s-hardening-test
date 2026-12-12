@@ -1,33 +1,16 @@
 #!/usr/bin/env bash
-# Usage: netpol-node-log.sh deny [--raw|--json] [node]
-#        netpol-node-log.sh cpu [node] [seconds]
+# Needs the NodeClass's `networkPolicyEventLogs: Enabled`. `--json` is what scripts/evidence.sh
+# reads.
 #
-# Reads what Auto Mode's network policy agent logs on a node, for a live phase (ADR 0011): which
-# flows `DefaultDeny` dropped, so a missing allow shows up as a `DENY` line instead of a hung
-# bootstrap, and what the event logs cost in CPU. Without a node, it takes every node, in turn.
-# Needs the NodeClass's `networkPolicyEventLogs: Enabled` and a running session (docs/session.md).
-#
-# `deny` prints each distinct dropped flow with its count (`--raw`: every DENY line as the agent
-# wrote it; `--json`: every DENY flow as one JSON object, which scripts/evidence.sh reads). Read the output against the platform's allows: a DENY of DNS (UDP/TCP 53 to the
-# Service CIDR's .10), of the API server (TCP 443 to a private-subnet address), or of a Flux or
-# Kyverno pod talking to a pod of its own namespace is a missing allow. A DENY of the probes of
-# `mise run evidence` is the segmentation working.
-#
-# `cpu` samples the agent's processes for the given window (default 60 seconds) and prints their
-# CPU in millicores, with the number of log lines written in the window and the log's size, so the
-# cost can be set against the flow rate. Run it on a busy node (right after start.sh, while the
-# layers reconcile) and on an idle one, and record both with the node's instance size.
-#
-# How it reads the node: AWS's documented `kubectl debug node --profile=sysadmin` (EKS user
-# guide, automode/create-node-class.adoc, "Network policy event logs": the log is
+# The node is read with AWS's documented `kubectl debug node --profile=sysadmin` (EKS user guide,
+# automode/create-node-class.adoc, "Network policy event logs": the log is
 # /var/log/aws-routed-eni/network-policy-agent.log, read from the debug container's /host). The
 # debug pod goes into `kube-system` by default, which the Kyverno webhook and PSA leave alone, so no
-# policy exception is needed; a hostNetwork pod is not subject to network policy. The pod is
-# deleted afterwards. Authentication is the owner's, through the `k8sht` kube context.
+# policy exception is needed; a hostNetwork pod is not subject to network policy.
 #
-# `K8SHT_DEBUG_NAMESPACE` moves the pod to another namespace. `mise run evidence` sets it to its
-# throwaway `k8sht-evidence-netpol` namespace, so that an evidence run does not write into
-# `kube-system`; the namespace must then be platform-labelled, at PSA `privileged`, and covered by
+# `mise run evidence` sets `K8SHT_DEBUG_NAMESPACE` to its throwaway `k8sht-evidence-netpol`
+# namespace, so that an evidence run does not write into `kube-system`; the namespace must then be
+# platform-labelled, at PSA `privileged`, and covered by
 # platform/policies/exceptions/netpol-node-debug.yaml, which admits the pod.
 set -euo pipefail
 
@@ -49,9 +32,9 @@ usage() {
   exit 2
 }
 
-# Runs a script in a debug container on a node and prints its output. `kubectl debug` names the
-# pod itself and prints the name, so the name is read from that message; the pod is waited for and
-# read with `logs`, not attached, which works the same without a terminal.
+# `kubectl debug` names the pod itself and prints the name, so the name is read from that message;
+# the pod is waited for and read with `logs`, not attached, which works the same without a
+# terminal.
 node_run() {
   local node=$1 payload=$2 created pod
   created=$(kubectl_session debug "node/$node" -n "$debug_namespace" --profile=sysadmin --image="$debug_image" -- bash -c "$payload")
@@ -74,7 +57,6 @@ nodes_of() {
   fi
 }
 
-# ── deny ───────────────────────────────────────────────────────────────────────────────────────
 # The agent writes a flow as JSON whose only flow field is the `msg` text (recorded in
 # test/fixtures/netpol/network-policy-agent.log):
 #   Flow Info: Src IP: 10.0.127.208 Src Port: 47564 Dest IP: 172.20.0.1 Dest Port: 443 Proto TCP Verdict DENY Direction egress, Tier DEFAULT
@@ -106,16 +88,14 @@ deny() {
       raw) grep -E 'Verdict DENY' <<<"$lines" || true ;;
       json) jq -Rc "$flow_filter" <<<"$lines" ;;
       *)
-        # One line per distinct flow: the source port is ephemeral, so it is left out.
         jq -Rc "$flow_filter | del(.\"Src Port\")" <<<"$lines" | sort | uniq -c | sort -rn || true
         ;;
     esac
   done
 }
 
-# ── cpu ────────────────────────────────────────────────────────────────────────────────────────
-# Runs on the node. CPU is the agent processes' utime+stime (fields 14 and 15 of /proc/<pid>/stat,
-# after the parenthesised name, which may hold spaces) over the window, in millicores of one core.
+# CPU is the agent processes' utime+stime (fields 14 and 15 of /proc/<pid>/stat, after the
+# parenthesised name, which may hold spaces) over the window, in millicores of one core.
 # shellcheck disable=SC2016 # everything below is expanded on the node
 cpu_payload='
 ticks_per_second=$(getconf CLK_TCK)

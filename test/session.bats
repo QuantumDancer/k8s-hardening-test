@@ -1,10 +1,4 @@
 #!/usr/bin/env bats
-# scripts/start.sh and scripts/stop.sh, run as the owner runs them. `terragrunt` and `aws` are stubs
-# on PATH, so nothing is planned, applied or destroyed. The terragrunt stub records its working
-# directory, its arguments, the provisioner session name it was given and whether the provisioner
-# credential cache existed when it ran. HOME points into the test's directory, which moves the AWS
-# CLI's SSO token cache (~/.aws/sso/cache) there too, and so does $XDG_RUNTIME_DIR.
-#
 # SSO token cache layout, read from botocore (the system copy, /usr/lib/python3.14, matching the AWS
 # CLI v2.42.5's): utils.py `SSOTokenLoader` keys the file by the SHA-1 hex digest of the profile's
 # `sso_session` name, tokens.py `SSOTokenProvider` keeps it in ~/.aws/sso/cache/<key>.json, and the
@@ -27,27 +21,21 @@ setup() {
   export XDG_RUNTIME_DIR="$BATS_TEST_TMPDIR/runtime"
   mkdir -p "$XDG_RUNTIME_DIR"
   export CACHE="$XDG_RUNTIME_DIR/k8sht-provisioner-credentials.json"
-  # A cache an earlier `apply` left behind, which each script must not reuse.
   echo '{"Version":1}' >"$CACHE"
 
-  # Neither override may leak in from the developer's shell.
   unset K8SHT_START_EXPECTED_MINUTES K8SHT_STOP_EXPECTED_MINUTES K8SHT_PROVISIONER_SESSION
 
   mkdir -p "$BATS_TEST_TMPDIR/bin"
   export TERRAGRUNT_CALLS="$BATS_TEST_TMPDIR/terragrunt-calls"
   : >"$TERRAGRUNT_CALLS"
-  # The order of the destroy and the Flux teardown's calls, which the stubs append to.
   export ORDER_CALLS="$BATS_TEST_TMPDIR/order-calls"
   : >"$ORDER_CALLS"
-  # The stub can also leave a fresh cache behind, as a real run's credential_process would.
   cat >"$BATS_TEST_TMPDIR/bin/terragrunt" <<'STUB'
 #!/usr/bin/env bash
 cache=absent
 [[ -e "$CACHE" ]] && cache=present
 printf '%s|%s|session=%s|cache=%s\n' "$PWD" "$*" "${K8SHT_PROVISIONER_SESSION:-}" "$cache" >>"$TERRAGRUNT_CALLS"
 echo '{"Version":1}' >"$CACHE"
-# `state list` prints the unit's addresses, one per line; STUB_STATE_LIST replaces them (empty for
-# a unit with nothing in state). `state rm` fails with STUB_STATE_RM_EXIT.
 case "$1 $2" in
   "state list")
     printf '%s' "${STUB_STATE_LIST-module.flux_operator_bootstrap.helm_release.this
@@ -56,7 +44,6 @@ kubernetes_namespace_v1.bootstrap
     exit 0
     ;;
   "state rm")
-    # One argument per line, to tell an address that was split or globbed from one passed whole.
     printf '%s\n' "${@:3}" >"$TERRAGRUNT_CALLS.state-rm-args"
     exit "${STUB_STATE_RM_EXIT:-0}"
     ;;
@@ -64,14 +51,10 @@ esac
 [[ "$*" == *"-- destroy" ]] && echo destroy >>"$ORDER_CALLS"
 exit "${STUB_TERRAGRUNT_EXIT:-0}"
 STUB
-  # `aws configure get` prints the value, or exits 1 silently when it is not set. The orphan check's
-  # searches find an empty account, unless STUB_LEFTOVER names an ARN for the tagging API to list.
-  # The kubeconfig update is recorded and succeeds.
   export K8SHT_ORPHAN_CHECK_WAIT_SECONDS=0
   unset STUB_LEFTOVER
   export AWS_CALLS="$BATS_TEST_TMPDIR/aws-calls"
   : >"$AWS_CALLS"
-  # The guard's call through the SSO profile is recorded apart, so it is not taken for a session call.
   export SSO_CALLS="$BATS_TEST_TMPDIR/sso-calls"
   : >"$SSO_CALLS"
   export TOKEN
@@ -87,8 +70,6 @@ if [[ "$1 $2" == "configure get" ]]; then
 fi
 case "$1 $2" in
   "sts get-caller-identity")
-    # A call through the SSO profile makes the CLI refresh a token with under 15 minutes left;
-    # STUB_REFRESH_TO stands for that, as the new `expiresAt` it writes.
     printf '%s\n' "$*" >>"$SSO_CALLS"
     if [[ -n "${STUB_REFRESH_TO:-}" ]]; then
       printf '{"accessToken":"example-token","expiresAt":"%s"}\n' "$STUB_REFRESH_TO" >"$TOKEN"
@@ -111,9 +92,6 @@ case "$1 $2" in
 esac
 exit 1
 STUB
-  # kubectl records the kubeconfig edits stop.sh asks for; STUB_KUBECTL_EXIT stands for a
-  # kubeconfig that no longer holds the context. `config view` prints STUB_KUBECONFIG, by default
-  # an empty kubeconfig.
   export KUBECTL_CALLS="$BATS_TEST_TMPDIR/kubectl-calls"
   : >"$KUBECTL_CALLS"
   unset STUB_KUBECTL_EXIT STUB_KUBECONFIG STUB_CLUSTERS STUB_WAIT_EXIT STUB_LAYERS STUB_INSTANCE_REF
@@ -126,11 +104,6 @@ if [[ "$1 $2" == "config view" ]]; then
   printf '%s\n' "${STUB_KUBECONFIG:-{\"contexts\":[],\"users\":[]\}}"
   exit 0
 fi
-# stop.sh's check for the k8sht context lists the context names (STUB_CONTEXTS). Its Flux
-# teardown suspends the FluxInstance (`annotate`, failing with STUB_SUSPEND_INSTANCE_EXIT) and the
-# root Kustomization (`patch`, STUB_SUSPEND_ROOT_EXIT), then deletes the layers one by one
-# (`delete kustomization <layer>`; the layers named in STUB_DELETE_FAIL fail, as kubectl does when
-# its --timeout passes). Each is recorded in ORDER_CALLS.
 # Stub, not recorded: the answers are hand-written, as no session has kept the output of
 # `kubectl config get-contexts -o name` or of `kubectl delete kustomization --wait`; capture them
 # at the next session.
@@ -138,8 +111,6 @@ if [[ "$1 $2 $3" == "config get-contexts -o" ]]; then
   printf '%s\n' "${STUB_CONTEXTS-k8sht}"
   exit 0
 fi
-# The active context, `k8sht` by default as start.sh leaves it; an empty STUB_CURRENT_CONTEXT
-# stands for none, which kubectl reports by failing.
 if [[ "$1 $2" == "config current-context" ]]; then
   [[ -n "${STUB_CURRENT_CONTEXT-k8sht}" ]] || exit 1
   printf '%s\n' "${STUB_CURRENT_CONTEXT-k8sht}"
@@ -154,8 +125,6 @@ case "$*" in
     echo suspend-root >>"$ORDER_CALLS"
     exit "${STUB_SUSPEND_ROOT_EXIT:-0}"
     ;;
-  # The webhook configurations the cluster holds, as `-o name` lists them (STUB_WEBHOOKS, one per
-  # line, empty by default), and their deletion, which records the names it was given.
   # Stub, not recorded: hand-written, as no session has kept this output; capture it at the next
   # session.
   *" get validatingwebhookconfigurations,mutatingwebhookconfigurations "*)
@@ -175,9 +144,6 @@ case "$*" in
     exit 0
     ;;
 esac
-# start.sh's wait on the `access` layer succeeds unless STUB_WAIT_EXIT says it timed out; the
-# layers' states come from STUB_LAYERS (a Kustomization list) and the FluxInstance's sync ref from
-# STUB_INSTANCE_REF.
 case "$*" in
   *" wait "*) exit "${STUB_WAIT_EXIT:-0}" ;;
   *"get ocirepositories"*) [[ -r "$STUB_WATCH_DIR/flux.json" ]] && cat "$STUB_WATCH_DIR/flux.json" && exit 0 || exit 1 ;;
@@ -190,17 +156,10 @@ exit "${STUB_KUBECTL_EXIT:-0}"
 STUB
   chmod +x "$BATS_TEST_TMPDIR/bin/terragrunt" "$BATS_TEST_TMPDIR/bin/aws" "$BATS_TEST_TMPDIR/bin/kubectl"
 
-  # The platform artifact guard's two reads, current by default. `flux list artifacts` prints a
-  # table of ARTIFACT, DIGEST, SOURCE and REVISION, tab-separated with a trailing tab (flux2
-  # v2.10.1, cmd/flux/list_artifact.go: `printers.TablePrinter`; the tab separation was observed
-  # with the v2.10.1 binary), with only the header for a tag that does not exist, and exits 1 for
-  # a package GHCR denies (missing or still private). The artifact was built from
-  # STUB_ARTIFACT_COMMIT, by default the head on origin. `git ls-remote` of a URL answers
-  # STUB_ORIGIN_COMMIT, nothing when that is set empty (a branch not on origin), and fails with
-  # STUB_LS_REMOTE_EXIT (origin unreachable). `git rev-parse` gives the local branch,
-  # STUB_LOCAL_COMMIT (no such branch when unset), and `git merge-base --is-ancestor` exits
-  # STUB_IS_ANCESTOR_EXIT: 1 by default (the local branch holds commits origin lacks), 0 for one
-  # behind origin, 128 when origin's head is not in the clone.
+  # `flux list artifacts` prints a table of ARTIFACT, DIGEST, SOURCE and REVISION, tab-separated
+  # with a trailing tab (flux2 v2.10.1, cmd/flux/list_artifact.go: `printers.TablePrinter`; the tab
+  # separation was observed with the v2.10.1 binary), with only the header for a tag that does not
+  # exist, and exits 1 for a package GHCR denies (missing or still private).
   export STUB_ORIGIN_COMMIT_DEFAULT=aaaa1111
   unset STUB_ORIGIN_COMMIT STUB_ARTIFACT_COMMIT STUB_FLUX_EXIT STUB_ARTIFACT_MISSING STUB_LOCAL_COMMIT \
     STUB_LS_REMOTE_EXIT STUB_IS_ANCESTOR_EXIT
@@ -239,7 +198,6 @@ case "$*" in
     exit 1
     ;;
   *"merge-base --is-ancestor "*)
-    # A commit is its own ancestor, as in Git.
     [[ "${*: -2:1}" != "${*: -1}" ]] || exit 0
     exit "${STUB_IS_ANCESTOR_EXIT:-1}"
     ;;
@@ -250,7 +208,6 @@ STUB
   PATH="$BATS_TEST_TMPDIR/bin:$PATH"
 }
 
-# An ISO 8601 UTC time the given number of minutes from now, as botocore writes `expiresAt`.
 in_minutes() {
   date -u -d "$1 minutes" +%Y-%m-%dT%H:%M:%SZ
 }
@@ -261,7 +218,6 @@ write_token() {
 
 call() { cat "$TERRAGRUNT_CALLS"; }
 
-# A refusal: non-zero, the fix and the reassurance in what the person reads, and nothing touched.
 assert_refused() {
   ((status != 0))
   [[ "$output" == *"aws sso login --profile k8sht-sandbox"* ]]
@@ -270,8 +226,6 @@ assert_refused() {
   [[ -e "$CACHE" ]]
 }
 
-# --- Credential lifetime guard ----------------------------------------------------------------
-
 @test "start refuses when the SSO token expires before a start is expected to finish" {
   write_token "$(in_minutes 15)"
   run "$START"
@@ -279,8 +233,6 @@ assert_refused() {
   [[ "$output" == *"14 minutes"* || "$output" == *"15 minutes"* ]]
 }
 
-# The CLI refreshes a token with under 15 minutes left when it makes a call through the profile, so
-# the guard makes one before it reads the expiry (it helps only partly: the default is 20 minutes).
 @test "the guard makes a call through the sandbox profile first, so a refresh is seen" {
   write_token "$(in_minutes 10)"
   STUB_REFRESH_TO="$(in_minutes 60)" run "$START"
@@ -301,8 +253,6 @@ assert_refused() {
   assert_refused
 }
 
-# The defaults cover the measured durations (start 13 minutes, stop 10) with margin, yet leave a
-# freshly signed-in owner most of the token's hour to start or stop in.
 @test "start and stop run on a token with 25 minutes left" {
   write_token "$(in_minutes 25)"
   run "$START"
@@ -341,8 +291,6 @@ assert_refused() {
   assert_refused
 }
 
-# --- Session ----------------------------------------------------------------------------------
-
 @test "start clears the credential cache and names the session start" {
   run "$START"
   ((status == 0))
@@ -352,7 +300,6 @@ assert_refused() {
 @test "stop clears the credential cache, names the session stop, and clears the cache at the end" {
   run "$STOP"
   ((status == 0))
-  # The first Terragrunt call of the run: the stub leaves a cache behind, as a real run would.
   [[ "$(head -n 1 "$TERRAGRUNT_CALLS")" == *"|session=stop|cache=absent" ]]
   [[ ! -e "$CACHE" ]]
 }
@@ -368,9 +315,6 @@ assert_refused() {
   [[ "$(grep -c -- '-- destroy|' "$TERRAGRUNT_CALLS")" -eq 1 ]]
   [[ "$(tail -n 1 "$TERRAGRUNT_CALLS")" == "$REGION_FOLDER|run --all --non-interactive -- destroy|"* ]]
 }
-
-# --- Flux ------------------------------------------------------------------------------------
-# The `flux` unit installs Flux into the cluster the session is about to delete (ADR 0007).
 
 @test "stop removes the flux unit's state before the destroy, instead of destroying it" {
   run "$STOP"
@@ -394,8 +338,6 @@ kubernetes_namespace_v1.bootstrap
   [[ "$(tail -n 1 "$TERRAGRUNT_CALLS")" == *"-- destroy|"* ]]
 }
 
-# A destroy of the flux unit would try to uninstall Flux from a cluster that is about to go, which
-# can hang on finalizers, so a state that cannot be removed stops the destroy.
 @test "a failed state removal skips the destroy, fails the stop and still runs the orphan check" {
   STUB_STATE_RM_EXIT=1 STUB_LEFTOVER="arn:aws:sns:eu-central-1:fake-account:k8sht-stray" run "$STOP"
   ((status != 0))
@@ -405,12 +347,7 @@ kubernetes_namespace_v1.bootstrap
   [[ ! -e "$CACHE" ]]
 }
 
-# --- Flux teardown ----------------------------------------------------------------------------
-# With the NodePools destroyed first, a PodDisruptionBudget that allows no disruption (Kyverno's
-# admission controller) blocks Karpenter's drain for good (seen live on 2026-12-08), so Flux removes
-# the layers before the destroy: Flux has no root-app cascade, so stop.sh deletes the layer
-# Kustomizations in reverse `dependsOn` order (ADR 0007). The list is deliberately out of order.
-
+# The list is deliberately out of order.
 STOP_LAYERS='{"items":[
   {"metadata":{"name":"tenants"},"spec":{"timeout":"5m","dependsOn":[{"name":"mesh"}]}},
   {"metadata":{"name":"mesh"},"spec":{"timeout":"5m","dependsOn":[{"name":"platform-services"}]}},
@@ -436,8 +373,6 @@ STOP_LAYERS='{"items":[
   grep -qF -- '--context k8sht -n flux-system patch kustomization flux-system --type=merge -p {"spec":{"suspend":true}}' "$KUBECTL_CALLS"
 }
 
-# Nothing in stop.sh names a layer, so the next layer needs no change there: here a `mesh` layer
-# between platform-services and tenants appears from the cluster alone.
 @test "stop orders a layer it has never heard of by its dependsOn" {
   local layers='{"items":[
     {"metadata":{"name":"kyverno"},"spec":{"timeout":"10m"}},
@@ -449,15 +384,11 @@ STOP_LAYERS='{"items":[
   [[ "$(cat "$ORDER_CALLS")" == $'suspend-instance\nsuspend-root\ndelete-tenants\ndelete-mesh\ndelete-kyverno\ndestroy' ]]
 }
 
-# `access` is RBAC only and people keep their rights during teardown; `flux` and `flux-system` are
-# Flux itself, which stays (ADR 0007).
 @test "stop never deletes access, flux or flux-system" {
   STUB_CLUSTERS='["k8sht"]' STUB_LAYERS="$STOP_LAYERS" run "$STOP"
   run ! grep -E 'delete kustomization (access|flux|flux-system) ' "$KUBECTL_CALLS"
 }
 
-# The layer's own `spec.timeout` is its teardown budget (WaitForTermination), and the client waits a
-# little longer so that the controller's give-up comes first.
 @test "stop waits for each deletion for its layer's timeout plus a minute" {
   STUB_CLUSTERS='["k8sht"]' STUB_LAYERS="$STOP_LAYERS" run "$STOP"
   ((status == 0))
@@ -478,9 +409,6 @@ STOP_LAYERS='{"items":[
   [[ "$(cat "$ORDER_CALLS")" == $'suspend-instance\nsuspend-root\ndelete-tenants\ndelete-mesh\ndelete-platform-services\ndelete-policies\ndelete-kyverno\ndestroy' ]]
 }
 
-# The `kyverno` layer's Namespace is pruned beside its HelmRelease, so the chart's pre-delete hook
-# may never run; a fail-closed webhook with no backend would then reject the destroy's NodePool and
-# NodeClass deletions. Only Kyverno's own configurations go, and only after the layers.
 @test "stop deletes Kyverno's webhook configurations after the layers, before the destroy, and no others" {
   STUB_CLUSTERS='["k8sht"]' STUB_LAYERS="$STOP_LAYERS" STUB_WEBHOOKS='validatingwebhookconfiguration.admissionregistration.k8s.io/kyverno-resource-validating-webhook-cfg
 mutatingwebhookconfiguration.admissionregistration.k8s.io/kyverno-resource-mutating-webhook-cfg
@@ -565,7 +493,6 @@ LAYERS_READY='{"items":[
   echo "$output"
   ((status != 0))
   [[ "$output" == *"access"*"not Ready"* ]]
-  # The session itself stands, as after any failed start.
   [[ "$output" == *"scripts/start.sh"* ]]
 }
 
@@ -580,11 +507,6 @@ LAYERS_READY='{"items":[
   run ! grep -E ' wait .*(kyverno|policies|platform-services|tenants)' "$KUBECTL_CALLS"
 }
 
-# --- Kubeconfig -------------------------------------------------------------------------------
-
-# update-kubeconfig writes the `--profile` it was called with into the user's exec env as
-# AWS_PROFILE (aws-cli v2, awscli/customizations/eks/update_kubeconfig.py), so the context then
-# authenticates through the provisioner profile whatever profile the shell has selected.
 @test "start leaves a kubeconfig context for the cluster that authenticates as the provisioner" {
   run "$START"
   ((status == 0))
@@ -594,24 +516,18 @@ LAYERS_READY='{"items":[
   [[ "$update" == "eks update-kubeconfig "* ]]
   [[ " $update " == *" --name k8sht "* ]]
   [[ " $update " == *" --alias k8sht "* ]]
-  # Its own kubeconfig user: without --user-alias the user is named after the cluster ARN, and a
-  # persona's update-kubeconfig for the same cluster overwrote it (seen live on 2026-12-06).
   [[ " $update " == *" --user-alias k8sht "* ]]
   [[ " $update " == *" --profile k8sht-provisioner "* ]]
   [[ " $update " == *" --region eu-central-1 "* ]]
   [[ "$output" == *"kubectl"*"k8sht"* ]]
 }
 
-# start.sh made the context and its user; once the cluster is gone they only point at nothing.
 @test "a successful stop removes the kubeconfig context and user that start made" {
   run "$STOP"
   ((status == 0))
   [[ "$(cat "$KUBECTL_CALLS")" == $'config current-context\nconfig unset current-context\nconfig delete-context k8sht\nconfig delete-user k8sht' ]]
 }
 
-# delete-context leaves current-context naming a context that no longer exists, and prompts that
-# read the kubeconfig (starship) then warn after every command. Another active context is the
-# owner's choice and stays.
 @test "a successful stop leaves another active context alone" {
   STUB_CURRENT_CONTEXT=homelab run "$STOP"
   ((status == 0))
@@ -628,8 +544,6 @@ LAYERS_READY='{"items":[
   ((status != 0))
   [[ ! -s "$KUBECTL_CALLS" ]]
 }
-
-# --- Failure ----------------------------------------------------------------------------------
 
 @test "a failed start exits non-zero and advises re-running start or running stop" {
   STUB_TERRAGRUNT_EXIT=1 run "$START"
@@ -649,12 +563,6 @@ LAYERS_READY='{"items":[
   ((status != 0))
   [[ ! -e "$CACHE" ]]
 }
-
-# --- Watchdog -----------------------------------------------------------------------------------
-# scripts/session-watch.sh has its own tests; these cover how start.sh and stop.sh run it (#102).
-# The Terragrunt stub hangs until interrupted, as a stuck apply does, and answers SIGINT with a
-# clean shutdown, as OpenTofu did in the first incident. The watcher looks every 0.2 s, and the
-# grace windows are 0.
 
 watched_env() {
   export STUB_WATCH_DIR="$BATS_TEST_TMPDIR/watch"
@@ -678,10 +586,6 @@ STUB
   [[ "${lines[-1]}" == "watch: FATAL OCIRepository flux-system/flux-system"*"no such artifact"* ]]
 }
 
-# After an interrupt the destroy was cut short on purpose, so the orphan check would list nearly the
-# whole session as left behind and look again for minutes (30 resources, 5 looks, in the live run of
-# 2026-12-12, #107), burying the diagnosis the owner needs. The stop says what the interrupt left
-# and ends with the diagnosis; the orphan check runs after the re-run, or by hand.
 @test "a stop whose NodeClaim cannot drain is interrupted, skips the orphan check, and ends with the diagnosis" {
   watched_env
   echo '{"items":[{"metadata":{"name":"default-x7k2p","deletionTimestamp":"2026-12-08T10:00:00Z"}}]}' >"$STUB_WATCH_DIR/nodeclaims.json"
@@ -697,9 +601,8 @@ STUB
 }
 
 @test "the watcher does not outlive a script that ends before its first look" {
-  # Only this test's own watcher counts: its command line names this test's temporary directory
-  # (the state directory is made under $TMPDIR), so a live session's watcher, or a command line that
-  # merely mentions the script, cannot fail it. It used to match every `session-watch.sh run` on the
+  # Only this test's own watcher counts: its command line names this test's temporary directory, so
+  # a live session's watcher cannot fail it. It used to match every `session-watch.sh run` on the
   # machine.
   export TMPDIR="$BATS_TEST_TMPDIR/tmp"
   mkdir -p "$TMPDIR"
@@ -709,8 +612,6 @@ STUB
   run pgrep -f "session-watch.sh run stop $TMPDIR/"
   ((status != 0))
 }
-
-# --- Orphan check -----------------------------------------------------------------------------
 
 LEFTOVER="arn:aws:sns:eu-central-1:fake-account:k8sht-stray"
 
@@ -726,12 +627,6 @@ LEFTOVER="arn:aws:sns:eu-central-1:fake-account:k8sht-stray"
   [[ "$output" == *"$LEFTOVER"* ]]
   [[ ! -e "$CACHE" ]]
 }
-
-# --- Session status -------------------------------------------------------------------------
-# What an agent holding the live slot checks before a live step. In increment 2 agents read the
-# SSO cache with ad-hoc jq 17 times, and a persona's kubeconfig entry once silently replaced the
-# provisioner's. The status reads the same token the guard reads and assumes the provisioner only
-# for a running cluster (below), whose every assumption emails the owner (ADR 0014).
 
 kubeconfig_with_profile() {
   jq -nc --arg profile "$1" '{
@@ -807,7 +702,6 @@ kubeconfig_with_profile() {
   [[ "$output" == *"Kube context k8sht: unknown"* ]]
 }
 
-# A branch session looks like a `main` session until something says otherwise (ADR 0007).
 @test "status prints the sync ref the next apply of the flux unit uses: main unless K8SHT_FLUX_REF is set" {
   run "$STATUS"
   echo "$output"
@@ -834,14 +728,8 @@ kubeconfig_with_profile() {
   run ! grep fluxinstance "$KUBECTL_CALLS"
 }
 
-# --- Platform artifact staleness guard --------------------------------------------------------
-# Flux syncs the signed platform artifact CI published for the branch, not the repository (ADR
-# 0008). start.sh refuses to start on a missing or stale one, with no override.
-
 URL=oci://ghcr.io/quantumdancer/k8s-hardening-test-manifests
 
-# A refusal that names the dispatch command for the branch and touched nothing: no apply, and the
-# provisioner cache survives. Reads $stderr, so the test runs with --separate-stderr.
 assert_artifact_refused() {
   local branch=$1 status=$2 stderr=$3
   ((status != 0))
@@ -857,7 +745,6 @@ assert_artifact_refused() {
   echo "$output $stderr"
   ((status == 0))
   grep -q "^list artifacts $URL --filter-regex ^main\$|" "$FLUX_CALLS"
-  # Anonymous: the workstation's registry credentials are hidden from the read.
   run ! grep "docker=$DOCKER_CONFIG\$" "$FLUX_CALLS"
   grep -q 'docker=.' "$FLUX_CALLS"
   [[ -s "$TERRAGRUNT_CALLS" ]]

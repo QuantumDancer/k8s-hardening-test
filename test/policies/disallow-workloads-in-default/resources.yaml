@@ -43,7 +43,6 @@ spec:
             - name: report
               image: registry.example.com/storefront/report:1.0.0
 ---
-# The same workloads anywhere else are not this policy's business.
 apiVersion: v1
 kind: Pod
 metadata:

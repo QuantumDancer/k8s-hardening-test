@@ -41,7 +41,6 @@ spec:
           drop: [ALL]
           add: [NET_ADMIN, NET_RAW, SYS_PTRACE, SYS_ADMIN, DAC_OVERRIDE]
 ---
-# istiod, which sets the field to false.
 apiVersion: v1
 kind: Pod
 metadata:
@@ -59,8 +58,6 @@ spec:
       securityContext:
         allowPrivilegeEscalation: false
 ---
-# Everything below is outside the exemption and is rejected.
-# The same Pods in another namespace.
 apiVersion: v1
 kind: Pod
 metadata:
@@ -93,7 +90,6 @@ spec:
     - name: install-cni
       image: registry.k8s.io/pause:3.10.1
 ---
-# A Pod of the right name that no DaemonSet owns.
 apiVersion: v1
 kind: Pod
 metadata:
@@ -106,7 +102,6 @@ spec:
       securityContext:
         allowPrivilegeEscalation: true
 ---
-# A Pod of another DaemonSet in the mesh namespace.
 apiVersion: v1
 kind: Pod
 metadata:
@@ -122,7 +117,6 @@ spec:
     - name: agent
       image: registry.k8s.io/pause:3.10.1
 ---
-# A Pod named like ztunnel's but owned by a ReplicaSet of that name.
 apiVersion: v1
 kind: Pod
 metadata:

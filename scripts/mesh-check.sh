@@ -1,31 +1,17 @@
 #!/usr/bin/env bash
-# Usage: mesh-check.sh
-#
 # The two live checks of ADR 0011's "First-session checks" that the segmentation probe
-# (scripts/evidence.sh) does not make, for a live phase on a running session (docs/session.md):
+# (scripts/evidence.sh) does not make, for a live phase on a running session (docs/session.md).
 #
-# 1. Kubelet probes pass for a meshed team pod under `DefaultDeny`, the namespace's
-#    `platform-default-deny` and its allow-nothing `AuthorizationPolicy`. Ambient rewrites a probe's
-#    source to 169.254.7.127, which `platform-mesh-probes` admits; without that policy the pod would
-#    never become Ready. The check starts a pod with a readiness probe (a TCP probe on a port a
-#    busybox `nc` loop listens on) in `storefront`, and waits for it to be Ready.
-# 2. An FQDN egress policy works alongside ztunnel's DNS capture. A meshed pod's DNS queries are
-#    redirected to ztunnel's DNS proxy, while Auto Mode's FQDN policy learns names from the node's
-#    DNS proxy, so a name the pod resolved through ztunnel might never reach the allow list. The
-#    check applies an `ApplicationNetworkPolicy` that opens example.com on 443 for that pod, and
-#    expects the pod to reach example.com and not example.org (resolvable, and opened by nobody).
+# 1. Ambient rewrites a kubelet probe's source to 169.254.7.127, which `platform-mesh-probes`
+#    admits; without that policy the meshed pod would never become Ready.
+# 2. A meshed pod's DNS queries are redirected to ztunnel's DNS proxy, while Auto Mode's FQDN
+#    policy learns names from the node's DNS proxy, so a name the pod resolved through ztunnel
+#    might never reach the allow list.
 #
-# It prints one `PASS` or `FAIL` line per check and exits 1 if any failed, so a live phase can
-# copy the lines into the ticket and ADR 0011's first-session checks. It stands on the `tenants`
-# layer (the namespace, its enrolment and its policies) and writes two objects, a pod and a policy
-# in `storefront`, which it deletes again on every exit. It reads as the provisioner through the
-# `k8sht` context (docs/session.md); `kubectl exec` goes through the API server and the kubelet,
-# not the pod network, so network policy does not touch it.
-#
-# The image and the pod are the segmentation probe's (`session_curl_image` and
-# `session_restricted_pod` in scripts/session-lib.sh). Whether its busybox has `nc` with `-l -p` is unverified: a pod that never becomes
-# Ready for want of it would show as a FAIL of check 1, so look at the pod's log before blaming
-# the mesh.
+# `kubectl exec` goes through the API server and the kubelet, not the pod network, so network
+# policy does not touch it. Whether the image's busybox has `nc` with `-l -p` is unverified: a pod
+# that never becomes Ready for want of it would show as a FAIL of check 1, so look at the pod's log
+# before blaming the mesh.
 #
 # Controls: OWASP-K8S-2025 K07, CIS-EKSAM-1.1.0 4.3.2
 set -euo pipefail
@@ -41,7 +27,6 @@ allowed_host=example.com
 other_host=example.org
 poll_interval=${K8SHT_MESH_CHECK_POLL_INTERVAL:-5}
 
-# Both objects go on every exit; a failed delete is not worth hiding the verdicts behind.
 # shellcheck disable=SC2064 # the names are fixed now, deliberately
 trap "kubectl --context $session_cluster delete applicationnetworkpolicies.networking.k8s.aws $policy -n $namespace --ignore-not-found >/dev/null || true; kubectl --context $session_cluster delete pod $pod -n $namespace --ignore-not-found --wait=true --timeout=2m >/dev/null || true" EXIT
 
@@ -53,8 +38,7 @@ verdict() {
   [[ "$result" == PASS ]] || failed=1
 }
 
-# The pod: PSA `restricted`, run as the image's own user, with the readiness probe. The label is
-# what the policy selects; the pod carries no mesh label, as no team pod may (disallow-mesh-opt-out).
+# The pod carries no mesh label, as no team pod may (disallow-mesh-opt-out).
 {
   session_restricted_pod "$pod" "$namespace" "$session_curl_image" 100 \
     '["sh", "-c", "while true; do nc -l -p 8080 >/dev/null 2>&1; done"]' \
@@ -66,10 +50,8 @@ verdict() {
            egress: [{to: [{domainNames: [$host]}], ports: [{protocol: "TCP", port: 443}]}]}}'
 } | jq -s '{apiVersion: "v1", kind: "List", items: .}' | kubectl_session apply -f - >/dev/null
 
-# ── Check 1: kubelet probes ─────────────────────────────────────────────────────────────────────
-# Ready means the kubelet's probe got through `platform-default-deny` (via `platform-mesh-probes`)
-# and ztunnel's `AuthorizationPolicy` check, which a probe is exempt from. The redirection annotation
-# is what shows the pod is meshed at all: an unmeshed pod would pass for the wrong reason.
+# The redirection annotation is what shows the pod is meshed at all: an unmeshed pod would pass
+# for the wrong reason.
 if kubectl_session wait --for=condition=Ready "pod/$pod" -n "$namespace" --timeout=3m >/dev/null; then
   redirection=$(kubectl_session get pod "$pod" -n "$namespace" -o json | jq -r '.metadata.annotations["ambient.istio.io/redirection"] // "absent"')
   if [[ "$redirection" == enabled ]]; then
@@ -83,11 +65,10 @@ else
   exit 1
 fi
 
-# ── Check 2: an FQDN policy beside ztunnel's DNS capture ────────────────────────────────────────
-# The opened host answers (any HTTP status: curl's exit 0) and the other times out (28, a dropped
-# packet, not 6, a failed lookup: a failed lookup would mean the DNS capture, not the policy,
-# stopped it). A policy takes a moment to reach the node, and the node learns an address only from
-# a lookup it sees, so each side polls up to 12 times.
+# Exit 0 is the opened host answering (any HTTP status); the other host must time out (28, a
+# dropped packet, not 6, a failed lookup: a failed lookup would mean the DNS capture, not the
+# policy, stopped it). A policy takes a moment to reach the node, and the node learns an address
+# only from a lookup it sees, so each side polls up to 12 times.
 curl_exit() {
   session_curl_exit "$pod" "$namespace" "https://$1/"
 }

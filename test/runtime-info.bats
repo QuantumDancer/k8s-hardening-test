@@ -7,10 +7,6 @@
 # accepts anything, so its placeholders could drift from what survives the Job (its verify subject
 # still held `\.` after the module moved to `[.]`).
 #
-# So the placeholders are held to two things here: they name exactly the keys the module writes,
-# and each survives the Job's four steps unchanged. A placeholder is chosen to have the shape of
-# the real value, so a shape the Job cannot carry fails here rather than in a session.
-#
 # Controls: OWASP-K8S-2025 K04
 
 bats_require_minimum_version 1.5.0
@@ -28,7 +24,6 @@ setup() {
   ((${#placeholders[@]} > 0))
 }
 
-# The keys of `managed_resources.runtime_info.data` in the module, one per line, sorted.
 module_keys() {
   awk '/^    runtime_info = \{/ { on = 1 } on && /^      data = \{/ { in_data = 1; next }
     in_data && /^      \}/ { exit } in_data && /^ +[a-z_]+ += / { print $1 }' "$MODULE" | sort

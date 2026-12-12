@@ -1,5 +1,3 @@
-# Fixtures of platform/policies/disallow-host-ipc.yaml (layout: see
-# test/policies/disallow-node-exposing-services).
 apiVersion: cli.kyverno.io/v1alpha1
 kind: Test
 metadata:

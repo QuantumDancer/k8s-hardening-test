@@ -7,7 +7,6 @@ spec:
   podSelector: {}
   policyTypes: [Egress]
 ---
-# The prefix, not a substring: `my-platform-egress` and `platformer` are the team's to name.
 apiVersion: networking.k8s.aws/v1alpha1
 kind: ApplicationNetworkPolicy
 metadata:
@@ -26,7 +25,6 @@ spec:
   podSelector: {}
   policyTypes: [Egress]
 ---
-# The name of a platform default in the namespace.
 apiVersion: networking.k8s.aws/v1alpha1
 kind: ApplicationNetworkPolicy
 metadata:
@@ -45,7 +43,6 @@ spec:
   podSelector: {}
   policyTypes: [Egress]
 ---
-# A platform namespace is not judged.
 apiVersion: networking.k8s.aws/v1alpha1
 kind: ApplicationNetworkPolicy
 metadata:

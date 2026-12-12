@@ -1,7 +1,4 @@
 #!/usr/bin/env bats
-# The Claude Code hook .claude/hooks/scan-gh-text.sh, driven as Claude Code drives it: the
-# PreToolUse JSON on stdin, from a throwaway repository holding a fixture values file. Exit 2
-# blocks the tool call; exit 0 lets it through.
 
 FAKE_DOMAIN="example.test"
 

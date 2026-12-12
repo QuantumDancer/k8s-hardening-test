@@ -2,21 +2,12 @@
 #MISE description="Render the platform layers and run kyverno apply over them with the cluster policies"
 set -euo pipefail
 
-# The platform admits itself (ADR 0008): every manifest the layers (platform/) would apply is
-# rendered and judged by the cluster-wide policies (platform/policies) with the Kyverno CLI the
-# cluster runs, so a policy that would reject the platform's own objects fails here, not in a
-# session. Violations and errors make `kyverno apply` exit non-zero.
-#
 # Rendering stops at `kubectl kustomize`: a HelmRelease stays a HelmRelease. The charts' own pods
 # are covered elsewhere (PSA on their namespaces, evidenced live), because rendering them here
 # would need helm and a registry pull in CI.
 #
-# PolicyExceptions among the rendered objects are picked up with --exceptions-with-resources, so
-# the platform is judged with the exemptions it really ships.
-#
-# Flux substitutes `${...}` from the `flux-runtime-info` ConfigMap (the flux unit writes it) after
-# the render. Placeholder values stand in for it below; a `${...}` without one fails the task, so a
-# variable a layer starts using gets a placeholder here on purpose.
+# Flux substitutes `${...}` from the `flux-runtime-info` ConfigMap after the render. A `${...}`
+# without a placeholder below fails the task.
 #
 # Controls: OWASP-K8S-2025 K04
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
@@ -31,7 +22,6 @@ declare -A placeholders=(
   # Dots as `[.]`, the way the module writes them: `\.` breaks the bootstrap Job's ConfigMap
   # (test/runtime-info.bats holds every placeholder to what the Job carries).
   [flux_verify_subject]='^https://github[.]com/example/repo/[.]github/workflows/publish[.]yml@refs/heads/example-branch$'
-  # The API server peers, one plain CIDR each, as the `flux` unit writes them.
   [api_server_cidr_a]='192.0.2.0/25'
   [api_server_cidr_b]='192.0.2.128/25'
   [kubernetes_service_cidr]='198.51.100.1/32'
@@ -40,9 +30,6 @@ declare -A placeholders=(
 rendered=$(mktemp)
 trap 'rm -f "$rendered"' EXIT
 
-# `clusters/sandbox/flux/` joins the layers: Flux's own objects, with the FluxInstance whose sync
-# block takes the artifact's tag and verify subject from `flux-runtime-info`, are judged and
-# substituted like the platform's.
 for layer in platform/*/ clusters/sandbox/flux/; do
   # A layer with no resources yet renders nothing, and an empty document is an error for the
   # CLI, so only a non-empty render joins the stream.

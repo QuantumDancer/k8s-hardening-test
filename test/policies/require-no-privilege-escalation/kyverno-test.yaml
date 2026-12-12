@@ -1,5 +1,3 @@
-# Fixtures of platform/policies/require-no-privilege-escalation.yaml (layout: see
-# test/policies/disallow-node-exposing-services).
 apiVersion: cli.kyverno.io/v1alpha1
 kind: Test
 metadata:
@@ -21,7 +19,6 @@ results:
     resources:
       - k8sht-evidence-kube-bench/kube-bench
     result: pass
-  # The bootstrap Job's pod leaves the field unset; its namespace is excluded by name.
   - policy: require-no-privilege-escalation
     isValidatingPolicy: true
     kind: Pod

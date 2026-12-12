@@ -1,10 +1,7 @@
 #!/usr/bin/env bats
-# scripts/netpol-node-log.sh with a `kubectl` stub on PATH. The stub plays the cluster: `get nodes`
-# names one node, `debug` names a debug pod, and `logs` runs the script the debug container would
-# run, here on the test's own machine with `/host` pointed at a directory holding a canned agent
-# log: a recording of the real agent (test/fixtures/netpol/network-policy-agent.log), whose flow
-# lines carry the whole flow in `msg` text, not in JSON fields, plus one accepted flow. So the
-# tests judge what a person reads: the summary of dropped flows, and the CPU report's fields.
+# The canned agent log is a recording of the real agent
+# (test/fixtures/netpol/network-policy-agent.log), whose flow lines carry the whole flow in `msg`
+# text, not in JSON fields, plus one accepted flow.
 #
 # Controls: CIS-EKSAM-1.1.0 4.3.2
 

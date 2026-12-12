@@ -1,4 +1,3 @@
-# No label: the pod keeps its namespace's enrolment.
 apiVersion: v1
 kind: Pod
 metadata:
@@ -9,7 +8,6 @@ spec:
     - name: web
       image: registry.k8s.io/pause:3.10.1
 ---
-# Other labels are the team's own.
 apiVersion: v1
 kind: Pod
 metadata:
@@ -22,7 +20,6 @@ spec:
     - name: web
       image: registry.k8s.io/pause:3.10.1
 ---
-# Saying `ambient` is what the namespace already says.
 apiVersion: v1
 kind: Pod
 metadata:
@@ -48,7 +45,6 @@ spec:
     - name: web
       image: registry.k8s.io/pause:3.10.1
 ---
-# A value that is neither of the two documented ones is refused too.
 apiVersion: v1
 kind: Pod
 metadata:
@@ -61,7 +57,6 @@ spec:
     - name: web
       image: registry.k8s.io/pause:3.10.1
 ---
-# Not judged: a platform pod, which stays out of the mesh on purpose.
 apiVersion: v1
 kind: Pod
 metadata:

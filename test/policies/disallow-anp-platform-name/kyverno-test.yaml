@@ -1,6 +1,3 @@
-# Fixtures of platform/policies/disallow-anp-platform-name.yaml (layout: see
-# test/policies/disallow-node-exposing-services; namespaces from `values.yaml`, as in
-# test/policies/disallow-anp-ipblock).
 apiVersion: cli.kyverno.io/v1alpha1
 kind: Test
 metadata:

@@ -1,7 +1,3 @@
-# The provisioner alert (ADR 0014): an email for every assumption of the provisioner. One rule
-# per Region, each publishing to the alerts unit's topic in the same Region, so delivery needs no
-# cross-Region forwarding and no IAM role on the target.
-#
 # eu-central-1 is the cluster Region, where the AWS CLI's regional STS endpoint logs `start.sh`'s
 # call. us-east-1 catches a call to the global endpoint `sts.amazonaws.com`, which CloudTrail
 # logs there (IAM user guide, "Logging IAM and AWS STS API calls with AWS CloudTrail", global
@@ -9,13 +5,11 @@
 # not alerted; `lookup-events` and the organization trail still record it.
 #
 # This rests on the organization trail delivering the sandbox's management events to the
-# sandbox's default event bus, which ADR 0014 left to be proven by the first live assumption
-# (docs/account-bootstrap.md, "Prove the provisioner alert").
+# sandbox's default event bus (docs/account-bootstrap.md, "Prove the provisioner alert").
 #
 # Controls: OWASP-K8S-2025 K10
 
 locals {
-  # The alerts unit decides which Regions have a topic, so a rule exists exactly where a topic does.
   regions = toset(keys(var.alert_topic_arns))
 }
 
@@ -49,9 +43,6 @@ resource "aws_cloudwatch_event_rule" "provisioner_assumed" {
   })
 }
 
-# The topic policy in the alerts unit lets events.amazonaws.com publish, so the target needs no
-# `role_arn` (EventBridge user guide, "Amazon SNS permissions"). The email carries the raw event,
-# which names the caller, the session name and the source IP.
 resource "aws_cloudwatch_event_target" "alerts" {
   for_each = local.regions
 

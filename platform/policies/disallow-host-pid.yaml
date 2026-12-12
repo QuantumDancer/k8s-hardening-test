@@ -1,6 +1,3 @@
-# Pods must not share the node's process ID namespace (CIS-EKSAM-1.1.0 4.2.2; pattern: see
-# disallow-node-exposing-services.yaml).
-#
 # PSA `restricted` already rejects `hostPID`; this policy is the Kyverno side of the 4.2.x rules
 # for the namespaces allowlisted below `restricted`, where it is the only thing standing between
 # a pod and the node's processes. Each 4.2.x control is its own policy because a CEL

@@ -1,17 +1,4 @@
 #!/usr/bin/env bash
-# Usage: integrate.sh <ticket-branch> <integration-branch>   (`mise run integrate <ticket> <integration>`)
-#
-# Brings a ticket branch onto the integration branch the way /implement-spec expects, so an
-# orchestrator integrates in one call instead of spawning a merge subagent: fast-forward only,
-# check, push. Run it from the checkout that has the integration branch checked out.
-#
-# The integration branch is an argument, not a guess: the repository has no fixed name for it
-# (each increment uses its own), and naming it makes the "wrong branch" refusal exact.
-#
-# Every refusal happens before anything changes. After the merge, a failing check leaves the
-# integration branch ahead locally and unpushed; the output says so.
-#
-# INTEGRATE_CHECK replaces `mise run check`, so the bats tests need not run the whole suite.
 set -euo pipefail
 
 ticket=${1:?usage: integrate.sh <ticket-branch> <integration-branch>}
@@ -40,7 +27,6 @@ if ! git merge-base --is-ancestor "$integration" "$ticket"; then
 fi
 git merge --ff-only --quiet "$ticket"
 
-# The full output goes to a log; the caller sees one line, plus the failing lines when it fails.
 log=$(mktemp)
 if bash -c "$check" >"$log" 2>&1; then
   git push --quiet origin "$integration"

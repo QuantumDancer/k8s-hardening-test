@@ -1,23 +1,19 @@
 # A team's ApplicationNetworkPolicy (ANP) names no `ipBlock`, on ingress or egress (OWASP-K8S-2025
 # K07; ADR 0011, "Team policies"). Teams write only ANPs, so an `ipBlock` is the one way for them
-# to open a bare address: internet egress by IP, other nodes, the control-plane ENIs. Without one,
-# everything a team opens is a pod selector, a namespace selector or a domain name, which the next
-# policies keep narrow. This file is the pattern the four ANP policies share
-# (disallow-anp-ipblock, restrict-anp-domain-names, restrict-anp-aws-endpoints,
-# disallow-anp-platform-name):
+# to open a bare address: internet egress by IP, other nodes, the control-plane ENIs. This file is
+# the pattern the four ANP policies share:
 #
 # - The kind is `networking.k8s.aws/v1alpha1` `ApplicationNetworkPolicy` (EKS Auto Mode user guide,
-#   "Using the Application Network Policy"): `NetworkPolicy`'s fields plus `domainNames` on egress
-#   `to` peers. Nothing else is matched, so the platform's own `NetworkPolicy`s, which use CIDRs on
-#   purpose (the Kyverno webhook's ingress, the mesh's probe source), are never judged.
+#   "Using the Application Network Policy"). Nothing else is matched, so the platform's own
+#   `NetworkPolicy`s, which use CIDRs on purpose (the Kyverno webhook's ingress, the mesh's probe
+#   source), are never judged.
 # - Only team namespaces are judged. Every validation starts `!variables.team ||`, where `team`
 #   reads the label of the namespace the object is in (`namespaceObject`), not a
 #   `namespaceSelector`: `kyverno test` ignores a `namespaceSelector` (found with
 #   require-namespace-classification) but evaluates `namespaceObject` from the namespaces its
 #   fixtures supply (`values.yaml`), so the scope is tested offline. It is a validation, not a
 #   `matchCondition`, because the API server evaluates a webhook's match conditions and has no
-#   `namespaceObject` for them. The label is the one require-namespace-classification demands of
-#   every namespace; a namespace without it is not a team namespace and is not judged.
+#   `namespaceObject` for them.
 apiVersion: policies.kyverno.io/v1
 kind: ValidatingPolicy
 metadata:

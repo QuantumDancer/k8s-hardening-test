@@ -1,7 +1,3 @@
-# No privileged containers (CIS-EKSAM-1.1.0 4.2.1; pattern: see
-# disallow-node-exposing-services.yaml, and disallow-host-pid.yaml for why each 4.2.x control is
-# its own policy and why it matches Pods only).
-#
 # Init and ephemeral containers count as containers: a privileged one has the same reach.
 apiVersion: policies.kyverno.io/v1
 kind: ValidatingPolicy

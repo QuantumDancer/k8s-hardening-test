@@ -1,6 +1,3 @@
-# Fixtures of the PolicyException platform/policies/exceptions/kube-bench-host-pid.yaml against
-# disallow-host-pid: it excuses the kube-bench Job and its Pod in the evidence namespace
-# (`skip`), and nothing else (`fail`, with the policy's message).
 apiVersion: cli.kyverno.io/v1alpha1
 kind: Test
 metadata:

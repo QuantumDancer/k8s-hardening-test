@@ -1,8 +1,3 @@
-# Every CLI tool is pinned to an exact version and checksum-locked in mise.lock (linux-x64 only,
-# the platform of the workstation and of CI). After changing a version, run `mise lock`. CI
-# installs with the lock enforced (ADR 0008). Part of K04's CI supply-chain aspect: CI runs only
-# binaries whose checksums are committed.
-#
 # Controls: OWASP-K8S-2025 K04
 [tools]
 zizmor = "1.33.1"
@@ -10,14 +5,12 @@ gitleaks = "8.30.1"
 shellcheck = "0.11.0"
 jq = "1.8.2"
 bats = "1.14.0"
-# Scans the OpenTofu modules in `check:iac`.
 trivy = "0.76.2"
 # OpenTofu 1.13.x needs Terragrunt 1.2.0 or later (docs.terragrunt.com/api/v1/compatibility/opentofu).
 opentofu = "1.13.10"
 terragrunt = "1.2.3"
-# `mise run evidence` (ADR 0010): kubectl for the specs and the node probe, within one minor of
-# the cluster's Kubernetes version (infra/modules/cluster); Kubescape for the CIS scan. Kubescape
-# is not in mise's registry, so its aqua backend is named.
+# kubectl stays within one minor of the cluster's Kubernetes version (infra/modules/cluster).
+# Kubescape is not in mise's registry, so its aqua backend is named.
 kubectl = "1.37.3"
 "aqua:kubescape/kubescape" = "4.0.21"
 # The Kyverno CLI, for `kyverno apply` in `check:platform` (ADR 0008). The github backend, not the
@@ -25,11 +18,10 @@ kubectl = "1.37.3"
 # (release.yaml) that 1.20.0's assets no longer carry (release-publish.yaml), so its cosign check
 # fails. The lock's checksum equals the release's checksums.txt (read 2026-12-08).
 "github:kyverno/kyverno" = "1.20.0"
-# The Flux and Cosign CLIs for the platform-artifact publish workflow and the staleness guard
-# (ADR 0008), so the workstation and CI run the same binaries. Both use the registry's aqua
-# backend, and neither hits the Kyverno identity mismatch above: `mise lock` verified cosign's
-# own release (provenance = "cosign"), and flux2's lock entry records no provenance check. Its
-# checksum comes from mise-versions and equals the release's checksums.txt (read 2026-12-08).
+# Both use the registry's aqua backend, and neither hits the Kyverno identity mismatch above:
+# `mise lock` verified cosign's own release (provenance = "cosign"), and flux2's lock entry
+# records no provenance check. Its checksum comes from mise-versions and equals the release's
+# checksums.txt (read 2026-12-08).
 flux2 = "2.10.1"
 cosign = "3.1.6"
 
@@ -37,9 +29,6 @@ cosign = "3.1.6"
 lockfile = true
 lockfile_platforms = ["linux-x64"]
 
-# File tasks live in mise-tasks/ (`mise-tasks/check/workflows` is `check:workflows`). `check` is
-# the one command the workstation and CI both run. It depends on every `check:*` task, so a new
-# file task in mise-tasks/check/ joins it without editing this file.
 [tasks.check]
 description = "Run every check, as CI does"
 depends = ["check:*"]

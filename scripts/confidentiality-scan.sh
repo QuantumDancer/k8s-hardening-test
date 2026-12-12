@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# Usage: confidentiality-scan.sh <values-file> <label> < text
-#
-# Blocks text that would leak a confidential value (see GLOSSARY.md) into this public repo. Shared
-# by the pre-commit hook (the added lines of one staged file) and the commit-msg hook (the
-# message). Exits 0 when the text is clean, 1 when it is not or when the values file is unusable.
 # Every message names the label and what matched, never the value: the terminal and agent
 # transcripts must not repeat the leak.
 set -euo pipefail
@@ -30,9 +25,6 @@ refuse() {
   exit 1
 }
 
-# --- Values file -------------------------------------------------------------------------------
-# One `<placeholder>=<value>` pair per line; blank lines and `#` comments are skipped. Whitespace
-# around either side is trimmed, so a stray space cannot make a value miss.
 [[ -f "$values_file" ]] || refuse "$values_file is missing"
 keys=()
 values=()
@@ -48,16 +40,13 @@ while IFS= read -r line || [[ -n "$line" ]]; do
 done <"$values_file"
 ((${#keys[@]} > 0)) || refuse "$values_file is empty"
 
-# --- Literal values ----------------------------------------------------------------------------
 # Placeholders are blanked out first, so that a short value occurring inside one, such as a value
-# `sandbox` inside `<sandbox-account-id>`, does not block the placeholder. A placeholder is an
-# angle-bracketed key: a lowercase letter, then lowercase letters, digits and hyphens. Each is
-# replaced by a space, not removed, so that text on either side cannot join into a value. The
-# trade-off: a value made only of lowercase letters, digits and hyphens now passes when it is
-# written inside angle brackets, as `<value>` or `<some-value-here>`, because that is exactly
-# how a placeholder is written. The same value anywhere outside the brackets still blocks, and
-# the generic patterns still scan the text as it was. LC_ALL=C keeps [a-z] to ASCII and passes
-# bytes that are not valid text through unchanged.
+# `sandbox` inside `<sandbox-account-id>`, does not block the placeholder. Each is replaced by a
+# space, not removed, so that text on either side cannot join into a value. The trade-off: a value
+# made only of lowercase letters, digits and hyphens now passes when it is written inside angle
+# brackets, as `<value>`, because that is exactly how a placeholder is written. The generic
+# patterns still scan the text as it was. LC_ALL=C keeps [a-z] to ASCII and passes bytes that are
+# not valid text through unchanged.
 blanked=$(mktemp)
 trap 'rm -f "$text" "$blanked"' EXIT
 LC_ALL=C sed -E 's/<[a-z][a-z0-9-]*>/ /g' "$text" >"$blanked"
@@ -70,12 +59,7 @@ for i in "${!keys[@]}"; do
   fi
 done
 
-# --- Generic patterns --------------------------------------------------------------------------
-# These catch confidential values regardless of the values file, such as an account ID the owner
-# never listed. Placeholders pass because a placeholder holds no digits where a pattern needs
-# them. Each entry is a name for the message, then an extended regular expression.
 patterns=(
-  # Any partition (aws, aws-cn, aws-us-gov), any service, with or without a region.
   "an ARN with a 12-digit account ID"
   'arn:aws(-[a-z]+)*:[a-z0-9-]+:[a-z0-9-]*:[0-9]{12}:'
   # The host alone identifies the instance, so the /start path is not required. The second form
@@ -99,9 +83,8 @@ done
 
 if ((found)); then
   echo "confidentiality: replace each value with its placeholder, such as <sandbox-account-id>." >&2
-  # A test needs fake IDs, and a fake one written whole matches the patterns like a real one. The
-  # pre-commit hook labels each file with its path, so a pattern match under test/ is most likely
-  # a fixture; name the form the existing tests use (test/redact.bats, test/evidence.bats).
+  # The pre-commit hook labels each file with its path, so a pattern match under test/ is most
+  # likely a fixture.
   if ((pattern_found)) && [[ "$label" == test/* ]]; then
     echo 'confidentiality: in a test fixture, spell a fake ID in pieces so no 12 digits stand together, as in ACCOUNT="1111""2222""3333".' >&2
   fi

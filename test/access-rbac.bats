@@ -1,20 +1,10 @@
 #!/usr/bin/env bats
-# The `access` layer's RBAC (platform/access, ADR 0002), judged from what Flux would apply:
-# `kubectl kustomize platform/access`. No cluster is involved, so these tests show what the
-# manifests grant; that the API server honours them is shown by the can-i evidence
-# (scripts/evidence.sh, `evidence/kubectl/can-i-*.json`) on a live session.
-#
-# The render is flattened to one `<role> <field> <value>` line per rule entry, so that a test
-# asserts on the grants and not on YAML layout.
-
 bats_require_minimum_version 1.5.0
 
 setup() {
   cd "$BATS_TEST_DIRNAME/.." || exit
   RENDERED="$BATS_TEST_TMPDIR/access.yaml"
   kubectl kustomize platform/access >"$RENDERED"
-  # kubectl kustomize emits plain block YAML: one `kind:` and `name:` per document, and rule
-  # fields as `  <field>:` followed by `  - <value>` lines.
   GRANTS="$BATS_TEST_TMPDIR/grants"
   awk '
     /^---$/ { kind = ""; name = ""; field = ""; in_rules = 0; next }
@@ -27,8 +17,6 @@ setup() {
   ' "$RENDERED" >"$GRANTS"
 }
 
-# The ClusterRoles a persona can hold: everything the layer defines except the elevated
-# identity's `cluster-admin`, which is the built-in role.
 grants_of() { grep "^$1 " "$GRANTS"; }
 
 @test "the rendered layer defines the persona roles and their bindings" {
@@ -62,7 +50,6 @@ grants_of() { grep "^$1 " "$GRANTS"; }
 }
 
 @test "the bindings: personas read, only platform engineering elevates, platform-elevated is cluster-admin" {
-  # Each binding is rendered as roleRef.name then subjects[].name; flatten to `<binding> <role> <subject>`.
   bindings=$(awk '
     /^---$/ { kind = ""; binding = ""; role = ""; section = ""; next }
     /^kind: / { kind = $2 }

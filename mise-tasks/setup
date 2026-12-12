@@ -7,8 +7,6 @@ set -euo pipefail
 git config core.hooksPath .githooks
 echo "setup: Git hooks activated from .githooks/"
 
-# The hooks block every commit until the values file exists, so say so now rather than at the
-# first commit.
 if [[ ! -s confidential-values ]]; then
   echo "setup: create confidential-values before committing:" >&2
   echo "setup:   cp confidential-values.example confidential-values, then fill in every value." >&2

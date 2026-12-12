@@ -1,10 +1,5 @@
-# No LoadBalancer or NodePort Service (ADR 0004: nothing is exposed outside the platform's
-# Gateway). This file is the pattern every cluster-wide policy follows (see
-# test/policies/disallow-node-exposing-services for its fixtures):
+# This file is the pattern every cluster-wide policy follows:
 #
-# - one `ValidatingPolicy` (Kyverno CEL, `policies.kyverno.io/v1`) per file, named after the file;
-# - the `k8s-hardening-test/controls` annotation lists the control tokens it implements, which the
-#   control cross-check ties to the coverage matrix;
 # - "Enforce" is `validationActions: [Deny]` (ValidatingPolicy has no `Enforce` value). The policy
 #   leaves `failurePolicy` unset, which means `Fail`: a Kyverno that is down rejects what the
 #   policy covers instead of admitting it unchecked (ADR 0005);

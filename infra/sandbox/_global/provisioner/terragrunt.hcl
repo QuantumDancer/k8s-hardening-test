@@ -1,6 +1,3 @@
-# The provisioner role and its alert rules (ADR 0002, ADR 0014), part of the account bootstrap.
-# Each Region's rule publishes to the alerts unit's topic in the same Region.
-#
 # Controls: OWASP-K8S-2025 K02, OWASP-K8S-2025 K10, CIS-EKSAM-1.1.0 4.1.1
 
 include "root" {

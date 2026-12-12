@@ -1,9 +1,4 @@
 #!/usr/bin/env bats
-# The state passphrase script, run as OpenTofu's `external` key provider runs it: metadata JSON on
-# stdin, protocol JSON on stdout. `secret-tool` is a stub on PATH, so the real keyring is never
-# touched. Tests assert the output OpenTofu accepts and the failure a person reads, never how the
-# script finds the passphrase.
-#
 # Protocol source: OpenTofu v1.11.6, website/docs/language/state/encryption.mdx ("external") and
 # internal/encryption/keyprovider/external/protocol; the script's output was run end to end
 # against the pinned v1.13.10, see the script's header.
@@ -11,7 +6,7 @@
 bats_require_minimum_version 1.5.0
 
 SCRIPT="$BATS_TEST_DIRNAME/../scripts/state-passphrase.sh"
-# 24 characters, above pbkdf2's 16-character minimum. Not a real passphrase.
+# 24 characters, above pbkdf2's 16-character minimum.
 PASSPHRASE="example-passphrase-0123456"
 
 setup() {
@@ -19,8 +14,6 @@ setup() {
   export SECRET_TOOL_CALLS="$BATS_TEST_TMPDIR/calls"
   : >"$SECRET_TOOL_CALLS"
 
-  # Real `secret-tool lookup` prints the secret, or exits 1 silently when no entry matches. The
-  # stub answers from $STUB_PASSPHRASE and records its arguments.
   cat >"$BATS_TEST_TMPDIR/bin/secret-tool" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >>"$SECRET_TOOL_CALLS"
@@ -31,7 +24,6 @@ STUB
   PATH="$BATS_TEST_TMPDIR/bin:$PATH"
 }
 
-# OpenTofu sends this when there is nothing stored yet, and {"external_data":{}} on decrypt.
 run_script() {
   run --separate-stderr bash -c "printf '%s' '$1' | '$SCRIPT'"
 }

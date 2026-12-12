@@ -1,6 +1,3 @@
-# Pods must not share the node's IPC namespace (CIS-EKSAM-1.1.0 4.2.3; pattern: see
-# disallow-node-exposing-services.yaml, and disallow-host-pid.yaml for why each 4.2.x control is
-# its own policy and why it matches Pods only).
 apiVersion: policies.kyverno.io/v1
 kind: ValidatingPolicy
 metadata:

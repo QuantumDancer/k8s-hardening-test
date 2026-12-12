@@ -1,7 +1,3 @@
-# The provisioner (ADR 0002): the one non-human IAM role that builds the cluster and bootstraps
-# Flux, and the break-glass path. `start.sh` and `stop.sh` assume it once each from the owner's
-# sandbox SSO admin session. Every assumption alerts (ADR 0014), see alert.tf.
-#
 # Controls: OWASP-K8S-2025 K02, CIS-EKSAM-1.1.0 4.1.1
 
 terraform {
@@ -52,7 +48,6 @@ data "aws_iam_roles" "sso_admin" {
 resource "aws_iam_role" "provisioner" {
   name = "k8sht-provisioner"
 
-  # Credentials expire with the session they were made for (spec #51, story 21).
   max_session_duration = 3600
 
   assume_role_policy = jsonencode({
@@ -66,8 +61,7 @@ resource "aws_iam_role" "provisioner" {
   })
 }
 
-# An exception (ADR 0002, "A least-privilege provisioner policy"): a hand-written policy covering
-# EKS, IAM, KMS, VPC and GuardDuty is a project of its own. Production alternative: that
+# An exception (ADR 0002, "A least-privilege provisioner policy"). Production alternative: a
 # least-privilege policy, ideally with a permissions boundary.
 resource "aws_iam_role_policy_attachment" "administrator_access" {
   role       = aws_iam_role.provisioner.name

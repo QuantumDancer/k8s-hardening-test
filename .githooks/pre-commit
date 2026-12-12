@@ -1,19 +1,12 @@
 #!/usr/bin/env bash
-# Blocks a commit whose staged changes contain a confidential value. Activated by `mise run setup`.
 set -euo pipefail
 
 scanner="$(dirname "${BASH_SOURCE[0]}")/../scripts/confidentiality-scan.sh"
-# The values file is untracked, so only the main worktree has it. Every linked worktree (agent
-# worktrees included) reads that one copy through the shared Git directory, rather than holding a
-# copy of its own: one file to fill, and the secrets stay in one place.
 values_file="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/confidential-values"
 
-# Scanning no text only checks the values file, so a missing or empty one is reported once
-# rather than once per staged file.
 "$scanner" "$values_file" "values file" </dev/null
 
-# Each staged file is scanned on its own, so a block message can name the file to fix. Deleted
-# files are skipped: removing a value must stay possible.
+# Deleted files are skipped: removing a value must stay possible.
 status=0
 while IFS= read -r -d '' path; do
   # The path is committed too. It is scanned first under a neutral label, and a file whose path

@@ -1,8 +1,5 @@
-# The sandbox account's repo-chosen AWS profile. The owner defines it in the local AWS config
-# (docs/account-bootstrap.md); the account ID and SSO details never appear in the repo.
-#
-# `account_id_key` names the confidential-values key that holds the account's expected ID, which
-# root.hcl's account guard compares the profile's real account with.
+# The owner defines the profile in the local AWS config (docs/account-bootstrap.md); the account ID
+# and SSO details never appear in the repo.
 locals {
   profile        = "k8sht-sandbox"
   account_id_key = "sandbox-account-id"

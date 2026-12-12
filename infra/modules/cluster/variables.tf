@@ -13,7 +13,6 @@ variable "private_subnet_ids" {
   type        = list(string)
 }
 
-# Sensitive so OpenTofu never prints it; the precondition that compares it names only its key.
 variable "expected_workstation_ip" {
   description = "The `workstation-ip` confidential value, which the looked-up egress IP must match."
   type        = string

@@ -1,13 +1,8 @@
-# The mesh's own network policies (ADR 0011, as amended in increment 4). The NodeClass sets
-# `DefaultDeny`, so a pod in `istio-system` that no policy selects sends and receives nothing, and
-# the chart would not come up. Each policy admits what one component needs and nothing else. The
-# charts' own policies (`global.networkPolicy.enabled`, off) are not used: they allow all egress and
-# xDS from anywhere, so they would limit nothing under DefaultDeny.
+# The charts' own policies (`global.networkPolicy.enabled`, off) are not used: they allow all
+# egress and xDS from anywhere, so they would limit nothing under DefaultDeny.
 #
-# The API server peers (`api_server_cidr_a`, `api_server_cidr_b`, `kubernetes_service_cidr`) come
-# from `flux-runtime-info`, as in platform/kyverno/networkpolicy.yaml.
-# DNS is the Admin rule from the `flux` unit. The kubelet's probes need no rule: the agent accepts a
-# pod's own node (ADR 0011, partial).
+# DNS is the Admin rule from the `flux` unit. The kubelet's probes need no rule: the agent accepts
+# a pod's own node (ADR 0011, partial).
 #
 # What each component reaches, from the 1.32.1 charts' rendered manifests:
 # - istiod: serves xDS and the CA on TCP 15012 and the webhooks on TCP 15017 (the API server calls
@@ -21,8 +16,7 @@
 # istiod accepts TCP 15012 from every namespace: ztunnel runs here, but waypoints and the ingress
 # Gateway pods run in the enrolled team and gateway namespaces and fetch their configuration from
 # istiod too. Whether a team namespace may reach it is the Admin `Deny` and its exceptions, not this
-# rule. Each policy is applied in the same reconcile as the HelmReleases, so it exists before the
-# first pod.
+# rule.
 #
 # Controls: CIS-EKSAM-1.1.0 4.3.2, OWASP-K8S-2025 K07
 ---

@@ -1,10 +1,4 @@
 #!/usr/bin/env bats
-# scripts/session-watch.sh, the watchdog that start.sh and stop.sh run beside Terragrunt (#102).
-# `kubectl` and `aws` are stubs on PATH: kubectl prints the file $KDIR/<resource>.json for the
-# resource named after `get` (no file, a failing call, as before the cluster exists), and the
-# Terragrunt log is a file the test writes. The clock is K8SHT_WATCH_NOW, so a grace window passes
-# without sleeping.
-#
 # Recorded: the NodeClaim and PodDisruptionBudget answers of the failing stop of 2026-12-12
 # (test/fixtures/kubectl/), which the stop-mode tests below replay.
 #
@@ -47,12 +41,10 @@ STUB
   T0=1000000
 }
 
-# tick <seconds after T0> [mode]: one look at the cluster.
 tick() {
   K8SHT_WATCH_NOW=$((T0 + $1)) run "$WATCH" once "${2:-start}" "$STATE" "$LOG"
 }
 
-# A source and an instance, each with the Ready condition given: status, reason, message.
 flux() {
   jq -n --arg s "$1" --arg r "$2" --arg m "$3" '{items: [
     {kind: "OCIRepository", metadata: {namespace: "flux-system", name: "flux-system"},
@@ -75,8 +67,6 @@ budget() { # budget <namespace/name> <disruptionsAllowed>
     {metadata: {namespace: ($ref | split("/")[0]), name: ($ref | split("/")[1])}, status: {disruptionsAllowed: $n}}]}' >"$KDIR/pdb.json"
 }
 
-# --- Flux ---------------------------------------------------------------------------------------
-
 @test "a Flux source not Ready with a failure reason for over 2 minutes is fatal, and names it" {
   flux False ArtifactFailed "failed to pull artifact"
   tick 0
@@ -86,8 +76,6 @@ budget() { # budget <namespace/name> <disruptionsAllowed>
   [[ "$(wc -l <<<"$output")" -eq 1 ]]
 }
 
-# #102: the watcher "prints a `watch:` line only when something changes", so a failure that has
-# just appeared is announced, without ending the run.
 @test "a failure is announced when it first appears, not fatal yet, and only once" {
   flux False ArtifactFailed "failed to pull artifact"
   tick 0
@@ -139,8 +127,6 @@ budget() { # budget <namespace/name> <disruptionsAllowed>
   tick 600
   [[ -z "$output" && $status -eq 0 ]]
 }
-
-# --- Pods ---------------------------------------------------------------------------------------
 
 @test "a pod Pending for over 3 minutes is fatal, and names it" {
   pods kyverno-admission-0 Pending
@@ -201,8 +187,6 @@ STUB
   [[ -z "$output" && $status -eq 0 ]]
 }
 
-# --- NodeClaims at stop -----------------------------------------------------------------------
-
 @test "a NodeClaim deleting for over 2 minutes beside a budget allowing no disruption is fatal, naming both" {
   nodeclaim default-x7k2p deleting
   budget kyverno/kyverno-admission-controller 0
@@ -256,8 +240,6 @@ STUB
   [[ -z "$output" && $status -eq 0 ]]
 }
 
-# --- Budgets ------------------------------------------------------------------------------------
-
 @test "a resource still creating past its budget is reported once, and is not fatal" {
   printf '%s\n' '[cluster] aws_eks_cluster.this: Still creating... [14m50s elapsed]' >"$LOG"
   tick 0
@@ -290,9 +272,6 @@ STUB
   [[ "$(wc -l <<<"$output")" -eq 1 ]]
 }
 
-# The bootstrap's Helm release is the one resource whose budget is tied to a number elsewhere: the
-# flux module's `timeout`, which ends it. The watchdog should speak a minute after OpenTofu's own
-# timeout does (session-lib.sh), so a change to either alone is caught here.
 @test "the helm_release creating budget is the flux module's timeout plus a minute" {
   local timeout_minutes
   timeout_minutes=$(sed -n 's/^  timeout = "\([0-9]*\)m"$/\1/p' "$BATS_TEST_DIRNAME/../infra/modules/flux/main.tf")
