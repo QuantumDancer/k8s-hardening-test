@@ -89,5 +89,5 @@ checks:
       resource:
         kind: Pod
     assert:
-      "(object.status != 'fail' || object.message.startsWith('CIS-EKSAM-1.1.0 4.2.'))": true
+      "(object.status != 'fail' || object.message.matches('^CIS-EKSAM-1[.]1[.]0 4[.]2[.][1-5]: '))": true
       "(object.status != 'fail' || object.message.contains('. Fix: '))": true
