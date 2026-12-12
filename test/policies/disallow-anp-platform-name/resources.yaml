@@ -1,0 +1,56 @@
+apiVersion: networking.k8s.aws/v1alpha1
+kind: ApplicationNetworkPolicy
+metadata:
+  name: web-egress
+  namespace: storefront
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+---
+# The prefix, not a substring: `my-platform-egress` and `platformer` are the team's to name.
+apiVersion: networking.k8s.aws/v1alpha1
+kind: ApplicationNetworkPolicy
+metadata:
+  name: my-platform-egress
+  namespace: storefront
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+---
+apiVersion: networking.k8s.aws/v1alpha1
+kind: ApplicationNetworkPolicy
+metadata:
+  name: platformer
+  namespace: storefront
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+---
+# The name of a platform default in the namespace.
+apiVersion: networking.k8s.aws/v1alpha1
+kind: ApplicationNetworkPolicy
+metadata:
+  name: platform-default-deny
+  namespace: storefront
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+---
+apiVersion: networking.k8s.aws/v1alpha1
+kind: ApplicationNetworkPolicy
+metadata:
+  name: platform-web-egress
+  namespace: storefront
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+---
+# A platform namespace is not judged.
+apiVersion: networking.k8s.aws/v1alpha1
+kind: ApplicationNetworkPolicy
+metadata:
+  name: platform-egress
+  namespace: kyverno
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
