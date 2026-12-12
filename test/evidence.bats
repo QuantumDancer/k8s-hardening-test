@@ -381,6 +381,12 @@ TEXT
   cat >"$CANNED/rejection-Namespace-unlabelled-namespace.txt" <<'TEXT'
 Error from server (Forbidden): error when creating "STDIN": admission webhook "vpol.validate.kyverno.svc-fail" denied the request: Policy require-namespace-psa-level failed: OWASP-K8S-2025 K01: Namespace unlabelled-namespace has no PSA enforce level, or one above restricted. Fix: set the label pod-security.kubernetes.io/enforce to restricted (only the namespaces on the allowlist in require-namespace-psa-level may use a higher level).
 TEXT
+  # Stub, not recorded: written from the policy's messageExpression
+  # (platform/policies/require-namespace-classification.yaml); the first live run of the case it
+  # serves records the real answer in evidence/, capture it into test/fixtures/ then.
+  cat >"$CANNED/rejection-Namespace-unclassified-namespace.txt" <<'TEXT'
+Error from server (Forbidden): error when creating "STDIN": admission webhook "vpol.validate.kyverno.svc-fail" denied the request: Policy require-namespace-classification failed: OWASP-K8S-2025 K07: Namespace unclassified-namespace has no k8s-hardening-test/namespace-type of platform or team, or no k8s-hardening-test/owner of platform-engineering, storefront or payments. Fix: set both labels (team namespaces are owned by their product team, every other namespace by platform-engineering).
+TEXT
   cat >"$CANNED/rejection-Deployment-web-in-default.txt" <<'TEXT'
 Error from server (Forbidden): error when creating "STDIN": admission webhook "vpol.validate.kyverno.svc-fail" denied the request: Policy disallow-workloads-in-default failed: CIS-EKSAM-1.1.0 4.5.2: Deployment web-in-default is in the default namespace. Fix: deploy it in a namespace that belongs to its team.
 TEXT
@@ -640,13 +646,17 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
   ((status == 0))
   grep -q -- "--context k8sht apply --dry-run=server -f -" "$KUBECTL_CALLS"
   local rejections="$REPO/evidence/kyverno/dry-run-rejections.json"
-  [[ "$(jq -r '.[] | .case' "$rejections")" == $'a Deployment in default\na Deployment without allowPrivilegeEscalation in the kube-bench namespace\na Namespace without a PSA level\na NodePort Service in default\na hostPID Pod under another name in the kube-bench namespace\na privileged Pod in default' ]]
+  [[ "$(jq -r '.[] | .case' "$rejections")" == $'a Deployment in default\na Deployment without allowPrivilegeEscalation in the kube-bench namespace\na Namespace without a PSA level\na Namespace without a type and owner\na NodePort Service in default\na hostPID Pod under another name in the kube-bench namespace\na privileged Pod in default' ]]
   [[ "$(jq -r '.[] | select(.case | startswith("a hostPID Pod")) | .message' "$rejections")" == *'Policy disallow-host-pid failed: CIS-EKSAM-1.1.0 4.2.2: '*'. Fix: remove hostPID'* ]]
   [[ "$(jq -c '.[] | select(.case | startswith("a hostPID Pod")) | .request | [.metadata.namespace, .metadata.name, .spec.hostPID]' "$rejections")" == '["k8sht-evidence-kube-bench","host-pid-probe",true]' ]]
   [[ "$(jq -c '.[] | select(.case == "a NodePort Service in default") | .request | [.kind, .metadata.namespace, .spec.type]' "$rejections")" == '["Service","default","NodePort"]' ]]
   # Kyverno's own prefix is in the message, with the control token after it.
   [[ "$(jq -r '.[] | select(.case == "a NodePort Service in default") | .message' "$rejections")" == *'denied the request: Policy disallow-node-exposing-services failed: OWASP-K8S-2025 K06: '*'. Fix: use type ClusterIP'* ]]
   [[ "$(jq -r '.[] | select(.case == "a Namespace without a PSA level") | .message' "$rejections")" == *'Policy require-namespace-psa-level failed: OWASP-K8S-2025 K01: '*'. Fix: set the label'* ]]
+  [[ "$(jq -r '.[] | select(.case == "a Namespace without a type and owner") | .message' "$rejections")" == *'Policy require-namespace-classification failed: OWASP-K8S-2025 K07: '*'. Fix: set both labels'* ]]
+  # Each Namespace case carries what the other namespace policy asks for, so only its own policy objects.
+  [[ "$(jq -c '.[] | select(.case == "a Namespace without a PSA level") | .request.metadata.labels' "$rejections")" == '{"k8s-hardening-test/namespace-type":"platform","k8s-hardening-test/owner":"platform-engineering"}' ]]
+  [[ "$(jq -c '.[] | select(.case == "a Namespace without a type and owner") | .request.metadata.labels | keys' "$rejections")" == '["pod-security.kubernetes.io/enforce","pod-security.kubernetes.io/enforce-version"]' ]]
   [[ "$(jq -r '.[] | select(.case == "a Deployment in default") | .message' "$rejections")" == *'Policy disallow-workloads-in-default failed: CIS-EKSAM-1.1.0 4.5.2: '*'. Fix: deploy it in a namespace'* ]]
   # The Deployment only 4.2.5 objects to: PSA is `privileged` in this namespace, and it sets
   # everything the other policies look at, so it is the one case that evidences 4.2.5 live.
@@ -709,6 +719,7 @@ TEXT
   local applied
   applied=$(jq -c '.items[]' "$KUBECTL_APPLIED")
   [[ "$(jq -r 'select(.kind == "Namespace" and .metadata.name == "k8sht-evidence-probe") | .metadata.labels["pod-security.kubernetes.io/enforce"]' <<<"$applied")" == restricted ]]
+  [[ "$(jq -r 'select(.kind == "Namespace" and .metadata.name == "k8sht-evidence-probe") | .metadata.labels | "\(.["k8s-hardening-test/namespace-type"]) \(.["k8s-hardening-test/owner"])"' <<<"$applied")" == "platform platform-engineering" ]]
   local pods
   pods=$(jq -c 'select(.kind == "Pod")' <<<"$applied")
   [[ "$(jq -r '.spec.nodeSelector["karpenter.sh/nodepool"]' <<<"$pods")" == $'platform\nproduct' ]]
@@ -786,6 +797,7 @@ TEXT
   local applied
   applied=$(jq -c '.items[]' "$KUBECTL_APPLIED")
   [[ "$(jq -r 'select(.kind == "Namespace" and .metadata.name == "k8sht-evidence-kube-bench") | .metadata.labels["pod-security.kubernetes.io/enforce"]' <<<"$applied")" == privileged ]]
+  [[ "$(jq -r 'select(.kind == "Namespace" and .metadata.name == "k8sht-evidence-kube-bench") | .metadata.labels | "\(.["k8s-hardening-test/namespace-type"]) \(.["k8s-hardening-test/owner"])"' <<<"$applied")" == "platform platform-engineering" ]]
   local job
   job=$(jq -c 'select(.kind == "Job")' <<<"$applied")
   [[ "$(jq -r .metadata.namespace <<<"$job")" == k8sht-evidence-kube-bench ]]

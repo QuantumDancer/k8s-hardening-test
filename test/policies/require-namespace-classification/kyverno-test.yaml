@@ -1,0 +1,47 @@
+# Fixtures of platform/policies/require-namespace-classification.yaml (layout: see
+# test/policies/disallow-node-exposing-services). `kube-system` is excluded by the policy's
+# namespaceSelector, which `kyverno test` does not apply (an unlabelled `kube-system` fixture was
+# judged and failed, 2026-12-12), so it is not a fixture here. The webhook applies the exclusion,
+# and the live run checks it: `kube-system` stays unlabelled and is never reported.
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: require-namespace-classification
+policies:
+  - ../../../platform/policies/require-namespace-classification.yaml
+resources:
+  - resources.yaml
+results:
+  - policy: require-namespace-classification
+    isValidatingPolicy: true
+    kind: Namespace
+    resources:
+      - storefront
+      - payments
+      - flux-system
+    result: pass
+  - policy: require-namespace-classification
+    isValidatingPolicy: true
+    kind: Namespace
+    resources:
+      - unlabelled
+      - psa-only
+      - no-owner
+      - no-type
+      - unknown-type
+      - unknown-owner
+      - team-owned-by-platform
+      - platform-owned-by-team
+    result: fail
+checks:
+  - match:
+      policy:
+        kind: ValidatingPolicy
+        metadata:
+          name: require-namespace-classification
+      resource:
+        kind: Namespace
+    assert:
+      "(object.status != 'fail' || object.message.startsWith('OWASP-K8S-2025 K07: '))": true
+      "(object.status != 'fail' || object.message.contains('Fix: '))": true
+      "(object.status != 'fail' || object.message.endsWith('.'))": true

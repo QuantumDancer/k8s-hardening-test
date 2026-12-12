@@ -23,7 +23,7 @@
 #   the label only afterwards (Canonicalize, pkg/registry/core/namespace/strategy.go) and so is
 #   not excluded on CREATE, which is harmless: none of the excluded names can be generated. The
 #   chart's default resource filters also hide `kube-public` and `kube-node-lease` from admission
-#   (ADR 0005); Flux labels them `restricted` (namespaces/psa-labels.yaml) and background scans
+#   (ADR 0005); Flux labels them `restricted` (namespaces/namespace-labels.yaml) and background scans
 #   still report them. Read from source, not tried on a cluster.
 # - PSA itself enforces the level on pods. This policy only makes sure a level was chosen.
 apiVersion: policies.kyverno.io/v1

@@ -55,23 +55,25 @@ module_patch() {
   [[ "$(git_patch)" == *'issuer: ^https://token\.actions\.githubusercontent\.com$'* ]]
 }
 
-# The PSA labels of `flux-system` as `<label> <value>` lines: the manifest's
-# `commonMetadata.labels` and the module's `flux_system_psa_labels`, which is both the module's
+# The labels of `flux-system` (PSA and classification) as `<label> <value>` lines: the manifest's
+# `commonMetadata.labels` and the module's `flux_system_labels`, which is both the module's
 # `common_metadata` and its instance's `commonMetadata`.
-git_psa_labels() {
+git_labels() {
   awk '/^  commonMetadata:/ { in_meta = 1; next } in_meta && /^  [a-z]/ { in_meta = 0 }
-    in_meta && /pod-security/ { gsub(/^ +/, ""); sub(/: /, " "); print }' "$GIT_INSTANCE"
+    in_meta && !/labels:/ && /: / { gsub(/^ +/, ""); sub(/: /, " "); print }' "$GIT_INSTANCE"
 }
 
-module_psa_labels() {
-  awk '/^  flux_system_psa_labels = \{/ { in_labels = 1; next } in_labels && /^  \}/ { in_labels = 0 }
+module_labels() {
+  awk '/^  flux_system_labels = \{/ { in_labels = 1; next } in_labels && /^  \}/ { in_labels = 0 }
     in_labels && NF { gsub(/^ +/, ""); gsub(/"/, ""); sub(/ *= */, " "); print }' "$MODULE"
 }
 
-@test "the two FluxInstances label flux-system with the same PSA labels" {
-  [[ -n "$(git_psa_labels)" ]]
-  [[ "$(git_psa_labels)" == "$(module_psa_labels)" ]]
-  [[ "$(git_psa_labels)" == *"pod-security.kubernetes.io/enforce restricted"* ]]
+@test "the two FluxInstances label flux-system with the same labels" {
+  [[ -n "$(git_labels)" ]]
+  [[ "$(git_labels)" == "$(module_labels)" ]]
+  [[ "$(git_labels)" == *"pod-security.kubernetes.io/enforce restricted"* ]]
+  [[ "$(git_labels)" == *"k8s-hardening-test/namespace-type platform"* ]]
+  [[ "$(git_labels)" == *"k8s-hardening-test/owner platform-engineering"* ]]
 }
 
 @test "flux-runtime-info carries every value the manifest in Git substitutes into the sync" {
