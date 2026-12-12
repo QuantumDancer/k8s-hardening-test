@@ -6,50 +6,65 @@ description: Triage code comments in this repo and shrink the comment ratchet. U
 # Delete comments
 
 Comments in this repo are frozen by a ratchet: `scripts/comment-ratchet.sh` (`mise run check:comments`)
-fails when any file has more prose comment lines than `.comment-baseline` allows, or fewer without the
-baseline being lowered. This skill shrinks that baseline without breaking the repo's own rules.
+fails when a file has more prose comment lines than `.comment-baseline` allows, or fewer without the
+baseline being lowered, and whenever a TODO, FIXME or XXX does not cite an issue as `TODO(#NNN)`.
+This skill shrinks the baseline without breaking the repo's own rules.
 
 Scope: the path given as the argument, else every file listed in `.comment-baseline`.
 
-## 1. Categorise each comment block
+## 1. The keep test
 
-A block is a run of consecutive full-line comments. Give each one category:
+Keep a comment only if, without it, a capable reader would probably undo the decision or run into
+the same problem again. Keepers are typically:
 
-- **Tautology**: restates what the code already says. Delete.
-- **Stale**: names code, files, behaviour or tickets that no longer match. Grep to confirm before
-  calling it stale. If only a fragment is stale, delete just the fragment.
-- **Excuse**: defends a shortcut the repo could fix ("for now", "TODO", "workaround" for our own
-  limitation). Delete it, and draft an issue that carries what the comment said (step 3).
-- **Decision Record**: a non-obvious why. Sub-case decides the action:
-  - restates an ADR in `docs/adr/` with nothing local: delete;
-  - an architecture-level decision no ADR records: move it into a new ADR (step 4), then delete;
-  - a line-level why placed before the code it justifies: keep. It stays in the baseline.
+- a failure seen on a live run that the code now prevents;
+- surprising tool, API or provider behaviour;
+- an external constraint (a vendor-fixed name, a version pairing, the repo being public);
+- security-relevant reasoning, whose loss would let someone weaken a control unnoticed.
+
+Delete everything else, including:
+
+- rationale for standard settings a reader can look up;
+- history and rationale that `git blame` and the commit message already carry;
+- section banners and headers that only organise the file;
+- descriptions of what the code does.
+
+When a block mixes a keeper sentence with deletable prose, trim it down to the keeper. Grep to
+confirm a reference is stale before acting on it.
 
 ## 2. Never delete these
 
-Each is required by a check or a repo rule; the ratchet already exempts them.
+Each is required by a check or a repo rule:
 
 - `# Controls:` lines. `CLAUDE.md` and `CODING_STANDARDS.md` require them, and `check:matrix` fails
   when a coverage-matrix Where target loses its token.
 - Tool directives: `# shellcheck`, `#trivy:ignore`, `#MISE`, `#USAGE`.
-- `Stub, not recorded:` markers and vendor-source citations (`CODING_STANDARDS.md`).
+- Usage headers that `--help` output or tests read. Grep the script and `test/` before deleting one.
+- `Stub, not recorded:` markers, and the vendor-source citation behind a kept vendor-format comment
+  (`CODING_STANDARDS.md`).
+- The generated wizard library in `scripts/persona-check.sh`, above its STAGES marker.
 
-## 3. Excuses become issues
+## 3. Deferred work: issue first
 
-Write the issue as `gh issue create` would take it (title, body: current behaviour, the quoted
-comment, why it is a shortcut, acceptance criteria). Follow `docs/agents/issue-tracker.md` and the
-Confidentiality section of `CLAUDE.md`: no account IDs, ARNs or domains. Ask before filing.
+A TODO, an "until X" or "for now" note, or any other excuse for a shortcut is deferred work.
 
-## 4. Decision records become ADRs
+1. If it already cites an issue, rewrite it as `TODO(#NNN): <short text>` and stop.
+2. Otherwise, file the issue first. Follow `docs/agents/issue-tracker.md` and the Confidentiality
+   section of `CLAUDE.md` (no account IDs, ARNs or domains), and ask the user before filing. The
+   body holds what the comment said, why it is a shortcut, and the acceptance criteria.
+3. Then either delete the comment, if the issue carries everything, or rewrite it as
+   `TODO(#NNN): <short text>` when the spot in the code needs a pointer. Never leave a bare TODO.
 
-Use the `mattpocock-skills:domain-modeling` skill for the ADR format, number it after the highest
-in `docs/adr/`, and add it to the decision index in issue #1 when the change merges.
+## 4. Multi-file decisions go to an ADR
+
+When a decision spans several files and no ADR in `docs/adr/` records it, move it into a new ADR
+rather than deleting it. Use the `mattpocock-skills:domain-modeling` skill for the format, number it
+after the highest existing ADR, and list it in the decision index in issue #1 once the change merges.
 
 ## 5. Lock the gain in
 
     mise run comments:update
     mise run check
 
-`comments:update` only lowers counts. Commit with a Conventional Commits message that lists the
-counts per category, the issues drafted and the ADRs added. Report in the summary every comment you
-kept that the prompt would have removed, and why.
+`comments:update` only lowers counts. Commit with a Conventional Commits message that gives the
+counts of deleted, trimmed and kept blocks, the kept ones by reason, and the issues and ADRs added.
