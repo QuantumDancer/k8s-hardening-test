@@ -24,7 +24,9 @@ The mesh adds mTLS and authorization by workload identity.
 - **Bootstrap.** The bootstrap-critical policies come from OpenTofu in the `flux` unit, before Flux
   starts: DNS, Flux's egress to GitHub and the API server, and the Kyverno webhook's ingress.
   Otherwise Flux could not fetch the policies that let it run. Every other platform component brings
-  its own namespaced policies, written in that component's own implementation session.
+  its own namespaced policies, written in that component's own implementation session. (As
+  amended in increment 4, #33, below, the Kyverno rule moved into the `kyverno` layer and Flux's
+  egress goes to GHCR and Sigstore.)
 - **Team defaults.** Flux writes two `NetworkPolicy`s into each team namespace at onboarding:
   `platform-default-deny` (ADR 0006) and `platform-mesh-probes`, which admits the mesh's probe
   source address. They are kept as the standard kind so scanners recognise them. The probe
@@ -114,3 +116,18 @@ Istio ambient runs from the upstream Helm charts through Flux, with no platform 
   Auto Mode honours `startupTaints`.
 - **An Admin `Deny` to IMDS.** CIDR denies are unverified on this agent, and the rule would add
   nothing for ordinary pods.
+
+As amended in increment 4 (#33), two of the bootstrap policies changed before the first build:
+
+- **The Kyverno webhook's ingress** is a namespaced `NetworkPolicy` in the `kyverno` layer, not a
+  `ClusterNetworkPolicy` from OpenTofu. The API server calls the webhook from control-plane ENIs in
+  the cluster's private subnets, so the rule needs a CIDR peer on ingress, which a
+  `ClusterNetworkPolicy` does not take. The `kyverno` namespace also does not exist when the `flux`
+  unit runs. Flux applies the policy in the same reconcile as Kyverno's HelmRelease, before any
+  Kyverno pod starts, and does not prune it, so the webhook stays reachable while `stop.sh` removes
+  the layer.
+- **Flux's egress** goes to GHCR (`ghcr.io` and its blob host) and Sigstore, not GitHub. Flux syncs
+  the signed platform artifact from GHCR (ADR 0007), and verifying its keyless signature needs
+  Sigstore. The OpenTofu policy also covers the bootstrap Job's namespace. Hosts that later
+  components need, such as a chart registry, go into Flux-managed policies shipped with that
+  component, so the OpenTofu set stays what bootstrap needs.
