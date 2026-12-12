@@ -10,7 +10,8 @@
 # the patch in step with `local.flux_instance` in infra/modules/flux/main.tf; test/flux-sync.bats
 # compares them.
 #
-# Controls: OWASP-K8S-2025 K04, OWASP-K8S-2025 K01 (the PSA labels below)
+# Controls: OWASP-K8S-2025 K04, OWASP-K8S-2025 K01 (the PSA labels below), OWASP-K8S-2025 K07 (no
+# default network policy)
 #
 # `commonMetadata` keeps the PSA labels of the `flux-system` namespace once Flux owns it and the
 # bootstrap stops writing it. A server-side dry-run of
@@ -22,6 +23,12 @@ metadata:
   name: flux
   namespace: flux-system
 spec:
+  # Flux's default policies include an `allow-egress` that lets every Flux pod reach anywhere,
+  # which under additive NetworkPolicy semantics would cancel the egress limits of the Admin
+  # policies the `flux` unit applies (infra/modules/flux/network-policy.tf, ADR 0011). Same value
+  # in the module's instance; test/flux-sync.bats compares them.
+  cluster:
+    networkPolicy: false
   commonMetadata:
     labels:
       pod-security.kubernetes.io/enforce: restricted

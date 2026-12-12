@@ -131,3 +131,9 @@ As amended in increment 4 (#33), two of the bootstrap policies changed before th
   Sigstore. The OpenTofu policy also covers the bootstrap Job's namespace. Hosts that later
   components need, such as a chart registry, go into Flux-managed policies shipped with that
   component, so the OpenTofu set stays what bootstrap needs.
+- **Flux's built-in policies are off** (`cluster.networkPolicy: false` on the FluxInstance). Their
+  `allow-egress` lets every Flux pod reach anywhere, and network policies only add, so the host
+  list above would limit nothing. Traffic inside `flux-system` is part of the OpenTofu Admin
+  policy instead of a Flux-managed one: the `flux` Kustomization that would apply it needs that
+  traffic to run at all. Flux's controllers take no ingress from outside the namespace until a
+  component that needs it (metrics, webhook receivers) ships a policy for it.

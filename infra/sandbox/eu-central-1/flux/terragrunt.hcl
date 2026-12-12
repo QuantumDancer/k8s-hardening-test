@@ -10,7 +10,7 @@
 #
 # stop.sh removes this unit from state instead of destroying it (ADR 0007).
 #
-# Controls: OWASP-K8S-2025 K04
+# Controls: OWASP-K8S-2025 K04, CIS-EKSAM-1.1.0 4.3.2, OWASP-K8S-2025 K07 (the bootstrap network policies)
 
 include "root" {
   path   = find_in_parent_folders("root.hcl")
@@ -31,14 +31,36 @@ dependency "cluster" {
     cluster_name               = "k8sht"
     endpoint                   = "https://mock.invalid"
     certificate_authority_data = "bW9jaw=="
+    service_ipv4_cidr          = "172.20.0.0/16"
   }
   mock_outputs_allowed_terraform_commands = ["init", "validate", "destroy", "state"]
+}
+
+# The private subnets' CIDRs, for the API server rules (ADR 0011). The cluster unit's outputs
+# carry the subnets' IDs only.
+dependency "network" {
+  config_path = "../network"
+
+  mock_outputs = {
+    private_subnet_cidrs = ["10.0.0.0/18", "10.0.64.0/18"]
+  }
+  mock_outputs_allowed_terraform_commands = ["init", "validate", "destroy", "state"]
+}
+
+# The network policies this unit applies are `ClusterNetworkPolicy`s, a CRD that only exists once
+# the `node-pools` unit has switched on Auto Mode's network policy controller (assumed, as the
+# docs do not say when the CRDs appear: `kubernetes_manifest` needs the CRD at plan time, so this
+# ordering is also the safe one). Nothing is read from that unit.
+dependencies {
+  paths = ["../node-pools"]
 }
 
 inputs = {
   cluster_name               = dependency.cluster.outputs.cluster_name
   endpoint                   = dependency.cluster.outputs.endpoint
   certificate_authority_data = dependency.cluster.outputs.certificate_authority_data
+  service_ipv4_cidr          = dependency.cluster.outputs.service_ipv4_cidr
+  api_server_cidrs           = dependency.network.outputs.private_subnet_cidrs
 
   region      = include.root.locals.region
   aws_profile = include.root.locals.profile

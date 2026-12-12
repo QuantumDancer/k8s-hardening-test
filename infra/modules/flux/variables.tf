@@ -23,6 +23,16 @@ variable "aws_profile" {
   type        = string
 }
 
+variable "api_server_cidrs" {
+  description = "The CIDRs of the cluster's private subnets, where EKS puts the control-plane network interfaces (ADR 0011). The API server is reached, and calls the Kyverno webhook, from addresses in them."
+  type        = list(string)
+}
+
+variable "service_ipv4_cidr" {
+  description = "The cluster's Service CIDR. The node DNS address, which every pod's resolver points at, is its .10 (EKS user guide, automode/auto-net-pol.adoc)."
+  type        = string
+}
+
 variable "artifact_url" {
   description = "The oci:// URL of the public GHCR package that holds the platform artifact. Lowercase, as GHCR requires."
   type        = string
