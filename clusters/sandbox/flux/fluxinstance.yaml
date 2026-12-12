@@ -47,3 +47,21 @@ spec:
         target:
           kind: OCIRepository
           name: flux-system
+      # Flux's controllers run on the tainted `platform` pool, as ADR 0003 intends for platform
+      # workloads (pool label and taint: infra/modules/node-pools). Increment 3 left them without
+      # either, so they landed on the Spot `product` pool; that was an oversight, not a decision.
+      # The Operator's HelmRelease (helmrelease.yaml) and the bootstrap carry the same placement.
+      - patch: |
+          - op: add
+            path: /spec/template/spec/nodeSelector
+            value:
+              karpenter.sh/nodepool: platform
+          - op: add
+            path: /spec/template/spec/tolerations
+            value:
+              - key: k8s-hardening-test/pool
+                operator: Equal
+                value: platform
+                effect: NoSchedule
+        target:
+          kind: Deployment

@@ -86,6 +86,15 @@ locals {
     "pod-security.kubernetes.io/enforce-version" = "latest"
   }
 
+  # The toleration of the `platform` pool's taint (infra/modules/node-pools), for the Operator's
+  # chart values and the bootstrap Job. The controllers' copy is in the patch text below.
+  platform_toleration = {
+    key      = "k8s-hardening-test/pool"
+    operator = "Equal"
+    value    = "platform"
+    effect   = "NoSchedule"
+  }
+
   # No `pullSecret`: the package is public and the sync is anonymous. `distribution.registry` is
   # Flux's own image registry. The distribution manifests ship inside the Flux Operator, so no
   # `artifact` is set and nothing else is pulled. The `verify` patch is Flux Operator's documented
@@ -123,6 +132,24 @@ locals {
                     subject: ${local.flux_verify_subject}
           EOT
           target = { kind = "OCIRepository", name = "flux-system" }
+          }, {
+          # Flux's controllers on the tainted `platform` pool (ADR 0003; the taint and label are
+          # in infra/modules/node-pools). Increment 3 left them unplaced, so they landed on the
+          # Spot `product` pool: an oversight, fixed here and in the manifest in Git.
+          patch  = <<-EOT
+            - op: add
+              path: /spec/template/spec/nodeSelector
+              value:
+                karpenter.sh/nodepool: platform
+            - op: add
+              path: /spec/template/spec/tolerations
+              value:
+                - key: k8s-hardening-test/pool
+                  operator: Equal
+                  value: platform
+                  effect: NoSchedule
+          EOT
+          target = { kind = "Deployment" }
         }]
       }
     }
@@ -190,8 +217,36 @@ module "flux_operator_bootstrap" {
     #     ghcr.io/controlplaneio-fluxcd/charts/flux-operator@<digest>
     #
     # Redo it when the version is bumped. Controls: OWASP-K8S-2025 K04
+    #
+    # The Operator runs on the `platform` pool (ADR 0003), as the HelmRelease that takes the
+    # release over says too (clusters/sandbox/flux/helmrelease.yaml: keep the two in step, or the
+    # takeover moves the pod). Increment 3 placed neither: an oversight.
     operator_chart = {
       version = var.operator_chart_version
+      values_yaml = yamlencode({
+        nodeSelector = { "karpenter.sh/nodepool" = "platform" }
+        tolerations  = [local.platform_toleration]
+      })
+    }
+  }
+
+  # The bootstrap Job's pod, which the Job itself runs before any Flux exists. Both settings are
+  # needed: the toleration lets it onto the tainted `platform` pool, and the affinity (which
+  # replaces the module's default `kubernetes.io/os=linux`, so that is repeated) keeps it off the
+  # `product` pool.
+  job = {
+    tolerations = [local.platform_toleration]
+    affinity = {
+      nodeAffinity = {
+        requiredDuringSchedulingIgnoredDuringExecution = {
+          nodeSelectorTerms = [{
+            matchExpressions = [
+              { key = "kubernetes.io/os", operator = "In", values = ["linux"] },
+              { key = "karpenter.sh/nodepool", operator = "In", values = ["platform"] },
+            ]
+          }]
+        }
+      }
     }
   }
 
