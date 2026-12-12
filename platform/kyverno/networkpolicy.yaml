@@ -2,10 +2,13 @@
 # `DefaultDeny`, so without them no pod in this namespace receives or sends anything, and the
 # fail-closed webhook would reject every write in the cluster.
 #
-# `${api_server_peers}` comes from `flux-runtime-info` (the `flux` unit): the `ipBlock` peers of the
-# cluster's private-subnet CIDRs, where EKS puts the control-plane network interfaces. The API
-# server calls the webhook from them and is reached on them. Substituted as a flow sequence, so
-# `from: ${api_server_peers}` is a list of peers.
+# The API server's addresses come from `flux-runtime-info` (the `flux` unit): `api_server_cidr_a`
+# and `api_server_cidr_b`, the cluster's two private-subnet CIDRs, where EKS puts the control-plane
+# network interfaces and from which the API server calls the webhook, and `kubernetes_service_cidr`,
+# the `kubernetes` Service's ClusterIP as a /32, which in-cluster clients dial and the policy agent
+# judges before translation. One plain value each, not a list: the bootstrap Job passes every
+# runtime-info value through `sh -c "export k=v"` and a double-quoted YAML scalar, which no
+# structured value survives (#110).
 #
 # Both are applied in the same reconcile as the HelmRelease, before any Kyverno pod starts, and
 # carry `prune: disabled`: while `stop.sh` removes this layer, the webhook must stay reachable
@@ -37,7 +40,13 @@ spec:
   policyTypes:
     - Ingress
   ingress:
-    - from: ${api_server_peers}
+    - from:
+        - ipBlock:
+            cidr: ${api_server_cidr_a}
+        - ipBlock:
+            cidr: ${api_server_cidr_b}
+        - ipBlock:
+            cidr: ${kubernetes_service_cidr}
       ports:
         - protocol: TCP
           port: 9443
@@ -57,7 +66,13 @@ spec:
   policyTypes:
     - Egress
   egress:
-    - to: ${api_server_peers}
+    - to:
+        - ipBlock:
+            cidr: ${api_server_cidr_a}
+        - ipBlock:
+            cidr: ${api_server_cidr_b}
+        - ipBlock:
+            cidr: ${kubernetes_service_cidr}
       ports:
         - protocol: TCP
           port: 443

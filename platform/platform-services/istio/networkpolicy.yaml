@@ -4,7 +4,8 @@
 # charts' own policies (`global.networkPolicy.enabled`, off) are not used: they allow all egress and
 # xDS from anywhere, so they would limit nothing under DefaultDeny.
 #
-# `${api_server_peers}` comes from `flux-runtime-info`, as in platform/kyverno/networkpolicy.yaml.
+# The API server peers (`api_server_cidr_a`, `api_server_cidr_b`, `kubernetes_service_cidr`) come
+# from `flux-runtime-info`, as in platform/kyverno/networkpolicy.yaml.
 # DNS is the Admin rule from the `flux` unit. The kubelet's probes need no rule: the agent accepts a
 # pod's own node (ADR 0011, partial).
 #
@@ -43,12 +44,24 @@ spec:
       ports:
         - protocol: TCP
           port: 15012
-    - from: ${api_server_peers}
+    - from:
+        - ipBlock:
+            cidr: ${api_server_cidr_a}
+        - ipBlock:
+            cidr: ${api_server_cidr_b}
+        - ipBlock:
+            cidr: ${kubernetes_service_cidr}
       ports:
         - protocol: TCP
           port: 15017
   egress:
-    - to: ${api_server_peers}
+    - to:
+        - ipBlock:
+            cidr: ${api_server_cidr_a}
+        - ipBlock:
+            cidr: ${api_server_cidr_b}
+        - ipBlock:
+            cidr: ${kubernetes_service_cidr}
       ports:
         - protocol: TCP
           port: 443
@@ -85,7 +98,13 @@ spec:
   policyTypes:
     - Egress
   egress:
-    - to: ${api_server_peers}
+    - to:
+        - ipBlock:
+            cidr: ${api_server_cidr_a}
+        - ipBlock:
+            cidr: ${api_server_cidr_b}
+        - ipBlock:
+            cidr: ${kubernetes_service_cidr}
       ports:
         - protocol: TCP
           port: 443

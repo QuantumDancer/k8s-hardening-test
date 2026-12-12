@@ -302,15 +302,17 @@ module "flux_operator_bootstrap" {
         flux_sync_tag       = local.flux_sync_tag
         flux_sync_path      = var.sync_path
         flux_verify_subject = local.flux_verify_subject
-        # The API server's addresses (the private subnets' CIDRs and the `kubernetes` Service's
-        # ClusterIP, `local.api_server_networks`) as the `from` and `to` peers of a NetworkPolicy,
-        # a YAML flow sequence: a layer writes `from: ${api_server_peers}`
+        # The API server's addresses for the layers' NetworkPolicy peers: the two private-subnet
+        # CIDRs (the control-plane ENIs) and the `kubernetes` Service's ClusterIP as a /32
         # (platform/kyverno/networkpolicy.yaml). One value for every layer, so each addresses the
-        # API server the same way without a CIDR in Git (ADR 0011). No quotes and no backslashes,
-        # so not `jsonencode`: the bootstrap Job writes each value into a double-quoted YAML scalar
-        # (`printf '  %s: "%s"'` in the module's bootstrap.sh), which a `"` ends early; the first
-        # live start with the JSON form failed there (#110).
-        api_server_peers = "[${join(", ", [for cidr in local.api_server_networks : "{ipBlock: {cidr: ${cidr}}}"])}]"
+        # API server the same way without a CIDR in Git (ADR 0011). Plain values, not a list: the
+        # bootstrap Job writes each into a double-quoted YAML scalar (`printf '  %s: "%s"'`) and
+        # exports it through `sh -c "export k=v"` (the module's bootstrap.sh), so a value with a
+        # quote, a backslash or a space breaks the bootstrap, as the JSON and flow-sequence forms
+        # did on the first live starts (#110).
+        api_server_cidr_a       = var.api_server_cidrs[0]
+        api_server_cidr_b       = var.api_server_cidrs[1]
+        kubernetes_service_cidr = "${cidrhost(var.service_ipv4_cidr, 1)}/32"
       }
     }
   }

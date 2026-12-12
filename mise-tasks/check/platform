@@ -29,8 +29,10 @@ declare -A placeholders=(
   [flux_sync_tag]=example-branch
   [flux_sync_path]=clusters/example
   [flux_verify_subject]='^https://github\.com/example/repo/\.github/workflows/publish\.yml@refs/heads/example-branch$'
-  # The shape the `flux` unit writes: a JSON array of NetworkPolicy `ipBlock` peers.
-  [api_server_peers]='[{ipBlock: {cidr: 192.0.2.0/24}}]'
+  # The API server peers, one plain CIDR each, as the `flux` unit writes them.
+  [api_server_cidr_a]='192.0.2.0/25'
+  [api_server_cidr_b]='192.0.2.128/25'
+  [kubernetes_service_cidr]='198.51.100.1/32'
 )
 
 rendered=$(mktemp)
