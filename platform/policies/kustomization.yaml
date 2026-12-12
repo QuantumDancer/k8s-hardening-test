@@ -15,3 +15,4 @@ resources:
   - disallow-host-network.yaml
   - require-no-privilege-escalation.yaml
   - exceptions/kube-bench-host-pid.yaml
+  - exceptions/istio-no-privilege-escalation.yaml

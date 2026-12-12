@@ -1,0 +1,117 @@
+# Istio ambient 1.32.1, from the stock upstream charts with no platform overrides (ADR 0011): base
+# (CRDs, cluster roles), istiod (control plane), cni (node agent) and ztunnel (node proxy). Values
+# were checked against the charts' values.yaml and rendered templates at 1.32.1 (`helm pull` and
+# `helm template`, 2026-12-12); the values here are scheduling only.
+#
+# The release names are the ones Istio's own install guide uses; the charts derive object names
+# from them. The chain follows that guide's order (base, istiod, cni, ztunnel): a release is
+# installed once the one before it is Ready, so a ztunnel never starts without a control plane to
+# dial, and no pod is created before the CNI agent that would redirect it.
+#
+# AWS demonstrates this chart set on EKS Auto Mode with no platform values (sample repository
+# `aws-samples/sample-istio-ambient-eks-automode`, `profile=ambient` only) but does not support
+# the combination; ADR 0011 records that as an exception.
+#
+# Controls: OWASP-K8S-2025 K07
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: istio-base
+  namespace: istio-system
+spec:
+  interval: 1h
+  timeout: 10m
+  chartRef:
+    kind: OCIRepository
+    name: istio-base
+  install:
+    crds: CreateReplace
+    remediation:
+      retries: 3
+  upgrade:
+    crds: CreateReplace
+    remediation:
+      retries: 3
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: istiod
+  namespace: istio-system
+spec:
+  interval: 1h
+  timeout: 10m
+  dependsOn:
+    - name: istio-base
+  chartRef:
+    kind: OCIRepository
+    name: istiod
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  values:
+    profile: ambient
+    # One replica, on the `platform` pool (pool label and taint: infra/modules/node-pools). A
+    # control plane that is down for a minute only delays new mesh config and new certificates:
+    # running ztunnels keep their identities and their last configuration. With the autoscaler off,
+    # the chart renders no HorizontalPodAutoscaler and, for one replica, no PodDisruptionBudget
+    # that would block a node drain (scripts/stop.sh).
+    autoscaleEnabled: false
+    replicaCount: 1
+    nodeSelector:
+      karpenter.sh/nodepool: platform
+    # The chart's own toleration for `cni.istio.io/not-ready` stays: this list is added to it.
+    tolerations:
+      - key: k8s-hardening-test/pool
+        operator: Equal
+        value: platform
+        effect: NoSchedule
+---
+# istio-cni and ztunnel are DaemonSets: one pod on every node of both pools, which is why no
+# nodeSelector is set. Their charts tolerate every `NoSchedule` and `NoExecute` taint by default
+# (rendered DaemonSets, 1.32.1), the `platform` pool's taint included, so they need no value;
+# setting `tolerations` would replace that list, not extend it.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: istio-cni
+  namespace: istio-system
+spec:
+  interval: 1h
+  timeout: 10m
+  dependsOn:
+    - name: istiod
+  chartRef:
+    kind: OCIRepository
+    name: istio-cni
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  values:
+    profile: ambient
+---
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: ztunnel
+  namespace: istio-system
+spec:
+  interval: 1h
+  timeout: 10m
+  dependsOn:
+    - name: istio-cni
+  chartRef:
+    kind: OCIRepository
+    name: ztunnel
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3

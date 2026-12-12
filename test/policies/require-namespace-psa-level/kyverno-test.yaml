@@ -16,6 +16,7 @@ results:
     resources:
       - storefront
       - k8sht-evidence-kube-bench
+      - istio-system
     result: pass
   - policy: require-namespace-psa-level
     isValidatingPolicy: true

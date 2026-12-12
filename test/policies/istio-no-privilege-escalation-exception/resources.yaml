@@ -1,0 +1,139 @@
+# The exemption's own resources: the Pods the two DaemonSets create, shaped as the 1.32.1 charts
+# render them (ztunnel sets the field to true, istio-cni-node leaves it unset).
+apiVersion: v1
+kind: Pod
+metadata:
+  name: ztunnel-x7k2p
+  namespace: istio-system
+  ownerReferences:
+    - apiVersion: apps/v1
+      kind: DaemonSet
+      name: ztunnel
+      uid: 6a1c2f0e-0000-4000-8000-000000000011
+spec:
+  containers:
+    - name: istio-proxy
+      image: docker.io/istio/ztunnel:1.32.1-distroless
+      securityContext:
+        allowPrivilegeEscalation: true
+        privileged: false
+        capabilities:
+          drop: [ALL]
+          add: [NET_ADMIN, SYS_ADMIN, NET_RAW]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: istio-cni-node-x7k2p
+  namespace: istio-system
+  ownerReferences:
+    - apiVersion: apps/v1
+      kind: DaemonSet
+      name: istio-cni-node
+      uid: 6a1c2f0e-0000-4000-8000-000000000012
+spec:
+  containers:
+    - name: install-cni
+      image: docker.io/istio/install-cni:1.32.1-distroless
+      securityContext:
+        privileged: false
+        capabilities:
+          drop: [ALL]
+          add: [NET_ADMIN, NET_RAW, SYS_PTRACE, SYS_ADMIN, DAC_OVERRIDE]
+---
+# istiod, which sets the field to false.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: istiod-6c9d7b8f5-x7k2p
+  namespace: istio-system
+  ownerReferences:
+    - apiVersion: apps/v1
+      kind: ReplicaSet
+      name: istiod-6c9d7b8f5
+      uid: 6a1c2f0e-0000-4000-8000-000000000013
+spec:
+  containers:
+    - name: discovery
+      image: docker.io/istio/pilot:1.32.1-distroless
+      securityContext:
+        allowPrivilegeEscalation: false
+---
+# Everything below is outside the exemption and is rejected.
+# The same Pods in another namespace.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: ztunnel-x7k2p
+  namespace: storefront
+  ownerReferences:
+    - apiVersion: apps/v1
+      kind: DaemonSet
+      name: ztunnel
+      uid: 6a1c2f0e-0000-4000-8000-000000000014
+spec:
+  containers:
+    - name: istio-proxy
+      image: registry.k8s.io/pause:3.10.1
+      securityContext:
+        allowPrivilegeEscalation: true
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: istio-cni-node-x7k2p
+  namespace: storefront
+  ownerReferences:
+    - apiVersion: apps/v1
+      kind: DaemonSet
+      name: istio-cni-node
+      uid: 6a1c2f0e-0000-4000-8000-000000000015
+spec:
+  containers:
+    - name: install-cni
+      image: registry.k8s.io/pause:3.10.1
+---
+# A Pod of the right name that no DaemonSet owns.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: ztunnel-bare
+  namespace: istio-system
+spec:
+  containers:
+    - name: istio-proxy
+      image: registry.k8s.io/pause:3.10.1
+      securityContext:
+        allowPrivilegeEscalation: true
+---
+# A Pod of another DaemonSet in the mesh namespace.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: other-daemonset-x7k2p
+  namespace: istio-system
+  ownerReferences:
+    - apiVersion: apps/v1
+      kind: DaemonSet
+      name: other-daemonset
+      uid: 6a1c2f0e-0000-4000-8000-000000000016
+spec:
+  containers:
+    - name: agent
+      image: registry.k8s.io/pause:3.10.1
+---
+# A Pod named like ztunnel's but owned by a ReplicaSet of that name.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: ztunnel-from-deployment-x7k2p
+  namespace: istio-system
+  ownerReferences:
+    - apiVersion: apps/v1
+      kind: ReplicaSet
+      name: ztunnel
+      uid: 6a1c2f0e-0000-4000-8000-000000000017
+spec:
+  containers:
+    - name: agent
+      image: registry.k8s.io/pause:3.10.1
