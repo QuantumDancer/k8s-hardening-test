@@ -202,11 +202,12 @@ module "flux_operator_bootstrap" {
 
   # The module's `timeout` (v0.10.0 variables.tf, default 10m) is shared by the Helm release and the
   # wait for the FluxInstance to be Ready, so a bootstrap that can never finish (source-controller
-  # unable to pull the artifact) ends here instead of after 10 minutes. 5 minutes: no bootstrap
-  # time has been recorded, so this is a guess to be replaced by the measured time plus margin at
-  # the first live run (#102), and the session watchdog (scripts/session-watch.sh) reports such a
-  # failure after 2 minutes anyway.
-  timeout = "5m"
+  # unable to pull the artifact) ends here instead of after 10 minutes. 4 minutes: the bootstrap
+  # measured 1m18s on 2026-12-12 (#107; the Job 76 s), on a cluster whose Auto Mode nodes it had to
+  # wait for, so it includes a cold node launch. About three times that leaves room for a slow image
+  # pull or node launch; a bootstrap past it is stuck, not slow. The session watchdog
+  # (scripts/session-watch.sh) reports a failing source after 2 minutes anyway.
+  timeout = "4m"
 
   # The bootstrap namespace is this unit's own (above), so the module's `common_metadata` reaches
   # only `flux-system`, which it creates for the FluxInstance. A server-side dry-run of
