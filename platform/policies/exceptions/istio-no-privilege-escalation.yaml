@@ -1,0 +1,44 @@
+# The mesh's node agents are excused from require-no-privilege-escalation (CIS-EKSAM-1.1.0 4.2.5)
+# and from no other policy.
+#
+# - ztunnel sets `allowPrivilegeEscalation: true`, on purpose: its chart notes that adding
+#   `SYS_ADMIN` forces it to `true` anyway, and it needs `setns` to enter pod network namespaces.
+# - istio-cni-node (container `install-cni`) leaves the field unset, which defaults to `true`, and
+#   adds `NET_ADMIN`, `SYS_ADMIN`, `NET_RAW`, `SYS_PTRACE` and `DAC_OVERRIDE`. The chart exposes no
+#   value for the field, and `false` would stop it from using them.
+# - istiod, which runs in the same namespace, sets the field to `false` and needs no exemption.
+#
+# Neither agent is `privileged: true`, uses `hostPID`, `hostIPC` or `hostNetwork`, so the other
+# 4.2.x policies need no exception. They do need the PSA level `privileged` on `istio-system`
+# (require-namespace-psa-level.yaml).
+#
+# Both are DaemonSets, and both the DaemonSet and its Pods are judged: Kyverno autogenerates the
+# policy for pod controllers, so Helm's apply of the DaemonSet is refused before any Pod exists
+# (the first live install of istio-cni, #113). The condition names the namespace
+# (`request.namespace`, as in kube-bench-host-pid.yaml, not the object's own field) and the
+# DaemonSet, by its own name or as the Pod's owner. A Pod can carry a forged owner reference, so the
+# guarantee also rests on who may create Pods in `istio-system`: the platform alone (teams hold no
+# rights there, and the Admin policy cuts their traffic to it). An exemption is honoured only in the
+# `kyverno` namespace (platform/kyverno/helmrelease.yaml), where teams cannot write.
+# test/policies/istio-no-privilege-escalation-exception holds the fixtures that show it excuses
+# these two DaemonSets and their Pods and nothing else.
+#
+# Controls: CIS-EKSAM-1.1.0 4.2.5
+apiVersion: policies.kyverno.io/v1
+kind: PolicyException
+metadata:
+  name: istio-no-privilege-escalation
+  namespace: kyverno
+spec:
+  policyRefs:
+    - kind: ValidatingPolicy
+      name: require-no-privilege-escalation
+  matchConditions:
+    - name: ztunnel-or-istio-cni
+      expression: >-
+        request.namespace == 'istio-system' && (
+          (object.kind == 'DaemonSet' &&
+            object.metadata.name in ['ztunnel', 'istio-cni-node']) ||
+          (object.kind == 'Pod' && has(object.metadata.ownerReferences) &&
+            object.metadata.ownerReferences.exists(r,
+              r.kind == 'DaemonSet' && r.name in ['ztunnel', 'istio-cni-node'])))

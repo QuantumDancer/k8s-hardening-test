@@ -1,0 +1,13 @@
+{
+  "case": "an Admin Accept at priority 5 and an Admin Deny at priority 6 match the same call",
+  "callWithAcceptAlone": {
+    "curlExitCode": 56,
+    "reached": true
+  },
+  "callWithBoth": {
+    "curlExitCode": 56,
+    "reached": true
+  },
+  "evaluatedFirst": "Accept",
+  "reading": "the Accept won: priority alone decides, as the call still got through the network layer after every poll (the mesh refused it, as with the Accept alone)"
+}

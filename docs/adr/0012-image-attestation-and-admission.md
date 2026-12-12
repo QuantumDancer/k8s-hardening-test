@@ -75,6 +75,13 @@ tried on a cluster). The Kyverno chart is therefore pulled without `verify`, pin
 digest so a re-pushed tag installs nothing, and is `OWASP-K8S-2025 K04` partial. The production
 alternative is to mirror the chart into a registry we sign, and verify that.
 
+The four Istio charts (base, istiod, cni, ztunnel, 1.32.1, from `ghcr.io/istio/release/charts`) carry
+no signature: `cosign verify` finds none on any digest, and no referrer or `.sig` tag exists
+(#113, checked 2026-12-12). They are pinned by tag and by digest in their
+[OCIRepositories](../../platform/platform-services/istio/ocirepository.yaml), without `verify`, and
+are `OWASP-K8S-2025 K04` partial with the same production alternative. (Istio's older registry,
+`gcr.io/istio-release/charts`, stops at 1.30.9.)
+
 The Flux Operator chart's signature sits beside it, so Flux verifies it with `verify`. The
 bootstrap installs the first copy with `helm upgrade --install`, which cannot verify; that copy is
 checked with `cosign verify` when the version is pinned, and the `flux` Kustomization

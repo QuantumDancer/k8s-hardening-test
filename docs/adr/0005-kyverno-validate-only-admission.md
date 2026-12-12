@@ -32,7 +32,7 @@ makes the exclusion unnecessary.
 
 Kyverno's default resource filters also keep `kube-public` and `kube-node-lease` out of admission,
 so no policy judges what is created in them. Their PSA labels, set by Flux
-(`platform/policies/namespaces/psa-labels.yaml`), are the control there.
+(`platform/policies/namespaces/namespace-labels.yaml`), are the control there.
 
 Every policy is enforced by Kyverno's webhook, and the webhook fails closed. If Kyverno is down,
 the requests it covers are rejected. Flux orders the bootstrap as Kyverno, then the policies, then

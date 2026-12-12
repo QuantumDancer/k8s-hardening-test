@@ -1,5 +1,11 @@
 # The `platform-services` layer's manifests (clusters/sandbox/platform-services.yaml): the
-# platform's own workloads. Empty until increment 4 adds the first.
+# platform's own workloads. Today the Istio ambient mesh and the Gateway API CRDs it serves; the
+# mesh-wide objects that need Istio's CRDs are in the `mesh` layer (clusters/sandbox/mesh.yaml).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-resources: []
+resources:
+  - gateway-api/standard-install.yaml
+  - istio/namespace.yaml
+  - istio/networkpolicy.yaml
+  - istio/ocirepository.yaml
+  - istio/helmrelease.yaml

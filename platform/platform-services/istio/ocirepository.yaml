@@ -1,0 +1,65 @@
+# Istio's four charts, pulled as OCI artifacts from Istio's own registry (ADR 0007), at 1.32.1. The
+# charts live at `ghcr.io/istio/release/charts/<chart>` (Istio's charts README, `manifests/charts`);
+# the older `gcr.io/istio-release/charts` stops at 1.30.9 and holds no 1.31 or 1.32 release (checked
+# by `helm show chart` and a tag listing, 2026-12-12). `ghcr.io` is already on the egress list of
+# Flux's OpenTofu policy (infra/modules/flux/network-policy.tf), so no further Flux policy is
+# needed for this registry.
+#
+# Pinned by tag and by digest: the digest wins, so a re-pushed tag installs nothing. There is no
+# `verify` block, on purpose: none of the four charts is signed. No cosign signature or attestation
+# is attached to any digest below (`cosign verify` with any identity: "no signatures found"; no
+# referrer and no `sha256-*.sig` tag, checked 2026-12-12). This is the "unsigned, pinned by digest" outcome that ADR 0012 records, and `OWASP-K8S-2025 K04`
+# partial in the coverage matrix: the production alternative is mirroring the charts into a
+# registry we sign, as for Kyverno.
+#
+# The four versions move together (the mesh's components are tested only as a set): Renovate groups
+# them (renovate.json5) and each tag bump needs its digest, taken from `helm pull` output.
+#
+# Controls: OWASP-K8S-2025 K04
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: istio-base
+  namespace: istio-system
+spec:
+  interval: 1h
+  url: oci://ghcr.io/istio/release/charts/base
+  ref:
+    tag: 1.32.1
+    digest: sha256:89e2e42ca40fefa95df59053b8fbf3658b08b825bd93be8f035e89be759ea831
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: istiod
+  namespace: istio-system
+spec:
+  interval: 1h
+  url: oci://ghcr.io/istio/release/charts/istiod
+  ref:
+    tag: 1.32.1
+    digest: sha256:9ff6144cf22f5d0da77a9c05daba036a0d7e92594eaaac438935d23433c929e4
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: istio-cni
+  namespace: istio-system
+spec:
+  interval: 1h
+  url: oci://ghcr.io/istio/release/charts/cni
+  ref:
+    tag: 1.32.1
+    digest: sha256:c15f7c0f5e5f129b302548783768212c6df929ec18257814100235671a2a0904
+---
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: ztunnel
+  namespace: istio-system
+spec:
+  interval: 1h
+  url: oci://ghcr.io/istio/release/charts/ztunnel
+  ref:
+    tag: 1.32.1
+    digest: sha256:aec9ad95334573dc72630ef81551fadf75ddd8864a5089602574a560a9308e6b

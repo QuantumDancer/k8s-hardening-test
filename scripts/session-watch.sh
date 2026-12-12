@@ -134,8 +134,10 @@ seconds() {
 # `random_pet.animal: Creation complete after 0s [id=smart-lizard]`, checked with Context7 on
 # 2026-12-08. That page shows only the seconds-only elapsed form and the create action: the
 # `Still destroying...` / `Still modifying...` / `Destruction complete` / `Modifications complete`
-# lines and the `1m30s` form for longer waits are not on that page, so they are unverified until a
-# live run's log is kept.
+# lines and the `1m30s` form for longer waits are not on that page. A live session's logs
+# (2026-12-12, #107) show the first, the `Destruction complete after 3m19s` line and the `1m10s`
+# form, each behind Terragrunt's `<time> STDOUT [<unit>] tofu: ` prefix, which the pattern below
+# skips; `Still modifying...` and `Modifications complete` are still unseen.
 # The address and the unit's prefix are not told apart, as one address
 # repeating across units is not a case today. Reported only: a slow resource may still finish.
 watch_budgets() {
@@ -168,6 +170,10 @@ watch_budgets() {
 # ── One look ────────────────────────────────────────────────────────────────────────────────────
 once() {
   local mode=$1 log=$3 now key grace kind message first seen state_file fatal_line=''
+  # Each look judges only what it sees itself. `run` calls this function in one process, so
+  # without the reset a pod that was Pending once stayed a finding in every later look and turned
+  # FATAL after its window although it ran (the first live start of increment 4).
+  findings=''
   mkdir -p "$state_dir"
   rm -f "$state_dir/unreadable"
   now=$(now)

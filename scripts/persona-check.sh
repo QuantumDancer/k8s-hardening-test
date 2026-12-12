@@ -182,6 +182,10 @@ say "The context and user are both named $persona."
 # checked 2026-12), so without it every context for the cluster would share one user entry.
 say "Without --user-alias the CLI names the user after the cluster ARN, which the $session_cluster context shares."
 provisioner_before=$(provisioner_kubeconfig)
+# `update-kubeconfig --alias` makes the persona's context the current one, and deleting a current
+# context leaves `current-context` naming it (seen live on 2026-12-12, #107). So the owner's current
+# context is noted here, empty when there is none, and put back at the end.
+previous_context=$(kubectl config current-context 2>/dev/null || true)
 aws eks update-kubeconfig --name "$session_cluster" --alias "$persona" --user-alias "$persona" \
   --profile "$profile" --region "$session_region"
 if [[ "$(provisioner_kubeconfig)" != "$provisioner_before" ]]; then
@@ -224,7 +228,10 @@ case "$group" in
     # reaches `platform-elevated` and no other identity (`resourceNames` on the impersonate rule).
     restart_target=${K8SHT_RESTART_TARGET:-flux-system/source-controller}
     restart=(-n "${restart_target%%/*}" rollout restart "deployment/${restart_target#*/}")
-    run_check "a rollout restart is Forbidden without elevation" fail "Forbidden" kubectl_persona "${restart[@]}"
+    # `kubectl rollout restart` words its refusal `error: failed to patch: ... is forbidden: User`,
+    # not the `Error from server (Forbidden)` of a get (seen live on 2026-12-12, #107), so the
+    # text matched is the part both share, in lower case.
+    run_check "a rollout restart is forbidden without elevation" fail "is forbidden" kubectl_persona "${restart[@]}"
     restart_at=$(date +%s)
     run_check "the same rollout restart succeeds through elevation" ok "restarted" kubectl_elevated "${restart[@]}"
     run_check "impersonating another identity is Forbidden: elevation is no skeleton key" fail "Forbidden" \
@@ -296,6 +303,13 @@ run_check "aws s3 ls is AccessDenied" fail "AccessDenied" aws s3 ls --profile "$
 note "Removing the persona's kubeconfig context and user."
 kubectl config delete-context "$persona" >/dev/null
 kubectl config delete-user "$persona" >/dev/null
+# Back to the context that was current, or none, as stop.sh leaves it: which cluster the owner wants
+# next is not this script's call.
+if [[ -n "$previous_context" && "$previous_context" != "$persona" ]]; then
+  kubectl config use-context "$previous_context" >/dev/null
+else
+  kubectl config unset current-context >/dev/null
+fi
 
 # ── The output to paste ─────────────────────────────────────────────────────
 # Redacted by the same step as the evidence files; when it fails, nothing is printed, so that no

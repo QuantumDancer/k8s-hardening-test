@@ -1,0 +1,86 @@
+[
+  {
+    "call": "a call to a host no policy allows",
+    "destination": "example.com",
+    "port": 443,
+    "networkPort": 443,
+    "curlExitCode": 28,
+    "result": "blocked",
+    "refusedBy": "network policy",
+    "attributable": true,
+    "nodeDenyLines": [
+      {
+        "proto": "TCP",
+        "destPort": 443,
+        "verdict": "DENY"
+      }
+    ]
+  },
+  {
+    "call": "a call to a pod in a platform namespace",
+    "destination": "the Kyverno admission controller in kyverno",
+    "port": 9443,
+    "networkPort": 9443,
+    "curlExitCode": 28,
+    "result": "blocked",
+    "refusedBy": "network policy",
+    "attributable": true,
+    "nodeDenyLines": [
+      {
+        "proto": "TCP",
+        "destPort": 9443,
+        "verdict": "DENY"
+      }
+    ]
+  },
+  {
+    "call": "a call to a pod in another team namespace",
+    "destination": "a pod in payments",
+    "port": 8080,
+    "networkPort": 15008,
+    "curlExitCode": 28,
+    "result": "blocked",
+    "refusedBy": "network policy",
+    "attributable": true,
+    "nodeDenyLines": [
+      {
+        "proto": "TCP",
+        "destPort": 15008,
+        "verdict": "DENY"
+      }
+    ]
+  },
+  {
+    "call": "a call to a pod in another team namespace, with the network policy opened",
+    "destination": "a pod in payments",
+    "port": 8080,
+    "networkPort": 15008,
+    "curlExitCode": 56,
+    "result": "refused",
+    "refusedBy": "mesh AuthorizationPolicy",
+    "attributable": true,
+    "ztunnelLines": [
+      {
+        "direction": "inbound",
+        "error": "connection closed due to policy rejection: allow policies exist, but none allowed"
+      }
+    ]
+  },
+  {
+    "call": "a call to the instance metadata service",
+    "destination": "169.254.169.254",
+    "port": 80,
+    "networkPort": 80,
+    "curlExitCode": 28,
+    "result": "blocked",
+    "refusedBy": "network policy",
+    "attributable": true,
+    "nodeDenyLines": [
+      {
+        "proto": "TCP",
+        "destPort": 80,
+        "verdict": "DENY"
+      }
+    ]
+  }
+]

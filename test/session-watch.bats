@@ -5,14 +5,20 @@
 # Terragrunt log is a file the test writes. The clock is K8SHT_WATCH_NOW, so a grace window passes
 # without sleeping.
 #
-# Stub, not recorded: the kubectl answers are hand-written to the fields the watcher reads (status
-# conditions, container states, deletionTimestamp, disruptionsAllowed), and the Terragrunt log
-# lines to the OpenTofu format documented in session-watch.sh. No session has kept the JSON of a
-# failing run or an apply's log; capture both at the next session, at the first live failure.
+# Recorded: the NodeClaim and PodDisruptionBudget answers of the failing stop of 2026-12-12
+# (test/fixtures/kubectl/), which the stop-mode tests below replay.
+#
+# Stub, not recorded: the other kubectl answers (Flux sources, pods) are hand-written to the fields
+# the watcher reads (status conditions, container states), as are the Terragrunt log lines, in the
+# OpenTofu format documented in session-watch.sh. The live session's `Still destroying... [2m50s
+# elapsed]`, `Creation complete after 1m18s` and `Still creating... [1m10s elapsed]` lines matched
+# that format (#107), but only the start and stop logs of the session hold them, gitignored; the
+# format tests below use lines of exactly that shape.
 
 bats_require_minimum_version 1.5.0
 
 WATCH="$BATS_TEST_DIRNAME/../scripts/session-watch.sh"
+FIXTURES="$BATS_TEST_DIRNAME/fixtures"
 
 setup() {
   export HOME="$BATS_TEST_TMPDIR/home"
@@ -164,6 +170,29 @@ budget() { # budget <namespace/name> <disruptionsAllowed>
   [[ -z "$output" && $status -eq 0 ]]
 }
 
+# Regression (82dee89): `run` calls `once` in one process, and `findings` used to carry over from
+# one look to the next, so a pod that was Pending at the first look and Running at the second was
+# still a finding at the second and turned FATAL once its window had passed. The tests above call
+# `once` as separate processes and could not see it. Here the real clock and a 1 second window
+# stand in for K8SHT_WATCH_NOW, which is fixed for a whole process.
+@test "run: a pod that was Pending at one look and Running at the next is not fatal" {
+  cat >"$BATS_TEST_TMPDIR/bin/kubectl" <<'STUB'
+#!/usr/bin/env bash
+while [[ "$1" != get && $# -gt 0 ]]; do shift; done
+[[ "$2" == pods ]] || exit 1
+phase=Running
+[[ -e "$KDIR/looked" ]] || phase=Pending
+touch "$KDIR/looked"
+jq -n --arg p "$phase" '{items: [{metadata: {namespace: "kyverno", name: "kyverno-admission-0"}, status: {phase: $p}}]}'
+STUB
+  sleep 30 &
+  parent=$!
+  K8SHT_WATCH_INTERVAL=1.2 K8SHT_WATCH_POD_GRACE=1 run timeout 4 "$WATCH" run start "$STATE" "$parent"
+  kill "$parent"
+  [[ "$output" == *"kyverno/kyverno-admission-0"*"Pending"* ]]
+  [[ "$output" != *FATAL* ]]
+}
+
 @test "pods and Flux are not judged at stop, where Flux is suspended and pods are drained" {
   pods api-0 Pending
   flux False ArtifactFailed "x"
@@ -181,6 +210,26 @@ budget() { # budget <namespace/name> <disruptionsAllowed>
   tick 121 stop
   ((status != 0))
   [[ "$output" == "watch: FATAL "*"NodeClaim default-x7k2p"*"PodDisruptionBudget kyverno/kyverno-admission-controller"* ]]
+}
+
+# The real failing run of 2026-12-12 (#107): a Deployment on the `product` pool behind a budget
+# with `maxUnavailable: 0`, and its NodeClaim deleting once the NodePools went. The two files are
+# `kubectl get nodeclaims -o json` and `kubectl get pdb -A -o json` at that moment.
+@test "the recorded failing stop is fatal, naming the real NodeClaim and budget" {
+  cp "$FIXTURES/kubectl/nodeclaims-deleting.json" "$KDIR/nodeclaims.json"
+  cp "$FIXTURES/kubectl/poddisruptionbudgets-blocker.json" "$KDIR/pdb.json"
+  tick 0 stop
+  tick 121 stop
+  ((status != 0))
+  [[ "$output" == "watch: FATAL NodeClaim product-bdfp7 is being deleted beside PodDisruptionBudget blocker-test/blocker"* ]]
+}
+
+@test "the recorded budget alone, without a deleting NodeClaim, is not a failure" {
+  cp "$FIXTURES/kubectl/poddisruptionbudgets-blocker.json" "$KDIR/pdb.json"
+  nodeclaim product-bdfp7
+  tick 0 stop
+  tick 600 stop
+  [[ -z "$output" && $status -eq 0 ]]
 }
 
 @test "a NodeClaim deleting beside budgets that allow disruption is not a failure" {
@@ -226,6 +275,19 @@ budget() { # budget <namespace/name> <disruptionsAllowed>
   printf '%s\n' 'aws_eks_cluster.this: Still destroying... [10m0s elapsed]' >"$LOG"
   tick 0 stop
   [[ "$output" == "watch: over budget: aws_eks_cluster.this still destroying after 10m0s"* ]]
+}
+
+# The lines as Terragrunt printed them on 2026-12-12 (#107): a time and `STDOUT [unit] tofu:` before
+# the OpenTofu message, the `1m10s` form past a minute, and `Destruction complete after 3m19s`.
+@test "real log lines: a slow destroy is reported, and a completed one is not" {
+  printf '%s\n' \
+    '18:31:57.834 STDOUT [node-pools] tofu: kubernetes_manifest.node_class: Still destroying... [5m10s elapsed]' \
+    '18:12:29.203 STDOUT [flux] tofu: module.flux_operator_bootstrap.helm_release.this: Still creating... [1m10s elapsed]' \
+    '18:44:00.001 STDOUT [cluster] tofu: aws_eks_cluster.session: Still destroying... [3m10s elapsed]' \
+    '18:44:10.001 STDOUT [cluster] tofu: aws_eks_cluster.session: Destruction complete after 3m19s' >"$LOG"
+  tick 0 stop
+  [[ "$output" == "watch: over budget: kubernetes_manifest.node_class still destroying after 5m10s"* ]]
+  [[ "$(wc -l <<<"$output")" -eq 1 ]]
 }
 
 # The bootstrap's Helm release is the one resource whose budget is tied to a number elsewhere: the

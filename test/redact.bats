@@ -90,6 +90,28 @@ VALUES
   [[ "$output" == "$raw" ]]
 }
 
+# `kubectl auth whoami` on EKS prints the session's temporary access key ID (ASIA...) and the
+# role's unique ID (AROA...) as extra attributes (seen live on 2026-12-12, #107). Neither is a
+# listed value nor a 12-digit number, so the steps above alone left both in the pasted output.
+@test "a temporary access key ID and a role unique ID are replaced by placeholders" {
+  # Spelled in pieces, as the account IDs are, so that the secret scan does not take them for keys.
+  local key="ASIA""ABCDEFGHIJKLMNOP" role_id="AROA""ABCDEFGHIJKLMNOPQ"
+  local raw="accessKeyId  $key
+principalId   $role_id:test-user"
+  run --separate-stderr "$REDACT" "$VALUES" <<<"$raw"
+  ((status == 0))
+  [[ "$output" == *"accessKeyId  <access-key-id>"* ]]
+  [[ "$output" == *"principalId   <role-unique-id>:test-user"* ]]
+  [[ "$output" != *"$key"* && "$output" != *"$role_id"* ]]
+}
+
+@test "a name that merely contains ASIA or AROA is left alone" {
+  local raw='{"name": "ASIAN-markets", "other": "xAROA''ABCDEFGHIJKLMNOPQ"}'
+  run --separate-stderr "$REDACT" "$VALUES" <<<"$raw"
+  ((status == 0))
+  [[ "$output" == "$raw" ]]
+}
+
 @test "a value that contains another value is replaced whole" {
   # The account ID is a substring of a longer listed value: the longer one must win.
   printf 'sandbox-account-id=%s\nsso-profile=k8sht-%s-admin\n' "$ACCOUNT" "$ACCOUNT" >"$VALUES"

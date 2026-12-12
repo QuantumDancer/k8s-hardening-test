@@ -1,0 +1,27 @@
+# Layer `mesh` (GLOSSARY.md, ADR 0007, ADR 0011): the objects that configure the whole mesh. They
+# are their own layer because their kinds come from CRDs that a HelmRelease in `platform-services`
+# installs: one Kustomization holding both would fail its dry-run before it applied the chart.
+# It waits for `platform-services`, which is Ready once istiod and the node agents are. `tenants`
+# depends on this layer, so that no team pod starts before `STRICT` applies.
+#
+# It substitutes nothing from `flux-runtime-info`: none of its objects takes a variable.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: mesh
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 5m
+  dependsOn:
+    - name: platform-services
+  sourceRef:
+    kind: OCIRepository
+    name: flux-system
+  path: ./platform/mesh
+  prune: true
+  # Teardown (stop.sh, ADR 0007): deleting this layer waits, up to `timeout`, until what it applied
+  # is gone.
+  deletionPolicy: WaitForTermination
+  wait: true

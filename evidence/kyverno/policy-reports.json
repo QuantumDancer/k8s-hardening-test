@@ -4,6 +4,48 @@
     "rule": "validation",
     "result": "pass",
     "scope": {
+      "kind": "DaemonSet",
+      "namespace": "istio-system",
+      "name": "istio-cni-node"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-ipc",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "DaemonSet",
+      "namespace": "istio-system",
+      "name": "ztunnel"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-ipc",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "istio-system",
+      "name": "istiod"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-ipc",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
       "kind": "Job",
       "namespace": "flux-operator-bootstrap",
       "name": "flux-operator-bootstrap"
@@ -20,7 +62,133 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-operator-bootstrap",
-      "name": "flux-operator-bootstrap-vnbsk"
+      "name": "flux-operator-bootstrap-vvxcm"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-ipc",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "istio-cni-node-dhkpf"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-ipc",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "istio-cni-node-gcnc7"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-ipc",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "istiod-bdb6b5768-lxjrd"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-ipc",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "ztunnel-2qd6c"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-ipc",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "ztunnel-hngcb"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-ipc",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "istio-system",
+      "name": "istiod-bdb6b5768"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-network",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "DaemonSet",
+      "namespace": "istio-system",
+      "name": "istio-cni-node"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-network",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "DaemonSet",
+      "namespace": "istio-system",
+      "name": "ztunnel"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-network",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "istio-system",
+      "name": "istiod"
     },
     "message": "success",
     "properties": {
@@ -48,7 +216,133 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-operator-bootstrap",
-      "name": "flux-operator-bootstrap-vnbsk"
+      "name": "flux-operator-bootstrap-vvxcm"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-network",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "istio-cni-node-dhkpf"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-network",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "istio-cni-node-gcnc7"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-network",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "istiod-bdb6b5768-lxjrd"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-network",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "ztunnel-2qd6c"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-network",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "ztunnel-hngcb"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-network",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "istio-system",
+      "name": "istiod-bdb6b5768"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-pid",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "DaemonSet",
+      "namespace": "istio-system",
+      "name": "istio-cni-node"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-pid",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "DaemonSet",
+      "namespace": "istio-system",
+      "name": "ztunnel"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-pid",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "istio-system",
+      "name": "istiod"
     },
     "message": "success",
     "properties": {
@@ -76,7 +370,567 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-operator-bootstrap",
-      "name": "flux-operator-bootstrap-vnbsk"
+      "name": "flux-operator-bootstrap-vvxcm"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-pid",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "istio-cni-node-dhkpf"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-pid",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "istio-cni-node-gcnc7"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-pid",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "istiod-bdb6b5768-lxjrd"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-pid",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "ztunnel-2qd6c"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-pid",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "ztunnel-hngcb"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-pid",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "istio-system",
+      "name": "istiod-bdb6b5768"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-mesh-opt-out",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "DaemonSet",
+      "namespace": "istio-system",
+      "name": "istio-cni-node"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-mesh-opt-out",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "DaemonSet",
+      "namespace": "istio-system",
+      "name": "ztunnel"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-mesh-opt-out",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "flux-system",
+      "name": "flux-operator"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-mesh-opt-out",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "flux-system",
+      "name": "helm-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-mesh-opt-out",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "flux-system",
+      "name": "kustomize-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-mesh-opt-out",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "flux-system",
+      "name": "notification-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-mesh-opt-out",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "flux-system",
+      "name": "source-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-mesh-opt-out",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "istio-system",
+      "name": "istiod"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-mesh-opt-out",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "kyverno",
+      "name": "kyverno-admission-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-mesh-opt-out",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "kyverno",
+      "name": "kyverno-reports-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-mesh-opt-out",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Job",
+      "namespace": "flux-operator-bootstrap",
+      "name": "flux-operator-bootstrap"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-mesh-opt-out",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "flux-operator-bootstrap",
+      "name": "flux-operator-bootstrap-vvxcm"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-mesh-opt-out",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "flux-system",
+      "name": "flux-operator-c9b96864d-zsbd4"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-mesh-opt-out",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "flux-system",
+      "name": "helm-controller-6cddd88cf9-wwq48"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-mesh-opt-out",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "flux-system",
+      "name": "kustomize-controller-6d68955cc4-7lnqb"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-mesh-opt-out",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "flux-system",
+      "name": "notification-controller-6c6fb7d545-2822v"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-mesh-opt-out",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "flux-system",
+      "name": "source-controller-66f499ffc-p6l72"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-mesh-opt-out",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "istio-cni-node-dhkpf"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-mesh-opt-out",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "istio-cni-node-gcnc7"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-mesh-opt-out",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "istiod-bdb6b5768-lxjrd"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-mesh-opt-out",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "ztunnel-2qd6c"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-mesh-opt-out",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "ztunnel-hngcb"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-mesh-opt-out",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "kyverno",
+      "name": "kyverno-admission-controller-5c5778b-26lzq"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-mesh-opt-out",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "kyverno",
+      "name": "kyverno-admission-controller-5c5778b-w5f5r"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-mesh-opt-out",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "kyverno",
+      "name": "kyverno-reports-controller-57c6d45784-4t77x"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-mesh-opt-out",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "flux-system",
+      "name": "flux-operator-7c5fc697f4"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-mesh-opt-out",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "flux-system",
+      "name": "flux-operator-c9b96864d"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-mesh-opt-out",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "flux-system",
+      "name": "helm-controller-6cddd88cf9"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-mesh-opt-out",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "flux-system",
+      "name": "kustomize-controller-6d68955cc4"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-mesh-opt-out",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "flux-system",
+      "name": "notification-controller-6c6fb7d545"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-mesh-opt-out",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "flux-system",
+      "name": "source-controller-66f499ffc"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-mesh-opt-out",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "istio-system",
+      "name": "istiod-bdb6b5768"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-mesh-opt-out",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "kyverno",
+      "name": "kyverno-admission-controller-5c5778b"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-mesh-opt-out",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "kyverno",
+      "name": "kyverno-reports-controller-57c6d45784"
     },
     "message": "success",
     "properties": {
@@ -98,6 +952,62 @@
     }
   },
   {
+    "policy": "disallow-node-exposing-services",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Service",
+      "namespace": "istio-system",
+      "name": "istiod"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-privileged-containers",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "DaemonSet",
+      "namespace": "istio-system",
+      "name": "istio-cni-node"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-privileged-containers",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "DaemonSet",
+      "namespace": "istio-system",
+      "name": "ztunnel"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-privileged-containers",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "istio-system",
+      "name": "istiod"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
     "policy": "disallow-privileged-containers",
     "rule": "validation",
     "result": "pass",
@@ -118,7 +1028,208 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-operator-bootstrap",
-      "name": "flux-operator-bootstrap-vnbsk"
+      "name": "flux-operator-bootstrap-vvxcm"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-privileged-containers",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "istio-cni-node-dhkpf"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-privileged-containers",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "istio-cni-node-gcnc7"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-privileged-containers",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "istiod-bdb6b5768-lxjrd"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-privileged-containers",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "ztunnel-2qd6c"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-privileged-containers",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "ztunnel-hngcb"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-privileged-containers",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "istio-system",
+      "name": "istiod-bdb6b5768"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-namespace-classification",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Namespace",
+      "name": "default"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-namespace-classification",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Namespace",
+      "name": "flux-operator-bootstrap"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-namespace-classification",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Namespace",
+      "name": "flux-system"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-namespace-classification",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Namespace",
+      "name": "istio-system"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-namespace-classification",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Namespace",
+      "name": "kube-node-lease"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-namespace-classification",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Namespace",
+      "name": "kube-public"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-namespace-classification",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Namespace",
+      "name": "kyverno"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-namespace-classification",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Namespace",
+      "name": "payments"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-namespace-classification",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Namespace",
+      "name": "storefront"
     },
     "message": "success",
     "properties": {
@@ -157,6 +1268,19 @@
     "result": "pass",
     "scope": {
       "kind": "Namespace",
+      "name": "istio-system"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-namespace-psa-level",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Namespace",
       "name": "kube-node-lease"
     },
     "message": "success",
@@ -171,6 +1295,164 @@
     "scope": {
       "kind": "Namespace",
       "name": "kube-public"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-namespace-psa-level",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Namespace",
+      "name": "payments"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-namespace-psa-level",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Namespace",
+      "name": "storefront"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-no-privilege-escalation",
+    "rule": "exception",
+    "result": "skip",
+    "scope": {
+      "kind": "DaemonSet",
+      "namespace": "istio-system",
+      "name": "istio-cni-node"
+    },
+    "message": "rule is skipped due to policy exception: kyverno/istio-no-privilege-escalation",
+    "properties": {
+      "exceptions": "istio-no-privilege-escalation",
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-no-privilege-escalation",
+    "rule": "exception",
+    "result": "skip",
+    "scope": {
+      "kind": "DaemonSet",
+      "namespace": "istio-system",
+      "name": "ztunnel"
+    },
+    "message": "rule is skipped due to policy exception: kyverno/istio-no-privilege-escalation",
+    "properties": {
+      "exceptions": "istio-no-privilege-escalation",
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-no-privilege-escalation",
+    "rule": "exception",
+    "result": "skip",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "istio-cni-node-dhkpf"
+    },
+    "message": "rule is skipped due to policy exception: kyverno/istio-no-privilege-escalation",
+    "properties": {
+      "exceptions": "istio-no-privilege-escalation",
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-no-privilege-escalation",
+    "rule": "exception",
+    "result": "skip",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "istio-cni-node-gcnc7"
+    },
+    "message": "rule is skipped due to policy exception: kyverno/istio-no-privilege-escalation",
+    "properties": {
+      "exceptions": "istio-no-privilege-escalation",
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-no-privilege-escalation",
+    "rule": "exception",
+    "result": "skip",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "ztunnel-2qd6c"
+    },
+    "message": "rule is skipped due to policy exception: kyverno/istio-no-privilege-escalation",
+    "properties": {
+      "exceptions": "istio-no-privilege-escalation",
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-no-privilege-escalation",
+    "rule": "exception",
+    "result": "skip",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "ztunnel-hngcb"
+    },
+    "message": "rule is skipped due to policy exception: kyverno/istio-no-privilege-escalation",
+    "properties": {
+      "exceptions": "istio-no-privilege-escalation",
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-no-privilege-escalation",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "istio-system",
+      "name": "istiod"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-no-privilege-escalation",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "istiod-bdb6b5768-lxjrd"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-no-privilege-escalation",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "istio-system",
+      "name": "istiod-bdb6b5768"
     },
     "message": "success",
     "properties": {

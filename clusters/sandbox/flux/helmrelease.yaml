@@ -2,7 +2,7 @@
 # name and namespace, so helm-controller upgrades it in place). Once the operator's Deployment
 # carries helm-controller's ownership label, the bootstrap stops touching it (flux-operator-bootstrap
 # v0.10.0 README, "Flux ownership and hand-off"). The chart's default values are what the bootstrap
-# installed, so there are none here.
+# installed apart from the placement below.
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -14,6 +14,18 @@ spec:
   chartRef:
     kind: OCIRepository
     name: flux-operator
+  # The Operator runs on the tainted `platform` pool (ADR 0003; label and taint:
+  # infra/modules/node-pools), as the bootstrap installed it (`operator_chart.values_yaml` in
+  # infra/modules/flux). Increment 3 placed it nowhere, so it ran on the Spot `product` pool: an
+  # oversight. Keep the two in step, or the takeover moves the pod.
+  values:
+    nodeSelector:
+      karpenter.sh/nodepool: platform
+    tolerations:
+      - key: k8s-hardening-test/pool
+        operator: Equal
+        value: platform
+        effect: NoSchedule
   install:
     remediation:
       retries: 3

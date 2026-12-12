@@ -4,13 +4,22 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  - namespaces/psa-labels.yaml
+  - namespaces/namespace-labels.yaml
   - disallow-node-exposing-services.yaml
   - disallow-workloads-in-default.yaml
   - require-namespace-psa-level.yaml
+  - require-namespace-classification.yaml
+  - disallow-anp-ipblock.yaml
+  - restrict-anp-domain-names.yaml
+  - restrict-anp-aws-endpoints.yaml
+  - disallow-anp-platform-name.yaml
+  - disallow-mesh-opt-out.yaml
   - disallow-privileged-containers.yaml
   - disallow-host-pid.yaml
   - disallow-host-ipc.yaml
   - disallow-host-network.yaml
   - require-no-privilege-escalation.yaml
   - exceptions/kube-bench-host-pid.yaml
+  - exceptions/netpol-node-debug.yaml
+  - exceptions/istio-no-privilege-escalation.yaml
+  - network/cluster-network-policies.yaml

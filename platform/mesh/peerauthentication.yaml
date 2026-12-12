@@ -1,0 +1,19 @@
+# The mesh-wide default: a meshed pod accepts no plaintext (ADR 0011). A `PeerAuthentication` named
+# `default` in the root namespace (`istio-system`) applies to every workload in the mesh, and one in
+# a namespace or on a workload overrides it. ztunnel enforces `STRICT` for the pods enrolled in
+# ambient mode; a pod that is not enrolled receives plaintext as before, which is why the
+# platform namespaces (the API server calls Kyverno's webhook, which cannot speak mesh mTLS) stay
+# out of the mesh.
+#
+# This is in its own layer because the CRD comes from the `istio-base` HelmRelease: a Kustomization
+# that carried both would fail its dry-run on the missing kind and never apply the HelmRelease.
+#
+# Controls: OWASP-K8S-2025 K07
+apiVersion: security.istio.io/v1
+kind: PeerAuthentication
+metadata:
+  name: default
+  namespace: istio-system
+spec:
+  mtls:
+    mode: STRICT

@@ -15,10 +15,29 @@ metadata:
     pod-security.kubernetes.io/enforce: privileged
     pod-security.kubernetes.io/enforce-version: latest
 ---
+# The network evidence namespace, where the node-debug pod runs, at its permitted level.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: k8sht-evidence-netpol
+  labels:
+    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/enforce-version: latest
+---
 apiVersion: v1
 kind: Namespace
 metadata:
   name: unlabelled
+---
+# The allowlisted mesh namespace at its permitted level: istio-cni and ztunnel add NET_ADMIN and
+# SYS_ADMIN and mount hostPath volumes, which `baseline` forbids.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: istio-system
+  labels:
+    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/enforce-version: latest
 ---
 # Other labels, but no enforce level.
 apiVersion: v1

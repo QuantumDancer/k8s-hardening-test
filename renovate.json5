@@ -21,9 +21,29 @@
   // Vulnerability alerts are left at Renovate's default, which sets `minimumReleaseAge: null` so a
   // security fix is not held for 7 days. They depend on Dependabot alerts being enabled on the repo.
 
+  // The vendored Gateway API CRDs carry their version in a marker comment
+  // (platform/platform-services/gateway-api/standard-install.yaml). A bump also replaces the file
+  // with the release's `standard-install.yaml`, which a person does in the pull request.
+  customManagers: [
+    {
+      customType: "regex",
+      managerFilePatterns: ["/^platform/platform-services/gateway-api/standard-install\\.yaml$/"],
+      matchStrings: [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n# gateway-api-version: (?<currentValue>\\S+)",
+      ],
+    },
+  ],
+
   // Providers, Helm charts and Terragrunt sources add their groups in the increments that
   // introduce them.
   packageRules: [
+    {
+      // The four charts are tested only as a set, and each tag bump needs its digest by hand
+      // (platform/platform-services/istio/ocirepository.yaml).
+      description: "Istio charts",
+      matchPackageNames: ["ghcr.io/istio/release/charts/**"],
+      groupName: "istio charts",
+    },
     {
       description: "GitHub Actions, SHA-pinned",
       matchManagers: ["github-actions"],

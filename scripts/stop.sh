@@ -8,7 +8,8 @@
 # twice is harmless.
 #
 # The orphan check (scripts/orphan-check.sh) runs after the destroy whatever its outcome: after a
-# failed destroy, its list of leftovers is what tells the owner what is still billable.
+# failed destroy, its list of leftovers is what tells the owner what is still billable. The one
+# exception is a destroy the watchdog interrupted (see "Orphan check" below).
 set -euo pipefail
 
 script_dir=$(dirname "${BASH_SOURCE[0]}")
@@ -145,12 +146,24 @@ if ((status == 0)); then
   session_run_watched stop "$script_dir/../infra/sandbox/eu-central-1" terragrunt run --all --non-interactive -- destroy || destroy_status=$?
   status=$destroy_status
 fi
-if ((destroy_status != 0)); then
-  echo "stop.sh: the destroy failed; what it left is still billable. Fix the cause and run scripts/stop.sh again." >&2
-fi
 
+# ── Orphan check ────────────────────────────────────────────────────────────────────────────────
+# After a watchdog interrupt the destroy was cut short on purpose, so what is left is the half of
+# the session that was not yet destroyed: the check would list about thirty resources and look
+# again for minutes (seen live on 2026-12-12, #107), and its output would stand between the owner
+# and the diagnosis. It is skipped then; the re-run's check, after the cause is fixed, is the one
+# that tells whether anything outlived the session. Any other failed destroy still runs it: there
+# its list of leftovers is what names what is billable.
 orphan_status=0
-"$script_dir/orphan-check.sh" || orphan_status=$?
+if [[ -n "${session_watch_fatal:-}" ]]; then
+  echo "stop.sh: the watchdog interrupted the destroy; what it left is still billable, so the orphan check was skipped." \
+    "Fix the cause below and run scripts/stop.sh again." >&2
+else
+  if ((destroy_status != 0)); then
+    echo "stop.sh: the destroy failed; what it left is still billable. Fix the cause and run scripts/stop.sh again." >&2
+  fi
+  "$script_dir/orphan-check.sh" || orphan_status=$?
+fi
 
 # No provisioner credentials outlive the session, whatever failed.
 rm -f "$(provisioner_cache)"

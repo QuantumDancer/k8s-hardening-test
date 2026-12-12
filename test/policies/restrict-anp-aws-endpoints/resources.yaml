@@ -1,0 +1,108 @@
+# Opted in, exact service hosts: passes.
+apiVersion: networking.k8s.aws/v1alpha1
+kind: ApplicationNetworkPolicy
+metadata:
+  name: dynamodb-egress
+  namespace: payments
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - domainNames: [dynamodb.eu-central-1.amazonaws.com, sts.eu-central-1.amazonaws.com]
+---
+# Not AWS: passes without the opt-in. `notamazonaws.com` is another domain, not a subdomain.
+apiVersion: networking.k8s.aws/v1alpha1
+kind: ApplicationNetworkPolicy
+metadata:
+  name: other-hosts
+  namespace: storefront
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - domainNames: [api.example.com, "*.example.com", notamazonaws.com, amazonaws.com.example.com]
+---
+# An exact AWS host without the opt-in.
+apiVersion: networking.k8s.aws/v1alpha1
+kind: ApplicationNetworkPolicy
+metadata:
+  name: dynamodb-egress
+  namespace: storefront
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - domainNames: [dynamodb.eu-central-1.amazonaws.com]
+---
+apiVersion: networking.k8s.aws/v1alpha1
+kind: ApplicationNetworkPolicy
+metadata:
+  name: wildcard-aws
+  namespace: storefront
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - domainNames: ["*.amazonaws.com"]
+---
+# The label has to say `enabled`.
+apiVersion: networking.k8s.aws/v1alpha1
+kind: ApplicationNetworkPolicy
+metadata:
+  name: dynamodb-egress
+  namespace: ledger
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - domainNames: [dynamodb.eu-central-1.amazonaws.com]
+---
+# Spelled to look like something else: case, a trailing dot, the bare domain.
+apiVersion: networking.k8s.aws/v1alpha1
+kind: ApplicationNetworkPolicy
+metadata:
+  name: disguised-aws
+  namespace: storefront
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - domainNames: [S3.AmazonAWS.com]
+    - to:
+        - domainNames: ["s3.amazonaws.com."]
+    - to:
+        - domainNames: [amazonaws.com]
+---
+# Opted in, but a wildcard: rejected, also a wildcard under a service host.
+apiVersion: networking.k8s.aws/v1alpha1
+kind: ApplicationNetworkPolicy
+metadata:
+  name: wildcard-aws
+  namespace: payments
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - domainNames: [dynamodb.eu-central-1.amazonaws.com]
+    - to:
+        - domainNames: ["*.amazonaws.com", "*.s3.eu-central-1.amazonaws.com"]
+---
+# A platform namespace is not judged.
+apiVersion: networking.k8s.aws/v1alpha1
+kind: ApplicationNetworkPolicy
+metadata:
+  name: aws-egress
+  namespace: kyverno
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - domainNames: ["*.amazonaws.com"]

@@ -44,8 +44,8 @@
         "size": "80Gi",
         "throughput": 125
       },
-      "networkPolicy": "DefaultAllow",
-      "networkPolicyEventLogs": "Disabled",
+      "networkPolicy": "DefaultDeny",
+      "networkPolicyEventLogs": "Enabled",
       "role": "k8sht-session/k8sht-eks-node",
       "securityGroupSelectorTerms": [
         {

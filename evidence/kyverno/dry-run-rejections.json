@@ -50,15 +50,69 @@
     "message": "Error from server: error when creating \"STDIN\": admission webhook \"vpol.validate.kyverno.svc-fail-7ddc4899\" denied the request: Policy disallow-workloads-in-default failed: CIS-EKSAM-1.1.0 4.5.2: Deployment web-in-default is in the default namespace. Fix: deploy it in a namespace that belongs to its team."
   },
   {
+    "case": "a Deployment without allowPrivilegeEscalation in the kube-bench namespace",
+    "request": {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "no-escalation-probe",
+        "namespace": "k8sht-evidence-kube-bench"
+      },
+      "spec": {
+        "replicas": 1,
+        "selector": {
+          "matchLabels": {
+            "app": "no-escalation-probe"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "no-escalation-probe"
+            }
+          },
+          "spec": {
+            "containers": [
+              {
+                "name": "probe",
+                "image": "registry.k8s.io/pause:3.10.1"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "message": "Error from server: error when creating \"STDIN\": admission webhook \"vpol.validate.kyverno.svc-fail-ffb7f9d4\" denied the request: Policy require-no-privilege-escalation failed: CIS-EKSAM-1.1.0 4.2.5: Deployment no-escalation-probe has a container without allowPrivilegeEscalation set to false (probe). Fix: set securityContext.allowPrivilegeEscalation to false on every container."
+  },
+  {
     "case": "a Namespace without a PSA level",
     "request": {
       "apiVersion": "v1",
       "kind": "Namespace",
       "metadata": {
-        "name": "unlabelled-namespace"
+        "name": "unlabelled-namespace",
+        "labels": {
+          "k8s-hardening-test/namespace-type": "platform",
+          "k8s-hardening-test/owner": "platform-engineering"
+        }
       }
     },
     "message": "Error from server: error when creating \"STDIN\": admission webhook \"vpol.validate.kyverno.svc-fail-a80457fe\" denied the request: Policy require-namespace-psa-level failed: OWASP-K8S-2025 K01: Namespace unlabelled-namespace has no PSA enforce level, or one above restricted. Fix: set the label pod-security.kubernetes.io/enforce to restricted (only the namespaces on the allowlist in require-namespace-psa-level may use a higher level)."
+  },
+  {
+    "case": "a Namespace without a type and owner",
+    "request": {
+      "apiVersion": "v1",
+      "kind": "Namespace",
+      "metadata": {
+        "name": "unclassified-namespace",
+        "labels": {
+          "pod-security.kubernetes.io/enforce": "restricted",
+          "pod-security.kubernetes.io/enforce-version": "latest"
+        }
+      }
+    },
+    "message": "Error from server: error when creating \"STDIN\": admission webhook \"vpol.validate.kyverno.svc-fail-ebb07ec1\" denied the request: Policy require-namespace-classification failed: OWASP-K8S-2025 K07: Namespace unclassified-namespace has no k8s-hardening-test/namespace-type of platform or team, or no k8s-hardening-test/owner of platform-engineering, storefront or payments. Fix: set both labels (team namespaces are owned by their product team, every other namespace by platform-engineering)."
   },
   {
     "case": "a NodePort Service in default",
@@ -82,6 +136,44 @@
       }
     },
     "message": "Error from server: error when creating \"STDIN\": admission webhook \"vpol.validate.kyverno.svc-fail-a80457fe\" denied the request: Policy disallow-node-exposing-services failed: OWASP-K8S-2025 K06: Service nodeport-service has type NodePort, which exposes it outside the platform Gateway. Fix: use type ClusterIP and expose the service through the platform Gateway."
+  },
+  {
+    "case": "a Pod that opts out of the mesh in a team namespace",
+    "request": {
+      "apiVersion": "v1",
+      "kind": "Pod",
+      "metadata": {
+        "name": "mesh-opt-out",
+        "namespace": "storefront",
+        "labels": {
+          "istio.io/dataplane-mode": "none"
+        }
+      },
+      "spec": {
+        "securityContext": {
+          "runAsNonRoot": true,
+          "runAsUser": 65535,
+          "seccompProfile": {
+            "type": "RuntimeDefault"
+          }
+        },
+        "containers": [
+          {
+            "name": "app",
+            "image": "registry.k8s.io/pause:3.10.1",
+            "securityContext": {
+              "allowPrivilegeEscalation": false,
+              "capabilities": {
+                "drop": [
+                  "ALL"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "message": "Error from server: error when creating \"STDIN\": admission webhook \"vpol.validate.kyverno.svc-fail-493cb1a3\" denied the request: Policy disallow-mesh-opt-out failed: OWASP-K8S-2025 K07: Pod mesh-opt-out sets istio.io/dataplane-mode to none, which takes it out of the mesh, so it would accept and send plaintext. Fix: remove the istio.io/dataplane-mode label from the pod, so that it keeps the namespace's ambient enrollment."
   },
   {
     "case": "a hostPID Pod under another name in the kube-bench namespace",
@@ -129,5 +221,179 @@
       }
     },
     "message": "Error from server (Forbidden): error when creating \"STDIN\": pods \"privileged-pod\" is forbidden: violates PodSecurity \"restricted:latest\": privileged (container \"app\" must not set securityContext.privileged=true), allowPrivilegeEscalation != false (container \"app\" must set securityContext.allowPrivilegeEscalation=false), unrestricted capabilities (container \"app\" must set securityContext.capabilities.drop=[\"ALL\"]), runAsNonRoot != true (pod or container \"app\" must set securityContext.runAsNonRoot=true), seccompProfile (pod or container \"app\" must set securityContext.seccompProfile.type to \"RuntimeDefault\" or \"Localhost\")"
+  },
+  {
+    "case": "an ApplicationNetworkPolicy named platform-egress in a team namespace",
+    "request": {
+      "apiVersion": "networking.k8s.aws/v1alpha1",
+      "kind": "ApplicationNetworkPolicy",
+      "metadata": {
+        "name": "platform-egress",
+        "namespace": "storefront"
+      },
+      "spec": {
+        "podSelector": {},
+        "policyTypes": [
+          "Egress"
+        ],
+        "egress": [
+          {
+            "to": [
+              {
+                "domainNames": [
+                  "api.example.com"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "message": "Error from server: error when creating \"STDIN\": admission webhook \"vpol.validate.kyverno.svc-fail-493cb1a3\" denied the request: Policy disallow-anp-platform-name failed: OWASP-K8S-2025 K07: ApplicationNetworkPolicy platform-egress starts with platform-, a prefix reserved for the platform NetworkPolicys in the namespace. Fix: rename it without the platform- prefix, so that it cannot collide with, and corrupt, a platform NetworkPolicy."
+  },
+  {
+    "case": "an ApplicationNetworkPolicy with *.amazonaws.com in a team namespace",
+    "request": {
+      "apiVersion": "networking.k8s.aws/v1alpha1",
+      "kind": "ApplicationNetworkPolicy",
+      "metadata": {
+        "name": "anp-aws-wildcard",
+        "namespace": "storefront"
+      },
+      "spec": {
+        "podSelector": {},
+        "policyTypes": [
+          "Egress"
+        ],
+        "egress": [
+          {
+            "to": [
+              {
+                "domainNames": [
+                  "*.amazonaws.com"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "message": "Error from server: error when creating \"STDIN\": admission webhook \"vpol.validate.kyverno.svc-fail-493cb1a3\" denied the request: Policy restrict-anp-aws-endpoints failed: OWASP-K8S-2025 K08: ApplicationNetworkPolicy anp-aws-wildcard names AWS endpoints (*.amazonaws.com) in namespace storefront, which has no Pod Identity opt-in. Fix: ask platform engineering to opt the namespace in (label k8s-hardening-test/pod-identity: enabled), or remove the amazonaws.com names."
+  },
+  {
+    "case": "an ApplicationNetworkPolicy with an AWS host and no Pod Identity opt-in in a team namespace",
+    "request": {
+      "apiVersion": "networking.k8s.aws/v1alpha1",
+      "kind": "ApplicationNetworkPolicy",
+      "metadata": {
+        "name": "anp-aws-host",
+        "namespace": "storefront"
+      },
+      "spec": {
+        "podSelector": {},
+        "policyTypes": [
+          "Egress"
+        ],
+        "egress": [
+          {
+            "to": [
+              {
+                "domainNames": [
+                  "dynamodb.eu-central-1.amazonaws.com"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "message": "Error from server: error when creating \"STDIN\": admission webhook \"vpol.validate.kyverno.svc-fail-493cb1a3\" denied the request: Policy restrict-anp-aws-endpoints failed: OWASP-K8S-2025 K08: ApplicationNetworkPolicy anp-aws-host names AWS endpoints (dynamodb.eu-central-1.amazonaws.com) in namespace storefront, which has no Pod Identity opt-in. Fix: ask platform engineering to opt the namespace in (label k8s-hardening-test/pod-identity: enabled), or remove the amazonaws.com names."
+  },
+  {
+    "case": "an ApplicationNetworkPolicy with an ipBlock in a team namespace",
+    "request": {
+      "apiVersion": "networking.k8s.aws/v1alpha1",
+      "kind": "ApplicationNetworkPolicy",
+      "metadata": {
+        "name": "anp-ipblock",
+        "namespace": "storefront"
+      },
+      "spec": {
+        "podSelector": {},
+        "policyTypes": [
+          "Egress"
+        ],
+        "egress": [
+          {
+            "to": [
+              {
+                "ipBlock": {
+                  "cidr": "0.0.0.0/0"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "message": "Error from server: error when creating \"STDIN\": admission webhook \"vpol.validate.kyverno.svc-fail-493cb1a3\" denied the request: Policy disallow-anp-ipblock failed: OWASP-K8S-2025 K07: ApplicationNetworkPolicy anp-ipblock uses an ipBlock, which a team namespace may not open. Fix: select the peer with podSelector or namespaceSelector, or name an external host with domainNames on an egress rule."
+  },
+  {
+    "case": "an ApplicationNetworkPolicy with the domain name * in a team namespace (rejected by the CRD schema)",
+    "request": {
+      "apiVersion": "networking.k8s.aws/v1alpha1",
+      "kind": "ApplicationNetworkPolicy",
+      "metadata": {
+        "name": "anp-star",
+        "namespace": "storefront"
+      },
+      "spec": {
+        "podSelector": {},
+        "policyTypes": [
+          "Egress"
+        ],
+        "egress": [
+          {
+            "to": [
+              {
+                "domainNames": [
+                  "*"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "message": "The ApplicationNetworkPolicy \"anp-star\" is invalid: spec.egress[0].to[0].domainNames[0]: Invalid value: \"*\": spec.egress[0].to[0].domainNames[0] in body should match '^(\\*\\.)?([a-zA-z0-9]([-a-zA-Z0-9_]*[a-zA-Z0-9])?\\.)+[a-zA-z0-9]([-a-zA-Z0-9_]*[a-zA-Z0-9])?\\.?$'"
+  },
+  {
+    "case": "an ApplicationNetworkPolicy with the domain name *.com in a team namespace (rejected by the CRD schema)",
+    "request": {
+      "apiVersion": "networking.k8s.aws/v1alpha1",
+      "kind": "ApplicationNetworkPolicy",
+      "metadata": {
+        "name": "anp-star-com",
+        "namespace": "storefront"
+      },
+      "spec": {
+        "podSelector": {},
+        "policyTypes": [
+          "Egress"
+        ],
+        "egress": [
+          {
+            "to": [
+              {
+                "domainNames": [
+                  "*.com"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "message": "The ApplicationNetworkPolicy \"anp-star-com\" is invalid: spec.egress[0].to[0].domainNames[0]: Invalid value: \"*.com\": spec.egress[0].to[0].domainNames[0] in body should match '^(\\*\\.)?([a-zA-z0-9]([-a-zA-Z0-9_]*[a-zA-Z0-9])?\\.)+[a-zA-z0-9]([-a-zA-Z0-9_]*[a-zA-Z0-9])?\\.?$'"
   }
 ]

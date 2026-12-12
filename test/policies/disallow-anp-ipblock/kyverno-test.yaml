@@ -1,0 +1,50 @@
+# Fixtures of platform/policies/disallow-anp-ipblock.yaml (layout: see
+# test/policies/disallow-node-exposing-services). The policy judges only a team namespace, found by
+# the label on the namespace object; `values.yaml` supplies the namespaces, since `kyverno test`
+# has no cluster to read them from.
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: disallow-anp-ipblock
+policies:
+  - ../../../platform/policies/disallow-anp-ipblock.yaml
+resources:
+  - resources.yaml
+variables: values.yaml
+results:
+  - policy: disallow-anp-ipblock
+    isValidatingPolicy: true
+    kind: ApplicationNetworkPolicy
+    resources:
+      - storefront/web-egress
+    result: pass
+  - policy: disallow-anp-ipblock
+    isValidatingPolicy: true
+    kind: ApplicationNetworkPolicy
+    resources:
+      - storefront/internet-egress
+      - storefront/mixed-egress
+      - storefront/node-ingress
+    result: fail
+  # Not judged: a platform namespace, so the CIDR passes.
+  - policy: disallow-anp-ipblock
+    isValidatingPolicy: true
+    kind: ApplicationNetworkPolicy
+    resources:
+      - kyverno/webhook-ingress
+    result: pass
+  # The platform's `NetworkPolicy` with a CIDR (resources.yaml) is outside the policy's
+  # matchConstraints, so `kyverno test` reports nothing for it and no expectation can name it
+  # ("Not found"). `check:platform` is what proves the platform's own objects pass.
+checks:
+  - match:
+      policy:
+        kind: ValidatingPolicy
+        metadata:
+          name: disallow-anp-ipblock
+      resource:
+        kind: ApplicationNetworkPolicy
+    assert:
+      "(object.status != 'fail' || object.message.startsWith('OWASP-K8S-2025 K07: '))": true
+      "(object.status != 'fail' || object.message.contains('. Fix: '))": true
+      "(object.status != 'fail' || object.message.endsWith('.'))": true

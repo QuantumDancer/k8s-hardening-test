@@ -1,7 +1,8 @@
 # shellcheck shell=bash
 # What the session scripts share: the session's names, the credential lifetime guard and the
 # provisioner credential cache (docs/session.md). Sourced, not run, by start.sh, stop.sh,
-# session-status.sh, evidence.sh, orphan-check.sh and provisioner-credentials.sh.
+# session-status.sh, evidence.sh, mesh-check.sh, netpol-node-log.sh, orphan-check.sh and
+# provisioner-credentials.sh.
 
 # ── Session constants ───────────────────────────────────────────────────────────────────────────
 # The shell's one copy of the names the session is built on. HCL cannot source shell, so
@@ -18,7 +19,7 @@
   # The platform's Flux layers (GLOSSARY.md), in ADR 0007's order, each a Flux Kustomization in
   # flux-system. `access` is the one start.sh waits for. The names are declared in
   # clusters/sandbox/; change both together.
-  session_flux_layers=(access kyverno policies platform-services tenants)
+  session_flux_layers=(access kyverno policies platform-services mesh tenants)
   session_flux_wait_layer=access
   # The ref the `flux` unit syncs when K8SHT_FLUX_REF is unset. infra/sandbox/eu-central-1/flux
   # keeps its own copy of this default.
@@ -37,9 +38,24 @@
   # cluster 189 s, network 81 s) plus 49 s for a clean orphan check; network and cluster 292 s;
   # the network alone 69 s; seconds with nothing to destroy.
   #
-  # 20 minutes each leaves margin for a slow EKS create, more nodes and the units later increments
-  # add, while a run still passes for the first 40 minutes of the token's hour; the guard below
-  # explains why that hour is all it can see.
+  # Start, measured on 2026-12-12 (#107): network, cluster and node-pools from empty took about 11
+  # minutes (the cluster 8m23s, the NAT gateway 1m35s), and the `flux` unit's bootstrap 1m18s on
+  # top, with the `access` layer Ready within about a minute after it: some 13 minutes in all.
+  # Twenty minutes covers that with a slow EKS create, and the guard below explains why a lower
+  # number buys little.
+  #
+  # Stop, measured the same day, in two runs because the first was stopped on purpose: the Flux
+  # prune and the state removal about 1 minute, the NodeClaim drain about 2.5 minutes when nothing
+  # blocks it (the run that was interrupted spent them on a planted budget), then the destroy 5
+  # minutes (cluster 3m19s, NAT gateway 1m1s, the rest seconds) and a clean orphan check under a
+  # minute: about 9 to 10 minutes. Twelve covers that with a slow destroy, and a stop is the run
+  # that must not be refused: a refused stop leaves the billable cluster running.
+  #
+  # Closing gate of increment 4 (#115), 2026-12-12, from stopped with every increment so far:
+  # start 13m55s, `mise run evidence` 12m47s, stop 12m35s (the cluster's destroy alone took 6m57s,
+  # against 3m19s the first time), the orphan check clean: some 46 minutes in all. That stop ran
+  # past the 12 minutes below. It still finished, since the guard only reads the token's remaining
+  # time at the start; a stop begun with under 13 minutes left could run out of token.
   #
   # Stop is not sized for its worst case, on purpose. Since the Flux layers are pruned before the
   # destroy (stop.sh), a stop in which every layer runs into its `spec.timeout` plus the client's
@@ -47,11 +63,11 @@
   # guard set to that would refuse a stop in all but the first 13 minutes of the token's hour,
   # and a refused stop leaves the billable cluster running, which costs more than the stop that
   # runs out of token: that one fails at the destroy, with the orphan check naming what is left,
-  # and running stop.sh again after signing in finishes the job. A healthy prune takes
-  # seconds to minutes (no prune has been timed yet: capture it at the next session), which the 20
-  # minutes cover. Revisit when a measured prune shows it is slower than that.
+  # and running stop.sh again after signing in finishes the job. A healthy prune took
+  # about a minute (the measurement above), which the 12 minutes cover. Revisit when a measured
+  # prune or destroy shows it is slower than that.
   session_start_expected_minutes=20
-  session_stop_expected_minutes=20
+  session_stop_expected_minutes=12
 }
 
 # The provisioner credential cache that scripts/provisioner-credentials.sh keeps.
@@ -302,7 +318,8 @@ session_artifact_guard() {
 # 189 s to destroy, and every other resource in the network, cluster and node-pools units under
 # two minutes (the network's whole destroy takes 69 s). The budget is about 1.3 times the measured
 # time for the cluster's create, twice for its destroy, and 5 minutes for the rest. The bootstrap's
-# Helm release gets 6: its module's `timeout` is 5 minutes (infra/modules/flux), and the watchdog
+# Helm release gets 5: its module's `timeout` is 4 minutes (infra/modules/flux; the bootstrap
+# measured 78 s on 2026-12-12), and the watchdog
 # should speak just after OpenTofu's own timeout does; test/session-watch.bats fails when the two
 # drift apart. A resource over its budget is reported, not
 # stopped; only a known failure in the cluster stops a run.
@@ -310,7 +327,7 @@ session_resource_budget_seconds() {
   case "$1/$2" in
     aws_eks_cluster/creating) echo 900 ;;
     aws_eks_cluster/destroying) echo 420 ;;
-    helm_release/creating) echo 360 ;;
+    helm_release/creating) echo 300 ;;
     *) echo 300 ;;
   esac
 }
@@ -333,7 +350,9 @@ session_run_watched() {
   state=$(mktemp -d)
   : >"$state/terragrunt.log"
   session_watch_fatal=''
-  "${BASH_SOURCE[0]%/*}/session-watch.sh" run "$mode" "$state" "$$" &
+  # By the absolute repo root, not this file's own path: start.sh sources this library by a
+  # relative path and then changes into infra/, so a relative path no longer resolves (#107).
+  "$session_artifact_repo_root/scripts/session-watch.sh" run "$mode" "$state" "$$" &
   watcher=$!
   # shellcheck disable=SC2064 # the values are fixed now, deliberately
   trap "kill $watcher 2>/dev/null || true; rm -rf '$state'" EXIT
@@ -352,4 +371,58 @@ session_run_watched() {
 # Prints the watchdog's diagnosis, if it stopped the run.
 session_watch_report() {
   [[ -z "${session_watch_fatal:-}" ]] || echo "$session_watch_fatal"
+}
+
+# ── Talking to the cluster ──────────────────────────────────────────────────────────────────────
+# What evidence.sh, mesh-check.sh and netpol-node-log.sh share: kubectl on the session's context,
+# and the probe pods of the two checks that make network calls.
+kubectl_session() {
+  kubectl --context "$session_cluster" "$@"
+}
+
+# The curl image of every probe pod that makes a call, pinned by digest (ADR 0008: the index
+# docker.io served for curlimages/curl:8.24.0 on 2026-12-12; increment 7's registry allowlist
+# reviews it). It runs as its own user, UID 100 (`curl_user`), so that PSA `restricted` can verify
+# it is not root.
+# shellcheck disable=SC2034 # used by the sourcing scripts
+session_curl_image=docker.io/curlimages/curl:8.24.0@sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c
+
+# Usage: session_restricted_pod <name> <namespace> <image> <uid> <command-json> [container-json]
+#
+# Prints one Pod as JSON: it meets PSA `restricted` and runs on the `product` pool where team pods
+# run. `<command-json>` is a JSON array, or `null` for the image's own entrypoint; the optional
+# `<container-json>` is merged into the container (a readiness probe, for example). The pod has no
+# mesh label, as no team pod may (disallow-mesh-opt-out), and the label `app: <name>` that a policy
+# can select it by.
+session_restricted_pod() {
+  local extra=${6:-'{}'}
+  jq -n --arg name "$1" --arg namespace "$2" --arg image "$3" --argjson user "$4" \
+    --argjson command "$5" --argjson extra "$extra" '{
+      apiVersion: "v1",
+      kind: "Pod",
+      metadata: {name: $name, namespace: $namespace, labels: {app: $name}},
+      spec: {
+        nodeSelector: {"karpenter.sh/nodepool": "product"},
+        automountServiceAccountToken: false,
+        securityContext: {runAsNonRoot: true, runAsUser: $user, runAsGroup: $user, seccompProfile: {type: "RuntimeDefault"}},
+        containers: [({
+          name: "probe",
+          image: $image,
+          resources: {requests: {cpu: "10m", memory: "16Mi"}, limits: {memory: "32Mi"}},
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: ["ALL"]}}
+        } + (if $command then {command: $command} else {} end) + $extra)]
+      }
+    }'
+}
+
+# Usage: session_curl_exit <pod> <namespace> <url>
+#
+# Calls the URL from inside a pod with curl and prints curl's exit status (0 for any answer,
+# whatever its HTTP status). `kubectl exec` runs through the API server and the kubelet, not the
+# pod network, so network policy does not touch it. The certificate is not checked: the calls ask
+# whether a connection gets through, not whom it reaches.
+session_curl_exit() {
+  local result=0
+  kubectl_session exec "$1" -n "$2" -- curl -sS -k -o /dev/null --max-time 5 "$3" >/dev/null 2>&1 || result=$?
+  echo "$result"
 }

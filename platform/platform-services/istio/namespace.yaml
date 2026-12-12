@@ -1,0 +1,18 @@
+# Controls: OWASP-K8S-2025 K01, OWASP-K8S-2025 K07 (the classification labels)
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: istio-system
+  labels:
+    # PSA `privileged`, enforced, on the allowlist of require-namespace-psa-level.yaml. The two node
+    # agents cannot run under `baseline`: istio-cni and ztunnel add NET_ADMIN, SYS_ADMIN and NET_RAW
+    # (istio-cni also SYS_PTRACE and DAC_OVERRIDE) and mount hostPath volumes (the CNI directories,
+    # `/proc`, `/var/run/netns`, the ztunnel socket directory), read from the 1.32.1 charts'
+    # rendered DaemonSets (ADR 0011). Nothing else can claim the level: the policy caps every other
+    # namespace at `restricted`, and application pods in enrolled namespaces need neither an init
+    # container nor capabilities in ambient mode. `latest`: PSA tightens only when the pinned
+    # Kubernetes version moves (ADR 0003).
+    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/enforce-version: latest
+    k8s-hardening-test/namespace-type: platform
+    k8s-hardening-test/owner: platform-engineering

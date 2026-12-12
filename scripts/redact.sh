@@ -52,12 +52,18 @@ trap 'rm -f "$redacted"' EXIT
 #    permission set, which the repo names itself, and loses the suffix: 16 hex digits unique to
 #    the owner's Identity Center instance (owner's decision on #72). The lazy match lets a
 #    permission set name contain underscores; the suffix is the last `_` plus 16 hex digits.
+# 4. The IAM identifiers `kubectl auth whoami` prints for an EKS session: the temporary access key
+#    ID (`ASIA` plus 16 characters; `AKIA` for a long-term key) and the role's unique ID (`AROA`
+#    plus 17). Neither is a secret on its own, but both identify the account's principals, and
+#    nothing else here would catch them (seen live on 2026-12-12, #107).
 jq -Rrsj --argjson values "$values" '
   def literal: gsub("(?<c>[\\\\.+*?^$|()\\[\\]{}])"; "\\\(.c)");
   ($values | keys | sort_by(-length) | map(literal) | join("|")) as $alternation
   | gsub("(?<value>" + $alternation + ")"; "<" + $values[.value | ascii_downcase] + ">"; "i")
   | gsub("(?<![0-9A-Za-z])[0-9]{12}(?![0-9A-Za-z])"; "<account-id>")
-  | gsub("(?<role>AWSReservedSSO_[\\w+=,.@-]+?)_[0-9a-f]{16}(?![0-9A-Za-z])"; "\(.role)_<sso-role-suffix>")' >"$redacted"
+  | gsub("(?<role>AWSReservedSSO_[\\w+=,.@-]+?)_[0-9a-f]{16}(?![0-9A-Za-z])"; "\(.role)_<sso-role-suffix>")
+  | gsub("(?<![0-9A-Za-z])(ASIA|AKIA)[0-9A-Z]{16}(?![0-9A-Za-z])"; "<access-key-id>")
+  | gsub("(?<![0-9A-Za-z])AROA[0-9A-Z]{17}(?![0-9A-Za-z])"; "<role-unique-id>")' >"$redacted"
 
 # --- Backstop ----------------------------------------------------------------------------------
 # The pre-commit hook would block the commit anyway; checking here names the problem at

@@ -1,0 +1,29 @@
+# A team's ApplicationNetworkPolicy is not named `platform-...` (OWASP-K8S-2025 K07; ADR 0011,
+# "Team policies"; scope and match conditions: see disallow-anp-ipblock). Flux writes the
+# platform's `NetworkPolicy`s into each team namespace under that prefix (`platform-default-deny`,
+# `platform-mesh-probes`). The policy agent keys both kinds by namespace and name, so an
+# ApplicationNetworkPolicy and a NetworkPolicy of the same name in one namespace corrupt each
+# other's rules, and both are admitted without error (EKS Auto Mode user guide). Reserving the
+# prefix keeps a team from shadowing a platform default.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: disallow-anp-platform-name
+  annotations:
+    k8s-hardening-test/controls: "OWASP-K8S-2025 K07"
+spec:
+  validationActions: [Deny]
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [networking.k8s.aws]
+        apiVersions: [v1alpha1]
+        operations: [CREATE, UPDATE]
+        resources: [applicationnetworkpolicies]
+  variables:
+    - name: team
+      expression: "has(namespaceObject.metadata.labels) && namespaceObject.metadata.labels[?'k8s-hardening-test/namespace-type'].orValue('') == 'team'"
+  validations:
+    - expression: "!variables.team || !object.metadata.name.startsWith('platform-')"
+      messageExpression: >-
+        'OWASP-K8S-2025 K07: ApplicationNetworkPolicy ' + object.metadata.name + ' starts with platform-, a prefix reserved for the platform NetworkPolicys in the namespace. ' +
+        'Fix: rename it without the platform- prefix, so that it cannot collide with, and corrupt, a platform NetworkPolicy.'

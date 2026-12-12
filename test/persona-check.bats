@@ -5,12 +5,16 @@
 # fake confidential-values file, as evidence.bats does, because the wizard redacts through the file
 # the Git hooks read.
 #
-# Stub, not recorded: the `aws` and `kubectl` answers are hand-written in the shapes of the AWS CLI
-# command reference (sts get-caller-identity, eks list-clusters, eks update-kubeconfig) and of
-# kubectl's `config view` JSON, `auth whoami` table and `Forbidden` error. No live run of this
-# wizard has happened yet, so nothing exists to replay. Capture at the next cluster session, into
-# test/fixtures/ (test/fixtures/README.md): each of those calls, and the `AccessDenied` of
-# `aws s3 ls`.
+# Recorded, from the wizard's redacted output of the live run of 2026-12-12 (#107), under
+# test/fixtures/: `kubectl auth whoami`, `get secrets` and the refused rollout restart (kubectl/),
+# `eks list-clusters` and the `AccessDenied` of `s3 ls` (aws/). They are the platform engineer's;
+# the `replay` helper below gives them the test's account and persona.
+#
+# Stub, not recorded: the other answers (sts get-caller-identity, eks update-kubeconfig, `config
+# view`, `get pods`, `can-i`, the impersonation refusals, the audit query) are hand-written in the
+# shapes of the AWS CLI command reference and of kubectl. The wizard printed them as the stubs do,
+# but the live run's output for them went unrecorded as raw text: only the redacted transcript
+# exists, and the transcript has no record of the sign-in and kubeconfig calls.
 #
 # The kubeconfig is a JSON file the stubs share (`$KUBECONFIG_JSON`): `kubectl config view --raw -o
 # json` prints it, and `aws eks update-kubeconfig` edits it the way the real CLI does, so a test can
@@ -36,7 +40,7 @@ setup() {
   # The provisioner's context and user, as start.sh writes them.
   export KUBECONFIG_JSON="$BATS_TEST_TMPDIR/kubeconfig.json"
   cat >"$KUBECONFIG_JSON" <<JSON
-{"contexts": [{"name": "k8sht", "context": {"cluster": "arn:aws:eks:eu-central-1:$ACCOUNT:cluster/k8sht", "user": "k8sht"}}],
+{"current-context": "k8sht", "contexts": [{"name": "k8sht", "context": {"cluster": "arn:aws:eks:eu-central-1:$ACCOUNT:cluster/k8sht", "user": "k8sht"}}],
  "users": [{"name": "k8sht", "user": {"exec": {"command": "aws", "env": [{"name": "AWS_PROFILE", "value": "k8sht-provisioner"}]}}}]}
 JSON
   cp "$KUBECONFIG_JSON" "$BATS_TEST_TMPDIR/kubeconfig.before.json"
@@ -78,15 +82,15 @@ case "$1 $2" in
     fi
     if [[ -n "$alias" ]]; then
       jq --arg a "$alias" --arg u "${user_alias:-$alias}" --arg p "$profile" \
-        '.contexts += [{name: $a, context: {cluster: "c", user: $u}}]
+        '.["current-context"] = $a | .contexts += [{name: $a, context: {cluster: "c", user: $u}}]
          | .users += [{name: $u, user: {exec: {command: "aws", env: [{name: "AWS_PROFILE", value: $p}]}}}]' \
         "$KUBECONFIG_JSON" >"$KUBECONFIG_JSON.new" && mv "$KUBECONFIG_JSON.new" "$KUBECONFIG_JSON"
     fi
     echo "Added new context $alias" ;;
-  "eks list-clusters") echo '{"clusters": ["k8sht"]}' ;;
+  "eks list-clusters") cat "$FIXTURES/aws/eks-list-clusters.json" ;;
   "s3 ls")
     [[ -n "$STUB_S3_OK" ]] && exit 0
-    echo "An error occurred (AccessDenied) when calling the ListBuckets operation: User: arn:aws:sts::$ACCOUNT:assumed-role/x/test-user is not authorized to perform: s3:ListAllMyBuckets" >&2
+    replay "$FIXTURES/aws/s3-ls-accessdenied.txt" >&2
     exit 254 ;;
   "logs start-query") echo "{\"queryId\": \"q-$(grep -c '^aws logs start-query' "$CALLS")\"}" ;;
   "logs get-query-results")
@@ -106,6 +110,14 @@ STUB
 echo "kubectl $*" >>"$CALLS"
 case "$*" in
   "config view --raw -o json") cat "$KUBECONFIG_JSON" ;;
+  "config current-context")
+    # Fails when none is set, as the real one does.
+    jq -e -r '.["current-context"] // empty | select(. != "")' "$KUBECONFIG_JSON" || { echo "error: current-context is not set" >&2; exit 1; } ;;
+  "config use-context "*)
+    jq --arg n "$3" '.["current-context"] = $n' "$KUBECONFIG_JSON" >"$KUBECONFIG_JSON.new" && mv "$KUBECONFIG_JSON.new" "$KUBECONFIG_JSON"
+    echo "Switched to context \"$3\"." ;;
+  "config unset current-context")
+    jq 'del(.["current-context"])' "$KUBECONFIG_JSON" >"$KUBECONFIG_JSON.new" && mv "$KUBECONFIG_JSON.new" "$KUBECONFIG_JSON" ;;
   "config delete-context "*)
     # A copy of what the persona's checks saw, for the test that the entries were its own.
     cp "$KUBECONFIG_JSON" "$KUBECONFIG_JSON.before-removal"
@@ -117,8 +129,8 @@ case "$*" in
       && mv "$KUBECONFIG_JSON.new" "$KUBECONFIG_JSON"
     echo "deleted user $3 from /home/test/.kube/config" ;;
   *"auth whoami")
-    printf 'ATTRIBUTE   VALUE\nUsername    arn:aws:sts::%s:assumed-role/AWSReservedSSO_%s_0123456789abcdef/test-user\nGroups      [%s system:authenticated]\n' \
-      "$ACCOUNT" "${STUB_ROLE:-k8sht-storefront-lead}" "${STUB_GROUP:-k8sht:storefront:lead}" ;;
+    # Recorded 2026-12-12 (#107): EKS adds the session's temporary key and the role's unique ID.
+    replay "$FIXTURES/kubectl/auth-whoami-platform-engineer.txt" ;;
   *"--as platform-elevated --as-group platform-elevated"*"rollout restart"*)
     echo "deployment.apps/source-controller restarted" ;;
   *"--as "*)
@@ -126,14 +138,17 @@ case "$*" in
     exit 1 ;;
   *"rollout restart"*)
     [[ -n "$STUB_RESTART_OPEN" ]] && { echo "deployment.apps/source-controller restarted"; exit 0; }
-    echo 'Error from server (Forbidden): deployments.apps "source-controller" is forbidden: User "test-user" cannot patch resource "deployments" in API group "apps" in the namespace "flux-system"' >&2
+    # Recorded: this refusal has kubectl's `error: failed to patch: ... is forbidden`, not the
+    # `Error from server (Forbidden)` of the others. A stub in the other shape hid the check bug
+    # that the live run of 2026-12-12 found (#107).
+    cat "$FIXTURES/kubectl/rollout-restart-forbidden.txt" >&2
     exit 1 ;;
   *"auth can-i patch deployments"*)
     [[ -n "$STUB_CAN_I_PATCH" ]] && { echo yes; exit 0; }
     echo no; exit 1 ;;
   *"get secrets"*)
     [[ -n "$STUB_SECRETS_OK" ]] && { echo "No resources found"; exit 0; }
-    echo 'Error from server (Forbidden): secrets is forbidden: User "test-user" cannot list resource "secrets" in API group "" at the cluster scope' >&2
+    replay "$FIXTURES/kubectl/get-secrets-forbidden.txt" >&2
     exit 1 ;;
   *"get pods"*)
     case "${STUB_GROUP:-}" in k8sht:platform-engineer | k8sht:it-security) STUB_PODS_OK=1 ;; esac
@@ -143,8 +158,20 @@ case "$*" in
   *) echo "kubectl stub: unexpected call: $*" >&2; exit 99 ;;
 esac
 STUB
+  # replay <recording>: a recording of the platform engineer's run, with its placeholders given the
+  # test's values and the persona the test runs as. The recording says what the tools print; the
+  # test says who is asking.
+  cat >"$BATS_TEST_TMPDIR/bin/replay" <<'STUB'
+#!/usr/bin/env bash
+role=${STUB_ROLE:-k8sht-storefront-lead} group=${STUB_GROUP:-k8sht:storefront:lead}
+sed -e "s/<sandbox-account-id>/$ACCOUNT/g" -e "s/<sso-role-suffix>/0123456789abcdef/g" \
+  -e "s/<access-key-id>/$FAKE_ACCESS_KEY/g" -e "s/<role-unique-id>/$FAKE_ROLE_ID/g" \
+  -e "s/k8sht:platform-engineer/$group/g" -e "s/k8sht-platform-engineer/$role/g" "$1"
+STUB
   chmod +x "$BATS_TEST_TMPDIR"/bin/*
-  export ACCOUNT
+  export ACCOUNT FIXTURES="$BATS_TEST_DIRNAME/fixtures"
+  # Spelled in pieces, as ACCOUNT is, so that this file passes the confidentiality hooks.
+  export FAKE_ACCESS_KEY="ASIA""EXAMPLEEXAMPLE12" FAKE_ROLE_ID="AROA""EXAMPLEEXAMPLE123"
 }
 
 # ── Arguments ────────────────────────────────────────────────────────────────────────────────
@@ -207,8 +234,8 @@ STUB
     <(jq -S '.contexts[] | select(.name == "k8sht")' "$KUBECONFIG_JSON")
   diff <(jq -S '.users[] | select(.name == "k8sht")' "$BATS_TEST_TMPDIR/kubeconfig.before.json") \
     <(jq -S '.users[] | select(.name == "k8sht")' "$KUBECONFIG_JSON")
-  # `config view` and the removal at the end take no --context: they work on the file or by name.
-  grep -E "^kubectl" "$CALLS" | grep -vE "config (view|delete-)" >"$BATS_TEST_TMPDIR/kubectl-calls"
+  # `config` calls (view, removal, the current context) take no --context: they work on the file.
+  grep -E "^kubectl" "$CALLS" | grep -vE "config (view|delete-|current-context|use-context|unset)" >"$BATS_TEST_TMPDIR/kubectl-calls"
   run ! grep -qv -- "--context $PERSONA " "$BATS_TEST_TMPDIR/kubectl-calls"
 }
 
@@ -269,6 +296,36 @@ STUB
   [[ "$output" == *"AWSReservedSSO_k8sht-storefront-lead_<sso-role-suffix>"* ]]
   [[ "$output" != *"$ACCOUNT"* ]]
   "$SCAN" confidential-values "persona-check output" <<<"$output"
+}
+
+@test "the transcript carries neither the session's access key ID nor the role's unique ID" {
+  run "$CHECK" "$PERSONA" <<<"$ENTERS"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"<access-key-id>"* && "$output" == *"<role-unique-id>"* ]]
+  [[ "$output" != *"$FAKE_ACCESS_KEY"* && "$output" != *"$FAKE_ROLE_ID"* ]]
+}
+
+# `aws eks update-kubeconfig --alias` makes the persona's context the current one, and deleting a
+# current context leaves `current-context` naming it (seen live on 2026-12-12, #107).
+@test "the context that was current before the check is current again afterwards" {
+  jq '.contexts += [{name: "other", context: {cluster: "c", user: "k8sht"}}] | .["current-context"] = "other"' \
+    "$KUBECONFIG_JSON" >"$KUBECONFIG_JSON.new" && mv "$KUBECONFIG_JSON.new" "$KUBECONFIG_JSON"
+  run "$CHECK" "$PERSONA" <<<"$ENTERS"
+  [ "$status" -eq 0 ]
+  [[ "$(jq -r '.["current-context"]' "$KUBECONFIG_JSON")" == other ]]
+}
+
+@test "the previous current context is restored even when a check did not match" {
+  STUB_PODS_OK=1 run "$CHECK" "$PERSONA" <<<"$ENTERS"
+  [ "$status" -eq 1 ]
+  [[ "$(jq -r '.["current-context"]' "$KUBECONFIG_JSON")" == k8sht ]]
+}
+
+@test "with no current context before the check, none is left naming the deleted persona context" {
+  jq 'del(.["current-context"])' "$KUBECONFIG_JSON" >"$KUBECONFIG_JSON.new" && mv "$KUBECONFIG_JSON.new" "$KUBECONFIG_JSON"
+  run "$CHECK" "$PERSONA" <<<"$ENTERS"
+  [ "$status" -eq 0 ]
+  [[ "$(jq -r '.["current-context"] // "unset"' "$KUBECONFIG_JSON")" == unset ]]
 }
 
 @test "prints no transcript when redaction fails" {

@@ -20,11 +20,20 @@ The mesh adds mTLS and authorization by workload identity.
   - **Everything else:** `Pass` to the namespaced policies.
 
   The rules get priorities that stay correct whether the agent orders rules by priority alone or
-  evaluates `Deny` before `Accept`. Which of the two it does is unverified.
+  evaluates `Deny` before `Accept`. The closing gate of increment 4 measured it: an `Accept` at
+  priority 5 and a `Deny` at priority 6 matching the same call let it through, so priority alone
+  decides (the lower number wins, whatever the action), not `Deny` first as the EKS user guide
+  says. The existing priorities give the intended result under that rule: DNS (10), Flux's egress
+  (20) and Pod Identity (30) are `Accept`s ahead of the platform `Deny` (40), and the final `Pass`
+  (100) is last, so an `Accept` can never be shadowed by a `Deny`, and only traffic that
+  matches none of them reaches the namespaced policies. The rules stay disjoint, so nothing depends
+  on it.
 - **Bootstrap.** The bootstrap-critical policies come from OpenTofu in the `flux` unit, before Flux
   starts: DNS, Flux's egress to GitHub and the API server, and the Kyverno webhook's ingress.
   Otherwise Flux could not fetch the policies that let it run. Every other platform component brings
-  its own namespaced policies, written in that component's own implementation session.
+  its own namespaced policies, written in that component's own implementation session. (As
+  amended in increment 4, #33, below, the Kyverno rule moved into the `kyverno` layer and Flux's
+  egress goes to GHCR and Sigstore.)
 - **Team defaults.** Flux writes two `NetworkPolicy`s into each team namespace at onboarding:
   `platform-default-deny` (ADR 0006) and `platform-mesh-probes`, which admits the mesh's probe
   source address. They are kept as the standard kind so scanners recognise them. The probe
@@ -87,14 +96,22 @@ Istio ambient runs from the upstream Helm charts through Flux, with no platform 
 - **AWS-managed:** IMDS. Auto Mode fixes the hop limit at 1, so pods cannot reach it.
 - **Evidence.** `mise run evidence` (ADR 0010) starts a probe pod in a team namespace. The probe
   tries a cross-team call, IMDS, a platform namespace and a non-allowlisted FQDN, and records each
-  failure next to the node's `DENY` lines.
-- **First-session checks.** These are unverified today:
-  - probes under `DefaultDeny` and under the allow-nothing `AuthorizationPolicy`
-  - Pod Identity credentials from an ambient pod
-  - FQDN policies alongside ztunnel's DNS capture
-  - SELinux on Bottlerocket with the chart defaults
-  - the Admin `Deny`/`Accept` ordering
-  - the CPU cost of event logs on a node
+  failure next to the node's `DENY` lines. The probe runs meshed, so the cross-team call is
+  dropped at port 15008. A fifth entry opens the network layer for that call and shows the
+  mesh's `AuthorizationPolicy` refusing it, from ztunnel's log (curl exit 56 live, against 28 for
+  a network-layer drop). The `PeerAuthentication` and the
+  `AuthorizationPolicy`s are exported with the configuration.
+- **First-session checks.** `scripts/mesh-check.sh` makes the probes check and the FQDN check below.
+  Results of the closing gate (2026-12-12):
+  - probes under `DefaultDeny` and under the allow-nothing `AuthorizationPolicy`: a meshed pod
+    became Ready (`scripts/mesh-check.sh`); the persona checks under `DefaultDeny` were not run
+  - FQDN policies alongside ztunnel's DNS capture: work (an allowed name answers, another times
+    out; `scripts/mesh-check.sh`)
+  - the Admin `Deny`/`Accept` ordering: priority alone decides, see above
+    ([admin-rule-ordering.json](../../evidence/network-policy/admin-rule-ordering.json))
+  - the CPU cost of event logs on a node: measured in the integration session, 3 to 4 millicores
+  - still unverified: Pod Identity credentials from an ambient pod (no namespace carries the opt-in
+    label before increment 6), and SELinux on Bottlerocket with the chart defaults (not run)
 
 ## Considered Options
 
@@ -114,3 +131,24 @@ Istio ambient runs from the upstream Helm charts through Flux, with no platform 
   Auto Mode honours `startupTaints`.
 - **An Admin `Deny` to IMDS.** CIDR denies are unverified on this agent, and the rule would add
   nothing for ordinary pods.
+
+As amended in increment 4 (#33), two of the bootstrap policies changed before the first build:
+
+- **The Kyverno webhook's ingress** is a namespaced `NetworkPolicy` in the `kyverno` layer, not a
+  `ClusterNetworkPolicy` from OpenTofu. The API server calls the webhook from control-plane ENIs in
+  the cluster's private subnets, so the rule needs a CIDR peer on ingress, which a
+  `ClusterNetworkPolicy` does not take. The `kyverno` namespace also does not exist when the `flux`
+  unit runs. Flux applies the policy in the same reconcile as Kyverno's HelmRelease, before any
+  Kyverno pod starts, and does not prune it, so the webhook stays reachable while `stop.sh` removes
+  the layer.
+- **Flux's egress** goes to GHCR (`ghcr.io` and its blob host) and Sigstore, not GitHub. Flux syncs
+  the signed platform artifact from GHCR (ADR 0007), and verifying its keyless signature needs
+  Sigstore. The OpenTofu policy also covers the bootstrap Job's namespace. Hosts that later
+  components need, such as a chart registry, go into Flux-managed policies shipped with that
+  component, so the OpenTofu set stays what bootstrap needs.
+- **Flux's built-in policies are off** (`cluster.networkPolicy: false` on the FluxInstance). Their
+  `allow-egress` lets every Flux pod reach anywhere, and network policies only add, so the host
+  list above would limit nothing. Traffic inside `flux-system` is part of the OpenTofu Admin
+  policy instead of a Flux-managed one: the `flux` Kustomization that would apply it needs that
+  traffic to run at all. Flux's controllers take no ingress from outside the namespace until a
+  component that needs it (metrics, webhook receivers) ships a policy for it.

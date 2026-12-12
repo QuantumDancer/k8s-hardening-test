@@ -77,7 +77,7 @@ _Avoid_: infra, base layer
 
 **Layer**:
 One of the **platform**'s ordered Flux units (`access`, `kyverno`, `policies`,
-`platform-services`, `tenants`), each reconciled only after those it depends on are ready.
+`platform-services`, `mesh`, `tenants`), each reconciled only after those it depends on are ready.
 _Avoid_: stage, phase, tier
 
 **Platform artifact**:
@@ -108,6 +108,16 @@ _Avoid_: owner, maintainer, engineer
 What a product team is given (namespaces, Argo CD project, access) and what the platform enforces
 on it.
 _Avoid_: tenant model, onboarding
+
+**Team namespace**:
+A namespace the **platform** creates for one **product team**, which owns what runs in it. It
+starts isolated and opens only what the team allows within the **tenancy contract**.
+_Avoid_: product namespace, tenant namespace, app namespace
+
+**Platform namespace**:
+Every namespace that is not a **team namespace**, owned by the **platform engineering team**. Team
+namespaces cannot reach one unless a platform rule allows it.
+_Avoid_: system namespace, infra namespace
 
 ## Access
 

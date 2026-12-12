@@ -1,0 +1,42 @@
+# Fixtures of platform/policies/disallow-mesh-opt-out.yaml (layout: see
+# test/policies/disallow-node-exposing-services; namespaces from `values.yaml`, as in
+# test/policies/disallow-anp-ipblock).
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: disallow-mesh-opt-out
+policies:
+  - ../../../platform/policies/disallow-mesh-opt-out.yaml
+resources:
+  - resources.yaml
+variables: values.yaml
+results:
+  - policy: disallow-mesh-opt-out
+    isValidatingPolicy: true
+    kind: Pod
+    resources:
+      - storefront/web
+      - storefront/labelled
+      - storefront/explicit-ambient
+      # A platform pod is not judged, whatever its label says.
+      - kyverno/admission-controller
+    result: pass
+  - policy: disallow-mesh-opt-out
+    isValidatingPolicy: true
+    kind: Pod
+    resources:
+      - storefront/opted-out
+      - storefront/misspelt
+    result: fail
+checks:
+  - match:
+      policy:
+        kind: ValidatingPolicy
+        metadata:
+          name: disallow-mesh-opt-out
+      resource:
+        kind: Pod
+    assert:
+      "(object.status != 'fail' || object.message.startsWith('OWASP-K8S-2025 K07: '))": true
+      "(object.status != 'fail' || object.message.contains('. Fix: '))": true
+      "(object.status != 'fail' || object.message.endsWith('.'))": true

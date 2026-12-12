@@ -1,0 +1,50 @@
+# Fixtures of platform/policies/restrict-anp-domain-names.yaml (layout: see
+# test/policies/disallow-node-exposing-services; namespaces from `values.yaml`, as in
+# test/policies/disallow-anp-ipblock).
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: restrict-anp-domain-names
+policies:
+  - ../../../platform/policies/restrict-anp-domain-names.yaml
+resources:
+  - resources.yaml
+variables: values.yaml
+results:
+  - policy: restrict-anp-domain-names
+    isValidatingPolicy: true
+    kind: ApplicationNetworkPolicy
+    resources:
+      - storefront/exact-host
+      - storefront/valid-wildcard
+      - storefront/no-domains
+    result: pass
+  - policy: restrict-anp-domain-names
+    isValidatingPolicy: true
+    kind: ApplicationNetworkPolicy
+    resources:
+      - storefront/star
+      - storefront/star-com
+      - storefront/second-rule-wildcard
+      - storefront/inner-wildcard
+      - storefront/malformed
+      - storefront/schema-gaps
+    result: fail
+  - policy: restrict-anp-domain-names
+    isValidatingPolicy: true
+    kind: ApplicationNetworkPolicy
+    resources:
+      - kyverno/star
+    result: pass
+checks:
+  - match:
+      policy:
+        kind: ValidatingPolicy
+        metadata:
+          name: restrict-anp-domain-names
+      resource:
+        kind: ApplicationNetworkPolicy
+    assert:
+      "(object.status != 'fail' || object.message.startsWith('OWASP-K8S-2025 K07: '))": true
+      "(object.status != 'fail' || object.message.contains('. Fix: '))": true
+      "(object.status != 'fail' || object.message.endsWith('.'))": true

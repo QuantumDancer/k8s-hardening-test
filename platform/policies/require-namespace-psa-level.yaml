@@ -4,8 +4,12 @@
 #
 # - `permittedLevels` is the allowlist: platform namespaces and the highest level each may enforce.
 #   Everything else is capped at `restricted`. Today it holds the kube-bench evidence namespace
-#   (`mise run evidence`), whose Job needs hostPID and host mounts, at `privileged`, and the
-#   bootstrap namespace `flux-operator-bootstrap` at `baseline`: the upstream bootstrap module's
+#   (`mise run evidence`), whose Job needs hostPID and host mounts, and the network evidence
+#   namespace, whose node-debug pod is privileged (exceptions/netpol-node-debug.yaml), both at
+#   `privileged`, the mesh
+#   namespace `istio-system` at `privileged` (istio-cni and ztunnel add NET_ADMIN, SYS_ADMIN and
+#   NET_RAW and mount hostPath volumes, which `baseline` forbids; platform/platform-services/istio),
+#   and the bootstrap namespace `flux-operator-bootstrap` at `baseline`: the upstream bootstrap module's
 #   Job pod is not `restricted`-compliant (allowPrivilegeEscalation, capabilities, runAsNonRoot,
 #   seccompProfile) and the module has no securityContext input for it. The `flux` unit
 #   (infra/modules/flux) owns that namespace and its label. `kyverno` and `flux-system` need no
@@ -23,7 +27,7 @@
 #   the label only afterwards (Canonicalize, pkg/registry/core/namespace/strategy.go) and so is
 #   not excluded on CREATE, which is harmless: none of the excluded names can be generated. The
 #   chart's default resource filters also hide `kube-public` and `kube-node-lease` from admission
-#   (ADR 0005); Flux labels them `restricted` (namespaces/psa-labels.yaml) and background scans
+#   (ADR 0005); Flux labels them `restricted` (namespaces/namespace-labels.yaml) and background scans
 #   still report them. Read from source, not tried on a cluster.
 # - PSA itself enforces the level on pods. This policy only makes sure a level was chosen.
 apiVersion: policies.kyverno.io/v1
@@ -47,7 +51,7 @@ spec:
           values: [kube-system, flux-system, kyverno]
   variables:
     - name: permittedLevels
-      expression: "{'k8sht-evidence-kube-bench': 'privileged', 'flux-operator-bootstrap': 'baseline'}"
+      expression: "{'k8sht-evidence-kube-bench': 'privileged', 'k8sht-evidence-netpol': 'privileged', 'istio-system': 'privileged', 'flux-operator-bootstrap': 'baseline'}"
     - name: rank
       expression: "{'restricted': 0, 'baseline': 1, 'privileged': 2}"
     - name: labels

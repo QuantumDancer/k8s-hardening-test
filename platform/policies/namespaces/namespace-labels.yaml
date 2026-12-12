@@ -1,5 +1,7 @@
 # The namespaces EKS creates, labelled so that none of them silently runs `privileged`
-# (OWASP-K8S-2025 K01; require-namespace-psa-level.yaml is the rule they meet). They are not Flux's
+# (OWASP-K8S-2025 K01; require-namespace-psa-level.yaml is the rule they meet) and so that each is
+# classified as a platform namespace owned by platform-engineering (OWASP-K8S-2025 K07;
+# require-namespace-classification.yaml). They are not Flux's
 # to delete: `prune: disabled` stops this layer's pruning from removing them if they are ever
 # dropped from this file. Server-side apply adds the labels and leaves the rest of each object
 # alone. `kube-system` stays unlabelled and excluded from the policies (AWS manages what runs in it).
@@ -7,7 +9,7 @@
 # A namespace's PSA label takes effect for new and updated pods; pods already running in it are
 # only warned about, so labelling `default` evicts nothing.
 #
-# Controls: OWASP-K8S-2025 K01
+# Controls: OWASP-K8S-2025 K01, OWASP-K8S-2025 K07
 apiVersion: v1
 kind: Namespace
 metadata:
@@ -17,6 +19,8 @@ metadata:
   labels:
     pod-security.kubernetes.io/enforce: restricted
     pod-security.kubernetes.io/enforce-version: latest
+    k8s-hardening-test/namespace-type: platform
+    k8s-hardening-test/owner: platform-engineering
 ---
 apiVersion: v1
 kind: Namespace
@@ -27,6 +31,8 @@ metadata:
   labels:
     pod-security.kubernetes.io/enforce: restricted
     pod-security.kubernetes.io/enforce-version: latest
+    k8s-hardening-test/namespace-type: platform
+    k8s-hardening-test/owner: platform-engineering
 ---
 apiVersion: v1
 kind: Namespace
@@ -37,3 +43,5 @@ metadata:
   labels:
     pod-security.kubernetes.io/enforce: restricted
     pod-security.kubernetes.io/enforce-version: latest
+    k8s-hardening-test/namespace-type: platform
+    k8s-hardening-test/owner: platform-engineering

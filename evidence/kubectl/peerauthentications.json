@@ -1,0 +1,13 @@
+[
+  {
+    "apiVersion": "security.istio.io/v1",
+    "kind": "PeerAuthentication",
+    "namespace": "istio-system",
+    "name": "default",
+    "spec": {
+      "mtls": {
+        "mode": "STRICT"
+      }
+    }
+  }
+]

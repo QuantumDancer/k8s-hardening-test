@@ -1,0 +1,1 @@
+error: failed to patch: deployments.apps "source-controller" is forbidden: User "arn:aws:sts::<sandbox-account-id>:assumed-role/AWSReservedSSO_k8sht-platform-engineer_<sso-role-suffix>/k8sht-platform-engineer-test" cannot patch resource "deployments" in API group "apps" in the namespace "flux-system"
