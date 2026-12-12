@@ -302,11 +302,12 @@ module "flux_operator_bootstrap" {
         flux_sync_tag       = local.flux_sync_tag
         flux_sync_path      = var.sync_path
         flux_verify_subject = local.flux_verify_subject
-        # The private subnets' CIDRs as the `from` and `to` peers of a NetworkPolicy, a JSON
+        # The API server's addresses (the private subnets' CIDRs and the `kubernetes` Service's
+        # ClusterIP, `local.api_server_networks`) as the `from` and `to` peers of a NetworkPolicy, a JSON
         # array, which is also a YAML flow sequence: a layer writes `from: ${api_server_peers}`
         # (platform/kyverno/networkpolicy.yaml). One value for every layer, so each addresses the
         # API server the same way without a CIDR in Git (ADR 0011).
-        api_server_peers = jsonencode([for cidr in var.api_server_cidrs : { ipBlock = { cidr = cidr } }])
+        api_server_peers = jsonencode([for cidr in local.api_server_networks : { ipBlock = { cidr = cidr } }])
       }
     }
   }

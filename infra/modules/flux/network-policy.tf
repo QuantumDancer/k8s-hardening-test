@@ -27,6 +27,13 @@ locals {
   # picks the CIDR, the cluster unit outputs it, and the doc derives the address the same way.
   dns_address = cidrhost(var.service_ipv4_cidr, 10)
 
+  # Where a pod reaches the API server: the control-plane ENIs in the private subnets, and the
+  # `kubernetes` Service's ClusterIP, the first host of the Service CIDR. In-cluster clients dial
+  # the ClusterIP, and the policy agent judges egress on that address before it is translated to
+  # an ENI: the first live start under DefaultDeny (#110) logged every bootstrap call to
+  # `172.20.0.1:443` as `Verdict DENY ... Tier DEFAULT` while the subnet CIDRs alone were allowed.
+  api_server_networks = concat(var.api_server_cidrs, ["${cidrhost(var.service_ipv4_cidr, 1)}/32"])
+
   # The two namespaces the bootstrap runs in. The policy selects them by name so that it applies
   # to the pods as soon as they exist, and the namespaces need not exist when it is applied.
   flux_namespaces = ["flux-system", "flux-operator-bootstrap"]
@@ -114,7 +121,7 @@ resource "kubernetes_manifest" "flux_bootstrap" {
         {
           name   = "allow-api-server"
           action = "Accept"
-          to     = [{ networks = var.api_server_cidrs }]
+          to     = [{ networks = local.api_server_networks }]
           ports  = [{ portNumber = { protocol = "TCP", port = 443 } }]
         },
         {
