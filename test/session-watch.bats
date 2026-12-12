@@ -156,7 +156,7 @@ budget() { # budget <namespace/name> <disruptionsAllowed>
   tick 0
   tick 181
   [[ "$output" == "watch: FATAL "*"kyverno/api-0"*"ImagePullBackOff"* ]]
-  rm -f "$STATE"/*
+  rm -f "${STATE:?}"/*
   pods api-0 Running CrashLoopBackOff
   tick 0
   tick 181
