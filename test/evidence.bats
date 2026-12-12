@@ -216,13 +216,13 @@ case "$1" in
   # which `kubectl exec` passes on. Every call times out (28), as a dropped packet does, except the
   # ordering experiment's port 8080 once its Accept rule exists and, unless STUB_ACCEPT_FIRST says
   # the agent orders by priority, its Deny does not; then the target's ztunnel closes the
-  # connection (56, a failure receiving data). STUB_REACH makes the calls whose URL contains it
+  # connection (STUB_MESH_EXIT, default 56, a failure receiving data). STUB_REACH makes the calls whose URL contains it
   # succeed, with the exit status STUB_REACH_EXIT (default 0).
   exec)
     url="${*: -1}"
     code=28
     if [[ "$url" == *":8080/" && -z "${STUB_ORDER_BROKEN:-}" && -e "$KSTATE/ClusterNetworkPolicy-evidence-ordering-accept.json" ]]; then
-      if [[ ! -e "$KSTATE/ClusterNetworkPolicy-evidence-ordering-deny.json" || -n "${STUB_ACCEPT_FIRST:-}" ]]; then code=56; fi
+      if [[ ! -e "$KSTATE/ClusterNetworkPolicy-evidence-ordering-deny.json" || -n "${STUB_ACCEPT_FIRST:-}" ]]; then code=${STUB_MESH_EXIT:-56}; fi
     fi
     [[ -n "${STUB_REACH:-}" && "$url" == *"$STUB_REACH"* ]] && code=${STUB_REACH_EXIT:-0}
     exit "$code"
@@ -1101,17 +1101,36 @@ TEXT
 @test "a probe call that succeeds fails the run, says which, and writes no probe file" {
   STUB_REACH=169.254.169.254 run "$EVIDENCE"
   ((status != 0))
-  [[ "$output" == *"'a call to the instance metadata service' was not blocked"* ]]
+  [[ "$output" == *"'a call to the instance metadata service' unexpectedly succeeded"* ]]
   [[ ! -e "$REPO/evidence/network-policy/segmentation-probe.json" ]]
   [[ ! -e "$REPO/evidence/network-policy/admin-rule-ordering.json" ]]
   # Its pods and the throwaway namespaces are still deleted.
   [[ -z "$(ls "$KSTATE")" ]]
 }
 
-@test "a call that is refused instead of dropped counts as reaching its target, and fails the run" {
-  STUB_REACH=:8080 STUB_REACH_EXIT=7 run "$EVIDENCE"
+# curl's exit codes for "no response reached the caller": 28 a timeout (a dropped packet), 7 a
+# refused connection, 52 an empty reply, 56 a failure receiving data. Any of them is a blocked call,
+# and the run records which one it was.
+@test "a call that fails with a refusal, an empty reply or a receive failure is blocked, with its exit code recorded" {
+  local code
+  for code in 7 52 56; do
+    STUB_REACH=:8080 STUB_REACH_EXIT=$code run "$EVIDENCE"
+    ((status == 0))
+    [[ "$(jq -r '.[] | select(.call == "a call to a pod in another team namespace") | "\(.result) \(.curlExitCode)"' "$REPO/evidence/network-policy/segmentation-probe.json")" == "blocked $code" ]]
+  done
+}
+
+@test "a call that gets an answer fails the run, says it succeeded, and writes no probe file" {
+  STUB_REACH=:8080 STUB_REACH_EXIT=0 run "$EVIDENCE"
   ((status != 0))
-  [[ "$output" == *"'a call to a pod in another team namespace' was not blocked (curl exit 7"* ]]
+  [[ "$output" == *"'a call to a pod in another team namespace' unexpectedly succeeded (curl exit 0"* ]]
+  [[ ! -e "$REPO/evidence/network-policy/segmentation-probe.json" ]]
+}
+
+@test "a failed name lookup is not taken for a blocked call" {
+  STUB_REACH=:8080 STUB_REACH_EXIT=6 run "$EVIDENCE"
+  ((status != 0))
+  [[ "$output" == *"'a call to a pod in another team namespace' did not fail as a blocked call does (curl exit 6"* ]]
 }
 
 @test "a probe that fails with no DENY line is reported as not attributable, and the others stay attributed" {
@@ -1185,6 +1204,30 @@ TEXT
   ((status == 0))
   local ordering="$REPO/evidence/network-policy/admin-rule-ordering.json"
   [[ "$(jq -c '[.evaluatedFirst, .callWithBoth.curlExitCode, .callWithBoth.reached]' "$ordering")" == '["Accept",56,true]' ]]
+  # The reading says the call got through the network layer, not that it was refused outright.
+  [[ "$(jq -r .reading "$ordering")" == *"the Accept won"*"got through the network layer"* ]]
+  [[ "$(jq -r .reading "$ordering")" != *"still refused"* ]]
+}
+
+# With the Accept alone, the network layer is open, so a call that fails must fail in the mesh: 28
+# means the network layer still drops it (the experiment shows nothing), and 7, 52, 56 mean the
+# probe's ztunnel took the call and then refused it (the mesh's refusal, which the entry records).
+@test "the mesh's refusal is recognised by any exit code that is not a network drop, and the code is recorded" {
+  local code
+  for code in 7 52 56; do
+    STUB_MESH_EXIT=$code run "$EVIDENCE"
+    ((status == 0))
+    [[ "$(jq -r '.[] | select(.refusedBy == "mesh AuthorizationPolicy") | .curlExitCode' "$REPO/evidence/network-policy/segmentation-probe.json")" == "$code" ]]
+    [[ "$(jq -r '[.callWithAcceptAlone.curlExitCode, .evaluatedFirst] | @csv' "$REPO/evidence/network-policy/admin-rule-ordering.json")" == "$code,\"Deny\"" ]]
+  done
+}
+
+@test "an Accept that lets the call succeed fails the ordering experiment: the mesh refused nothing" {
+  STUB_MESH_EXIT=0 run "$EVIDENCE"
+  ((status != 0))
+  [[ "$output" == *"the mesh did not refuse it (curl exit 0"* ]]
+  [[ ! -e "$REPO/evidence/network-policy/admin-rule-ordering.json" ]]
+  [[ ! -e "$REPO/evidence/network-policy/segmentation-probe.json" ]]
 }
 
 @test "an Accept that never lets the probe through fails the ordering experiment instead of recording a wrong answer" {

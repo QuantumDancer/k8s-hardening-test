@@ -1,12 +1,18 @@
 # The second policy exemption: the evidence run reads the network policy agent's `DENY` lines from
 # the probe's node with AWS's documented `kubectl debug node --profile=sysadmin` (EKS user guide,
-# automode/create-node-class.adoc, "Network policy event logs"; scripts/netpol-node-log.sh), and
-# that profile's pod is privileged, in the node's PID, IPC and network namespaces. The profile is
-# expected to set only `privileged` on the container, so `allowPrivilegeEscalation` stays unset
-# and require-no-privilege-escalation objects too (from memory of kubectl's debug profiles, not
-# read or run: the first live run confirms the pod's spec, and drops the fifth policy if it
-# sets the field). The exemption therefore excuses these five policies, CIS-EKSAM-1.1.0 4.2.1 to
-# 4.2.5, and no other; the pod meets the rest unchanged.
+# automode/create-node-class.adoc, "Network policy event logs"; scripts/netpol-node-log.sh).
+#
+# What that profile creates, from kubectl's source (kubernetes/kubectl, pkg/cmd/debug/profiles.go
+# at 1beb6c1, 2026-03-31: `sysadminProfile.Apply` with `setPrivileged`, `useHostNamespaces` and
+# `mountRootPartition`): a container with `privileged: true` and no other security context field
+# (so `allowPrivilegeEscalation` stays unset), `hostNetwork`, `hostPID` and `hostIPC` all true, and
+# the node's `/` as a hostPath volume mounted at `/host`. Each of the five policies below objects
+# to one of those: privileged (CIS-EKSAM-1.1.0 4.2.1), host PID (4.2.2), host IPC (4.2.3), host
+# network (4.2.4) and the unset `allowPrivilegeEscalation`, which require-no-privilege-escalation
+# treats as a violation (4.2.5). The hostPath volume needs no exemption: no policy of the platform
+# restricts volumes, and the evidence namespace enforces PSA `privileged`
+# (require-namespace-psa-level.yaml). The exemption therefore excuses these five policies and no
+# other; the pod meets the rest unchanged.
 #
 # Scoped like kube-bench-host-pid.yaml, which explains the pattern: `request.namespace` is the
 # throwaway evidence namespace, and the pod is the one `kubectl debug` names itself,

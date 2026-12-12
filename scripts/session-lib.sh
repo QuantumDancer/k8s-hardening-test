@@ -1,7 +1,8 @@
 # shellcheck shell=bash
 # What the session scripts share: the session's names, the credential lifetime guard and the
 # provisioner credential cache (docs/session.md). Sourced, not run, by start.sh, stop.sh,
-# session-status.sh, evidence.sh, orphan-check.sh and provisioner-credentials.sh.
+# session-status.sh, evidence.sh, mesh-check.sh, netpol-node-log.sh, orphan-check.sh and
+# provisioner-credentials.sh.
 
 # ── Session constants ───────────────────────────────────────────────────────────────────────────
 # The shell's one copy of the names the session is built on. HCL cannot source shell, so
@@ -364,4 +365,58 @@ session_run_watched() {
 # Prints the watchdog's diagnosis, if it stopped the run.
 session_watch_report() {
   [[ -z "${session_watch_fatal:-}" ]] || echo "$session_watch_fatal"
+}
+
+# ── Talking to the cluster ──────────────────────────────────────────────────────────────────────
+# What evidence.sh, mesh-check.sh and netpol-node-log.sh share: kubectl on the session's context,
+# and the probe pods of the two checks that make network calls.
+kubectl_session() {
+  kubectl --context "$session_cluster" "$@"
+}
+
+# The curl image of every probe pod that makes a call, pinned by digest (ADR 0008: the index
+# docker.io served for curlimages/curl:8.24.0 on 2026-12-12; increment 7's registry allowlist
+# reviews it). It runs as its own user, UID 100 (`curl_user`), so that PSA `restricted` can verify
+# it is not root.
+# shellcheck disable=SC2034 # used by the sourcing scripts
+session_curl_image=docker.io/curlimages/curl:8.24.0@sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c
+
+# Usage: session_restricted_pod <name> <namespace> <image> <uid> <command-json> [container-json]
+#
+# Prints one Pod as JSON: it meets PSA `restricted` and runs on the `product` pool where team pods
+# run. `<command-json>` is a JSON array, or `null` for the image's own entrypoint; the optional
+# `<container-json>` is merged into the container (a readiness probe, for example). The pod has no
+# mesh label, as no team pod may (disallow-mesh-opt-out), and the label `app: <name>` that a policy
+# can select it by.
+session_restricted_pod() {
+  local extra=${6:-'{}'}
+  jq -n --arg name "$1" --arg namespace "$2" --arg image "$3" --argjson user "$4" \
+    --argjson command "$5" --argjson extra "$extra" '{
+      apiVersion: "v1",
+      kind: "Pod",
+      metadata: {name: $name, namespace: $namespace, labels: {app: $name}},
+      spec: {
+        nodeSelector: {"karpenter.sh/nodepool": "product"},
+        automountServiceAccountToken: false,
+        securityContext: {runAsNonRoot: true, runAsUser: $user, runAsGroup: $user, seccompProfile: {type: "RuntimeDefault"}},
+        containers: [({
+          name: "probe",
+          image: $image,
+          resources: {requests: {cpu: "10m", memory: "16Mi"}, limits: {memory: "32Mi"}},
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: ["ALL"]}}
+        } + (if $command then {command: $command} else {} end) + $extra)]
+      }
+    }'
+}
+
+# Usage: session_curl_exit <pod> <namespace> <url>
+#
+# Calls the URL from inside a pod with curl and prints curl's exit status (0 for any answer,
+# whatever its HTTP status). `kubectl exec` runs through the API server and the kubelet, not the
+# pod network, so network policy does not touch it. The certificate is not checked: the calls ask
+# whether a connection gets through, not whom it reaches.
+session_curl_exit() {
+  local result=0
+  kubectl_session exec "$1" -n "$2" -- curl -sS -k -o /dev/null --max-time 5 "$3" >/dev/null 2>&1 || result=$?
+  echo "$result"
 }

@@ -136,9 +136,6 @@ jq '[.FlowLogs[] | {TrafficType, LogDestinationType, LogGroupName, DeliverLogsPe
 # from the EKS user guide (automode/create-node-class.adoc, create-node-pool.adoc): NodeClass
 # `eks.amazonaws.com/v1`, NodePool `karpenter.sh/v1`. The trim keeps the spec and drops status and
 # server-set metadata.
-kubectl_session() {
-  kubectl --context "$session_cluster" "$@"
-}
 for resource in nodeclasses.eks.amazonaws.com nodepools.karpenter.sh; do
   objects_json=$(kubectl_session get "$resource" -o json)
   # The NodeClass names its subnets, security groups and KMS key by ID, which change every session
@@ -317,7 +314,8 @@ dry_run_rejection "a privileged Pod in default" "violates PodSecurity" '{
 # deleting a namespace deletes its pods. The normal path deletes it before the manifest, so a
 # deletion that hangs fails the run while the cause is still visible.
 probe_namespace_name=k8sht-evidence-probe
-probe_image=registry.k8s.io/pause:3.10.1@sha256:278fb9dbcca9518083ad1e11276933a2e96f23de604a3a08cc3c80002767d24c
+# Also the segmentation probe's target (below); its caller runs `session_curl_image`.
+pause_image=registry.k8s.io/pause:3.10.1@sha256:278fb9dbcca9518083ad1e11276933a2e96f23de604a3a08cc3c80002767d24c
 probe_pools=(platform product)
 # kube-bench (below) runs in a namespace of its own while the probe's nodes stand; the same
 # cleanup takes both namespaces.
@@ -330,7 +328,7 @@ delete_probe_namespace() {
 }
 
 probe_started=1
-jq -n --argjson classification "$classification_labels" --arg namespace "$probe_namespace_name" --arg image "$probe_image" '{
+jq -n --argjson classification "$classification_labels" --arg namespace "$probe_namespace_name" --arg image "$pause_image" '{
     apiVersion: "v1",
     kind: "List",
     items: ([{
@@ -670,10 +668,8 @@ for resource in peerauthentications authorizationpolicies; do
 done
 
 # The probe and its target are bare pods, one in each team namespace, on the `product` pool where
-# team pods run. The probe image is curl's, pinned by digest (ADR 0008: the index docker.io served
-# for curlimages/curl:8.24.0 on 2026-12-12; increment 7's registry allowlist reviews it), run as
-# its own user (UID 100, `curl_user`) so that PSA `restricted` can verify it is not root. The target
-# is the pause container, which listens on nothing: a call that reaches it is refused at once, one
+# team pods run (`session_restricted_pod`). The probe, the caller, runs curl's image
+# (`session_curl_image`, pinned by digest, session-lib.sh). The target is the pause container, which listens on nothing: a call that reaches it is refused at once, one
 # the policy drops times out, and that difference is what the verdicts below read. The agent
 # identifies a bare pod by its namespace and the part of its name before the last hyphen
 # (EKS user guide, networking/cni-network-policy.adoc), so the two names differ from every other
@@ -682,7 +678,6 @@ segmentation_probe_namespace=storefront
 segmentation_target_namespace=payments
 segmentation_probe_pod=netpol-probe
 segmentation_target_pod=netpol-target
-segmentation_probe_image=docker.io/curlimages/curl:8.24.0@sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c
 ordering_accept_policy=evidence-ordering-accept
 ordering_deny_policy=evidence-ordering-deny
 # The two pods and the ordering rules are deleted on every exit (the namespaces, and with them the
@@ -695,36 +690,13 @@ delete_segmentation_objects() {
 }
 
 segmentation_started=1
-jq -n --argjson classification "$classification_labels" --arg netpol_namespace "$netpol_namespace" \
-  --arg probe_namespace "$segmentation_probe_namespace" --arg target_namespace "$segmentation_target_namespace" \
-  --arg probe_pod "$segmentation_probe_pod" --arg target_pod "$segmentation_target_pod" \
-  --arg probe_image "$segmentation_probe_image" --arg target_image "$probe_image" '
-    def pod($name; $namespace; $image; $user; $command): {
-      apiVersion: "v1",
-      kind: "Pod",
-      metadata: {name: $name, namespace: $namespace},
-      spec: {
-        nodeSelector: {"karpenter.sh/nodepool": "product"},
-        automountServiceAccountToken: false,
-        securityContext: {runAsNonRoot: true, runAsUser: $user, runAsGroup: $user, seccompProfile: {type: "RuntimeDefault"}},
-        containers: [{
-          name: "probe",
-          image: $image,
-          resources: {requests: {cpu: "10m", memory: "16Mi"}, limits: {memory: "32Mi"}},
-          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: ["ALL"]}}
-        } + (if $command then {command: $command} else {} end)]
-      }
-    };
-    {
-      apiVersion: "v1",
-      kind: "List",
-      items: [
-        {apiVersion: "v1", kind: "Namespace",
-         metadata: {name: $netpol_namespace, labels: ({"pod-security.kubernetes.io/enforce": "privileged", "pod-security.kubernetes.io/enforce-version": "latest"} + $classification)}},
-        pod($probe_pod; $probe_namespace; $probe_image; 100; ["sleep", "3600"]),
-        pod($target_pod; $target_namespace; $target_image; 65535; null)
-      ]
-    }' | kubectl_session apply -f -
+{
+  jq -n --argjson classification "$classification_labels" --arg netpol_namespace "$netpol_namespace" '{
+    apiVersion: "v1", kind: "Namespace",
+    metadata: {name: $netpol_namespace, labels: ({"pod-security.kubernetes.io/enforce": "privileged", "pod-security.kubernetes.io/enforce-version": "latest"} + $classification)}}'
+  session_restricted_pod "$segmentation_probe_pod" "$segmentation_probe_namespace" "$session_curl_image" 100 '["sleep", "3600"]'
+  session_restricted_pod "$segmentation_target_pod" "$segmentation_target_namespace" "$pause_image" 65535 null
+} | jq -s '{apiVersion: "v1", kind: "List", items: .}' | kubectl_session apply -f -
 kubectl_session wait --for=condition=Ready "pod/$segmentation_probe_pod" -n "$segmentation_probe_namespace" --timeout=10m
 kubectl_session wait --for=condition=Ready "pod/$segmentation_target_pod" -n "$segmentation_target_namespace" --timeout=10m
 
@@ -748,24 +720,35 @@ done
 # namespace, and listens on 9443 (platform/kyverno/networkpolicy.yaml).
 kyverno_pod_ip=$(kubectl_session get pods -n kyverno -l app.kubernetes.io/component=admission-controller -o json | jq -er '.items[0].status.podIP')
 
-# Each call is made from inside the probe pod with curl, whose exit status says what happened:
-# 28 is a timeout, which is what a dropped packet looks like; 7 is a refusal, 6 a failed name
-# lookup, 0 an answer. Only 28 is a blocked call. Anything else means the platform let it through
-# (or the lookup failed, which DNS being accepted everywhere should prevent), so the run fails
-# before it writes anything, as an admitted dry-run does. `kubectl exec` runs through the API
-# server and the kubelet, not the pod network, so the policies do not touch it.
+# Each call is made from inside the probe pod with curl (`session_curl_exit`), whose exit status
+# says what happened. A call is blocked when no response reached the probe, whichever way it
+# failed; the code says which way, and the evidence records it:
+#   28  a timeout: the network layer dropped the packet, the usual look of a blocked call;
+#   7   a refused connection;
+#   35, 52, 55, 56  a handshake that failed, an empty reply, a failed send, a failed receive: the
+#       probe is meshed, so its own ztunnel may take the connection and then reset it, which a
+#       blocked call can look like from inside the pod.
+# Only an answer (exit 0, whatever its HTTP status) means the platform let the call through, and the
+# run fails before it writes anything, as an admitted dry-run does. Exit 6, a failed name lookup,
+# says nothing about the network (DNS being accepted everywhere should prevent it), nor does any
+# code outside the list, so those fail the run too, with their own message.
+blocked_exit_codes=" 7 28 35 52 55 56 "
+# The network layer's drop alone. With the ordering experiment's Accept in place, a call that still
+# gets this far was dropped by network policy; the rest of the blocked codes, a connection the
+# probe's ztunnel took and then closed, are the mesh's refusal (see the ordering section).
+network_drop_exit=28
 curl_exit() {
-  local result=0
-  kubectl_session exec "$segmentation_probe_pod" -n "$segmentation_probe_namespace" -- \
-    curl -sS -k -o /dev/null --max-time 5 "$1" >/dev/null 2>&1 || result=$?
-  echo "$result"
+  session_curl_exit "$segmentation_probe_pod" "$segmentation_probe_namespace" "$1"
 }
 call_names=() call_destinations=() call_ips=() call_ports=() call_net_ports=() call_exits=()
 probe_call() {
   local name=$1 destination=$2 dest_ip=$3 port=$4 net_port=$5 url=$6 result
   result=$(curl_exit "$url")
-  if [[ "$result" != 28 ]]; then
-    echo "evidence.sh: the probe's '$name' was not blocked (curl exit $result, 28 is a timeout); the platform's network rules did not hold, so nothing was written for the probe." >&2
+  if [[ "$result" == 0 ]]; then
+    echo "evidence.sh: the probe's '$name' unexpectedly succeeded (curl exit 0); the platform's network rules did not hold, so nothing was written for the probe." >&2
+    exit 1
+  elif [[ "$blocked_exit_codes" != *" $result "* ]]; then
+    echo "evidence.sh: the probe's '$name' did not fail as a blocked call does (curl exit $result, not one of$blocked_exit_codes), so it says nothing about the network rules and nothing was written for the probe." >&2
     exit 1
   fi
   call_names+=("$name") call_destinations+=("$destination") call_ips+=("$dest_ip") call_ports+=("$port") call_net_ports+=("$net_port") call_exits+=("$result")
@@ -854,14 +837,21 @@ ordering_policy() {
          } + if $action == "Accept" then {ingress: [{name: "ordering-ingress", action: "Accept", from: [namespace($probe_namespace)]}]} else {} end)}]}'
 }
 ordering_policy "$ordering_accept_policy" 5 Accept | kubectl_session apply -f -
-accept_exit=28
+# Which exit code means which layer: `network_drop_exit` (28) is the network layer dropping the
+# call; any other blocked code is the call passing the network layer and failing after it, in the
+# mesh (the probe's ztunnel takes the connection, then the target's refuses it and the probe's
+# closes it); 0 is a call nothing stopped, and any code outside the blocked list is no evidence.
+accept_exit=$network_drop_exit
 for ((attempt = 1; attempt <= 12; attempt++)); do
   accept_exit=$(curl_exit "$ordering_url")
-  [[ "$accept_exit" != 28 ]] && break
+  [[ "$accept_exit" != "$network_drop_exit" ]] && break
   sleep "$poll_interval"
 done
-if [[ "$accept_exit" == 28 ]]; then
+if [[ "$accept_exit" == "$network_drop_exit" ]]; then
   echo "evidence.sh: the ordering experiment's Accept never let the probe reach the target, so it shows nothing about the order or about the mesh's refusal; nothing was written for either." >&2
+  exit 1
+elif [[ "$blocked_exit_codes" != *" $accept_exit "* ]]; then
+  echo "evidence.sh: with the ordering experiment's Accept in place the call got through the network layer, but the mesh did not refuse it (curl exit $accept_exit, not one of$blocked_exit_codes), so it shows nothing about the mesh's refusal; nothing was written for either." >&2
   exit 1
 fi
 
@@ -900,16 +890,16 @@ deny_exit=$accept_exit
 for ((attempt = 1; attempt <= 12; attempt++)); do
   sleep "$poll_interval"
   deny_exit=$(curl_exit "$ordering_url")
-  [[ "$deny_exit" == 28 ]] && break
+  [[ "$deny_exit" == "$network_drop_exit" ]] && break
 done
-jq -n --argjson accept_exit "$accept_exit" --argjson deny_exit "$deny_exit" '{
+jq -n --argjson accept_exit "$accept_exit" --argjson deny_exit "$deny_exit" --argjson drop "$network_drop_exit" '{
     case: "an Admin Accept at priority 5 and an Admin Deny at priority 6 match the same call",
-    callWithAcceptAlone: {curlExitCode: $accept_exit, reached: ($accept_exit != 28)},
-    callWithBoth: {curlExitCode: $deny_exit, reached: ($deny_exit != 28)},
-    evaluatedFirst: (if $deny_exit == 28 then "Deny" else "Accept" end),
-    reading: (if $deny_exit == 28
+    callWithAcceptAlone: {curlExitCode: $accept_exit, reached: ($accept_exit != $drop)},
+    callWithBoth: {curlExitCode: $deny_exit, reached: ($deny_exit != $drop)},
+    evaluatedFirst: (if $deny_exit == $drop then "Deny" else "Accept" end),
+    reading: (if $deny_exit == $drop
       then "the Deny won although its priority number is higher: Deny rules are evaluated before Accept rules"
-      else "the Accept won: priority alone decides, as the call was still refused after every poll" end)
+      else "the Accept won: priority alone decides, as the call still got through the network layer after every poll (the mesh refused it, as with the Accept alone)" end)
   }' | evidence_write network-policy/admin-rule-ordering.json
 
 delete_segmentation_objects

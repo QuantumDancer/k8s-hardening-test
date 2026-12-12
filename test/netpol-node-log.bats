@@ -33,6 +33,8 @@ case "$1" in
     [[ "$*" == *"-n ${EXPECT_NAMESPACE:-kube-system} "* && "$*" == *"--profile=sysadmin"* ]] || { echo "kubectl stub: unexpected debug: $*" >&2; exit 1; }
     # The payload is the last argument, after `bash -c`.
     printf '%s' "${@: -1}" >"$BATS_TEST_TMPDIR/payload"
+    # Stub, not recorded: the line `kubectl debug` prints is hand-written from kubectl's message
+    # format; capture it at the next session.
     echo "Creating debugging pod node-debugger-ip-10-0-1-5-x7k2p with container debugger on node ip-10-0-1-5.eu-central-1.compute.internal."
     ;;
   -n)

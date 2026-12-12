@@ -43,7 +43,7 @@ spec:
       messageExpression: >-
         'OWASP-K8S-2025 K08: ApplicationNetworkPolicy ' + object.metadata.name + ' names AWS endpoints (' + variables.aws.join(', ') + ') in namespace ' + object.metadata.namespace + ', which has no Pod Identity opt-in. ' +
         'Fix: ask platform engineering to opt the namespace in (label k8s-hardening-test/pod-identity: enabled), or remove the amazonaws.com names.'
-    - expression: "!variables.team || !variables.optedIn ||!variables.aws.exists(d, d.contains('*'))"
+    - expression: "!variables.team || !variables.optedIn || !variables.aws.exists(d, d.contains('*'))"
       messageExpression: >-
         'OWASP-K8S-2025 K08: ApplicationNetworkPolicy ' + object.metadata.name + ' names a wildcard under amazonaws.com (' + variables.aws.filter(d, d.contains('*')).join(', ') + '), which would reach every customer on the shared domain. ' +
         'Fix: list the exact service hosts the namespace needs, such as dynamodb.eu-central-1.amazonaws.com.'

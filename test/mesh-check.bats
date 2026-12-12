@@ -5,6 +5,10 @@
 # script leaves nothing behind. Whether the real kubelet probe, ztunnel and the node's FQDN policy
 # behave as the PASS lines claim is for the live run (ADR 0011, "First-session checks").
 #
+# Stub, not recorded: every kubectl answer below (`wait`, the pod's annotation, curl's exit status per
+# host) is hand-written, as no live run has made these checks yet; capture them at the first live
+# session (ADR 0011, "First-session checks").
+#
 # Controls: OWASP-K8S-2025 K07
 
 bats_require_minimum_version 1.5.0

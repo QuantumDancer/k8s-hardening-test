@@ -1,6 +1,6 @@
-# Layer `platform-services` (GLOSSARY.md, ADR 0007): the platform's own workloads (mesh, ingress,
-# the Argo CD capability). Empty until the increments that add them; it waits for `policies` so
-# that none of them starts before its policies are enforced.
+# Layer `platform-services` (GLOSSARY.md, ADR 0007): the platform's own workloads (Istio ambient
+# since increment 4; ingress and the Argo CD capability follow). It waits for `policies` so that
+# none of them starts before its policies are enforced.
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:

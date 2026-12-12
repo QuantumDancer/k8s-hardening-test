@@ -21,7 +21,8 @@ so team `HTTPRoute`s omit `hostnames` and inherit the hostname of their team's G
 
 Flux applies the platform in layers. `access` (human RBAC) depends on nothing, so people can reach
 the cluster even when Kyverno is broken; RBAC objects are not pods and give Kyverno nothing to
-judge. Then come `kyverno`, `policies` (ADR 0005), `platform-services`, and last `tenants`.
+judge. Then come `kyverno`, `policies` (ADR 0005), `platform-services`, and last `tenants` (as
+amended in increment 4, #113, below, `mesh` comes between the last two).
 `start.sh` waits until `access` is Ready and reports `tenants` without waiting on it.
 Flux is at least 2.8, and every chart comes through an `OCIRepository` that verifies the
 upstream signature where one exists (ADR 0012).
@@ -84,7 +85,7 @@ budget would hit the same drain. Now:
   orphans everything Flux applied (Flux Operator docs), and `dependsOn` orders applies, not
   deletions. So the cascade is built from per-layer Kustomization deletion.
 - **Order from `dependsOn`.** `stop.sh` reads the layer Kustomizations' `dependsOn` from the cluster
-  and deletes them in the reverse order (today: tenants, platform-services, policies, kyverno), so
+  and deletes them in the reverse order (today: tenants, mesh, platform-services, policies, kyverno), so
   a new layer needs no change to `stop.sh`.
 - **The root sync is suspended first.** Before any layer is deleted, `stop.sh` sets the
   `fluxcd.controlplane.io/reconcile: disabled` annotation on the `FluxInstance` and
@@ -98,11 +99,20 @@ budget would hit the same drain. Now:
   what was left.
 - **`access` and `flux` are not pruned.** `access` is RBAC only (no pods, no budget), people keep
   their rights during teardown, and nothing is deleted after Kyverno's fail-closed webhooks are
-  gone. Pruned: tenants, platform-services, policies, kyverno.
+  gone. Pruned: tenants, mesh, platform-services, policies, kyverno.
 - **The `flux` unit is still dropped from state, not destroyed.** Deleting the `FluxInstance`
   orphans rather than prunes, so a destroy gains nothing and brings back the risk that Flux's
   finalizers hang an uninstall. The reason above stands for the unit; what changed is that the
   layers are gone first, so nothing in the cluster outlives them to block the drain.
+
+As amended in increment 4 (#113), a layer is added between `platform-services` and `tenants`:
+`mesh`. The mesh-wide objects (the `PeerAuthentication` and the `GatewayClass`) take their kinds
+from CRDs that a `HelmRelease` in `platform-services` installs, and one Kustomization holding both
+would fail its dry-run before it applied the chart. The order is now `kyverno`, `policies`,
+`platform-services`, `mesh`, `tenants`, and `tenants` depends on `mesh` so that no team pod starts
+before the mesh-wide `STRICT` applies. Teardown, read from `dependsOn` as above, is therefore
+tenants, mesh, platform-services, policies, kyverno, and `stop.sh` needed no change. `access` and
+`flux` are still not pruned.
 
 Production-grade alternative: none needed beyond this; a real cluster would not be torn down at
 all, and a layer's removal would be a Git change that Flux prunes.

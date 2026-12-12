@@ -259,7 +259,10 @@ context for the cluster shares: the persona's entry replaces the provisioner's, 
 ## 4. Check for leftovers
 
 After the destroy, failed or not, `stop.sh` runs the **orphan check**, `scripts/orphan-check.sh`,
-and fails when it does. Run it on its own at any time, signed in to `k8sht-sandbox`:
+and fails when it does. The one exception is a destroy the watchdog interrupted (see "The
+watchdog" above): that run skips the check, so a session counts as torn down clean only when a
+re-run of `stop.sh` finishes without a watchdog interrupt and its orphan check finds nothing. Run
+the check on its own at any time, signed in to `k8sht-sandbox`:
 
 ```sh
 scripts/orphan-check.sh

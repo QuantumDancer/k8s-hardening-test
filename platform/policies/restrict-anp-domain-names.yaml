@@ -4,9 +4,13 @@
 # be the internet, and a rule that names no host at all is not a domain name.
 #
 # - Exact: two or more DNS labels, no `*`. A single label such as `db` is no FQDN.
-# - Wildcard: `*.` and then an exact host of at least two labels (`*.example.com`). The base is
-#   what makes it "registrable". Without a public-suffix list in CEL, `*.co.uk` passes; the check
-#   catches the catch-alls, not every shared suffix (deferred: the coverage matrix lists it).
+# - Wildcard: `*.` and then an exact host of at least two labels (`*.example.com`). "Registrable
+#   domain" is approximated as "two or more labels": there is no public-suffix list here, so a
+#   wildcard on a shared suffix passes (`*.co.uk`, `*.cloudfront.net`, `*.githubusercontent.com`)
+#   although it opens every tenant of that suffix. The check catches the catch-alls (`*`, `*.com`),
+#   not every shared suffix. A public-suffix list was left out as the simplest thing that works;
+#   the coverage matrix (K07, K08) records the gap, and a production setup would add the list or
+#   review each wildcard by hand.
 # - DNS is case-insensitive and the policy agent compares lookups, so names are judged lowercased.
 #   A trailing dot is not accepted in either form.
 #

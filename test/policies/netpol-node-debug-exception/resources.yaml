@@ -1,5 +1,6 @@
 # The exemption's own resource: the pod `kubectl debug node/<node> --profile=sysadmin` creates
-# (privileged, in the node's PID, IPC and network namespaces, `allowPrivilegeEscalation` unset),
+# (privileged, in the node's PID, IPC and network namespaces, `allowPrivilegeEscalation` unset, the
+# node's `/` mounted at `/host`; kubernetes/kubectl pkg/cmd/debug/profiles.go, `sysadminProfile`),
 # in the evidence namespace under the name kubectl gives it.
 apiVersion: v1
 kind: Pod
@@ -16,6 +17,13 @@ spec:
       image: public.ecr.aws/amazonlinux/amazonlinux:2023
       securityContext:
         privileged: true
+      volumeMounts:
+        - name: host-root
+          mountPath: /host
+  volumes:
+    - name: host-root
+      hostPath:
+        path: /
 ---
 # Everything below is outside the exemption and is rejected by all five policies.
 # The same pod in a team namespace.

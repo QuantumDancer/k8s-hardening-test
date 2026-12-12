@@ -49,10 +49,6 @@ usage() {
   exit 2
 }
 
-kubectl_session() {
-  kubectl --context "$session_cluster" "$@"
-}
-
 # Runs a script in a debug container on a node and prints its output. `kubectl debug` names the
 # pod itself and prints the name, so the name is read from that message; the pod is waited for and
 # read with `logs`, not attached, which works the same without a terminal.

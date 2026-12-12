@@ -22,8 +22,8 @@
 # `k8sht` context (docs/session.md); `kubectl exec` goes through the API server and the kubelet,
 # not the pod network, so network policy does not touch it.
 #
-# The image is the segmentation probe's (scripts/evidence.sh, pinned by digest, ADR 0008); keep the
-# two in step. Whether its busybox has `nc` with `-l -p` is unverified: a pod that never becomes
+# The image and the pod are the segmentation probe's (`session_curl_image` and
+# `session_restricted_pod` in scripts/session-lib.sh). Whether its busybox has `nc` with `-l -p` is unverified: a pod that never becomes
 # Ready for want of it would show as a FAIL of check 1, so look at the pod's log before blaming
 # the mesh.
 #
@@ -37,14 +37,9 @@ source "$script_dir/session-lib.sh"
 namespace=storefront
 pod=mesh-check
 policy=mesh-check-fqdn
-image=docker.io/curlimages/curl:8.24.0@sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c
 allowed_host=example.com
 other_host=example.org
 poll_interval=${K8SHT_MESH_CHECK_POLL_INTERVAL:-5}
-
-kubectl_session() {
-  kubectl --context "$session_cluster" "$@"
-}
 
 # Both objects go on every exit; a failed delete is not worth hiding the verdicts behind.
 # shellcheck disable=SC2064 # the names are fixed now, deliberately
@@ -60,29 +55,16 @@ verdict() {
 
 # The pod: PSA `restricted`, run as the image's own user, with the readiness probe. The label is
 # what the policy selects; the pod carries no mesh label, as no team pod may (disallow-mesh-opt-out).
-kubectl_session apply -f - >/dev/null <<EOF
 {
-  "apiVersion": "v1", "kind": "List", "items": [
-    {"apiVersion": "v1", "kind": "Pod",
-     "metadata": {"name": "$pod", "namespace": "$namespace", "labels": {"app": "$pod"}},
-     "spec": {
-       "nodeSelector": {"karpenter.sh/nodepool": "product"},
-       "automountServiceAccountToken": false,
-       "securityContext": {"runAsNonRoot": true, "runAsUser": 100, "runAsGroup": 100, "seccompProfile": {"type": "RuntimeDefault"}},
-       "containers": [{
-         "name": "check", "image": "$image",
-         "command": ["sh", "-c", "while true; do nc -l -p 8080 >/dev/null 2>&1; done"],
-         "resources": {"requests": {"cpu": "10m", "memory": "16Mi"}, "limits": {"memory": "32Mi"}},
-         "securityContext": {"allowPrivilegeEscalation": false, "readOnlyRootFilesystem": true, "capabilities": {"drop": ["ALL"]}},
-         "readinessProbe": {"tcpSocket": {"port": 8080}, "periodSeconds": 2, "failureThreshold": 3}
-       }]}},
-    {"apiVersion": "networking.k8s.aws/v1alpha1", "kind": "ApplicationNetworkPolicy",
-     "metadata": {"name": "$policy", "namespace": "$namespace"},
-     "spec": {"podSelector": {"matchLabels": {"app": "$pod"}}, "policyTypes": ["Egress"],
-              "egress": [{"to": [{"domainNames": ["$allowed_host"]}], "ports": [{"protocol": "TCP", "port": 443}]}]}}
-  ]
-}
-EOF
+  session_restricted_pod "$pod" "$namespace" "$session_curl_image" 100 \
+    '["sh", "-c", "while true; do nc -l -p 8080 >/dev/null 2>&1; done"]' \
+    '{"readinessProbe": {"tcpSocket": {"port": 8080}, "periodSeconds": 2, "failureThreshold": 3}}'
+  jq -n --arg name "$policy" --arg namespace "$namespace" --arg pod "$pod" --arg host "$allowed_host" '{
+    apiVersion: "networking.k8s.aws/v1alpha1", kind: "ApplicationNetworkPolicy",
+    metadata: {name: $name, namespace: $namespace},
+    spec: {podSelector: {matchLabels: {app: $pod}}, policyTypes: ["Egress"],
+           egress: [{to: [{domainNames: [$host]}], ports: [{protocol: "TCP", port: 443}]}]}}'
+} | jq -s '{apiVersion: "v1", kind: "List", items: .}' | kubectl_session apply -f - >/dev/null
 
 # ── Check 1: kubelet probes ─────────────────────────────────────────────────────────────────────
 # Ready means the kubelet's probe got through `platform-default-deny` (via `platform-mesh-probes`)
@@ -107,9 +89,7 @@ fi
 # stopped it). A policy takes a moment to reach the node, and the node learns an address only from
 # a lookup it sees, so each side polls up to 12 times.
 curl_exit() {
-  local result=0
-  kubectl_session exec "$pod" -n "$namespace" -- curl -sS -o /dev/null --max-time 5 "https://$1/" >/dev/null 2>&1 || result=$?
-  echo "$result"
+  session_curl_exit "$pod" "$namespace" "https://$1/"
 }
 allowed_exit=28
 for ((attempt = 1; attempt <= 12; attempt++)); do
