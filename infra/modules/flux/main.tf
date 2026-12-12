@@ -148,8 +148,7 @@ locals {
           target = { kind = "OCIRepository", name = "flux-system" }
           }, {
           # Flux's controllers on the tainted `platform` pool (ADR 0003; the taint and label are
-          # in infra/modules/node-pools). Increment 3 left them unplaced, so they landed on the
-          # Spot `product` pool: an oversight, fixed here and in the manifest in Git.
+          # in infra/modules/node-pools).
           patch  = <<-EOT
             - op: add
               path: /spec/template/spec/nodeSelector
@@ -245,7 +244,7 @@ module "flux_operator_bootstrap" {
     #
     # The Operator runs on the `platform` pool (ADR 0003), as the HelmRelease that takes the
     # release over says too (clusters/sandbox/flux/helmrelease.yaml: keep the two in step, or the
-    # takeover moves the pod). Increment 3 placed neither: an oversight.
+    # takeover moves the pod).
     operator_chart = {
       version = var.operator_chart_version
       values_yaml = yamlencode({

@@ -304,7 +304,7 @@ dry_run_rejection "a privileged Pod in default" "violates PodSecurity" '{
 # sits in the node's subnet.
 #
 # The pods meet the PSA `restricted` profile (Pod Security Standards, kubernetes.io), enforced on
-# their own namespace, so they keep working when increment 3 enforces admission cluster-wide. The
+# their own namespace, so they keep working under the cluster-wide admission policies. The
 # image is the pause container, which does nothing and runs as UID 65535; its digest is that of
 # the multi-arch index of registry.k8s.io/pause:3.10.1. Pools are targeted by the
 # `karpenter.sh/nodepool` label Auto Mode sets on every node (automode/associate-workload.adoc);
@@ -432,9 +432,6 @@ cleanup_files+=("$kubescape_report")
 # fails whenever any policy version exists and so says nothing (coverage matrix, 5.1.2), and
 # C-0223, which checks the node role's ECR access. The cluster-describe controls are cheap and
 # are why AWS_PROFILE stays.
-# TODO: at the next cluster session, try `--exclude-controls C-0222,C-0223` (kubescape v4.0.21,
-# `scan framework --help`) and measure whether Kubescape then skips the IAM download. If it does,
-# keep the exclusion and back C-0223 with the node role's managed policies in code instead.
 AWS_PROFILE=$session_provisioner_profile AWS_REGION=$session_region \
   kubescape scan framework cis-eks-t1.8.0 --kube-context "$session_cluster" --keep-local \
   --exclude-namespaces "$probe_namespace_name" \

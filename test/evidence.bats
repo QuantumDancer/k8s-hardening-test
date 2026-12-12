@@ -720,7 +720,6 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
     k8sht-payments-lead k8sht-payments-developer platform-elevated; do
     [[ -s "$dir/can-i-$file.json" ]]
   done
-  # Rows are parsed from kubectl's table into one object each, sorted.
   [[ "$(jq -c '.[] | select(.resources == "nodes")' "$dir/can-i-k8sht-it-security.json")" == \
     '{"resources":"nodes","nonResourceURLs":[],"resourceNames":[],"verbs":["get","list","watch"]}' ]]
   [[ "$(jq -c '.[] | select(.nonResourceURLs[0] == "/healthz")' "$dir/can-i-k8sht-it-security.json")" == \
@@ -795,7 +794,6 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
   [[ "$(jq -r '.[] | select(.case | startswith("a hostPID Pod")) | .message' "$rejections")" == *'Policy disallow-host-pid failed: CIS-EKSAM-1.1.0 4.2.2: '*'. Fix: remove hostPID'* ]]
   [[ "$(jq -c '.[] | select(.case | startswith("a hostPID Pod")) | .request | [.metadata.namespace, .metadata.name, .spec.hostPID]' "$rejections")" == '["k8sht-evidence-kube-bench","host-pid-probe",true]' ]]
   [[ "$(jq -c '.[] | select(.case == "a NodePort Service in default") | .request | [.kind, .metadata.namespace, .spec.type]' "$rejections")" == '["Service","default","NodePort"]' ]]
-  # Kyverno's own prefix is in the message, with the control token after it.
   [[ "$(jq -r '.[] | select(.case == "a NodePort Service in default") | .message' "$rejections")" == *'denied the request: Policy disallow-node-exposing-services failed: OWASP-K8S-2025 K06: '*'. Fix: use type ClusterIP'* ]]
   [[ "$(jq -r '.[] | select(.case == "a Namespace without a PSA level") | .message' "$rejections")" == *'Policy require-namespace-psa-level failed: OWASP-K8S-2025 K01: '*'. Fix: set the label'* ]]
   [[ "$(jq -r '.[] | select(.case == "a Namespace without a type and owner") | .message' "$rejections")" == *'Policy require-namespace-classification failed: OWASP-K8S-2025 K07: '*'. Fix: set both labels'* ]]
@@ -807,7 +805,6 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
   # everything the other policies look at, so it is the one case that evidences 4.2.5 live.
   [[ "$(jq -r '.[] | select(.case | startswith("a Deployment without")) | .message' "$rejections")" == *'Policy require-no-privilege-escalation failed: CIS-EKSAM-1.1.0 4.2.5: '*'. Fix: set securityContext.allowPrivilegeEscalation to false'* ]]
   [[ "$(jq -c '.[] | select(.case | startswith("a Deployment without")) | .request | [.kind, .metadata.namespace, (.spec.template.spec.containers[0].securityContext | has("allowPrivilegeEscalation"))]' "$rejections")" == '["Deployment","k8sht-evidence-kube-bench",false]' ]]
-  # A dry-run changes nothing in the cluster.
   [[ ! -e "$KSTATE/Service-nodeport-service.json" ]]
 }
 
@@ -862,8 +859,7 @@ TEXT
 @test "a dry-run rejected by another control than the case names fails the run and names the case" {
   # Another policy's webhook denying the Deployment first is what the first live run (2026-12-08)
   # found, but nobody kept that answer and its wording is not the policy's current one.
-  # Stub, not recorded: hand-written; capture at the next session, where the sixth dry-run case
-  # (4.2.5) records the real text in evidence/kyverno/dry-run-rejections.json.
+  # Stub, not recorded: hand-written; capture at the next session.
   cat >"$CANNED/rejection-Deployment-web-in-default.txt" <<'TEXT'
 Error from server: error when creating "STDIN": admission webhook "vpol.validate.kyverno.svc-fail" denied the request: Policy require-no-privilege-escalation failed: CIS-EKSAM-1.1.0 4.2.5: Deployment web-in-default has a container that does not set allowPrivilegeEscalation to false. Fix: set it.
 TEXT

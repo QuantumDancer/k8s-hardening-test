@@ -33,7 +33,6 @@ spec:
       securityContext:
         allowPrivilegeEscalation: true
 ---
-# A securityContext without the field.
 apiVersion: v1
 kind: Pod
 metadata:

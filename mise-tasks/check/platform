@@ -2,7 +2,7 @@
 #MISE description="Render the platform layers and run kyverno apply over them with the cluster policies"
 set -euo pipefail
 
-# The platform admits itself (ADR 0008): every manifest the five layers (platform/) would apply is
+# The platform admits itself (ADR 0008): every manifest the layers (platform/) would apply is
 # rendered and judged by the cluster-wide policies (platform/policies) with the Kyverno CLI the
 # cluster runs, so a policy that would reject the platform's own objects fails here, not in a
 # session. Violations and errors make `kyverno apply` exit non-zero.

@@ -138,10 +138,6 @@ jobs:
       # the tag a cluster follows never points at an unsigned digest.
       #
       # The commit tag points to whichever publish ran last at that commit.
-      #
-      # TODO: old tags are never cleaned up. Every dispatch and every push to `main` leaves a
-      # `sha-<commit>` tag and its signature in the package; a cleanup would keep each branch
-      # tag's digest and prune the rest after an age (#92, out of scope).
       - name: Push, sign and tag the platform artifact
         env:
           BRANCH_TAG: ${{ steps.names.outputs.branch-tag }}

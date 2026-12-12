@@ -14,7 +14,6 @@ setup() {
   mkdir tmp
 }
 
-# Runs the hook on a Bash tool call with the command $1, from the test repository.
 run_hook_on() {
   local input
   input=$(jq -n --arg command "$1" --arg cwd "$PWD" '{tool_name: "Bash", cwd: $cwd, tool_input: {command: $command}}')

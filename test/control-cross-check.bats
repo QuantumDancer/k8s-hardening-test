@@ -72,14 +72,12 @@ metadata:
 POLICY
 }
 
-# Stages the fixture tree and runs the check against it.
 run_check() {
   git -C "$ROOT" add -A
   run "$CHECK" "$ROOT"
   echo "$output"
 }
 
-# Asserts that the last run failed and that its message contains each argument.
 assert_fails_naming() {
   ((status != 0))
   local expected

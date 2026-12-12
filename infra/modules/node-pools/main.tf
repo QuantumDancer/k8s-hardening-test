@@ -75,10 +75,6 @@ locals {
   }
 }
 
-# ---------------------------------------------------------------------------------------------
-# The network policy controller
-# ---------------------------------------------------------------------------------------------
-
 # The ConfigMap that switches on Auto Mode's network policy controller: without it no policy is
 # enforced, `ClusterNetworkPolicy` and `ApplicationNetworkPolicy` included (EKS user guide,
 # automode/auto-configure-networking.adoc, "Step 1: Enable Network Policy Controller": a ConfigMap
@@ -96,10 +92,6 @@ resource "kubernetes_config_map_v1" "network_policy_controller" {
     "enable-network-policy-controller" = "true"
   }
 }
-
-# ---------------------------------------------------------------------------------------------
-# The NodeClass
-# ---------------------------------------------------------------------------------------------
 
 # Nodes go only into the cluster's private subnets, selected by ID rather than by tag so no
 # similarly tagged subnet elsewhere in the account can match, and never get a public IP, whatever
@@ -125,7 +117,7 @@ resource "kubernetes_config_map_v1" "network_policy_controller" {
 # built-in `system` pool keeps AWS's own NodeClass without `DefaultDeny` (a gap the coverage
 # matrix records).
 #
-# The class depends on the ConfigMap below: a node that booted into `DefaultDeny` with the policy
+# The class depends on the ConfigMap: a node that booted into `DefaultDeny` with the policy
 # controller still off blocks DNS for every pod and no policy can allow it (EKS user guide,
 # automode/auto-net-pol.adoc, "Using DefaultDeny with CoreDNS").
 #
@@ -152,10 +144,6 @@ resource "kubernetes_manifest" "node_class" {
 
   depends_on = [kubernetes_config_map_v1.network_policy_controller]
 }
-
-# ---------------------------------------------------------------------------------------------
-# The NodePools
-# ---------------------------------------------------------------------------------------------
 
 # `platform`: On-Demand only, and tainted, so only platform workloads that tolerate the taint land
 # there (ADR 0003). Deleting a pool drains and terminates its nodes before the NodeClass goes, so

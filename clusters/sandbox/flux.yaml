@@ -3,7 +3,7 @@
 # once per session only; after this Kustomization has applied these objects, the bootstrap stops
 # touching them.
 #
-# It sits beside the five layers, not among them, and has no place in their order: the layers
+# It sits beside the layers, not among them, and has no place in their order: the layers
 # are the platform's own workloads and policies, which depend on one another, while this keeps
 # Flux itself running and depends on none. It lives in clusters/sandbox/ because that is what the
 # FluxInstance syncs, so no further wiring is needed.

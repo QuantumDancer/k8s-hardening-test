@@ -35,7 +35,6 @@ workstation-ip=$FAKE_IP
 EOF
 }
 
-# Writes $2 to the file $1 and stages it.
 stage() {
   printf '%s\n' "$2" >"$1"
   git add "$1"

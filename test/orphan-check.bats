@@ -32,7 +32,6 @@ ACCOUNT="fake-account"
 setup() {
   export CANNED="$BATS_TEST_TMPDIR/canned"
   mkdir -p "$CANNED/tagging/eu-central-1" "$CANNED/tagging/us-east-1" "$CANNED/logs" "$CANNED/kms" "$CANNED/ec2"
-  # Retries happen at once in tests.
   export K8SHT_ORPHAN_CHECK_WAIT_SECONDS=0
   unset STUB_TAGGING_LAG
 
@@ -209,7 +208,6 @@ log_group() {
   tagged eu-central-1 aws:eks:cluster-name "$security_group" aws:eks:cluster-name=k8sht
   echo in-use >"$CANNED/ec2/vol-0a1b2c3d"
   echo present >"$CANNED/ec2/sg-0a1b2c3d"
-  # Another cluster's volume is not ours.
   local other_volume="arn:aws:ec2:eu-central-1:$ACCOUNT:volume/vol-0e0e0e0e"
   tagged eu-central-1 eks:eks-cluster-name "$other_volume" eks:eks-cluster-name=karpenter-blueprints
   echo in-use >"$CANNED/ec2/vol-0e0e0e0e"

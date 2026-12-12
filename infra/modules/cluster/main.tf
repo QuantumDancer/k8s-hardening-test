@@ -32,10 +32,6 @@ data "aws_iam_role" "provisioner" {
   name = "k8sht-provisioner"
 }
 
-# ---------------------------------------------------------------------------------------------
-# The workstation's egress IP
-# ---------------------------------------------------------------------------------------------
-
 # Looked up at plan time, never committed (ADR 0004). The response body is the IP and a newline;
 # the postcondition follows the provider's "Usage with Postcondition" example
 # (hashicorp/terraform-provider-http, docs/data-sources/http.md).
@@ -57,10 +53,6 @@ locals {
   control_plane_log_types = ["api", "audit", "authenticator", "controllerManager", "scheduler"]
 }
 
-# ---------------------------------------------------------------------------------------------
-# Control plane log group
-# ---------------------------------------------------------------------------------------------
-
 # Created before the cluster under the name EKS writes to (`/aws/eks/<cluster>/cluster`, EKS user
 # guide, control-plane-logs), so EKS never creates an untracked group with unlimited retention,
 # and ADR 0014's metric filters can later attach to it. Standard class, because Essentials blocks
@@ -75,10 +67,6 @@ resource "aws_cloudwatch_log_group" "control_plane" {
   log_group_class   = "STANDARD"
   retention_in_days = 1
 }
-
-# ---------------------------------------------------------------------------------------------
-# KMS keys: eks-secrets and node-storage
-# ---------------------------------------------------------------------------------------------
 
 # Two per-session keys, each created per session and scheduled for deletion at teardown with the
 # shortest window, 7 days (ADR 0013). #62 showed that the orphan check can tell a pending key
@@ -188,17 +176,12 @@ resource "aws_kms_key" "node_storage" {
   })
 }
 
-# ---------------------------------------------------------------------------------------------
-# IAM roles, on the per-session path
-# ---------------------------------------------------------------------------------------------
-
 # The cluster role and its five managed policies: Auto Mode runs compute, block storage, load
 # balancing and networking under this role. The set is the EKS user guide's (auto-cluster-iam-role,
 # "Amazon EKS Auto Mode cluster IAM role", checked December 2026), which names
 # `AmazonEKSBlockStoragePolicyV2`. Increment 2 first attached the first-generation
 # `AmazonEKSBlockStoragePolicy`, following the provider's Auto Mode example, which the guide's list
-# no longer names. The V2 attachment has not been applied to a live cluster yet; the first session
-# that does so is its test.
+# no longer names.
 resource "aws_iam_role" "cluster" {
   name = "k8sht-eks-cluster"
   path = var.session_iam_path
@@ -317,10 +300,6 @@ resource "aws_iam_role_policy_attachment" "node" {
   policy_arn = "arn:aws:iam::aws:policy/${each.key}"
 }
 
-# ---------------------------------------------------------------------------------------------
-# The cluster
-# ---------------------------------------------------------------------------------------------
-
 # The public endpoint is on, limited to the workstation's /32: a private-only endpoint
 # (CIS-EKSAM-1.1.0 5.4.2) is an exception without a VPN or Direct Connect (ADR 0004).
 #trivy:ignore:AWS-0040
@@ -402,10 +381,6 @@ resource "aws_eks_cluster" "session" {
   ]
 }
 
-# ---------------------------------------------------------------------------------------------
-# Access entries
-# ---------------------------------------------------------------------------------------------
-
 # The provisioner is the only principal with an EKS access policy, AmazonEKSClusterAdminPolicy at
 # cluster scope (CIS-EKSAM-1.1.0 4.1.1, ADR 0002): it bootstraps Flux before any RBAC exists and is
 # the break-glass path. Policy ARN from the EKS user guide, access-policy-permissions.
@@ -426,8 +401,7 @@ resource "aws_eks_access_policy_association" "provisioner_cluster_admin" {
 }
 
 # Each Identity Center group's Kubernetes group (ADR 0002). The keys are the identity unit's group
-# names, which are also its permission set names; the values are what RBAC binds to in increment 3.
-# Until then, these entries authenticate but grant nothing.
+# names, which are also its permission set names; the values are what RBAC binds to.
 locals {
   kubernetes_group_of_group = {
     "k8sht-platform-engineer"    = "k8sht:platform-engineer"

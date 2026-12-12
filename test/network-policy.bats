@@ -98,7 +98,6 @@ setup() {
     grep -q "^    istio.io/dataplane-mode: ambient$" "$file"
     probes=$(sed -n '/^  name: platform-mesh-probes$/,/^---$/p' "$file")
     [[ "$probes" == *"namespace: $team"* && "$probes" == *'cidr: 169.254.7.127/32'* && "$probes" == *'- Ingress'* && "$probes" != *'- Egress'* ]]
-    # The allow-nothing policy has no rules: an empty spec.
     allow_nothing=$(sed -n '/^kind: AuthorizationPolicy$/,$p' "$file")
     [[ "$allow_nothing" == *$'name: platform-allow-nothing\n  namespace: '"$team"$'\nspec: {}'* ]]
   done

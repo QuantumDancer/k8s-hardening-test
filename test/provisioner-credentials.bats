@@ -36,7 +36,6 @@ setup() {
   STUB_EXPIRATION=$(in_minutes 60)
   export STUB_EXPIRATION
 
-  # The stub answers `sts assume-role` in the AWS CLI's JSON shape, one line per call recorded.
   mkdir -p "$BATS_TEST_TMPDIR/bin"
   cat >"$BATS_TEST_TMPDIR/bin/aws" <<'STUB'
 #!/usr/bin/env bash
@@ -70,7 +69,6 @@ in_minutes() {
   date -u -d "$1 minutes" +%Y-%m-%dT%H:%M:%S+00:00
 }
 
-# A cache file as an earlier run would have left it.
 write_cache() {
   printf '{"Version":1,"AccessKeyId":"cached-access-key-id","SecretAccessKey":"cached-secret","SessionToken":"cached-token","Expiration":"%s"}\n' \
     "$1" >"$CACHE"

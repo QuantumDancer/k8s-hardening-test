@@ -30,4 +30,3 @@ jobs:
           results_file: results.sarif
           results_format: sarif
           publish_results: true
-      # No SARIF upload and no artifact upload until code scanning arrives in increment 3.

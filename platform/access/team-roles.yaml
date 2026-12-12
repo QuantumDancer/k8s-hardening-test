@@ -18,8 +18,6 @@ rules: []
 # left to increment 6, which designs the Argo CD project roles alongside the bindings: a right
 # granted here would act outside Argo CD's audit trail. Until then the lead reads what a developer
 # reads and nothing more.
-# TODO(increment 6): decide the lead's extra authority (Kubernetes rights, Argo CD project roles,
-# or both) before binding this role.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:

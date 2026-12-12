@@ -41,10 +41,6 @@ resource "aws_vpc" "session" {
   tags = { Name = "k8sht-session" }
 }
 
-# ---------------------------------------------------------------------------------------------
-# Public side: the internet gateway and the NAT gateway's subnets
-# ---------------------------------------------------------------------------------------------
-
 resource "aws_internet_gateway" "session" {
   vpc_id = aws_vpc.session.id
   tags   = { Name = "k8sht-session" }
@@ -97,10 +93,6 @@ resource "aws_nat_gateway" "session" {
   depends_on = [aws_internet_gateway.session]
 }
 
-# ---------------------------------------------------------------------------------------------
-# Private side: where the cluster and every node live
-# ---------------------------------------------------------------------------------------------
-
 # `kubernetes.io/role/internal-elb` is the tag EKS Auto Mode documents for private subnets (EKS
 # user guide, automode/tag-subnets-auto.adoc). The NodeClass (node-pools unit) selects these
 # subnets by ID, which is what keeps every node private, and turns public IPs off itself.
@@ -151,10 +143,6 @@ resource "aws_vpc_endpoint" "s3" {
   tags              = { Name = "k8sht-session-s3" }
 }
 
-# ---------------------------------------------------------------------------------------------
-# Flow logs
-# ---------------------------------------------------------------------------------------------
-
 # One day is enough for a session that is torn down the same day; the group goes with the unit.
 # The name sits under the per-session prefix the orphan check lists log groups by.
 #
@@ -174,8 +162,6 @@ resource "aws_cloudwatch_log_group" "flow_logs" {
 # live stop showed flow-log delivery recreating the group 8 seconds after the destroy deleted it,
 # untagged and without retention, and the orphan check rightly reported it. The guide does not say
 # whether delivery into an existing group needs the permission.
-# TODO: confirm at the next live start that the flow log's delivery status is SUCCESS and records
-# arrive; if they do not, put the permission back and delete the flow log before the group instead.
 resource "aws_iam_role" "flow_logs" {
   name = "k8sht-vpc-flow-logs"
   path = var.session_iam_path

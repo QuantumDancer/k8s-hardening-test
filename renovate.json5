@@ -34,8 +34,6 @@
     },
   ],
 
-  // Providers, Helm charts and Terragrunt sources add their groups in the increments that
-  // introduce them.
   packageRules: [
     {
       // The four charts are tested only as a set, and each tag bump needs its digest by hand

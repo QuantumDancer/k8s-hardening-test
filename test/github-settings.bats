@@ -50,7 +50,6 @@ STUB
   PATH="$BATS_TEST_TMPDIR/bin:$PATH"
 }
 
-# Prints the body sent with method $1 to endpoint $2, failing when there was none.
 body() {
   cat "$GH_BODIES/$1-${2//\//_}.json"
 }

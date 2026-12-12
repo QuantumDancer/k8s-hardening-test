@@ -14,10 +14,6 @@ terraform {
   }
 }
 
-# ---------------------------------------------------------------------------------------------
-# Who may assume it: exactly the sandbox's SSO AdministratorAccess role
-# ---------------------------------------------------------------------------------------------
-
 # Identity Center names the role it creates in each account for a permission set
 # `AWSReservedSSO_<permission-set-name>_<unique-suffix>`, under the path
 # `/aws-reserved/sso.amazonaws.com/<region>/`, or with no Region segment when Identity Center's
@@ -73,8 +69,6 @@ resource "aws_iam_role" "provisioner" {
 # An exception (ADR 0002, "A least-privilege provisioner policy"): a hand-written policy covering
 # EKS, IAM, KMS, VPC and GuardDuty is a project of its own. Production alternative: that
 # least-privilege policy, ideally with a permissions boundary.
-# TODO: replace AdministratorAccess with a least-privilege policy once the cluster units exist
-# and their API calls can be read from CloudTrail.
 resource "aws_iam_role_policy_attachment" "administrator_access" {
   role       = aws_iam_role.provisioner.name
   policy_arn = "arn:aws:iam::aws:policy/AdministratorAccess"

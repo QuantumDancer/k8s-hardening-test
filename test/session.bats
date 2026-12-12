@@ -523,8 +523,6 @@ validatingwebhookconfiguration.admissionregistration.k8s.io/aws-load-balancer-we
   [[ "$(cat "$ORDER_CALLS")" == "destroy" ]]
 }
 
-# The state is empty and the cluster gone after the first stop: the second must change nothing and
-# still succeed.
 @test "a second stop on a stopped session succeeds and tears nothing down" {
   STUB_CLUSTERS='["k8sht"]' STUB_LAYERS="$STOP_LAYERS" run "$STOP"
   ((status == 0))
@@ -577,7 +575,6 @@ LAYERS_READY='{"items":[
   ((status == 0))
   [[ "$output" == *"kyverno: not Ready (HelmRelease not ready)"* ]]
   [[ "$output" == *"policies: Ready"* ]]
-  # `platform-services` is Ready and `tenants` does not exist yet: both are named, neither waited on.
   [[ "$output" == *"platform-services: Ready"* ]]
   [[ "$output" == *"tenants: not found"* ]]
   run ! grep -E ' wait .*(kyverno|policies|platform-services|tenants)' "$KUBECTL_CALLS"
@@ -736,7 +733,6 @@ LEFTOVER="arn:aws:sns:eu-central-1:fake-account:k8sht-stray"
 # provisioner's. The status reads the same token the guard reads and assumes the provisioner only
 # for a running cluster (below), whose every assumption emails the owner (ADR 0014).
 
-# A kubeconfig whose k8sht context authenticates through the given AWS profile.
 kubeconfig_with_profile() {
   jq -nc --arg profile "$1" '{
     contexts: [{name: "k8sht", context: {cluster: "k8sht", user: "k8sht"}}],

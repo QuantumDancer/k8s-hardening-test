@@ -161,9 +161,6 @@ spec:
           securityContext:
             allowPrivilegeEscalation: true
 ---
-# Kyverno autogenerates the policy for pod controllers, so the DaemonSet itself is judged at
-# admission (Helm's apply), before any Pod exists: the first live install of istio-cni was refused
-# there (#113).
 apiVersion: apps/v1
 kind: DaemonSet
 metadata:
@@ -185,9 +182,6 @@ spec:
             capabilities:
               add: [NET_ADMIN]
 ---
-# Kyverno autogenerates the policy for pod controllers, so the DaemonSet itself is judged at
-# admission (Helm's apply), before any Pod exists: the first live install of istio-cni was refused
-# there (#113).
 apiVersion: apps/v1
 kind: DaemonSet
 metadata:
@@ -208,9 +202,6 @@ spec:
           securityContext:
             allowPrivilegeEscalation: true
 ---
-# Kyverno autogenerates the policy for pod controllers, so the DaemonSet itself is judged at
-# admission (Helm's apply), before any Pod exists: the first live install of istio-cni was refused
-# there (#113).
 apiVersion: apps/v1
 kind: DaemonSet
 metadata:

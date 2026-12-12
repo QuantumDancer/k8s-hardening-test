@@ -4,8 +4,7 @@
 # run, here on the test's own machine with `/host` pointed at a directory holding a canned agent
 # log: a recording of the real agent (test/fixtures/netpol/network-policy-agent.log), whose flow
 # lines carry the whole flow in `msg` text, not in JSON fields, plus one accepted flow. So the
-# tests judge what a person reads: the summary of dropped flows, and the CPU report's fields. What
-# the real agent's process is called is for the live run.
+# tests judge what a person reads: the summary of dropped flows, and the CPU report's fields.
 #
 # Controls: CIS-EKSAM-1.1.0 4.3.2
 
@@ -31,7 +30,6 @@ case "$1" in
   get) [[ "$*" == "get nodes -o name" ]] && echo node/ip-10-0-1-5.eu-central-1.compute.internal ;;
   debug)
     [[ "$*" == *"-n ${EXPECT_NAMESPACE:-kube-system} "* && "$*" == *"--profile=sysadmin"* ]] || { echo "kubectl stub: unexpected debug: $*" >&2; exit 1; }
-    # The payload is the last argument, after `bash -c`.
     printf '%s' "${@: -1}" >"$BATS_TEST_TMPDIR/payload"
     # Stub, not recorded: the line `kubectl debug` prints is hand-written from kubectl's message
     # format; capture it at the next session.

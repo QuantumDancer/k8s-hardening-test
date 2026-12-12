@@ -108,8 +108,8 @@ session_cluster_state() {
 # session's own end is not in the cache, nor anywhere else on the workstation. What the guard reads
 # is the access token's hour after the last login or refresh, and a long run is carried by the
 # CLI's own refreshes for as long as the Identity Center session lives. So in practice the guard
-# means "you signed in recently enough" (owner's decision on #60): the expected durations in
-# start.sh and stop.sh are measured times with margin, kept well under the hour. It errs towards
+# means "you signed in recently enough" (owner's decision on #60): the expected durations
+# above are measured times with margin, kept well under the hour. It errs towards
 # refusing: it can refuse a run that a refresh would have carried, never pass one that the token
 # cannot cover.
 #
@@ -149,7 +149,6 @@ sso_token_minutes() {
   sso_minutes_left=$(((expires_epoch - $(date +%s)) / 60))
 }
 
-# The advice that goes with a token too short for a run.
 session_short_token_advice() {
   echo "$session_sso_fix" \
     "If the token is shorter than an hour, the login may have reused an open access-portal session in the browser and been capped at that session's end:" \
@@ -368,7 +367,6 @@ session_run_watched() {
   return "$status"
 }
 
-# Prints the watchdog's diagnosis, if it stopped the run.
 session_watch_report() {
   [[ -z "${session_watch_fatal:-}" ]] || echo "$session_watch_fatal"
 }

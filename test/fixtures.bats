@@ -2,7 +2,6 @@
 # The recordings under test/fixtures/ (how to add one: test/fixtures/README.md). A recording is a
 # tool's real response, redacted, so it must hold placeholders only. These tests hold every file
 # there to the rules of committed evidence, whatever the tests that replay it do.
-# With no recording yet (before the first live run that is captured), they pass over nothing.
 
 bats_require_minimum_version 1.5.0
 

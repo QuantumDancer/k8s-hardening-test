@@ -37,10 +37,6 @@ locals {
   identity_store_id = one(data.aws_ssoadmin_instances.this.identity_store_ids)
 }
 
-# ---------------------------------------------------------------------------------------------
-# The Identity Center instance
-# ---------------------------------------------------------------------------------------------
-
 # The instance is looked up, never named, so its ID stays out of the repo. ListInstances returns
 # the instances created in or visible to the calling account, in the calling Region only, and an
 # empty list in a Region without one (AWS IAM Identity Center API reference, ListInstances). This
@@ -57,10 +53,6 @@ data "aws_ssoadmin_instances" "this" {
     }
   }
 }
-
-# ---------------------------------------------------------------------------------------------
-# Groups and test users
-# ---------------------------------------------------------------------------------------------
 
 # Limit: `aws_identitystore_*` resources take no tags, so the provider's default_tags never reach
 # the groups, users or memberships, and a later orphan check cannot find them by tag. The `k8sht-`
@@ -115,10 +107,6 @@ resource "aws_identitystore_group_membership" "test" {
   member_id         = aws_identitystore_user.test[each.key].user_id
 }
 
-# ---------------------------------------------------------------------------------------------
-# Permission sets
-# ---------------------------------------------------------------------------------------------
-
 # One permission set per group, named after it (ADR 0002). In each assigned account Identity
 # Center creates a role named `AWSReservedSSO_<permission set name>_<suffix>` (IAM Identity Center
 # user guide, "Referencing permission sets in resource policies"), and an EKS access entry belongs
@@ -149,8 +137,6 @@ resource "aws_ssoadmin_permission_set" "persona" {
 # them their roles' suffixes, instead of destroying and recreating a set of the same name, which
 # could race. The team lead and developer sets (`k8sht-team-lead`, `k8sht-developer`) have no
 # successor of the same name and are destroyed.
-#
-# TODO: drop these blocks once every bootstrap state has been applied past them.
 moved {
   from = aws_ssoadmin_permission_set.persona["platform-engineer"]
   to   = aws_ssoadmin_permission_set.persona["k8sht-platform-engineer"]
@@ -175,8 +161,6 @@ moved {
 # All Kubernetes rights come from RBAC through the access entries (ADR 0002). ListClusters has no
 # resource type (Service Authorization Reference, Amazon EKS actions), so the resource is `*`; the
 # set is assigned to the sandbox only, so `*` never reaches another account.
-#
-# TODO: IT security's read access to the audit log group arrives with that log group.
 resource "aws_ssoadmin_permission_set_inline_policy" "persona" {
   for_each = local.persona_of_group
 
@@ -199,10 +183,6 @@ resource "aws_ssoadmin_permission_set_inline_policy" "persona" {
   # Attachment").
   depends_on = [aws_ssoadmin_account_assignment.sandbox]
 }
-
-# ---------------------------------------------------------------------------------------------
-# Assignments to the sandbox
-# ---------------------------------------------------------------------------------------------
 
 # The sandbox's account ID, read through the unit's `aws.sandbox` provider, which signs in with
 # the sandbox's profile. The ID is not written in the
