@@ -1,0 +1,37 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Value
+metadata:
+  name: values
+namespaces:
+  - apiVersion: v1
+    kind: Namespace
+    metadata:
+      name: storefront
+      labels:
+        k8s-hardening-test/namespace-type: team
+        k8s-hardening-test/owner: storefront
+  # The Pod Identity opt-in is its own label (increment 6 sets it on a real namespace).
+  - apiVersion: v1
+    kind: Namespace
+    metadata:
+      name: payments
+      labels:
+        k8s-hardening-test/namespace-type: team
+        k8s-hardening-test/owner: payments
+        k8s-hardening-test/pod-identity: enabled
+  # A label of the right name with another value is not the opt-in.
+  - apiVersion: v1
+    kind: Namespace
+    metadata:
+      name: ledger
+      labels:
+        k8s-hardening-test/namespace-type: team
+        k8s-hardening-test/owner: payments
+        k8s-hardening-test/pod-identity: disabled
+  - apiVersion: v1
+    kind: Namespace
+    metadata:
+      name: kyverno
+      labels:
+        k8s-hardening-test/namespace-type: platform
+        k8s-hardening-test/owner: platform-engineering

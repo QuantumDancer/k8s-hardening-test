@@ -473,6 +473,28 @@ TEXT
   cat >"$CANNED/rejection-Deployment-no-escalation-probe.txt" <<'TEXT'
 Error from server (Forbidden): error when creating "STDIN": admission webhook "vpol.validate.kyverno.svc-fail" denied the request: Policy require-no-privilege-escalation failed: CIS-EKSAM-1.1.0 4.2.5: Deployment no-escalation-probe has a container without allowPrivilegeEscalation set to false (probe). Fix: set securityContext.allowPrivilegeEscalation to false on every container.
 TEXT
+  # Stubs, not recorded: written from the ApplicationNetworkPolicy shape policies' messageExpressions
+  # (platform/policies/*-anp-*.yaml); the first live run of the cases they serve records the real
+  # answers in evidence/, capture them into test/fixtures/ then.
+  local anp="Error from server (Forbidden): error when creating \"STDIN\": admission webhook \"vpol.validate.kyverno.svc-fail\" denied the request: Policy"
+  cat >"$CANNED/rejection-ApplicationNetworkPolicy-anp-ipblock.txt" <<TEXT
+$anp disallow-anp-ipblock failed: OWASP-K8S-2025 K07: ApplicationNetworkPolicy anp-ipblock uses an ipBlock, which a team namespace may not open. Fix: select the peer with podSelector or namespaceSelector, or name an external host with domainNames on an egress rule.
+TEXT
+  cat >"$CANNED/rejection-ApplicationNetworkPolicy-anp-star.txt" <<TEXT
+$anp restrict-anp-domain-names failed: OWASP-K8S-2025 K07: ApplicationNetworkPolicy anp-star has domain names that are neither an exact host nor a *. prefix on a registrable domain: *. Fix: name the exact host (api.example.com), or a wildcard under a domain you mean to open entirely (*.example.com); * and *.com are not allowed.
+TEXT
+  cat >"$CANNED/rejection-ApplicationNetworkPolicy-anp-star-com.txt" <<TEXT
+$anp restrict-anp-domain-names failed: OWASP-K8S-2025 K07: ApplicationNetworkPolicy anp-star-com has domain names that are neither an exact host nor a *. prefix on a registrable domain: *.com. Fix: name the exact host (api.example.com), or a wildcard under a domain you mean to open entirely (*.example.com); * and *.com are not allowed.
+TEXT
+  cat >"$CANNED/rejection-ApplicationNetworkPolicy-anp-aws-wildcard.txt" <<TEXT
+$anp restrict-anp-aws-endpoints failed: OWASP-K8S-2025 K08: ApplicationNetworkPolicy anp-aws-wildcard names AWS endpoints (*.amazonaws.com) in namespace storefront, which has no Pod Identity opt-in. Fix: ask platform engineering to opt the namespace in (label k8s-hardening-test/pod-identity: enabled), or remove the amazonaws.com names.
+TEXT
+  cat >"$CANNED/rejection-ApplicationNetworkPolicy-anp-aws-host.txt" <<TEXT
+$anp restrict-anp-aws-endpoints failed: OWASP-K8S-2025 K08: ApplicationNetworkPolicy anp-aws-host names AWS endpoints (dynamodb.eu-central-1.amazonaws.com) in namespace storefront, which has no Pod Identity opt-in. Fix: ask platform engineering to opt the namespace in (label k8s-hardening-test/pod-identity: enabled), or remove the amazonaws.com names.
+TEXT
+  cat >"$CANNED/rejection-ApplicationNetworkPolicy-platform-egress.txt" <<TEXT
+$anp disallow-anp-platform-name failed: OWASP-K8S-2025 K07: ApplicationNetworkPolicy platform-egress starts with platform-, a prefix reserved for the platform NetworkPolicys in the namespace. Fix: rename it without the platform- prefix, so that it cannot collide with, and corrupt, a platform NetworkPolicy.
+TEXT
   cat >"$CANNED/rejection-Pod-host-pid-probe.txt" <<'TEXT'
 Error from server (Forbidden): error when creating "STDIN": admission webhook "vpol.validate.kyverno.svc-fail" denied the request: Policy disallow-host-pid failed: CIS-EKSAM-1.1.0 4.2.2: Pod host-pid-probe shares the host process ID namespace (hostPID is true). Fix: remove hostPID or set it to false.
 TEXT
@@ -727,7 +749,7 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
   ((status == 0))
   grep -q -- "--context k8sht apply --dry-run=server -f -" "$KUBECTL_CALLS"
   local rejections="$REPO/evidence/kyverno/dry-run-rejections.json"
-  [[ "$(jq -r '.[] | .case' "$rejections")" == $'a Deployment in default\na Deployment without allowPrivilegeEscalation in the kube-bench namespace\na Namespace without a PSA level\na Namespace without a type and owner\na NodePort Service in default\na hostPID Pod under another name in the kube-bench namespace\na privileged Pod in default' ]]
+  [[ "$(jq -r '.[] | .case' "$rejections")" == $'a Deployment in default\na Deployment without allowPrivilegeEscalation in the kube-bench namespace\na Namespace without a PSA level\na Namespace without a type and owner\na NodePort Service in default\na hostPID Pod under another name in the kube-bench namespace\na privileged Pod in default\nan ApplicationNetworkPolicy named platform-egress in a team namespace\nan ApplicationNetworkPolicy with *.amazonaws.com in a team namespace\nan ApplicationNetworkPolicy with an AWS host and no Pod Identity opt-in in a team namespace\nan ApplicationNetworkPolicy with an ipBlock in a team namespace\nan ApplicationNetworkPolicy with the domain name * in a team namespace\nan ApplicationNetworkPolicy with the domain name *.com in a team namespace' ]]
   [[ "$(jq -r '.[] | select(.case | startswith("a hostPID Pod")) | .message' "$rejections")" == *'Policy disallow-host-pid failed: CIS-EKSAM-1.1.0 4.2.2: '*'. Fix: remove hostPID'* ]]
   [[ "$(jq -c '.[] | select(.case | startswith("a hostPID Pod")) | .request | [.metadata.namespace, .metadata.name, .spec.hostPID]' "$rejections")" == '["k8sht-evidence-kube-bench","host-pid-probe",true]' ]]
   [[ "$(jq -c '.[] | select(.case == "a NodePort Service in default") | .request | [.kind, .metadata.namespace, .spec.type]' "$rejections")" == '["Service","default","NodePort"]' ]]
@@ -755,6 +777,31 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
   [[ "$rejection" == *'violates PodSecurity "restricted:latest": privileged (container "app" must not set securityContext.privileged=true)'* ]]
   [[ "$rejection" != *Kyverno* && "$rejection" != *"Policy "* ]]
   [[ "$(jq -r '.[] | select(.case == "a privileged Pod in default") | .request.spec.containers[0].securityContext.privileged' "$REPO/evidence/kyverno/dry-run-rejections.json")" == true ]]
+}
+
+@test "each rejected ApplicationNetworkPolicy shape is recorded against the team namespace, under the policy that rejects it" {
+  run "$EVIDENCE"
+  ((status == 0))
+  local rejections="$REPO/evidence/kyverno/dry-run-rejections.json"
+  [[ "$(jq -r '.[] | select(.case | startswith("an ApplicationNetworkPolicy")) | .request | "\(.apiVersion) \(.kind) \(.metadata.namespace)"' "$rejections" | sort -u)" == \
+    'networking.k8s.aws/v1alpha1 ApplicationNetworkPolicy storefront' ]]
+  [[ "$(jq -c '.[] | select(.case | contains("an ipBlock")) | .request.spec.egress' "$rejections")" == '[{"to":[{"ipBlock":{"cidr":"0.0.0.0/0"}}]}]' ]]
+  [[ "$(jq -c '.[] | select(.case | endswith("domain name * in a team namespace")) | .request.spec.egress' "$rejections")" == '[{"to":[{"domainNames":["*"]}]}]' ]]
+  [[ "$(jq -r '.[] | select(.case | contains("*.com")) | .message' "$rejections")" == *'Policy restrict-anp-domain-names failed: OWASP-K8S-2025 K07: '*'. Fix: name the exact host'* ]]
+  [[ "$(jq -r '.[] | select(.case | contains("*.amazonaws.com")) | .message' "$rejections")" == *'Policy restrict-anp-aws-endpoints failed: OWASP-K8S-2025 K08: '*'. Fix: ask platform engineering'* ]]
+  [[ "$(jq -r '.[] | select(.case | contains("no Pod Identity opt-in")) | .message' "$rejections")" == *'Policy restrict-anp-aws-endpoints failed: OWASP-K8S-2025 K08: '* ]]
+  [[ "$(jq -r '.[] | select(.case | contains("platform-egress")) | .message' "$rejections")" == *'Policy disallow-anp-platform-name failed: OWASP-K8S-2025 K07: '*'. Fix: rename it'* ]]
+}
+
+@test "an ApplicationNetworkPolicy shape rejected by another check than the case names fails the run and names the case" {
+  # The ipBlock case rejected by the domain-name policy: the evidence would claim the wrong check.
+  cat >"$CANNED/rejection-ApplicationNetworkPolicy-anp-ipblock.txt" <<'TEXT'
+Error from server (Forbidden): error when creating "STDIN": admission webhook "vpol.validate.kyverno.svc-fail" denied the request: Policy restrict-anp-domain-names failed: OWASP-K8S-2025 K07: ApplicationNetworkPolicy anp-ipblock has domain names that are neither an exact host nor a *. prefix on a registrable domain: *. Fix: name the exact host.
+TEXT
+  run "$EVIDENCE"
+  ((status != 0))
+  [[ ! -e "$REPO/evidence/kyverno/dry-run-rejections.json" ]]
+  [[ "$output" == *"'an ApplicationNetworkPolicy with an ipBlock in a team namespace'"*"Policy disallow-anp-ipblock failed"* ]]
 }
 
 @test "a dry-run the API server admits fails the run and writes no rejection file" {

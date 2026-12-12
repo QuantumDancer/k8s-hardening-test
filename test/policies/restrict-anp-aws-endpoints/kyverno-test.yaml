@@ -1,0 +1,48 @@
+# Fixtures of platform/policies/restrict-anp-aws-endpoints.yaml (layout: see
+# test/policies/disallow-node-exposing-services; namespaces from `values.yaml`, as in
+# test/policies/disallow-anp-ipblock). `payments` carries the Pod Identity opt-in.
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: restrict-anp-aws-endpoints
+policies:
+  - ../../../platform/policies/restrict-anp-aws-endpoints.yaml
+resources:
+  - resources.yaml
+variables: values.yaml
+results:
+  - policy: restrict-anp-aws-endpoints
+    isValidatingPolicy: true
+    kind: ApplicationNetworkPolicy
+    resources:
+      - payments/dynamodb-egress
+      - storefront/other-hosts
+    result: pass
+  - policy: restrict-anp-aws-endpoints
+    isValidatingPolicy: true
+    kind: ApplicationNetworkPolicy
+    resources:
+      - storefront/dynamodb-egress
+      - storefront/wildcard-aws
+      - ledger/dynamodb-egress
+      - storefront/disguised-aws
+      - payments/wildcard-aws
+    result: fail
+  - policy: restrict-anp-aws-endpoints
+    isValidatingPolicy: true
+    kind: ApplicationNetworkPolicy
+    resources:
+      - kyverno/aws-egress
+    result: pass
+checks:
+  - match:
+      policy:
+        kind: ValidatingPolicy
+        metadata:
+          name: restrict-anp-aws-endpoints
+      resource:
+        kind: ApplicationNetworkPolicy
+    assert:
+      "(object.status != 'fail' || object.message.startsWith('OWASP-K8S-2025 K08: '))": true
+      "(object.status != 'fail' || object.message.contains('. Fix: '))": true
+      "(object.status != 'fail' || object.message.endsWith('.'))": true
