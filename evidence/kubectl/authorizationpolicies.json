@@ -1,0 +1,16 @@
+[
+  {
+    "apiVersion": "security.istio.io/v1",
+    "kind": "AuthorizationPolicy",
+    "namespace": "payments",
+    "name": "platform-allow-nothing",
+    "spec": {}
+  },
+  {
+    "apiVersion": "security.istio.io/v1",
+    "kind": "AuthorizationPolicy",
+    "namespace": "storefront",
+    "name": "platform-allow-nothing",
+    "spec": {}
+  }
+]

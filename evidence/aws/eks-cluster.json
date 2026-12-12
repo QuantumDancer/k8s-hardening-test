@@ -14,7 +14,7 @@
         "secrets"
       ],
       "provider": {
-        "keyArn": "arn:aws:kms:eu-central-1:<sandbox-account-id>:key/6de6252f-b078-47d0-a5fe-76327da6e424"
+        "keyArn": "arn:aws:kms:eu-central-1:<sandbox-account-id>:key/892c2908-2c4d-431f-b0a3-e9b536e38904"
       }
     }
   ],
