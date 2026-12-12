@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Usage: netpol-node-log.sh deny [--raw] [node]
+# Usage: netpol-node-log.sh deny [--raw|--json] [node]
 #        netpol-node-log.sh cpu [node] [seconds]
 #
 # Reads what Auto Mode's network policy agent logs on a node, for a live phase (ADR 0011): which
@@ -7,8 +7,8 @@
 # bootstrap, and what the event logs cost in CPU. Without a node, it takes every node, in turn.
 # Needs the NodeClass's `networkPolicyEventLogs: Enabled` and a running session (docs/session.md).
 #
-# `deny` prints each distinct dropped flow with its count (`--raw`: every `Verdict` line as the
-# agent wrote it). Read the output against the platform's allows: a DENY of DNS (UDP/TCP 53 to the
+# `deny` prints each distinct dropped flow with its count (`--raw`: every DENY line as the agent
+# wrote it; `--json`: every DENY flow as one JSON object, which scripts/evidence.sh reads). Read the output against the platform's allows: a DENY of DNS (UDP/TCP 53 to the
 # Service CIDR's .10), of the API server (TCP 443 to a private-subnet address), or of a Flux or
 # Kyverno pod talking to a pod of its own namespace is a missing allow. A DENY of the probes of
 # `mise run evidence` is the segmentation working.
@@ -43,7 +43,7 @@ log_file=/host/var/log/aws-routed-eni/network-policy-agent.log
 agent_pattern=${K8SHT_NETPOL_AGENT_PATTERN:-nodeag|netpol|network-policy|eks-na}
 
 usage() {
-  echo "usage: ${0##*/} deny [--raw] [node] | cpu [node] [seconds]" >&2
+  echo "usage: ${0##*/} deny [--raw|--json] [node] | cpu [node] [seconds]" >&2
   exit 2
 }
 
@@ -77,10 +77,26 @@ nodes_of() {
 }
 
 # ── deny ───────────────────────────────────────────────────────────────────────────────────────
+# The agent writes a flow as JSON whose only flow field is the `msg` text (recorded in
+# test/fixtures/netpol/network-policy-agent.log):
+#   Flow Info: Src IP: 10.0.127.208 Src Port: 47564 Dest IP: 172.20.0.1 Dest Port: 443 Proto TCP Verdict DENY Direction egress, Tier DEFAULT
+# so there is no `Verdict` field to select on. This filter reads it back out of `msg` into an
+# object, with ports as numbers; a line that is not JSON, or not a DENY flow (the agent also logs
+# its DNS proxy health checks), yields nothing. `Direction` and `Tier` are optional in the
+# pattern, in case an older agent omits them.
+flow_filter='fromjson? | select(.msg | type == "string") | .msg
+  | capture("^Flow Info: Src IP: (?<s>\\S+) Src Port: (?<sp>[0-9]+) Dest IP: (?<d>\\S+) Dest Port: (?<dp>[0-9]+) Proto (?<p>\\S+) Verdict (?<v>\\S+)(?: Direction (?<dir>[^, ]+),? Tier (?<tier>\\S+))?")?
+  | select(.v == "DENY")
+  | {"Src IP": .s, "Src Port": (.sp | tonumber), "Dest IP": .d, "Dest Port": (.dp | tonumber),
+     "Proto": .p, "Verdict": .v, "Direction": .dir, "Tier": .tier}'
+
 deny() {
-  local raw=false node
+  local mode=summary node
   if [[ "${1:-}" == --raw ]]; then
-    raw=true
+    mode=raw
+    shift
+  elif [[ "${1:-}" == --json ]]; then
+    mode=json
     shift
   fi
   for node in $(nodes_of "${1:-}"); do
@@ -88,15 +104,14 @@ deny() {
     local lines
     # shellcheck disable=SC2016 # expanded on the node
     lines=$(node_run "$node" 'grep Verdict "'"$log_file"'" || true')
-    if $raw; then
-      grep '"DENY"' <<<"$lines" || true
-    else
-      # One line per distinct flow: the source port is ephemeral, so it is left out. Lines that
-      # are not JSON (the agent also logs other messages) are skipped.
-      jq -Rrc 'fromjson? | select(.Verdict == "DENY")
-        | del(.level, .ts, .timestamp, .logger, .caller, .msg, ."Src Port")' <<<"$lines" |
-        sort | uniq -c | sort -rn || true
-    fi
+    case $mode in
+      raw) grep -E 'Verdict DENY' <<<"$lines" || true ;;
+      json) jq -Rc "$flow_filter" <<<"$lines" ;;
+      *)
+        # One line per distinct flow: the source port is ephemeral, so it is left out.
+        jq -Rc "$flow_filter | del(.\"Src Port\")" <<<"$lines" | sort | uniq -c | sort -rn || true
+        ;;
+    esac
   done
 }
 

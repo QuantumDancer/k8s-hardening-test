@@ -790,8 +790,8 @@ probe_call "a call to a host no policy allows" "example.com" "" 443 443 "https:/
 # attributable and reported, but does not fail the run: the call did fail, and the evidence says
 # it cannot say why. The lines are trimmed to protocol, port and verdict, and the addresses, which
 # change every session, are left out (ADR 0010).
-deny_lines=$(K8SHT_DEBUG_NAMESPACE=$netpol_namespace "$script_dir/netpol-node-log.sh" deny --raw "$probe_pod_node" |
-  jq -Rsc '[split("\n")[] | fromjson? | select(.Verdict == "DENY")]')
+deny_lines=$(K8SHT_DEBUG_NAMESPACE=$netpol_namespace "$script_dir/netpol-node-log.sh" deny --json "$probe_pod_node" |
+  jq -Rsc '[split("\n")[] | fromjson? | select(type == "object")]')
 probe_results=()
 for index in "${!call_names[@]}"; do
   probe_results+=("$(jq -n --arg call "${call_names[index]}" --arg destination "${call_destinations[index]}" \

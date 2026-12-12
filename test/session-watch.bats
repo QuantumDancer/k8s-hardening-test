@@ -170,6 +170,29 @@ budget() { # budget <namespace/name> <disruptionsAllowed>
   [[ -z "$output" && $status -eq 0 ]]
 }
 
+# Regression (82dee89): `run` calls `once` in one process, and `findings` used to carry over from
+# one look to the next, so a pod that was Pending at the first look and Running at the second was
+# still a finding at the second and turned FATAL once its window had passed. The tests above call
+# `once` as separate processes and could not see it. Here the real clock and a 1 second window
+# stand in for K8SHT_WATCH_NOW, which is fixed for a whole process.
+@test "run: a pod that was Pending at one look and Running at the next is not fatal" {
+  cat >"$BATS_TEST_TMPDIR/bin/kubectl" <<'STUB'
+#!/usr/bin/env bash
+while [[ "$1" != get && $# -gt 0 ]]; do shift; done
+[[ "$2" == pods ]] || exit 1
+phase=Running
+[[ -e "$KDIR/looked" ]] || phase=Pending
+touch "$KDIR/looked"
+jq -n --arg p "$phase" '{items: [{metadata: {namespace: "kyverno", name: "kyverno-admission-0"}, status: {phase: $p}}]}'
+STUB
+  sleep 30 &
+  parent=$!
+  K8SHT_WATCH_INTERVAL=1.2 K8SHT_WATCH_POD_GRACE=1 run timeout 4 "$WATCH" run start "$STATE" "$parent"
+  kill "$parent"
+  [[ "$output" == *"kyverno/kyverno-admission-0"*"Pending"* ]]
+  [[ "$output" != *FATAL* ]]
+}
+
 @test "pods and Flux are not judged at stop, where Flux is suspended and pods are drained" {
   pods api-0 Pending
   flux False ArtifactFailed "x"
