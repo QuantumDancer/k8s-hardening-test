@@ -1,0 +1,41 @@
+# A team pod does not opt out of the mesh (OWASP-K8S-2025 K07; ADR 0011, "Istio ambient"). Flux
+# enrols each team namespace in ambient mode with `istio.io/dataplane-mode: ambient`, which gives
+# every pod in it mTLS and the namespace's allow-nothing `AuthorizationPolicy`. A pod label of the
+# same key takes precedence over the namespace's, and `none` takes the pod out of the mesh (Istio
+# docs, "Add workloads to the mesh": the values are `ambient` and `none`), where it would speak
+# plaintext and be judged by no `AuthorizationPolicy`. So a team pod either carries no such label
+# or carries `ambient`; every other value is refused, not only `none`, so that a misspelling
+# cannot pass as an enrolment either.
+#
+# Scope: Pods in team namespaces, taken from the namespace's classification label as in
+# disallow-anp-ipblock. A platform pod is not judged: the platform's own namespaces stay out of
+# the mesh on purpose (the API server cannot speak mesh mTLS to Kyverno's webhook). Like the
+# other pod policies it matches Pods only, so the controller of a Deployment is admitted and its
+# pods are refused when they are created.
+#
+# Deliberately not covered: the `ambient.istio.io/redirection` annotation. istio-cni writes it
+# itself, and setting it by hand does not enrol or remove a pod.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: disallow-mesh-opt-out
+  annotations:
+    k8s-hardening-test/controls: "OWASP-K8S-2025 K07"
+spec:
+  validationActions: [Deny]
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  variables:
+    - name: team
+      expression: "has(namespaceObject.metadata.labels) && namespaceObject.metadata.labels[?'k8s-hardening-test/namespace-type'].orValue('') == 'team'"
+    - name: mode
+      expression: "has(object.metadata.labels) ? object.metadata.labels[?'istio.io/dataplane-mode'].orValue('ambient') : 'ambient'"
+  validations:
+    - expression: "!variables.team || variables.mode == 'ambient'"
+      messageExpression: >-
+        'OWASP-K8S-2025 K07: Pod ' + object.metadata.name + ' sets istio.io/dataplane-mode to ' + variables.mode + ', which takes it out of the mesh, so it would accept and send plaintext. ' +
+        'Fix: remove the istio.io/dataplane-mode label from the pod, so that it keeps the namespace\'s ambient enrollment.'

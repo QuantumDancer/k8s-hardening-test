@@ -1,0 +1,93 @@
+# Fixtures of the PolicyException platform/policies/exceptions/netpol-node-debug.yaml against the
+# five 4.2.x policies it names: it excuses the node-debug pod in the evidence namespace (`skip`),
+# and nothing else (`fail`, with each policy's message). Layout: see
+# test/policies/kube-bench-host-pid-exception.
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: netpol-node-debug-exception
+policies:
+  - ../../../platform/policies/disallow-privileged-containers.yaml
+  - ../../../platform/policies/disallow-host-pid.yaml
+  - ../../../platform/policies/disallow-host-ipc.yaml
+  - ../../../platform/policies/disallow-host-network.yaml
+  - ../../../platform/policies/require-no-privilege-escalation.yaml
+exceptions:
+  - ../../../platform/policies/exceptions/netpol-node-debug.yaml
+resources:
+  - resources.yaml
+results:
+  - policy: disallow-privileged-containers
+    isValidatingPolicy: true
+    kind: Pod
+    resources:
+      - k8sht-evidence-netpol/node-debugger-ip-10-0-1-5-x7k2p
+    result: skip
+  - policy: disallow-host-pid
+    isValidatingPolicy: true
+    kind: Pod
+    resources:
+      - k8sht-evidence-netpol/node-debugger-ip-10-0-1-5-x7k2p
+    result: skip
+  - policy: disallow-host-ipc
+    isValidatingPolicy: true
+    kind: Pod
+    resources:
+      - k8sht-evidence-netpol/node-debugger-ip-10-0-1-5-x7k2p
+    result: skip
+  - policy: disallow-host-network
+    isValidatingPolicy: true
+    kind: Pod
+    resources:
+      - k8sht-evidence-netpol/node-debugger-ip-10-0-1-5-x7k2p
+    result: skip
+  - policy: require-no-privilege-escalation
+    isValidatingPolicy: true
+    kind: Pod
+    resources:
+      - k8sht-evidence-netpol/node-debugger-ip-10-0-1-5-x7k2p
+    result: skip
+  - policy: disallow-privileged-containers
+    isValidatingPolicy: true
+    kind: Pod
+    resources:
+      - storefront/node-debugger-ip-10-0-1-5-x7k2p
+      - k8sht-evidence-netpol/privileged-probe
+    result: fail
+  - policy: disallow-host-pid
+    isValidatingPolicy: true
+    kind: Pod
+    resources:
+      - storefront/node-debugger-ip-10-0-1-5-x7k2p
+      - k8sht-evidence-netpol/privileged-probe
+    result: fail
+  - policy: disallow-host-ipc
+    isValidatingPolicy: true
+    kind: Pod
+    resources:
+      - storefront/node-debugger-ip-10-0-1-5-x7k2p
+      - k8sht-evidence-netpol/privileged-probe
+    result: fail
+  - policy: disallow-host-network
+    isValidatingPolicy: true
+    kind: Pod
+    resources:
+      - storefront/node-debugger-ip-10-0-1-5-x7k2p
+      - k8sht-evidence-netpol/privileged-probe
+    result: fail
+  - policy: require-no-privilege-escalation
+    isValidatingPolicy: true
+    kind: Pod
+    resources:
+      - storefront/node-debugger-ip-10-0-1-5-x7k2p
+      - k8sht-evidence-netpol/privileged-probe
+    result: fail
+checks:
+  - match:
+      policy:
+        kind: ValidatingPolicy
+      resource:
+        kind: Pod
+    assert:
+      "(object.status != 'fail' || object.message.matches('^CIS-EKSAM-1[.]1[.]0 4[.]2[.][1-5]: '))": true
+      "(object.status != 'fail' || object.message.contains('. Fix: '))": true

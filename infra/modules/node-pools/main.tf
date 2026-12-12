@@ -9,7 +9,7 @@
 # `ephemeralStorage.kmsKeyID`) and hashicorp/terraform-provider-kubernetes (docs/index.md for the
 # exec authentication, docs/resources/manifest.md for `kubernetes_manifest`).
 #
-# Controls: CIS-EKSAM-1.1.0 5.4.3
+# Controls: CIS-EKSAM-1.1.0 5.4.3, CIS-EKSAM-1.1.0 4.3.1, CIS-EKSAM-1.1.0 4.3.2, OWASP-K8S-2025 K07
 
 terraform {
   required_version = ">= 1.11"
@@ -76,6 +76,28 @@ locals {
 }
 
 # ---------------------------------------------------------------------------------------------
+# The network policy controller
+# ---------------------------------------------------------------------------------------------
+
+# The ConfigMap that switches on Auto Mode's network policy controller: without it no policy is
+# enforced, `ClusterNetworkPolicy` and `ApplicationNetworkPolicy` included (EKS user guide,
+# automode/auto-configure-networking.adoc, "Step 1: Enable Network Policy Controller": a ConfigMap
+# `amazon-vpc-cni` in `kube-system` with `enable-network-policy-controller: "true"`). The name and
+# namespace are fixed by AWS. Created, not adopted: a new Auto Mode cluster has no such ConfigMap,
+# and an apply that finds one fails instead of overwriting what someone else put there.
+#
+# Controls: CIS-EKSAM-1.1.0 4.3.1, CIS-EKSAM-1.1.0 4.3.2, OWASP-K8S-2025 K07
+resource "kubernetes_config_map_v1" "network_policy_controller" {
+  metadata {
+    name      = "amazon-vpc-cni"
+    namespace = "kube-system"
+  }
+  data = {
+    "enable-network-policy-controller" = "true"
+  }
+}
+
+# ---------------------------------------------------------------------------------------------
 # The NodeClass
 # ---------------------------------------------------------------------------------------------
 
@@ -91,7 +113,23 @@ locals {
 # The `tags` go onto the instances, volumes and network interfaces Auto Mode launches; the
 # cluster role's `tag-auto-mode-resources` policy (cluster unit) is what lets it apply them.
 #
-# TODO(increment 4): `networkPolicy: DefaultDeny` and `networkPolicyEventLogs: Enabled` (ADR 0011).
+# `networkPolicy: DefaultDeny` makes a pod that no policy selects send and receive nothing,
+# including in the window before its own policies load; `networkPolicyEventLogs: Enabled` makes the
+# node's network policy agent log every ACCEPT and DENY decision to
+# /var/log/aws-routed-eni/network-policy-agent.log, which is the evidence for the segmentation
+# and the way to find an allow that is missing (ADR 0011; EKS user guide,
+# automode/auto-configure-networking.adoc and automode/create-node-class.adoc, "Network policy
+# event logs"). The agent reads both at node boot, so a node launched before this applies keeps
+# `DefaultAllow`; sessions are rebuilt, so nothing migrates. Both pools share this class, so the
+# `platform` and the `product` pool are covered, DaemonSets on product nodes included. The
+# built-in `system` pool keeps AWS's own NodeClass without `DefaultDeny` (a gap the coverage
+# matrix records).
+#
+# The class depends on the ConfigMap below: a node that booted into `DefaultDeny` with the policy
+# controller still off blocks DNS for every pod and no policy can allow it (EKS user guide,
+# automode/auto-net-pol.adoc, "Using DefaultDeny with CoreDNS").
+#
+# Controls: CIS-EKSAM-1.1.0 4.3.1, CIS-EKSAM-1.1.0 4.3.2, OWASP-K8S-2025 K07
 resource "kubernetes_manifest" "node_class" {
   manifest = {
     apiVersion = "eks.amazonaws.com/v1"
@@ -103,12 +141,16 @@ resource "kubernetes_manifest" "node_class" {
       securityGroupSelectorTerms = [{ id = var.cluster_security_group_id }]
       advancedNetworking         = { associatePublicIPAddress = false }
       ephemeralStorage           = { kmsKeyID = var.node_storage_key_arn }
+      networkPolicy              = "DefaultDeny"
+      networkPolicyEventLogs     = "Enabled"
       tags = {
         project = "k8s-hardening-test"
         unit    = var.unit
       }
     }
   }
+
+  depends_on = [kubernetes_config_map_v1.network_policy_controller]
 }
 
 # ---------------------------------------------------------------------------------------------

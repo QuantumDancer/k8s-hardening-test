@@ -1,0 +1,15 @@
+# Istio's GatewayClass, for increment 5's Gateway (ADR 0011). istiod creates a class of this name
+# itself when the Gateway API CRDs exist, and only if none does ("will not continually reconcile",
+# pilot/pkg/config/kube/gatewaycommon/gatewayclass.go, 1.32.1); declaring it here puts it in Flux's
+# inventory, so `stop.sh` prunes it with the layer and the controller name is reviewed in Git.
+# `istio.io/gateway-controller` is the controller that handles `Gateway`s of this class and sets
+# `Accepted` on it once istiod runs. The `istio-waypoint` class, for waypoints, is left to istiod
+# until a waypoint is declared.
+#
+# Controls: OWASP-K8S-2025 K07
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: istio
+spec:
+  controllerName: istio.io/gateway-controller

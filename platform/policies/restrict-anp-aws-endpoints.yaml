@@ -1,0 +1,49 @@
+# A team's ApplicationNetworkPolicy names an `amazonaws.com` host only when its namespace has the
+# Pod Identity opt-in, and then only exact service hosts (OWASP-K8S-2025 K08; ADR 0011, "Team
+# policies"; scope and match conditions: see disallow-anp-ipblock). AWS endpoints are useful only
+# with credentials, and credentials reach a pod only through Pod Identity, which the platform
+# grants per namespace with the label `k8s-hardening-test/pod-identity: enabled` (the Admin rule
+# that admits the agent's address keys on the same label). A team that can reach AWS without that
+# grant would be one stolen key from the whole API; a wildcard under `amazonaws.com` would reach
+# every customer's endpoints on the shared domain (AWS says the same of provider wildcards).
+#
+# - A name is an AWS endpoint when it is `amazonaws.com` or ends in `.amazonaws.com`, compared
+#   lowercased and without a trailing dot, so neither `S3.AmazonAWS.com` nor `s3.amazonaws.com.`
+#   slips by.
+# - Not covered, deferred: other AWS domains (`amazonaws.com.cn`, the dual-stack `*.api.aws`). The
+#   sandbox is a commercial-partition account in one region and the spec names `amazonaws.com`.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: restrict-anp-aws-endpoints
+  annotations:
+    k8s-hardening-test/controls: "OWASP-K8S-2025 K08"
+spec:
+  validationActions: [Deny]
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [networking.k8s.aws]
+        apiVersions: [v1alpha1]
+        operations: [CREATE, UPDATE]
+        resources: [applicationnetworkpolicies]
+  variables:
+    - name: team
+      expression: "has(namespaceObject.metadata.labels) && namespaceObject.metadata.labels[?'k8s-hardening-test/namespace-type'].orValue('') == 'team'"
+    - name: domains
+      expression: >-
+        has(object.spec.egress) ?
+        object.spec.egress.map(r, has(r.to) ? r.to.map(p, has(p.domainNames) ? p.domainNames : []).flatten() : []).flatten() : []
+    - name: aws
+      expression: >-
+        variables.domains.filter(d, d.lowerAscii().matches('^(.*[.])?amazonaws[.]com[.]?$'))
+    - name: optedIn
+      expression: "has(namespaceObject.metadata.labels) && namespaceObject.metadata.labels[?'k8s-hardening-test/pod-identity'].orValue('') == 'enabled'"
+  validations:
+    - expression: "!variables.team || variables.aws.size() == 0 || variables.optedIn"
+      messageExpression: >-
+        'OWASP-K8S-2025 K08: ApplicationNetworkPolicy ' + object.metadata.name + ' names AWS endpoints (' + variables.aws.join(', ') + ') in namespace ' + object.metadata.namespace + ', which has no Pod Identity opt-in. ' +
+        'Fix: ask platform engineering to opt the namespace in (label k8s-hardening-test/pod-identity: enabled), or remove the amazonaws.com names.'
+    - expression: "!variables.team || !variables.optedIn ||!variables.aws.exists(d, d.contains('*'))"
+      messageExpression: >-
+        'OWASP-K8S-2025 K08: ApplicationNetworkPolicy ' + object.metadata.name + ' names a wildcard under amazonaws.com (' + variables.aws.filter(d, d.contains('*')).join(', ') + '), which would reach every customer on the shared domain. ' +
+        'Fix: list the exact service hosts the namespace needs, such as dynamodb.eu-central-1.amazonaws.com.'

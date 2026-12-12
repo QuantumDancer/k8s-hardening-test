@@ -18,7 +18,7 @@
   # The platform's Flux layers (GLOSSARY.md), in ADR 0007's order, each a Flux Kustomization in
   # flux-system. `access` is the one start.sh waits for. The names are declared in
   # clusters/sandbox/; change both together.
-  session_flux_layers=(access kyverno policies platform-services tenants)
+  session_flux_layers=(access kyverno policies platform-services mesh tenants)
   session_flux_wait_layer=access
   # The ref the `flux` unit syncs when K8SHT_FLUX_REF is unset. infra/sandbox/eu-central-1/flux
   # keeps its own copy of this default.
@@ -37,9 +37,18 @@
   # cluster 189 s, network 81 s) plus 49 s for a clean orphan check; network and cluster 292 s;
   # the network alone 69 s; seconds with nothing to destroy.
   #
-  # 20 minutes each leaves margin for a slow EKS create, more nodes and the units later increments
-  # add, while a run still passes for the first 40 minutes of the token's hour; the guard below
-  # explains why that hour is all it can see.
+  # Start, measured on 2026-12-12 (#107): network, cluster and node-pools from empty took about 11
+  # minutes (the cluster 8m23s, the NAT gateway 1m35s), and the `flux` unit's bootstrap 1m18s on
+  # top, with the `access` layer Ready within about a minute after it: some 13 minutes in all.
+  # Twenty minutes covers that with a slow EKS create, and the guard below explains why a lower
+  # number buys little.
+  #
+  # Stop, measured the same day, in two runs because the first was stopped on purpose: the Flux
+  # prune and the state removal about 1 minute, the NodeClaim drain about 2.5 minutes when nothing
+  # blocks it (the run that was interrupted spent them on a planted budget), then the destroy 5
+  # minutes (cluster 3m19s, NAT gateway 1m1s, the rest seconds) and a clean orphan check under a
+  # minute: about 9 to 10 minutes. Twelve covers that with a slow destroy, and a stop is the run
+  # that must not be refused: a refused stop leaves the billable cluster running.
   #
   # Stop is not sized for its worst case, on purpose. Since the Flux layers are pruned before the
   # destroy (stop.sh), a stop in which every layer runs into its `spec.timeout` plus the client's
@@ -47,11 +56,11 @@
   # guard set to that would refuse a stop in all but the first 13 minutes of the token's hour,
   # and a refused stop leaves the billable cluster running, which costs more than the stop that
   # runs out of token: that one fails at the destroy, with the orphan check naming what is left,
-  # and running stop.sh again after signing in finishes the job. A healthy prune takes
-  # seconds to minutes (no prune has been timed yet: capture it at the next session), which the 20
-  # minutes cover. Revisit when a measured prune shows it is slower than that.
+  # and running stop.sh again after signing in finishes the job. A healthy prune took
+  # about a minute (the measurement above), which the 12 minutes cover. Revisit when a measured
+  # prune or destroy shows it is slower than that.
   session_start_expected_minutes=20
-  session_stop_expected_minutes=20
+  session_stop_expected_minutes=12
 }
 
 # The provisioner credential cache that scripts/provisioner-credentials.sh keeps.
@@ -302,7 +311,8 @@ session_artifact_guard() {
 # 189 s to destroy, and every other resource in the network, cluster and node-pools units under
 # two minutes (the network's whole destroy takes 69 s). The budget is about 1.3 times the measured
 # time for the cluster's create, twice for its destroy, and 5 minutes for the rest. The bootstrap's
-# Helm release gets 6: its module's `timeout` is 5 minutes (infra/modules/flux), and the watchdog
+# Helm release gets 5: its module's `timeout` is 4 minutes (infra/modules/flux; the bootstrap
+# measured 78 s on 2026-12-12), and the watchdog
 # should speak just after OpenTofu's own timeout does; test/session-watch.bats fails when the two
 # drift apart. A resource over its budget is reported, not
 # stopped; only a known failure in the cluster stops a run.
@@ -310,7 +320,7 @@ session_resource_budget_seconds() {
   case "$1/$2" in
     aws_eks_cluster/creating) echo 900 ;;
     aws_eks_cluster/destroying) echo 420 ;;
-    helm_release/creating) echo 360 ;;
+    helm_release/creating) echo 300 ;;
     *) echo 300 ;;
   esac
 }
@@ -333,7 +343,9 @@ session_run_watched() {
   state=$(mktemp -d)
   : >"$state/terragrunt.log"
   session_watch_fatal=''
-  "${BASH_SOURCE[0]%/*}/session-watch.sh" run "$mode" "$state" "$$" &
+  # By the absolute repo root, not this file's own path: start.sh sources this library by a
+  # relative path and then changes into infra/, so a relative path no longer resolves (#107).
+  "$session_artifact_repo_root/scripts/session-watch.sh" run "$mode" "$state" "$$" &
   watcher=$!
   # shellcheck disable=SC2064 # the values are fixed now, deliberately
   trap "kill $watcher 2>/dev/null || true; rm -rf '$state'" EXIT

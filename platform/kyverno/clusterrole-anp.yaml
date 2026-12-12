@@ -1,0 +1,21 @@
+# Read access for Kyverno's controllers to the `ApplicationNetworkPolicy` kind (EKS Auto Mode's
+# `networking.k8s.aws`), which the platform's team-policy checks judge
+# (platform/policies/*-anp-*.yaml). The chart grants its controllers read access to the kinds it
+# knows, and nothing for this CRD: on the first live start every ANP policy reported
+# `RBACPermissionsGranted: False` and stayed not ready (#112). The aggregation labels are the
+# chart's own (kyverno 3.10.0, templates/*/clusterrole.yaml), so the controllers' roles pick this
+# rule up without a chart value. Read only: the policies validate, they write nothing.
+#
+# Controls: OWASP-K8S-2025 K07, OWASP-K8S-2025 K08
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: kyverno:application-network-policies
+  labels:
+    rbac.kyverno.io/aggregate-to-admission-controller: "true"
+    rbac.kyverno.io/aggregate-to-background-controller: "true"
+    rbac.kyverno.io/aggregate-to-reports-controller: "true"
+rules:
+  - apiGroups: ["networking.k8s.aws"]
+    resources: ["applicationnetworkpolicies"]
+    verbs: ["get", "list", "watch"]

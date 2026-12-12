@@ -1,0 +1,110 @@
+#!/usr/bin/env bats
+# What can be proved offline about the safety net of ADR 0011 (`DefaultDeny`): that the pieces
+# that must agree do. The policies themselves are proved by the live run (the node's `DENY` log),
+# so these tests only keep the wiring honest: a layer that substitutes a variable the `flux` unit
+# does not write fails its first reconcile on a cluster, and a Kyverno policy that Flux prunes
+# during teardown leaves the fail-closed webhook unreachable.
+#
+# Controls: CIS-EKSAM-1.1.0 4.3.2, OWASP-K8S-2025 K07
+
+bats_require_minimum_version 1.5.0
+
+setup() {
+  cd "$BATS_TEST_DIRNAME/.." || exit
+  MODULE=infra/modules/flux/main.tf
+}
+
+@test "every flux-runtime-info variable a layer substitutes is written by the flux unit" {
+  # The pattern is a grep argument, not a shell expansion.
+  # shellcheck disable=SC2016
+  names=$(grep -rhoE '\$\{[a-z_]+\}' platform clusters | tr -d '${}' | sort -u)
+  [[ -n "$names" ]]
+  for name in $names; do
+    grep -qE "^ *$name += " "$MODULE" || {
+      echo "flux-runtime-info has no $name in $MODULE" >&2
+      return 1
+    }
+  done
+}
+
+@test "both FluxInstances switch Flux's built-in network policies off, whose egress allows everything" {
+  grep -qE '^      cluster = \{$' "$MODULE"
+  grep -qE '^        networkPolicy = false$' "$MODULE"
+  # The manifest in Git: `cluster:` with `networkPolicy: false` under it.
+  [[ "$(awk '/^  cluster:/ { in_cluster = 1; next } in_cluster { print; exit }' clusters/sandbox/flux/fluxinstance.yaml)" == "    networkPolicy: false" ]]
+}
+
+@test "every network policy of the kyverno layer is kept while stop.sh removes the layer" {
+  # Each document of the file names the annotation; a document that lacked it would be pruned
+  # before the chart's pre-delete hook has removed the webhook configurations.
+  policies=$(grep -c '^kind: NetworkPolicy$' platform/kyverno/networkpolicy.yaml)
+  kept=$(grep -c '^    kustomize.toolkit.fluxcd.io/prune: disabled$' platform/kyverno/networkpolicy.yaml)
+  ((policies >= 2))
+  ((policies == kept))
+}
+
+@test "the flux unit applies both Admin policies before the bootstrap module runs" {
+  grep -q 'kubernetes_manifest.dns,' "$MODULE"
+  grep -q 'kubernetes_manifest.flux_bootstrap,' "$MODULE"
+}
+
+@test "the NodeClass sets DefaultDeny with event logs, and waits for the policy controller's ConfigMap" {
+  nodepools=infra/modules/node-pools/main.tf
+  grep -qE '^ +networkPolicy +\= "DefaultDeny"$' "$nodepools"
+  grep -qE '^ +networkPolicyEventLogs +\= "Enabled"$' "$nodepools"
+  grep -q 'depends_on = \[kubernetes_config_map_v1.network_policy_controller\]' "$nodepools"
+  grep -qE '^ +"enable-network-policy-controller" += "true"$' "$nodepools"
+}
+
+@test "the Admin rules of OpenTofu and Flux have distinct priorities, and the Pass comes last" {
+  # `priority = 10` in the flux unit's module, `priority: 30` in Flux's manifest.
+  tofu=$(grep -hoE '^ +priority += [0-9]+' infra/modules/flux/network-policy.tf | grep -oE '[0-9]+')
+  flux=$(grep -hoE '^  priority: [0-9]+' platform/policies/network/cluster-network-policies.yaml | grep -oE '[0-9]+')
+  all=$(printf '%s\n%s\n' "$tofu" "$flux")
+  [[ -z "$(sort -n <<<"$all" | uniq -d)" ]]
+  pass=$(sed -n '/^  name: platform-pass$/,$p' platform/policies/network/cluster-network-policies.yaml | grep -m1 '^  priority:' | grep -oE '[0-9]+')
+  [[ "$pass" == "$(sort -n <<<"$all" | tail -n 1)" ]]
+}
+
+@test "the Accept rule names an address and the Deny rule names namespaces, so no traffic matches both" {
+  rules=platform/policies/network/cluster-network-policies.yaml
+  accept=$(sed -n '/^  name: platform-pod-identity$/,/^---$/p' $rules)
+  deny=$(sed -n '/^  name: platform-team-to-platform$/,/^---$/p' $rules)
+  [[ "$accept" == *'action: Accept'* && "$accept" == *'networks: ["169.254.170.23/32"]'* ]]
+  [[ "$deny" == *'action: Deny'* && "$deny" == *'operator: NotIn'* && "$deny" != *'networks:'* ]]
+}
+
+@test "each team namespace is classified, restricted and starts isolated by platform-default-deny" {
+  for team in storefront payments; do
+    file=platform/tenants/$team.yaml
+    grep -q "^    k8s-hardening-test/namespace-type: team$" "$file"
+    grep -q "^    k8s-hardening-test/owner: $team$" "$file"
+    grep -q "^    pod-security.kubernetes.io/enforce: restricted$" "$file"
+    # No Pod Identity opt-in until increment 6.
+    ! grep -q '^    k8s-hardening-test/pod-identity:' "$file"
+    # The default deny selects every pod and lists both directions, with no rules.
+    grep -q "^  name: platform-default-deny$" "$file"
+    grep -q "^  namespace: $team$" "$file"
+    grep -q "^  podSelector: {}$" "$file"
+    # Only that document: `platform-mesh-probes` below it has an ingress rule.
+    deny=$(sed -n '/^  name: platform-default-deny$/,/^---$/p' "$file")
+    [[ "$deny" != *$'\n  ingress:'* && "$deny" != *$'\n  egress:'* ]]
+  done
+}
+
+@test "each team namespace is enrolled in the mesh, admits ambient's kubelet probe source, and allows no meshed call" {
+  for team in storefront payments; do
+    file=platform/tenants/$team.yaml
+    grep -q "^    istio.io/dataplane-mode: ambient$" "$file"
+    probes=$(sed -n '/^  name: platform-mesh-probes$/,/^---$/p' "$file")
+    [[ "$probes" == *"namespace: $team"* && "$probes" == *'cidr: 169.254.7.127/32'* && "$probes" == *'- Ingress'* && "$probes" != *'- Egress'* ]]
+    # The allow-nothing policy has no rules: an empty spec.
+    allow_nothing=$(sed -n '/^kind: AuthorizationPolicy$/,$p' "$file")
+    [[ "$allow_nothing" == *$'name: platform-allow-nothing\n  namespace: '"$team"$'\nspec: {}'* ]]
+  done
+}
+
+@test "the tenants layer waits for the mesh layer, which waits for platform-services" {
+  [[ "$(grep -A3 '^  dependsOn:' clusters/sandbox/tenants.yaml | grep -- '- name:')" == '    - name: mesh' ]]
+  [[ "$(grep -A3 '^  dependsOn:' clusters/sandbox/mesh.yaml | grep -- '- name:')" == '    - name: platform-services' ]]
+}

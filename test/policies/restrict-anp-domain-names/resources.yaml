@@ -1,0 +1,131 @@
+apiVersion: networking.k8s.aws/v1alpha1
+kind: ApplicationNetworkPolicy
+metadata:
+  name: exact-host
+  namespace: storefront
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - domainNames: [api.example.com, Payments.Example.com]
+---
+apiVersion: networking.k8s.aws/v1alpha1
+kind: ApplicationNetworkPolicy
+metadata:
+  name: valid-wildcard
+  namespace: storefront
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - domainNames: ["*.example.com", "*.cdn.example.com"]
+---
+# No domain names at all (pod and namespace peers only).
+apiVersion: networking.k8s.aws/v1alpha1
+kind: ApplicationNetworkPolicy
+metadata:
+  name: no-domains
+  namespace: storefront
+spec:
+  podSelector: {}
+  policyTypes: [Egress, Ingress]
+  egress:
+    - to:
+        - podSelector: {}
+  ingress:
+    - from:
+        - podSelector: {}
+---
+apiVersion: networking.k8s.aws/v1alpha1
+kind: ApplicationNetworkPolicy
+metadata:
+  name: star
+  namespace: storefront
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - domainNames: ["*"]
+---
+apiVersion: networking.k8s.aws/v1alpha1
+kind: ApplicationNetworkPolicy
+metadata:
+  name: star-com
+  namespace: storefront
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - domainNames: ["*.com"]
+---
+# A valid name beside an invalid one in a later rule is still rejected.
+apiVersion: networking.k8s.aws/v1alpha1
+kind: ApplicationNetworkPolicy
+metadata:
+  name: second-rule-wildcard
+  namespace: storefront
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - domainNames: [api.example.com]
+    - to:
+        - domainNames: ["*.example.com", "*.org"]
+---
+# A wildcard anywhere but the leading label.
+apiVersion: networking.k8s.aws/v1alpha1
+kind: ApplicationNetworkPolicy
+metadata:
+  name: inner-wildcard
+  namespace: storefront
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - domainNames: ["api.*.example.com", "a*.example.com", "**.example.com"]
+---
+# Not an FQDN: one label, a trailing dot, an empty label, or a stray character.
+apiVersion: networking.k8s.aws/v1alpha1
+kind: ApplicationNetworkPolicy
+metadata:
+  name: malformed
+  namespace: storefront
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - domainNames: [intranet, "example.com.", "api..example.com", "-bad.example.com", "api.example.com/path"]
+---
+# What the CRD's pattern admits (an underscore, a label that starts with `^` through its `A-z`
+# range) and this policy refuses: the part of the policy that is not only defence in depth.
+apiVersion: networking.k8s.aws/v1alpha1
+kind: ApplicationNetworkPolicy
+metadata:
+  name: schema-gaps
+  namespace: storefront
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - domainNames: ["api_internal.example.com", "^a.example.com", "*.example.com."]
+---
+# A platform namespace is not judged.
+apiVersion: networking.k8s.aws/v1alpha1
+kind: ApplicationNetworkPolicy
+metadata:
+  name: star
+  namespace: kyverno
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - domainNames: ["*"]

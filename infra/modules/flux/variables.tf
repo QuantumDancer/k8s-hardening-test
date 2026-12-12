@@ -23,6 +23,24 @@ variable "aws_profile" {
   type        = string
 }
 
+variable "api_server_cidrs" {
+  description = "The CIDRs of the cluster's private subnets, where EKS puts the control-plane network interfaces (ADR 0011). The API server is reached, and calls the Kyverno webhook, from addresses in them."
+  type        = list(string)
+
+  # Exactly two, one per Availability Zone as the network unit builds them: the layers' policies
+  # name `api_server_cidr_a` and `api_server_cidr_b` one by one, because `flux-runtime-info` cannot
+  # carry a list (main.tf, `managed_resources`).
+  validation {
+    condition     = length(var.api_server_cidrs) == 2
+    error_message = "api_server_cidrs must hold exactly the two private-subnet CIDRs; the platform's NetworkPolicies name two (api_server_cidr_a, api_server_cidr_b)."
+  }
+}
+
+variable "service_ipv4_cidr" {
+  description = "The cluster's Service CIDR. The node DNS address, which every pod's resolver points at, is its .10 (EKS user guide, automode/auto-net-pol.adoc)."
+  type        = string
+}
+
 variable "artifact_url" {
   description = "The oci:// URL of the public GHCR package that holds the platform artifact. Lowercase, as GHCR requires."
   type        = string

@@ -1,0 +1,20 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Value
+metadata:
+  name: values
+namespaces:
+  - apiVersion: v1
+    kind: Namespace
+    metadata:
+      name: storefront
+      labels:
+        k8s-hardening-test/namespace-type: team
+        k8s-hardening-test/owner: storefront
+        istio.io/dataplane-mode: ambient
+  - apiVersion: v1
+    kind: Namespace
+    metadata:
+      name: kyverno
+      labels:
+        k8s-hardening-test/namespace-type: platform
+        k8s-hardening-test/owner: platform-engineering

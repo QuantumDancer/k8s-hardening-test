@@ -1,0 +1,411 @@
+{
+  "apiVersion": "v1",
+  "items": [
+    {
+      "apiVersion": "karpenter.sh/v1",
+      "kind": "NodeClaim",
+      "metadata": {
+        "annotations": {
+          "eks.amazonaws.com/ca-bundle-hash": "7293826701440357891",
+          "eks.amazonaws.com/kubelet-version": "1.37",
+          "eks.amazonaws.com/nodeclass-hash": "8161533484078708208",
+          "eks.amazonaws.com/nodeclass-hash-version": "v2",
+          "karpenter.sh/nodeclaim-min-values-relaxed": "false",
+          "karpenter.sh/nodeclaim-termination-timestamp": "2026-12-12T17:34:17Z",
+          "karpenter.sh/nodepool-hash": "9744648646726174843",
+          "karpenter.sh/nodepool-hash-version": "v3"
+        },
+        "creationTimestamp": "2026-12-12T17:13:22Z",
+        "deletionGracePeriodSeconds": 0,
+        "deletionTimestamp": "2026-12-12T17:29:17Z",
+        "finalizers": [
+          "karpenter.sh/termination"
+        ],
+        "generateName": "product-",
+        "generation": 2,
+        "labels": {
+          "app.kubernetes.io/managed-by": "eks",
+          "eks.amazonaws.com/compute-type": "auto",
+          "eks.amazonaws.com/instance-capability-flex": "false",
+          "eks.amazonaws.com/instance-category": "c",
+          "eks.amazonaws.com/instance-cpu": "2",
+          "eks.amazonaws.com/instance-cpu-manufacturer": "intel",
+          "eks.amazonaws.com/instance-cpu-sustained-clock-speed-mhz": "3400",
+          "eks.amazonaws.com/instance-ebs-bandwidth": "4750",
+          "eks.amazonaws.com/instance-encryption-in-transit-supported": "false",
+          "eks.amazonaws.com/instance-family": "c5",
+          "eks.amazonaws.com/instance-generation": "5",
+          "eks.amazonaws.com/instance-hypervisor": "nitro",
+          "eks.amazonaws.com/instance-memory": "4096",
+          "eks.amazonaws.com/instance-min-cpus-per-numa": "2",
+          "eks.amazonaws.com/instance-min-memory-per-numa": "3768",
+          "eks.amazonaws.com/instance-network-bandwidth": "750",
+          "eks.amazonaws.com/instance-numa-nodes": "1",
+          "eks.amazonaws.com/instance-size": "large",
+          "eks.amazonaws.com/nitro-sandbox": "false",
+          "eks.amazonaws.com/nodeclass": "k8sht",
+          "karpenter.k8s.aws/instance-tenancy": "default",
+          "karpenter.sh/capacity-type": "spot",
+          "karpenter.sh/nodepool": "product",
+          "kubernetes.io/arch": "amd64",
+          "kubernetes.io/os": "linux",
+          "node.kubernetes.io/instance-type": "c5.large",
+          "topology.k8s.aws/zone-id": "euc1-az2",
+          "topology.kubernetes.io/region": "eu-central-1",
+          "topology.kubernetes.io/zone": "eu-central-1a"
+        },
+        "name": "product-bdfp7",
+        "ownerReferences": [
+          {
+            "apiVersion": "karpenter.sh/v1",
+            "blockOwnerDeletion": true,
+            "kind": "NodePool",
+            "name": "product",
+            "uid": "652a332e-38bb-48f7-a22b-6a03a2272e75"
+          }
+        ],
+        "resourceVersion": "12339",
+        "uid": "392600bd-1dc4-4015-ba0c-a45095e47c6e"
+      },
+      "spec": {
+        "expireAfter": "336h",
+        "nodeClassRef": {
+          "group": "eks.amazonaws.com",
+          "kind": "NodeClass",
+          "name": "k8sht"
+        },
+        "requirements": [
+          {
+            "key": "eks.amazonaws.com/nodeclass",
+            "operator": "In",
+            "values": [
+              "k8sht"
+            ]
+          },
+          {
+            "key": "node.kubernetes.io/instance-type",
+            "operator": "In",
+            "values": [
+              "c5.2xlarge",
+              "c5.large",
+              "c5.xlarge",
+              "c5a.2xlarge",
+              "c5a.large",
+              "c5a.xlarge",
+              "c5ad.2xlarge",
+              "c5ad.large",
+              "c5ad.xlarge",
+              "c5d.2xlarge",
+              "c5d.large",
+              "c5d.xlarge",
+              "c5n.2xlarge",
+              "c5n.large",
+              "c5n.xlarge",
+              "c6a.2xlarge",
+              "c6a.large",
+              "c6a.xlarge",
+              "c6i.2xlarge",
+              "c6i.large",
+              "c6i.xlarge",
+              "c6id.2xlarge",
+              "c6id.large",
+              "c6id.xlarge",
+              "c6in.2xlarge",
+              "c6in.large",
+              "c6in.xlarge",
+              "c7a.2xlarge",
+              "c7a.large",
+              "c7a.xlarge",
+              "c7i-flex.2xlarge",
+              "c7i-flex.large",
+              "c7i-flex.xlarge",
+              "c7i.2xlarge",
+              "c7i.large",
+              "c7i.xlarge",
+              "c8a.2xlarge",
+              "c8a.large",
+              "c8a.xlarge",
+              "c8i-flex.2xlarge",
+              "c8i-flex.large",
+              "c8i-flex.xlarge",
+              "c8i.2xlarge",
+              "c8i.large",
+              "c8i.xlarge",
+              "c8id.2xlarge",
+              "c8id.large",
+              "c8id.xlarge",
+              "c8in.2xlarge",
+              "c8in.large",
+              "c8in.xlarge",
+              "c8ine.2xlarge",
+              "c8ine.large",
+              "c8ine.xlarge",
+              "m5.2xlarge",
+              "m5.large",
+              "m5.xlarge",
+              "m5a.2xlarge",
+              "m5a.large",
+              "m5a.xlarge",
+              "m5ad.2xlarge",
+              "m5ad.large",
+              "m5ad.xlarge",
+              "m5d.2xlarge",
+              "m5d.large",
+              "m5d.xlarge",
+              "m5dn.2xlarge",
+              "m5dn.large",
+              "m5dn.xlarge",
+              "m5n.2xlarge",
+              "m5n.large",
+              "m5n.xlarge",
+              "m5zn.2xlarge",
+              "m5zn.large",
+              "m5zn.xlarge",
+              "m6a.2xlarge",
+              "m6a.large",
+              "m6a.xlarge",
+              "m6i.2xlarge",
+              "m6i.large",
+              "m6i.xlarge",
+              "m6id.2xlarge",
+              "m6id.large",
+              "m6id.xlarge",
+              "m6idn.2xlarge",
+              "m6idn.large",
+              "m6idn.xlarge",
+              "m6in.2xlarge",
+              "m6in.large",
+              "m6in.xlarge",
+              "m7a.2xlarge",
+              "m7a.large",
+              "m7a.xlarge",
+              "m7i-flex.2xlarge",
+              "m7i-flex.large",
+              "m7i-flex.xlarge",
+              "m7i.2xlarge",
+              "m7i.large",
+              "m7i.xlarge",
+              "m8a.2xlarge",
+              "m8a.large",
+              "m8a.xlarge",
+              "m8azn.large",
+              "m8azn.xlarge",
+              "m8i-flex.2xlarge",
+              "m8i-flex.large",
+              "m8i-flex.xlarge",
+              "m8i.2xlarge",
+              "m8i.large",
+              "m8i.xlarge",
+              "m8id.2xlarge",
+              "m8id.large",
+              "m8id.xlarge",
+              "r5.2xlarge",
+              "r5.large",
+              "r5.xlarge",
+              "r5a.2xlarge",
+              "r5a.large",
+              "r5a.xlarge",
+              "r5ad.2xlarge",
+              "r5ad.large",
+              "r5ad.xlarge",
+              "r5b.2xlarge",
+              "r5b.large",
+              "r5b.xlarge",
+              "r5d.2xlarge",
+              "r5d.large",
+              "r5d.xlarge",
+              "r5dn.2xlarge",
+              "r5dn.large",
+              "r5dn.xlarge",
+              "r5n.2xlarge",
+              "r5n.large",
+              "r5n.xlarge",
+              "r6a.2xlarge",
+              "r6a.large",
+              "r6a.xlarge",
+              "r6i.2xlarge",
+              "r6i.large",
+              "r6i.xlarge",
+              "r6id.2xlarge",
+              "r6id.large",
+              "r6id.xlarge",
+              "r6idn.2xlarge",
+              "r6idn.large",
+              "r6idn.xlarge",
+              "r6in.2xlarge",
+              "r6in.large",
+              "r6in.xlarge",
+              "r7a.2xlarge",
+              "r7a.large",
+              "r7a.xlarge",
+              "r7i.2xlarge",
+              "r7i.large",
+              "r7i.xlarge",
+              "r7iz.2xlarge",
+              "r7iz.large",
+              "r7iz.xlarge",
+              "r8a.2xlarge",
+              "r8a.large",
+              "r8a.xlarge",
+              "r8i-flex.2xlarge",
+              "r8i-flex.large",
+              "r8i-flex.xlarge",
+              "r8i.2xlarge",
+              "r8i.large",
+              "r8i.xlarge",
+              "r8ib.2xlarge",
+              "r8ib.large",
+              "r8ib.xlarge",
+              "r8id.2xlarge",
+              "r8id.large",
+              "r8id.xlarge",
+              "r8in.2xlarge",
+              "r8in.large",
+              "r8in.xlarge"
+            ]
+          },
+          {
+            "key": "kubernetes.io/os",
+            "operator": "In",
+            "values": [
+              "linux"
+            ]
+          },
+          {
+            "key": "karpenter.sh/capacity-type",
+            "operator": "In",
+            "values": [
+              "on-demand",
+              "spot"
+            ]
+          },
+          {
+            "key": "kubernetes.io/arch",
+            "operator": "In",
+            "values": [
+              "amd64"
+            ]
+          },
+          {
+            "key": "eks.amazonaws.com/instance-size",
+            "operator": "In",
+            "values": [
+              "2xlarge",
+              "large",
+              "xlarge"
+            ]
+          },
+          {
+            "key": "eks.amazonaws.com/instance-generation",
+            "operator": "Gte",
+            "values": [
+              "5"
+            ]
+          },
+          {
+            "key": "eks.amazonaws.com/instance-category",
+            "operator": "In",
+            "values": [
+              "c",
+              "m",
+              "r"
+            ]
+          },
+          {
+            "key": "karpenter.sh/nodepool",
+            "operator": "In",
+            "values": [
+              "product"
+            ]
+          }
+        ],
+        "resources": {
+          "requests": {
+            "pods": "1"
+          }
+        },
+        "terminationGracePeriod": "5m0s"
+      },
+      "status": {
+        "allocatable": {
+          "cpu": "1780m",
+          "ephemeral-storage": "71Gi",
+          "memory": "3114216Ki",
+          "pods": "27"
+        },
+        "capacity": {
+          "cpu": "2",
+          "ephemeral-storage": "80Gi",
+          "memory": "3858664Ki",
+          "pods": "27"
+        },
+        "conditions": [
+          {
+            "lastTransitionTime": "2026-12-12T17:13:25Z",
+            "message": "",
+            "observedGeneration": 2,
+            "reason": "Launched",
+            "status": "True",
+            "type": "Launched"
+          },
+          {
+            "lastTransitionTime": "2026-12-12T17:13:38Z",
+            "message": "",
+            "observedGeneration": 2,
+            "reason": "Registered",
+            "status": "True",
+            "type": "Registered"
+          },
+          {
+            "lastTransitionTime": "2026-12-12T17:13:41Z",
+            "message": "",
+            "observedGeneration": 2,
+            "reason": "Initialized",
+            "status": "True",
+            "type": "Initialized"
+          },
+          {
+            "lastTransitionTime": "2026-12-12T17:15:19Z",
+            "message": "",
+            "observedGeneration": 2,
+            "reason": "ConsistentStateFound",
+            "status": "True",
+            "type": "ConsistentStateFound"
+          },
+          {
+            "lastTransitionTime": "2026-12-12T17:27:58Z",
+            "message": "",
+            "observedGeneration": 2,
+            "reason": "Consolidatable",
+            "status": "True",
+            "type": "Consolidatable"
+          },
+          {
+            "lastTransitionTime": "2026-12-12T17:29:17Z",
+            "message": "Draining",
+            "observedGeneration": 2,
+            "reason": "Draining",
+            "status": "Unknown",
+            "type": "Drained"
+          },
+          {
+            "lastTransitionTime": "2026-12-12T17:13:41Z",
+            "message": "",
+            "observedGeneration": 2,
+            "reason": "Ready",
+            "status": "True",
+            "type": "Ready"
+          }
+        ],
+        "imageID": "ami-02c11e0dc2387b64c",
+        "lastPodEventTime": "2026-12-12T17:29:17Z",
+        "nodeName": "i-0b113c115c4ecaee1",
+        "providerID": "aws:///eu-central-1a/i-0b113c115c4ecaee1"
+      }
+    }
+  ],
+  "kind": "List",
+  "metadata": {
+    "resourceVersion": ""
+  }
+}

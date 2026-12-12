@@ -1,0 +1,56 @@
+# Every Namespace says whether it is a team namespace or a platform namespace, and who owns it
+# (OWASP-K8S-2025 K07; ADR 0011, glossary: Team namespace, Platform namespace). The platform's
+# network rules tell the two kinds apart by these labels, so a namespace without them would fall
+# on the wrong side of the team-to-platform boundary without anyone choosing it.
+#
+# - `k8s-hardening-test/namespace-type` is `platform` or `team`;
+#   `k8s-hardening-test/owner` is `platform-engineering`, `storefront` or `payments`.
+# - `owners` is the allowlist of owners, each with the type it implies: a product team owns team
+#   namespaces and platform engineering owns every other. A new product team is one more entry
+#   here (the tenancy contract, ADR 0006, creates its namespaces). The second validation judges
+#   the pair, and only when the owner is known, so an unknown owner is reported once, by the first.
+# - `kube-system` is excluded, as it is from require-namespace-psa-level: AWS manages what runs in
+#   it, and the platform's rules count an unlabelled namespace as a platform namespace. The
+#   namespaceSelector matches the Namespace object's own `kubernetes.io/metadata.name` label,
+#   which the API server sets before admission (see require-namespace-psa-level.yaml). Unlike
+#   that policy, `flux-system` and `kyverno` are judged: both carry the labels.
+# - Namespaces made before Kyverno runs (`flux-system`, `flux-operator-bootstrap`) get their
+#   labels from OpenTofu, and EKS's own from namespaces/namespace-labels.yaml, so that they
+#   pass this policy once it runs.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: require-namespace-classification
+  annotations:
+    k8s-hardening-test/controls: "OWASP-K8S-2025 K07"
+spec:
+  validationActions: [Deny]
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [namespaces]
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: NotIn
+          values: [kube-system]
+  variables:
+    - name: owners
+      expression: "{'platform-engineering': 'platform', 'storefront': 'team', 'payments': 'team'}"
+    - name: labels
+      expression: "has(object.metadata.labels) ? object.metadata.labels : {}"
+    - name: type
+      expression: "('k8s-hardening-test/namespace-type' in variables.labels ? variables.labels['k8s-hardening-test/namespace-type'] : '')"
+    - name: owner
+      expression: "('k8s-hardening-test/owner' in variables.labels ? variables.labels['k8s-hardening-test/owner'] : '')"
+  validations:
+    - expression: "variables.type in ['platform', 'team'] && variables.owner in variables.owners"
+      messageExpression: >-
+        'OWASP-K8S-2025 K07: Namespace ' + object.metadata.name + ' has no k8s-hardening-test/namespace-type of platform or team, or no k8s-hardening-test/owner of platform-engineering, storefront or payments. ' +
+        'Fix: set both labels (team namespaces are owned by their product team, every other namespace by platform-engineering).'
+    - expression: "!(variables.owner in variables.owners) || variables.owners[variables.owner] == variables.type"
+      messageExpression: >-
+        'OWASP-K8S-2025 K07: Namespace ' + object.metadata.name + ' is owned by ' + variables.owner + ' but has namespace-type ' + variables.type + '. ' +
+        'Fix: set k8s-hardening-test/namespace-type to ' + variables.owners[variables.owner] + ', or change the owner (a team namespace needs a product team, a platform namespace needs platform-engineering).'

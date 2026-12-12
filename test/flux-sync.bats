@@ -30,15 +30,17 @@ module_sync() {
       gsub(/local\./, ""); print }' "$MODULE"
 }
 
-# The `verify` patch's text, indentation stripped, from the manifest's block scalar and from the
-# module's heredoc.
+# The text of the Nth (1-based) entry of `kustomize.patches`, indentation stripped, from the
+# manifest's block scalar and from the module's heredoc. The `verify` patch is the first, the
+# scheduling patch the second.
 git_patch() {
-  awk '/^      - patch: \|/ { in_patch = 1; next } in_patch && /^        target:/ { in_patch = 0 }
+  awk -v want="$1" '/^      - patch: \|/ { n++; in_patch = (n == want); next }
+    in_patch && /^        target:/ { in_patch = 0 }
     in_patch { gsub(/^ +/, ""); print }' "$GIT_INSTANCE"
 }
 
 module_patch() {
-  awk '/patch +=  *<<-EOT/ { in_patch = 1; next } in_patch && /EOT/ { in_patch = 0 }
+  awk -v want="$1" '/patch +=  *<<-EOT/ { n++; in_patch = (n == want); next } in_patch && /EOT/ { in_patch = 0 }
     in_patch { gsub(/^ +/, ""); gsub(/\$\{local\.flux_verify_subject\}/, "${flux_verify_subject}"); print }' "$MODULE"
 }
 
@@ -49,29 +51,40 @@ module_patch() {
 }
 
 @test "the two FluxInstances carry the same cosign verify patch" {
-  [[ -n "$(git_patch)" ]]
-  [[ "$(git_patch)" == "$(module_patch)" ]]
-  [[ "$(git_patch)" == *"provider: cosign"* ]]
-  [[ "$(git_patch)" == *'issuer: ^https://token\.actions\.githubusercontent\.com$'* ]]
+  [[ -n "$(git_patch 1)" ]]
+  [[ "$(git_patch 1)" == "$(module_patch 1)" ]]
+  [[ "$(git_patch 1)" == *"provider: cosign"* ]]
+  [[ "$(git_patch 1)" == *'issuer: ^https://token\.actions\.githubusercontent\.com$'* ]]
 }
 
-# The PSA labels of `flux-system` as `<label> <value>` lines: the manifest's
-# `commonMetadata.labels` and the module's `flux_system_psa_labels`, which is both the module's
+# Flux's controllers run on the tainted `platform` pool (ADR 0003). If the module's instance
+# placed them differently, Flux taking the instance over would reschedule them.
+@test "the two FluxInstances carry the same scheduling patch, which places Flux on the platform pool" {
+  [[ -n "$(git_patch 2)" ]]
+  [[ "$(git_patch 2)" == "$(module_patch 2)" ]]
+  [[ "$(git_patch 2)" == *"karpenter.sh/nodepool: platform"* ]]
+  [[ "$(git_patch 2)" == *"key: k8s-hardening-test/pool"* ]]
+}
+
+# The labels of `flux-system` (PSA and classification) as `<label> <value>` lines: the manifest's
+# `commonMetadata.labels` and the module's `flux_system_labels`, which is both the module's
 # `common_metadata` and its instance's `commonMetadata`.
-git_psa_labels() {
+git_labels() {
   awk '/^  commonMetadata:/ { in_meta = 1; next } in_meta && /^  [a-z]/ { in_meta = 0 }
-    in_meta && /pod-security/ { gsub(/^ +/, ""); sub(/: /, " "); print }' "$GIT_INSTANCE"
+    in_meta && !/labels:/ && /: / { gsub(/^ +/, ""); sub(/: /, " "); print }' "$GIT_INSTANCE"
 }
 
-module_psa_labels() {
-  awk '/^  flux_system_psa_labels = \{/ { in_labels = 1; next } in_labels && /^  \}/ { in_labels = 0 }
+module_labels() {
+  awk '/^  flux_system_labels = \{/ { in_labels = 1; next } in_labels && /^  \}/ { in_labels = 0 }
     in_labels && NF { gsub(/^ +/, ""); gsub(/"/, ""); sub(/ *= */, " "); print }' "$MODULE"
 }
 
-@test "the two FluxInstances label flux-system with the same PSA labels" {
-  [[ -n "$(git_psa_labels)" ]]
-  [[ "$(git_psa_labels)" == "$(module_psa_labels)" ]]
-  [[ "$(git_psa_labels)" == *"pod-security.kubernetes.io/enforce restricted"* ]]
+@test "the two FluxInstances label flux-system with the same labels" {
+  [[ -n "$(git_labels)" ]]
+  [[ "$(git_labels)" == "$(module_labels)" ]]
+  [[ "$(git_labels)" == *"pod-security.kubernetes.io/enforce restricted"* ]]
+  [[ "$(git_labels)" == *"k8s-hardening-test/namespace-type platform"* ]]
+  [[ "$(git_labels)" == *"k8s-hardening-test/owner platform-engineering"* ]]
 }
 
 @test "flux-runtime-info carries every value the manifest in Git substitutes into the sync" {

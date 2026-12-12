@@ -1,0 +1,53 @@
+# The exemption's own resource: the pod `kubectl debug node/<node> --profile=sysadmin` creates
+# (privileged, in the node's PID, IPC and network namespaces, `allowPrivilegeEscalation` unset),
+# in the evidence namespace under the name kubectl gives it.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: node-debugger-ip-10-0-1-5-x7k2p
+  namespace: k8sht-evidence-netpol
+spec:
+  hostNetwork: true
+  hostPID: true
+  hostIPC: true
+  restartPolicy: Never
+  containers:
+    - name: debugger
+      image: public.ecr.aws/amazonlinux/amazonlinux:2023
+      securityContext:
+        privileged: true
+---
+# Everything below is outside the exemption and is rejected by all five policies.
+# The same pod in a team namespace.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: node-debugger-ip-10-0-1-5-x7k2p
+  namespace: storefront
+spec:
+  hostNetwork: true
+  hostPID: true
+  hostIPC: true
+  restartPolicy: Never
+  containers:
+    - name: debugger
+      image: public.ecr.aws/amazonlinux/amazonlinux:2023
+      securityContext:
+        privileged: true
+---
+# A privileged pod of another name in the evidence namespace.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: privileged-probe
+  namespace: k8sht-evidence-netpol
+spec:
+  hostNetwork: true
+  hostPID: true
+  hostIPC: true
+  restartPolicy: Never
+  containers:
+    - name: probe
+      image: public.ecr.aws/amazonlinux/amazonlinux:2023
+      securityContext:
+        privileged: true

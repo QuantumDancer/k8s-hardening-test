@@ -72,8 +72,9 @@ scripts/start.sh   # builds every unit under infra/sandbox/eu-central-1/
 scripts/stop.sh    # destroys them again
 ```
 
-Both first check that the `k8sht-sandbox` SSO token outlasts the run: 20 minutes each, the
-measured 12 for a start and 13 for a stop with margin, overridable with
+Both first check that the `k8sht-sandbox` SSO token outlasts the run: 20 minutes for a start (the
+measured 13 with margin) and 12 for a stop (the measured 9 to 10: about a minute to prune the Flux
+layers, 2.5 to drain the nodes and 5 to destroy), overridable with
 `K8SHT_START_EXPECTED_MINUTES` and `K8SHT_STOP_EXPECTED_MINUTES`. The token lasts an hour after
 `aws sso login`, so sign in shortly before a start or stop.
 When it does not, or the token cannot be read, they change nothing and name the
@@ -98,7 +99,7 @@ the apply, `start.sh` waits up to 5 minutes (`K8SHT_FLUX_WAIT`) for the `access`
 and fails naming it otherwise; the other four layers' states are printed, not waited for.
 `stop.sh` removes the `flux` unit from state instead of destroying it. While the cluster is up and
 the `k8sht` context exists, it also has Flux remove the platform layers first (ADR 0007): it
-suspends the `FluxInstance` and the root `flux-system` Kustomization, then deletes the `tenants`,
+suspends the `FluxInstance` and the root `flux-system` Kustomization, then deletes the `tenants`, `mesh`,
 `platform-services`, `policies` and `kyverno` Kustomizations in reverse `dependsOn` order, each
 waiting until what it applied is gone. Otherwise a PodDisruptionBudget such as Kyverno's would
 block the nodes' drain once the NodePools are gone, and the NodeClass destroy would time out. A
@@ -138,8 +139,16 @@ diagnosis, fixes the cause and runs the script again.
 The watcher reads the cluster through a kubeconfig of its own in a temporary directory, never the
 owner's, so during a start it works before `start.sh` writes the `k8sht` context. The NodePools
 carry a `terminationGracePeriod` of 5 minutes (`infra/modules/node-pools`), so a drain a budget
-blocks ends on its own; the `flux` unit's bootstrap has a 5-minute `timeout`
-(`infra/modules/flux`).
+blocks ends on its own; the `flux` unit's bootstrap has a 4-minute `timeout`
+(`infra/modules/flux`; it measured 1m18s).
+
+A stop the watchdog interrupts says so, skips the orphan check and ends with the diagnosis: the
+destroy was cut short on purpose, so the check would list most of the session as left behind and
+look again for minutes. Fix the cause and run `stop.sh` again; that run's orphan check is the one
+that counts. A clean start or stop prints no `watch: FATAL`; a clean stop prints no `watch:` line
+at all (a start prints a few `watch: pod ... is Pending (fatal if it lasts 180s)` lines while the
+nodes launch), so a Monitor that filters on `watch:` alone stays silent for most of a stop. Follow
+OpenTofu's `Destruction complete` lines too to see progress.
 
 ### The platform artifact guard
 
@@ -181,8 +190,9 @@ and stops, naming the `workstation-ip` key, when it differs from that value in
 `confidential-values`. Update the value there and re-run `start.sh`.
 
 To act in the cluster as a persona, run the guided check with the persona's group name (one of the
-`k8sht-*` groups of `docs/account-bootstrap.md`; the AWS profile defaults to that name, or set
-`K8SHT_PERSONA_PROFILE`):
+`k8sht-*` groups of `docs/account-bootstrap.md`; the AWS profile defaults to that name, so a
+profile named otherwise, such as `k8sht-platform-engineer-test`, needs `K8SHT_PERSONA_PROFILE`, as
+it did in the first live run):
 
 ```sh
 mise run persona-check k8sht-storefront-lead
@@ -192,8 +202,10 @@ It has you sign in as the test user with `--no-browser` in a private window, wri
 own context and kubeconfig user (the `k8sht` ones stay untouched, and it stops when they change),
 runs `kubectl auth whoami`, the Kubernetes checks of that persona's bindings (below), and the
 AWS-side `eks list-clusters` (allowed) and `s3 ls` (`AccessDenied`). When the checks finish,
-whatever their result, it removes the persona's own context and user again. It ends with the
-output redacted, ready to paste into an issue, and exits 1 when a check does not match. It needs
+whatever their result, it removes the persona's own context and user again and makes the context
+that was current before the check current again (none, when none was). It ends with the
+output redacted (the access key ID and role unique ID that `auth whoami` prints included), ready to
+paste into an issue, and exits 1 when a check does not match. It needs
 the profile from step 11 of the bootstrap and a running cluster.
 
 What each persona is checked against follows `platform/access/bindings.yaml`:

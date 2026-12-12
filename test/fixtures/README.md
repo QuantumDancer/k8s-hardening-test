@@ -27,9 +27,18 @@ A response no live run has produced (an error, an edge state) stays a hand-writt
 
 ## Recordings
 
-None yet. Increment 2's committed `evidence/` holds the scripts' trimmed output, not the tools' raw
+Increment 2's committed `evidence/` holds the scripts' trimmed output, not the tools' raw
 responses, so it cannot stand in for one. The calls still to capture are listed in each stub's
 `Stub, not recorded:` comment (`grep -rn "Stub, not recorded" test/`).
 
+A recording of an error message is plain text (`.txt`), not JSON: `test/fixtures.bats` then checks
+it only with the confidentiality scan.
+
 | File | Tool and version | Command | Captured |
 | ---- | ---------------- | ------- | -------- |
+| `kubectl/nodeclaims-deleting.json` | kubectl, EKS 1.37 | `kubectl get nodeclaims -o json`, the `NodeClaim` items of the list `kubectl get nodeclaims,pdb -A -o json` printed, split with `jq '.items \|= map(select(.kind == "NodeClaim"))'` | 2026-12-12 (#107), the planted failing stop: a NodeClaim of the `product` pool being deleted |
+| `kubectl/poddisruptionbudgets-blocker.json` | kubectl, EKS 1.37 | `kubectl get pdb -A -o json`, the `PodDisruptionBudget` items of the same list, split the same way | 2026-12-12 (#107), the same moment: the `blocker-test/blocker` budget with `maxUnavailable: 0` |
+| `kubectl/auth-whoami-platform-engineer.txt`, `kubectl/get-secrets-forbidden.txt`, `aws/eks-list-clusters.json`, `aws/s3-ls-accessdenied.txt` | kubectl, aws-cli v2 | `kubectl auth whoami`, `get secrets --all-namespaces`, `aws eks list-clusters`, `aws s3 ls`, as the platform engineer | 2026-12-12 (#107). From the persona-check wizard's redacted output (placeholders as `scripts/redact.sh` writes them, access key ID and role unique ID included), not saved raw |
+| `netpol/network-policy-agent.log` | Auto Mode network policy agent, EKS 1.37 | `tail` of `/var/log/aws-routed-eni/network-policy-agent.log` on a node, read through `kubectl debug node/<node> --profile=sysadmin` | 2026-12-12 (#110). Four real lines, unedited: two `Verdict DENY` flows (the flow is in the `msg` text, no `Verdict` field) and two DNS proxy health checks. The addresses are private pod and Service IPs |
+| `kubectl/rollout-restart-forbidden.txt` | kubectl, EKS 1.37 | `kubectl --context <persona> -n flux-system rollout restart deployment/source-controller`, as a platform engineer without elevation | 2026-12-12 (#107). Transcribed from the run's error, not saved raw: the user's ARN and the role suffix are replaced by placeholders |
+| `kubectl/apply-anp-domain-name-star-schema.txt` | kubectl, EKS 1.37 | `kubectl apply --dry-run=server -f -` of an `ApplicationNetworkPolicy` whose egress peer has `domainNames: ["*"]`, in the team namespace `storefront` | 2026-12-12 (#112). The API server's own refusal by the CRD pattern, before Kyverno; the `*.com` case has no recording of its own (`Stub, not recorded:` in `test/evidence.bats`) |
