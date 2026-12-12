@@ -1,7 +1,8 @@
 # The platform's NodeClass and its `platform` and `product` NodePools (ADR 0003), applied to the
-# `cluster` unit's cluster through the Kubernetes API.
+# `cluster` unit's cluster through the Kubernetes API, and the ConfigMap that switches on Auto
+# Mode's network policy controller.
 #
-# Controls: CIS-EKSAM-1.1.0 5.4.3
+# Controls: CIS-EKSAM-1.1.0 5.4.3, CIS-EKSAM-1.1.0 4.3.1, CIS-EKSAM-1.1.0 4.3.2, OWASP-K8S-2025 K07
 
 include "root" {
   path   = find_in_parent_folders("root.hcl")

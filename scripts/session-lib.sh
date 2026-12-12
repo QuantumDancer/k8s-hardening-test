@@ -333,7 +333,9 @@ session_run_watched() {
   state=$(mktemp -d)
   : >"$state/terragrunt.log"
   session_watch_fatal=''
-  "${BASH_SOURCE[0]%/*}/session-watch.sh" run "$mode" "$state" "$$" &
+  # By the absolute repo root, not this file's own path: start.sh sources this library by a
+  # relative path and then changes into infra/, so a relative path no longer resolves (#107).
+  "$session_artifact_repo_root/scripts/session-watch.sh" run "$mode" "$state" "$$" &
   watcher=$!
   # shellcheck disable=SC2064 # the values are fixed now, deliberately
   trap "kill $watcher 2>/dev/null || true; rm -rf '$state'" EXIT

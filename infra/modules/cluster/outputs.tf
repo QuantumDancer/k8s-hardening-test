@@ -23,6 +23,11 @@ output "private_subnet_ids" {
   value       = var.private_subnet_ids
 }
 
+output "service_ipv4_cidr" {
+  description = "The cluster's Service CIDR, which EKS picks when none is set. The node DNS address is its .10 (ADR 0011)."
+  value       = aws_eks_cluster.session.kubernetes_network_config[0].service_ipv4_cidr
+}
+
 output "node_storage_key_arn" {
   description = "ARN of the `node-storage` KMS key, which the NodeClass encrypts ephemeral storage with."
   value       = aws_kms_key.node_storage.arn
