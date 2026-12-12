@@ -30,15 +30,17 @@ module_sync() {
       gsub(/local\./, ""); print }' "$MODULE"
 }
 
-# The `verify` patch's text, indentation stripped, from the manifest's block scalar and from the
-# module's heredoc.
+# The text of the Nth (1-based) entry of `kustomize.patches`, indentation stripped, from the
+# manifest's block scalar and from the module's heredoc. The `verify` patch is the first, the
+# scheduling patch the second.
 git_patch() {
-  awk '/^      - patch: \|/ { in_patch = 1; next } in_patch && /^        target:/ { in_patch = 0 }
+  awk -v want="$1" '/^      - patch: \|/ { n++; in_patch = (n == want); next }
+    in_patch && /^        target:/ { in_patch = 0 }
     in_patch { gsub(/^ +/, ""); print }' "$GIT_INSTANCE"
 }
 
 module_patch() {
-  awk '/patch +=  *<<-EOT/ { in_patch = 1; next } in_patch && /EOT/ { in_patch = 0 }
+  awk -v want="$1" '/patch +=  *<<-EOT/ { n++; in_patch = (n == want); next } in_patch && /EOT/ { in_patch = 0 }
     in_patch { gsub(/^ +/, ""); gsub(/\$\{local\.flux_verify_subject\}/, "${flux_verify_subject}"); print }' "$MODULE"
 }
 
@@ -49,10 +51,19 @@ module_patch() {
 }
 
 @test "the two FluxInstances carry the same cosign verify patch" {
-  [[ -n "$(git_patch)" ]]
-  [[ "$(git_patch)" == "$(module_patch)" ]]
-  [[ "$(git_patch)" == *"provider: cosign"* ]]
-  [[ "$(git_patch)" == *'issuer: ^https://token\.actions\.githubusercontent\.com$'* ]]
+  [[ -n "$(git_patch 1)" ]]
+  [[ "$(git_patch 1)" == "$(module_patch 1)" ]]
+  [[ "$(git_patch 1)" == *"provider: cosign"* ]]
+  [[ "$(git_patch 1)" == *'issuer: ^https://token\.actions\.githubusercontent\.com$'* ]]
+}
+
+# Flux's controllers run on the tainted `platform` pool (ADR 0003). If the module's instance
+# placed them differently, Flux taking the instance over would reschedule them.
+@test "the two FluxInstances carry the same scheduling patch, which places Flux on the platform pool" {
+  [[ -n "$(git_patch 2)" ]]
+  [[ "$(git_patch 2)" == "$(module_patch 2)" ]]
+  [[ "$(git_patch 2)" == *"karpenter.sh/nodepool: platform"* ]]
+  [[ "$(git_patch 2)" == *"key: k8s-hardening-test/pool"* ]]
 }
 
 # The labels of `flux-system` (PSA and classification) as `<label> <value>` lines: the manifest's
