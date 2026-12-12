@@ -13,9 +13,6 @@ locals {
   # clone plans without an untracked file.
   account = read_terragrunt_config(find_in_parent_folders("account.hcl"))
 
-  # State lives outside the repo, in the owner's XDG state directory, so `git clean` cannot
-  # destroy it. The key is the unit's path relative to this file, which is the same in the main
-  # checkout and in every linked worktree, so all of them see one state.
   state_root = "${get_env("XDG_STATE_HOME", "${get_env("HOME")}/.local/state")}/k8s-hardening-test"
   unit       = path_relative_to_include()
 
@@ -112,26 +109,9 @@ generate "provider" {
   HCL
 }
 
-# The account's profile is the only thing that decides where a unit applies. One wrong value in
-# the local AWS config once pointed the sandbox profile at the management account, and alerts and
-# provisioner were applied there. A "not the management account" check would still let a profile
-# pointed at another member account (shared-services, say) plan and apply in the wrong place, so
-# every unit compares the profile's real account with the exact ID its account folder expects.
-#
-# The expected ID is the one the owner already keeps in the untracked `confidential-values` file
-# (see confidential-values.example), under the key `account.hcl` names. It is read at plan time
-# by scripts/confidential-value.sh, which finds the file through the shared Git directory, so a
-# linked worktree sees it too. It fails closed: a missing file, key or value fails the plan with
-# a message that names the key, and an unchecked account is never planned. `--terragrunt-quiet`
-# keeps the ID out of Terragrunt's own output (run_cmd docs: "Doesn't print the output. The
-# function still returns it."); the docs add that OpenTofu still prints such a value unless it is
-# a sensitive variable. Here it is not: the ID is written into the generated account_guard.tf
-# inside the untracked .terragrunt-cache, and OpenTofu's postcondition diagnostic shows both IDs
-# it compared when the check fails (seen live). The error_message below names the key, but the
-# diagnostic around it does not hide the IDs, so redact output before pasting it anywhere public.
-#
-# An exact match also covers the management account, which no unit of this repo belongs in (that
-# is the organization repo's job), so no DescribeOrganization call is needed.
+# The account guard (ADR 0016). `--terragrunt-quiet` keeps the ID out of Terragrunt's own output
+# (run_cmd docs: "Doesn't print the output. The function still returns it."), but a failed
+# postcondition still prints both IDs: redact before pasting.
 generate "account_guard" {
   path      = "account_guard.tf"
   if_exists = "overwrite_terragrunt"
