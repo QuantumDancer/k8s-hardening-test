@@ -46,3 +46,26 @@ encrypted by the service mesh, not by the tunnel.
 - **A community Cloudflare Kubernetes operator or Gateway API controller**: lets teams publish
   hostnames themselves, but holds a Cloudflare API token inside the cluster and comes from a small
   third-party project, the pattern OWASP K04 and K08 warn about.
+
+As amended in increment 5 (#34), the platform publishes too, and the tunnel is wired as follows:
+
+- **The Flux Web UI is published at `flux.<test-domain>`**, read-only and anonymous, with
+  Cloudflare Access as its only authentication. It runs standalone (the flux-operator chart in
+  server-only mode) in its own mesh-enrolled platform namespace, not inside the operator in
+  `flux-system`, which is outside the mesh and bound to cluster-admin; the operator's built-in UI
+  is switched off. The anonymous identity is bound to a role that reads Flux's API groups only: no
+  `Secret`s, no `ConfigMap`s, no actions. Network policy and an `AuthorizationPolicy` admit only the
+  Gateway's mesh identity, so Access is the only way in. The production alternative is OIDC
+  against the company's identity provider, with groups mapped to RBAC and actions enabled. OIDC
+  through Cloudflare Access for SaaS was rejected here: it needs a second tofu-written workload
+  secret (against ADR 0013) and RBAC keyed on an email, a second identity model beside Identity
+  Center.
+- **Hostnames are listed, not wildcarded.** The test domain also serves other purposes, so the
+  DNS records, tunnel routes and Access destinations are created per published hostname from an
+  explicit list, and the Gateway has one listener per hostname.
+- **The Cloudflare resources live in their own unit**, destroyed after the cluster, so the tunnel
+  has no live connections when it is deleted. The `flux` unit is dropped from state at teardown
+  (ADR 0007) and cannot own anything outside the cluster. Only OpenTofu creates Cloudflare
+  resources, so the orphan check does not search Cloudflare.
+- **The Gateway's Service is `ClusterIP`.** Istio would otherwise create a `LoadBalancer` Service,
+  which Auto Mode turns into an AWS load balancer.

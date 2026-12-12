@@ -77,7 +77,7 @@ _Avoid_: infra, base layer
 
 **Layer**:
 One of the **platform**'s ordered Flux units (`access`, `kyverno`, `policies`,
-`platform-services`, `mesh`, `tenants`), each reconciled only after those it depends on are ready.
+`platform-services`, `mesh`, `ingress`, `tenants`), each reconciled only after those it depends on are ready.
 _Avoid_: stage, phase, tier
 
 **Platform artifact**:
@@ -138,6 +138,12 @@ The single machine outside AWS from which the blueprint is provisioned and admin
 IP is the only source allowed to reach the cluster's public API endpoint and the published
 applications.
 _Avoid_: laptop, client, bastion
+
+**Publishing**:
+Making an application reachable from the internet under its own hostname on the shared Gateway,
+only through the Cloudflare tunnel and behind Access. A **product team** is granted it at
+onboarding; the **platform** uses it for its own read-only tools.
+_Avoid_: exposing, ingress (for the grant itself), going public
 
 **Kubernetes operator**:
 A controller that reconciles custom resources inside the cluster; always written in full, never as
