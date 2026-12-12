@@ -296,12 +296,12 @@ assert_refused() {
 }
 
 @test "stop refuses when the SSO token expires before a stop is expected to finish" {
-  write_token "$(in_minutes 15)"
+  write_token "$(in_minutes 10)"
   run "$STOP"
   assert_refused
 }
 
-# The defaults cover the measured durations (start 12 minutes, stop 13) with margin, yet leave a
+# The defaults cover the measured durations (start 13 minutes, stop 10) with margin, yet leave a
 # freshly signed-in owner most of the token's hour to start or stop in.
 @test "start and stop run on a token with 25 minutes left" {
   write_token "$(in_minutes 25)"
@@ -680,22 +680,35 @@ STUB
   [[ "${lines[-1]}" == "watch: FATAL OCIRepository flux-system/flux-system"*"no such artifact"* ]]
 }
 
-@test "a stop whose NodeClaim cannot drain is interrupted, ends with the diagnosis, and runs the orphan check" {
+# After an interrupt the destroy was cut short on purpose, so the orphan check would list nearly the
+# whole session as left behind and look again for minutes (30 resources, 5 looks, in the live run of
+# 2026-12-12, #107), burying the diagnosis the owner needs. The stop says what the interrupt left
+# and ends with the diagnosis; the orphan check runs after the re-run, or by hand.
+@test "a stop whose NodeClaim cannot drain is interrupted, skips the orphan check, and ends with the diagnosis" {
   watched_env
   echo '{"items":[{"metadata":{"name":"default-x7k2p","deletionTimestamp":"2026-12-08T10:00:00Z"}}]}' >"$STUB_WATCH_DIR/nodeclaims.json"
   echo '{"items":[{"metadata":{"namespace":"kyverno","name":"admission"},"status":{"disruptionsAllowed":0}}]}' >"$STUB_WATCH_DIR/pdb.json"
-  run timeout 20 "$STOP"
+  STUB_LEFTOVER="$LEFTOVER" run timeout 20 "$STOP"
   ((status != 0))
   [[ "$output" == *"tofu: interrupt received"* ]]
+  [[ "$output" == *"the watchdog interrupted the destroy"* ]]
+  [[ "$output" != *"the destroy failed"* ]]
+  [[ "$output" != *"$LEFTOVER"* && "$output" != *"orphan-check"* ]]
   [[ "${lines[-1]}" == "watch: FATAL NodeClaim default-x7k2p"*"PodDisruptionBudget kyverno/admission"* ]]
   [[ ! -e "$CACHE" ]]
 }
 
 @test "the watcher does not outlive a script that ends before its first look" {
+  # Only this test's own watcher counts: its command line names this test's temporary directory
+  # (the state directory is made under $TMPDIR), so a live session's watcher, or a command line that
+  # merely mentions the script, cannot fail it. It used to match every `session-watch.sh run` on the
+  # machine.
+  export TMPDIR="$BATS_TEST_TMPDIR/tmp"
+  mkdir -p "$TMPDIR"
   run "$STOP"
   ((status == 0))
   [[ "$output" != *"watch:"* ]]
-  run pgrep -f "session-watch.sh run"
+  run pgrep -f "session-watch.sh run stop $TMPDIR/"
   ((status != 0))
 }
 
@@ -739,7 +752,7 @@ kubeconfig_with_profile() {
 }
 
 @test "status says which script would refuse on a short token, with the fix, and exits non-zero" {
-  write_token "$(in_minutes 15)"
+  write_token "$(in_minutes 10)"
   run "$STATUS"
   echo "$output"
   ((status != 0))
