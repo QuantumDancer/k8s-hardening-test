@@ -32,7 +32,7 @@ recordings() { find "$FIXTURES" -type f -name '*.json' | sort; }
   # check:evidence reads <root>/evidence, so the fixtures stand in for it in a scratch root.
   local root="$BATS_TEST_TMPDIR/root"
   mkdir -p "$root"
-  cp -r "$FIXTURES" "$root/evidence"
+  cp -R "$FIXTURES" "$root/evidence"
   run "$BATS_TEST_DIRNAME/../scripts/evidence-check.sh" "$root"
   ((status == 0))
 }

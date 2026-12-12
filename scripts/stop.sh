@@ -85,7 +85,10 @@ flux_kept_layers='["access","flux","flux-system"]'
 # Each layer's deletion may take its `spec.timeout` (default: the interval); the client waits this
 # much longer, so that the controller gives up before kubectl does.
 flux_delete_margin_seconds=60
-if ((status == 0)) && [[ $(session_cluster_state) != not-running ]] && kubectl config get-contexts -o name 2>/dev/null | grep -qxF "$session_cluster"; then
+# The context list is fed to grep through process substitution, not a pipe: under `pipefail`,
+# `grep -q` exiting at the first match could SIGPIPE kubectl, and the failed pipeline would skip
+# the Flux teardown silently (shellcheck SC2337).
+if ((status == 0)) && [[ $(session_cluster_state) != not-running ]] && grep -qxF "$session_cluster" < <(kubectl config get-contexts -o name 2>/dev/null); then
   kubectl_flux=(kubectl --context "$session_cluster" -n flux-system)
   # Suspended through the operator's `reconcile` annotation (Flux Operator docs, FluxInstance
   # "Reconciliation configuration") and the Kustomization's `spec.suspend`.
