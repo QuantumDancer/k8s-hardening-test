@@ -1,0 +1,10 @@
+ATTRIBUTE                                              VALUE
+Username                                               arn:aws:sts::<sandbox-account-id>:assumed-role/AWSReservedSSO_k8sht-platform-engineer_<sso-role-suffix>/k8sht-platform-engineer-test
+UID                                                    aws-iam-authenticator:<sandbox-account-id>:<role-unique-id>
+Groups                                                 [k8sht:platform-engineer system:authenticated]
+Extra: accessKeyId                                     [<access-key-id>]
+Extra: arn                                             [arn:aws:sts::<sandbox-account-id>:assumed-role/AWSReservedSSO_k8sht-platform-engineer_<sso-role-suffix>/k8sht-platform-engineer-test]
+Extra: canonicalArn                                    [arn:aws:iam::<sandbox-account-id>:role/AWSReservedSSO_k8sht-platform-engineer_<sso-role-suffix>]
+Extra: principalId                                     [<role-unique-id>]
+Extra: sessionName                                     [k8sht-platform-engineer-test]
+Extra: sigs.k8s.io/aws-iam-authenticator/principalId   [<role-unique-id>]

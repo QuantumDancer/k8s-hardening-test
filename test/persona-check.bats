@@ -5,17 +5,16 @@
 # fake confidential-values file, as evidence.bats does, because the wizard redacts through the file
 # the Git hooks read.
 #
-# Recorded: the refused rollout restart (test/fixtures/kubectl/rollout-restart-forbidden.txt), from
-# the live run of 2026-12-12 (#107). Only that line: the orchestrator kept the text of that one
-# error, not the run's whole output.
+# Recorded, from the wizard's redacted output of the live run of 2026-12-12 (#107), under
+# test/fixtures/: `kubectl auth whoami`, `get secrets` and the refused rollout restart (kubectl/),
+# `eks list-clusters` and the `AccessDenied` of `s3 ls` (aws/). They are the platform engineer's;
+# the `replay` helper below gives them the test's account and persona.
 #
-# Stub, not recorded: the other `aws` and `kubectl` answers are hand-written in the shapes of the
-# AWS CLI command reference (sts get-caller-identity, eks list-clusters, eks update-kubeconfig) and
-# of kubectl's `config view` JSON, `auth whoami` table and `Error from server (Forbidden)`. The
-# live run printed them as the stubs do, apart from the two findings the tests below cover. Capture
-# the rest, with the `AccessDenied` of `aws s3 ls`, at the next live persona check, by running the
-# commands by hand into `tmp/` (test/fixtures/README.md): the wizard prints only the redacted
-# transcript and keeps no raw copy.
+# Stub, not recorded: the other answers (sts get-caller-identity, eks update-kubeconfig, `config
+# view`, `get pods`, `can-i`, the impersonation refusals, the audit query) are hand-written in the
+# shapes of the AWS CLI command reference and of kubectl. The wizard printed them as the stubs do,
+# but the live run's output for them went unrecorded as raw text: only the redacted transcript
+# exists, and the transcript has no record of the sign-in and kubeconfig calls.
 #
 # The kubeconfig is a JSON file the stubs share (`$KUBECONFIG_JSON`): `kubectl config view --raw -o
 # json` prints it, and `aws eks update-kubeconfig` edits it the way the real CLI does, so a test can
@@ -88,10 +87,10 @@ case "$1 $2" in
         "$KUBECONFIG_JSON" >"$KUBECONFIG_JSON.new" && mv "$KUBECONFIG_JSON.new" "$KUBECONFIG_JSON"
     fi
     echo "Added new context $alias" ;;
-  "eks list-clusters") echo '{"clusters": ["k8sht"]}' ;;
+  "eks list-clusters") cat "$FIXTURES/aws/eks-list-clusters.json" ;;
   "s3 ls")
     [[ -n "$STUB_S3_OK" ]] && exit 0
-    echo "An error occurred (AccessDenied) when calling the ListBuckets operation: User: arn:aws:sts::$ACCOUNT:assumed-role/x/test-user is not authorized to perform: s3:ListAllMyBuckets" >&2
+    replay "$FIXTURES/aws/s3-ls-accessdenied.txt" >&2
     exit 254 ;;
   "logs start-query") echo "{\"queryId\": \"q-$(grep -c '^aws logs start-query' "$CALLS")\"}" ;;
   "logs get-query-results")
@@ -130,10 +129,8 @@ case "$*" in
       && mv "$KUBECONFIG_JSON.new" "$KUBECONFIG_JSON"
     echo "deleted user $3 from /home/test/.kube/config" ;;
   *"auth whoami")
-    # EKS adds the session's temporary key and the role's unique ID as extra attributes (seen
-    # live on 2026-12-12, #107); the values here are made up in the real ones' shapes.
-    printf 'ATTRIBUTE   VALUE\nUsername    arn:aws:sts::%s:assumed-role/AWSReservedSSO_%s_0123456789abcdef/test-user\nGroups      [%s system:authenticated]\nExtra: accessKeyId   [%s]\nExtra: principalId   [%s]\n' \
-      "$ACCOUNT" "${STUB_ROLE:-k8sht-storefront-lead}" "${STUB_GROUP:-k8sht:storefront:lead}" "$FAKE_ACCESS_KEY" "$FAKE_ROLE_ID" ;;
+    # Recorded 2026-12-12 (#107): EKS adds the session's temporary key and the role's unique ID.
+    replay "$FIXTURES/kubectl/auth-whoami-platform-engineer.txt" ;;
   *"--as platform-elevated --as-group platform-elevated"*"rollout restart"*)
     echo "deployment.apps/source-controller restarted" ;;
   *"--as "*)
@@ -151,7 +148,7 @@ case "$*" in
     echo no; exit 1 ;;
   *"get secrets"*)
     [[ -n "$STUB_SECRETS_OK" ]] && { echo "No resources found"; exit 0; }
-    echo 'Error from server (Forbidden): secrets is forbidden: User "test-user" cannot list resource "secrets" in API group "" at the cluster scope' >&2
+    replay "$FIXTURES/kubectl/get-secrets-forbidden.txt" >&2
     exit 1 ;;
   *"get pods"*)
     case "${STUB_GROUP:-}" in k8sht:platform-engineer | k8sht:it-security) STUB_PODS_OK=1 ;; esac
@@ -160,6 +157,16 @@ case "$*" in
     exit 1 ;;
   *) echo "kubectl stub: unexpected call: $*" >&2; exit 99 ;;
 esac
+STUB
+  # replay <recording>: a recording of the platform engineer's run, with its placeholders given the
+  # test's values and the persona the test runs as. The recording says what the tools print; the
+  # test says who is asking.
+  cat >"$BATS_TEST_TMPDIR/bin/replay" <<'STUB'
+#!/usr/bin/env bash
+role=${STUB_ROLE:-k8sht-storefront-lead} group=${STUB_GROUP:-k8sht:storefront:lead}
+sed -e "s/<sandbox-account-id>/$ACCOUNT/g" -e "s/<sso-role-suffix>/0123456789abcdef/g" \
+  -e "s/<access-key-id>/$FAKE_ACCESS_KEY/g" -e "s/<role-unique-id>/$FAKE_ROLE_ID/g" \
+  -e "s/k8sht:platform-engineer/$group/g" -e "s/k8sht-platform-engineer/$role/g" "$1"
 STUB
   chmod +x "$BATS_TEST_TMPDIR"/bin/*
   export ACCOUNT FIXTURES="$BATS_TEST_DIRNAME/fixtures"
