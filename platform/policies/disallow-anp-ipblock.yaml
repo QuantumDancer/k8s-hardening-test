@@ -1,0 +1,45 @@
+# A team's ApplicationNetworkPolicy (ANP) names no `ipBlock`, on ingress or egress (OWASP-K8S-2025
+# K07; ADR 0011, "Team policies"). Teams write only ANPs, so an `ipBlock` is the one way for them
+# to open a bare address: internet egress by IP, other nodes, the control-plane ENIs. Without one,
+# everything a team opens is a pod selector, a namespace selector or a domain name, which the next
+# policies keep narrow. This file is the pattern the four ANP policies share
+# (disallow-anp-ipblock, restrict-anp-domain-names, restrict-anp-aws-endpoints,
+# disallow-anp-platform-name):
+#
+# - The kind is `networking.k8s.aws/v1alpha1` `ApplicationNetworkPolicy` (EKS Auto Mode user guide,
+#   "Using the Application Network Policy"): `NetworkPolicy`'s fields plus `domainNames` on egress
+#   `to` peers. Nothing else is matched, so the platform's own `NetworkPolicy`s, which use CIDRs on
+#   purpose (the Kyverno webhook's ingress, the mesh's probe source), are never judged.
+# - Only team namespaces are judged. Every validation starts `!variables.team ||`, where `team`
+#   reads the label of the namespace the object is in (`namespaceObject`), not a
+#   `namespaceSelector`: `kyverno test` ignores a `namespaceSelector` (found with
+#   require-namespace-classification) but evaluates `namespaceObject` from the namespaces its
+#   fixtures supply (`values.yaml`), so the scope is tested offline. It is a validation, not a
+#   `matchCondition`, because the API server evaluates a webhook's match conditions and has no
+#   `namespaceObject` for them. The label is the one require-namespace-classification demands of
+#   every namespace; a namespace without it is not a team namespace and is not judged.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: disallow-anp-ipblock
+  annotations:
+    k8s-hardening-test/controls: "OWASP-K8S-2025 K07"
+spec:
+  validationActions: [Deny]
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [networking.k8s.aws]
+        apiVersions: [v1alpha1]
+        operations: [CREATE, UPDATE]
+        resources: [applicationnetworkpolicies]
+  variables:
+    - name: team
+      expression: "has(namespaceObject.metadata.labels) && namespaceObject.metadata.labels[?'k8s-hardening-test/namespace-type'].orValue('') == 'team'"
+  validations:
+    - expression: >-
+        !variables.team || (
+        !(has(object.spec.egress) && object.spec.egress.exists(r, has(r.to) && r.to.exists(p, has(p.ipBlock)))) &&
+        !(has(object.spec.ingress) && object.spec.ingress.exists(r, has(r.from) && r.from.exists(p, has(p.ipBlock)))))
+      messageExpression: >-
+        'OWASP-K8S-2025 K07: ApplicationNetworkPolicy ' + object.metadata.name + ' uses an ipBlock, which a team namespace may not open. ' +
+        'Fix: select the peer with podSelector or namespaceSelector, or name an external host with domainNames on an egress rule.'

@@ -1,0 +1,46 @@
+# The domain names in a team's ApplicationNetworkPolicy are exact hosts or a `*.` prefix on a
+# registrable domain (OWASP-K8S-2025 K07; ADR 0011, "Team policies"; scope and match conditions:
+# see disallow-anp-ipblock). A wildcard permits every host under its base, so `*` and `*.com` would
+# be the internet, and a rule that names no host at all is not a domain name.
+#
+# - Exact: two or more DNS labels, no `*`. A single label such as `db` is no FQDN.
+# - Wildcard: `*.` and then an exact host of at least two labels (`*.example.com`). The base is
+#   what makes it "registrable". Without a public-suffix list in CEL, `*.co.uk` passes; the check
+#   catches the catch-alls, not every shared suffix (deferred: the coverage matrix lists it).
+# - DNS is case-insensitive and the policy agent compares lookups, so names are judged lowercased.
+#   A trailing dot is not accepted in either form.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: restrict-anp-domain-names
+  annotations:
+    k8s-hardening-test/controls: "OWASP-K8S-2025 K07"
+spec:
+  validationActions: [Deny]
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [networking.k8s.aws]
+        apiVersions: [v1alpha1]
+        operations: [CREATE, UPDATE]
+        resources: [applicationnetworkpolicies]
+  variables:
+    - name: team
+      expression: "has(namespaceObject.metadata.labels) && namespaceObject.metadata.labels[?'k8s-hardening-test/namespace-type'].orValue('') == 'team'"
+    # Every domain name of every egress peer, as one list.
+    - name: domains
+      expression: >-
+        has(object.spec.egress) ?
+        object.spec.egress.map(r, has(r.to) ? r.to.map(p, has(p.domainNames) ? p.domainNames : []).flatten() : []).flatten() : []
+    # An exact host: dot-separated DNS labels, at least two.
+    - name: host
+      expression: "'^[a-z0-9]([a-z0-9-]*[a-z0-9])?([.][a-z0-9]([a-z0-9-]*[a-z0-9])?)+$'"
+    - name: invalid
+      expression: >-
+        variables.domains.filter(d,
+        !(d.lowerAscii().matches(variables.host) ||
+        (d.startsWith('*.') && d.substring(2).lowerAscii().matches(variables.host))))
+  validations:
+    - expression: "!variables.team || variables.invalid.size() == 0"
+      messageExpression: >-
+        'OWASP-K8S-2025 K07: ApplicationNetworkPolicy ' + object.metadata.name + ' has domain names that are neither an exact host nor a *. prefix on a registrable domain: ' + variables.invalid.join(', ') + '. ' +
+        'Fix: name the exact host (api.example.com), or a wildcard under a domain you mean to open entirely (*.example.com); * and *.com are not allowed.'

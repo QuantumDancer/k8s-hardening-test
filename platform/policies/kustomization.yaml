@@ -9,6 +9,10 @@ resources:
   - disallow-workloads-in-default.yaml
   - require-namespace-psa-level.yaml
   - require-namespace-classification.yaml
+  - disallow-anp-ipblock.yaml
+  - restrict-anp-domain-names.yaml
+  - restrict-anp-aws-endpoints.yaml
+  - disallow-anp-platform-name.yaml
   - disallow-privileged-containers.yaml
   - disallow-host-pid.yaml
   - disallow-host-ipc.yaml

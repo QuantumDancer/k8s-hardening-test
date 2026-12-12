@@ -547,6 +547,35 @@ dry_run_rejection "a Deployment without allowPrivilegeEscalation in the kube-ben
     }
   }
 }'
+# The live evidence for the ApplicationNetworkPolicy shape checks (#112; ADR 0011, "Team
+# policies"): one rejected shape per check, in the team namespace `storefront` (the `tenants`
+# layer creates it). Each manifest breaks exactly one check and passes the other three, so the
+# expected text, which names the rejecting policy, shows the check the case is there for. The
+# exact AWS host is rejected for want of the Pod Identity opt-in, which no namespace has yet
+# (increment 6 sets it); the shapes that pass (an exact host, a `*.` wildcard, an AWS host with the
+# opt-in) are in the offline fixtures only. The API server validates each request against the ANP
+# CRD first, which Auto Mode serves once the network policy controller is on.
+# Controls: OWASP-K8S-2025 K07, OWASP-K8S-2025 K08
+anp_case() {
+  local case_name=$1 expected=$2 name=$3 peer=$4
+  dry_run_rejection "$case_name" "$expected" '{
+    "apiVersion": "networking.k8s.aws/v1alpha1", "kind": "ApplicationNetworkPolicy",
+    "metadata": {"name": "'"$name"'", "namespace": "storefront"},
+    "spec": {"podSelector": {}, "policyTypes": ["Egress"], "egress": [{"to": ['"$peer"']}]}
+  }'
+}
+anp_case "an ApplicationNetworkPolicy with an ipBlock in a team namespace" \
+  "Policy disallow-anp-ipblock failed: OWASP-K8S-2025 K07" anp-ipblock '{"ipBlock": {"cidr": "0.0.0.0/0"}}'
+anp_case "an ApplicationNetworkPolicy with the domain name * in a team namespace" \
+  "Policy restrict-anp-domain-names failed: OWASP-K8S-2025 K07" anp-star '{"domainNames": ["*"]}'
+anp_case "an ApplicationNetworkPolicy with the domain name *.com in a team namespace" \
+  "Policy restrict-anp-domain-names failed: OWASP-K8S-2025 K07" anp-star-com '{"domainNames": ["*.com"]}'
+anp_case "an ApplicationNetworkPolicy with *.amazonaws.com in a team namespace" \
+  "Policy restrict-anp-aws-endpoints failed: OWASP-K8S-2025 K08" anp-aws-wildcard '{"domainNames": ["*.amazonaws.com"]}'
+anp_case "an ApplicationNetworkPolicy with an AWS host and no Pod Identity opt-in in a team namespace" \
+  "Policy restrict-anp-aws-endpoints failed: OWASP-K8S-2025 K08" anp-aws-host '{"domainNames": ["dynamodb.eu-central-1.amazonaws.com"]}'
+anp_case "an ApplicationNetworkPolicy named platform-egress in a team namespace" \
+  "Policy disallow-anp-platform-name failed: OWASP-K8S-2025 K07" platform-egress '{"domainNames": ["api.example.com"]}'
 jq -s 'sort_by(.case)' <<<"${dry_run_cases[*]}" | evidence_write kyverno/dry-run-rejections.json
 
 # `kubectl logs` merges kube-bench's stderr into its stdout, so warnings can come before the

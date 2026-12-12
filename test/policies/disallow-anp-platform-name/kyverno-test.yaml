@@ -1,0 +1,46 @@
+# Fixtures of platform/policies/disallow-anp-platform-name.yaml (layout: see
+# test/policies/disallow-node-exposing-services; namespaces from `values.yaml`, as in
+# test/policies/disallow-anp-ipblock).
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: disallow-anp-platform-name
+policies:
+  - ../../../platform/policies/disallow-anp-platform-name.yaml
+resources:
+  - resources.yaml
+variables: values.yaml
+results:
+  - policy: disallow-anp-platform-name
+    isValidatingPolicy: true
+    kind: ApplicationNetworkPolicy
+    resources:
+      - storefront/web-egress
+      - storefront/my-platform-egress
+      - storefront/platformer
+    result: pass
+  - policy: disallow-anp-platform-name
+    isValidatingPolicy: true
+    kind: ApplicationNetworkPolicy
+    resources:
+      - storefront/platform-default-deny
+      - storefront/platform-web-egress
+    result: fail
+  - policy: disallow-anp-platform-name
+    isValidatingPolicy: true
+    kind: ApplicationNetworkPolicy
+    resources:
+      - kyverno/platform-egress
+    result: pass
+checks:
+  - match:
+      policy:
+        kind: ValidatingPolicy
+        metadata:
+          name: disallow-anp-platform-name
+      resource:
+        kind: ApplicationNetworkPolicy
+    assert:
+      "(object.status != 'fail' || object.message.startsWith('OWASP-K8S-2025 K07: '))": true
+      "(object.status != 'fail' || object.message.contains('. Fix: '))": true
+      "(object.status != 'fail' || object.message.endsWith('.'))": true
