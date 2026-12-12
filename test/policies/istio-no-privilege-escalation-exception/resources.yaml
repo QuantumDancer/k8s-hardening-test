@@ -137,3 +137,96 @@ spec:
   containers:
     - name: agent
       image: registry.k8s.io/pause:3.10.1
+---
+# Kyverno autogenerates the policy for pod controllers, so the DaemonSet itself is judged at
+# admission (Helm's apply), before any Pod exists: the first live install of istio-cni was refused
+# there (#113).
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: ztunnel
+  namespace: istio-system
+spec:
+  selector:
+    matchLabels:
+      app: ztunnel
+  template:
+    metadata:
+      labels:
+        app: ztunnel
+    spec:
+      containers:
+        - name: agent
+          image: registry.example/agent:1.0
+          securityContext:
+            allowPrivilegeEscalation: true
+---
+# Kyverno autogenerates the policy for pod controllers, so the DaemonSet itself is judged at
+# admission (Helm's apply), before any Pod exists: the first live install of istio-cni was refused
+# there (#113).
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: istio-cni-node
+  namespace: istio-system
+spec:
+  selector:
+    matchLabels:
+      app: istio-cni-node
+  template:
+    metadata:
+      labels:
+        app: istio-cni-node
+    spec:
+      containers:
+        - name: agent
+          image: registry.example/agent:1.0
+          securityContext:
+            capabilities:
+              add: [NET_ADMIN]
+---
+# Kyverno autogenerates the policy for pod controllers, so the DaemonSet itself is judged at
+# admission (Helm's apply), before any Pod exists: the first live install of istio-cni was refused
+# there (#113).
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: ztunnel
+  namespace: storefront
+spec:
+  selector:
+    matchLabels:
+      app: ztunnel
+  template:
+    metadata:
+      labels:
+        app: ztunnel
+    spec:
+      containers:
+        - name: agent
+          image: registry.example/agent:1.0
+          securityContext:
+            allowPrivilegeEscalation: true
+---
+# Kyverno autogenerates the policy for pod controllers, so the DaemonSet itself is judged at
+# admission (Helm's apply), before any Pod exists: the first live install of istio-cni was refused
+# there (#113).
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: other-daemonset
+  namespace: istio-system
+spec:
+  selector:
+    matchLabels:
+      app: other-daemonset
+  template:
+    metadata:
+      labels:
+        app: other-daemonset
+    spec:
+      containers:
+        - name: agent
+          image: registry.example/agent:1.0
+          securityContext:
+            allowPrivilegeEscalation: true

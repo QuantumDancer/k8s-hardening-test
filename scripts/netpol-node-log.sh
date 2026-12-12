@@ -38,9 +38,11 @@ source "$script_dir/session-lib.sh"
 debug_image=${K8SHT_DEBUG_IMAGE:-public.ecr.aws/amazonlinux/amazonlinux:2023}
 debug_namespace=${K8SHT_DEBUG_NAMESPACE:-kube-system}
 log_file=/host/var/log/aws-routed-eni/network-policy-agent.log
-# The agent's process name is not documented. This pattern is a guess at it, matched against each
-# process's `comm`; override it when `cpu` finds nothing (it then lists the busiest processes).
-agent_pattern=${K8SHT_NETPOL_AGENT_PATTERN:-nodeag|netpol|network-policy|eks-na}
+# The agent's process name is not documented. On an Auto Mode Bottlerocket node its `comm` is
+# `aws-network-pol` (the kernel's 15-character cut of the name), seen on the first live run of
+# increment 4; the older guesses stay as fallbacks. Override it when `cpu` finds nothing (it then
+# lists the busiest processes).
+agent_pattern=${K8SHT_NETPOL_AGENT_PATTERN:-aws-network-pol|nodeag|netpol|network-policy|eks-na}
 
 usage() {
   echo "usage: ${0##*/} deny [--raw|--json] [node] | cpu [node] [seconds]" >&2

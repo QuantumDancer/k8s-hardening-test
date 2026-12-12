@@ -12,14 +12,16 @@
 # 4.2.x policies need no exception. They do need the PSA level `privileged` on `istio-system`
 # (require-namespace-psa-level.yaml).
 #
-# Both are DaemonSets, so the Pods are the objects judged (the policy matches Pods only). The
-# condition names the namespace (`request.namespace`, as in kube-bench-host-pid.yaml, not the
-# object's own field) and the owning DaemonSet. A Pod can carry a forged owner reference, so the
+# Both are DaemonSets, and both the DaemonSet and its Pods are judged: Kyverno autogenerates the
+# policy for pod controllers, so Helm's apply of the DaemonSet is refused before any Pod exists
+# (the first live install of istio-cni, #113). The condition names the namespace
+# (`request.namespace`, as in kube-bench-host-pid.yaml, not the object's own field) and the
+# DaemonSet, by its own name or as the Pod's owner. A Pod can carry a forged owner reference, so the
 # guarantee also rests on who may create Pods in `istio-system`: the platform alone (teams hold no
 # rights there, and the Admin policy cuts their traffic to it). An exemption is honoured only in the
 # `kyverno` namespace (platform/kyverno/helmrelease.yaml), where teams cannot write.
 # test/policies/istio-no-privilege-escalation-exception holds the fixtures that show it excuses
-# these two DaemonSets' Pods and nothing else.
+# these two DaemonSets and their Pods and nothing else.
 #
 # Controls: CIS-EKSAM-1.1.0 4.2.5
 apiVersion: policies.kyverno.io/v1
@@ -32,9 +34,11 @@ spec:
     - kind: ValidatingPolicy
       name: require-no-privilege-escalation
   matchConditions:
-    - name: ztunnel-or-istio-cni-pod
+    - name: ztunnel-or-istio-cni
       expression: >-
-        request.namespace == 'istio-system' &&
-        object.kind == 'Pod' && has(object.metadata.ownerReferences) &&
-        object.metadata.ownerReferences.exists(r,
-          r.kind == 'DaemonSet' && (r.name == 'ztunnel' || r.name == 'istio-cni-node'))
+        request.namespace == 'istio-system' && (
+          (object.kind == 'DaemonSet' &&
+            object.metadata.name in ['ztunnel', 'istio-cni-node']) ||
+          (object.kind == 'Pod' && has(object.metadata.ownerReferences) &&
+            object.metadata.ownerReferences.exists(r,
+              r.kind == 'DaemonSet' && r.name in ['ztunnel', 'istio-cni-node'])))
