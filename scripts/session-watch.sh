@@ -170,6 +170,10 @@ watch_budgets() {
 # ── One look ────────────────────────────────────────────────────────────────────────────────────
 once() {
   local mode=$1 log=$3 now key grace kind message first seen state_file fatal_line=''
+  # Each look judges only what it sees itself. `run` calls this function in one process, so
+  # without the reset a pod that was Pending once stayed a finding in every later look and turned
+  # FATAL after its window although it ran (the first live start of increment 4).
+  findings=''
   mkdir -p "$state_dir"
   rm -f "$state_dir/unreadable"
   now=$(now)
