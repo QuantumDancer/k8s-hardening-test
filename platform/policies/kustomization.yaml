@@ -15,3 +15,5 @@ resources:
   - disallow-host-network.yaml
   - require-no-privilege-escalation.yaml
   - exceptions/kube-bench-host-pid.yaml
+  - exceptions/netpol-node-debug.yaml
+  - network/cluster-network-policies.yaml

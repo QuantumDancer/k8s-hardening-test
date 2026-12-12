@@ -29,7 +29,7 @@ shift 2
 case "$1" in
   get) [[ "$*" == "get nodes -o name" ]] && echo node/ip-10-0-1-5.eu-central-1.compute.internal ;;
   debug)
-    [[ "$*" == *"-n kube-system"* && "$*" == *"--profile=sysadmin"* ]] || { echo "kubectl stub: unexpected debug: $*" >&2; exit 1; }
+    [[ "$*" == *"-n ${EXPECT_NAMESPACE:-kube-system} "* && "$*" == *"--profile=sysadmin"* ]] || { echo "kubectl stub: unexpected debug: $*" >&2; exit 1; }
     # The payload is the last argument, after `bash -c`.
     printf '%s' "${@: -1}" >"$BATS_TEST_TMPDIR/payload"
     echo "Creating debugging pod node-debugger-ip-10-0-1-5-x7k2p with container debugger on node ip-10-0-1-5.eu-central-1.compute.internal."
@@ -56,6 +56,13 @@ EOF
   [[ "$output" != *ACCEPT* ]]
   [[ "$output" != *38971* ]]
   grep -q 'delete pod node-debugger-ip-10-0-1-5-x7k2p' "$BATS_TEST_TMPDIR/deleted"
+}
+
+@test "K8SHT_DEBUG_NAMESPACE moves the debug pod, its wait, its logs and its deletion to that namespace" {
+  export EXPECT_NAMESPACE=k8sht-evidence-netpol
+  K8SHT_DEBUG_NAMESPACE=k8sht-evidence-netpol run -0 scripts/netpol-node-log.sh deny --raw
+  [[ "$output" == *'"Src Port":38971'* ]]
+  grep -q '^-n k8sht-evidence-netpol delete pod node-debugger-ip-10-0-1-5-x7k2p' "$BATS_TEST_TMPDIR/deleted"
 }
 
 @test "deny --raw prints each DENY line as the agent wrote it" {

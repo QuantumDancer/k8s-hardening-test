@@ -1,0 +1,36 @@
+# The `storefront` team namespace (ADR 0006, ADR 0011; glossary: Team namespace), as far as network
+# segmentation needs it. Quotas, `LimitRange`s, Argo CD, the AppProject, hostnames and the Pod
+# Identity opt-in arrive with increment 6 (#35), and the mesh with the next ticket of increment 4.
+#
+# - The labels classify it: `namespace-type: team` and `owner: storefront`
+#   (require-namespace-classification.yaml). The platform's Admin `ClusterNetworkPolicy`s tell team
+#   namespaces from platform namespaces by them (platform/policies/network). No
+#   `k8s-hardening-test/pod-identity` label: no workload here may reach the Pod Identity agent
+#   until increment 6 grants it.
+# - PSA `restricted`, the level every team namespace runs at (require-namespace-psa-level.yaml).
+# - `platform-default-deny` selects every pod for both directions and allows nothing, so the
+#   namespace starts isolated, from the other namespaces and from itself (ADR 0006). Teams open
+#   what they need with their own `ApplicationNetworkPolicy`s. The `platform-` prefix is the
+#   platform's; a team policy may not use it, so it can never overwrite this one.
+#
+# Controls: CIS-EKSAM-1.1.0 4.3.2, OWASP-K8S-2025 K01, OWASP-K8S-2025 K07
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: storefront
+  labels:
+    k8s-hardening-test/namespace-type: team
+    k8s-hardening-test/owner: storefront
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: platform-default-deny
+  namespace: storefront
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+    - Egress

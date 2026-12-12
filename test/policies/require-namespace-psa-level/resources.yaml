@@ -15,6 +15,15 @@ metadata:
     pod-security.kubernetes.io/enforce: privileged
     pod-security.kubernetes.io/enforce-version: latest
 ---
+# The network evidence namespace, where the node-debug pod runs, at its permitted level.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: k8sht-evidence-netpol
+  labels:
+    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/enforce-version: latest
+---
 apiVersion: v1
 kind: Namespace
 metadata:

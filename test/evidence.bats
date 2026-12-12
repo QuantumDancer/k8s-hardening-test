@@ -148,6 +148,8 @@ STUB
   canned_webhooks
   canned_policy_reports
   canned_rejection
+  canned_network_policy
+  export K8SHT_EVIDENCE_POLL_INTERVAL=0
   cat >"$BATS_TEST_TMPDIR/bin/kubectl" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >>"$KUBECTL_CALLS"
@@ -185,7 +187,11 @@ case "$1" in
       nodepools.karpenter.sh) cat "$CANNED/nodepools.json" ;;
       validatingwebhookconfigurations) cat "$CANNED/webhooks.json" ;;
       policyreports.wgpolicyk8s.io,clusterpolicyreports.wgpolicyk8s.io) cat "$CANNED/policy-reports.json" ;;
-      pod) jq '.spec.nodeName = "i-0" + .spec.nodeSelector["karpenter.sh/nodepool"]' "$KSTATE/Pod-$3.json" ;;
+      # The segmentation pods also get the address the canned DENY lines name.
+      pod) jq '.spec.nodeName = "i-0" + .spec.nodeSelector["karpenter.sh/nodepool"]
+               | .status.podIP = (if .metadata.name == "netpol-probe" then "10.0.1.50" else "10.0.2.60" end)' "$KSTATE/Pod-$3.json" ;;
+      pods) echo '{"items": [{"metadata": {"name": "kyverno-admission-controller-7d9f"}, "status": {"podIP": "10.0.3.70"}}]}' ;;
+      clusternetworkpolicies.networking.k8s.aws) cat "$CANNED/clusternetworkpolicies.json" ;;
       node) cat "$CANNED/node-$3.json" ;;
       --raw) [[ "$3" == /api/v1/nodes/i-0product/proxy/configz ]] && cat "$CANNED/configz.json" ;;
       *) echo "kubectl stub: unexpected get: $*" >&2; exit 1 ;;
@@ -195,7 +201,48 @@ case "$1" in
   # JSON report (seen live on 2026-12-06: the log's first line was not JSON).
   logs) echo 'W1206 17:20:01.000000       1 util.go:100] Unable to get Kubernetes version'
         jq -c . "$CANNED/kube-bench.json" ;;
+  # `kubectl exec <pod> -n <ns> -- curl ... <url>` from the segmentation probe: curl's exit status,
+  # which `kubectl exec` passes on. Every call times out (28), as a dropped packet does, except the
+  # ordering experiment's port 8080 once its Accept rule exists and, unless STUB_ACCEPT_FIRST says
+  # the agent orders by priority, its Deny does not; then the target refuses (7). STUB_REACH makes
+  # the calls whose URL contains it succeed, with the exit status STUB_REACH_EXIT (default 0).
+  exec)
+    url="${*: -1}"
+    code=28
+    if [[ "$url" == *":8080/" && -z "${STUB_ORDER_BROKEN:-}" && -e "$KSTATE/ClusterNetworkPolicy-evidence-ordering-accept.json" ]]; then
+      if [[ ! -e "$KSTATE/ClusterNetworkPolicy-evidence-ordering-deny.json" || -n "${STUB_ACCEPT_FIRST:-}" ]]; then code=7; fi
+    fi
+    [[ -n "${STUB_REACH:-}" && "$url" == *"$STUB_REACH"* ]] && code=${STUB_REACH_EXIT:-0}
+    exit "$code"
+    ;;
+  # `kubectl debug node/<node> -n <ns> --profile=sysadmin ... -- bash -c <payload>` (what
+  # scripts/netpol-node-log.sh runs): the stub records the namespace, names a pod, and serves the
+  # canned agent log, minus the lines STUB_DROP_DENY matches, to the payload when its logs are read,
+  # with `/host` pointed at a directory on the test's machine.
+  debug)
+    echo "$*" >>"$BATS_TEST_TMPDIR/debug-calls"
+    printf '%s' "${@: -1}" >"$BATS_TEST_TMPDIR/payload"
+    echo "Creating debugging pod node-debugger-i-0product-x7k2p with container debugger on node i-0product."
+    ;;
+  -n)
+    case "$3" in
+      wait) ;;
+      logs)
+        mkdir -p "$BATS_TEST_TMPDIR/host/var/log/aws-routed-eni"
+        grep -v -e "${STUB_DROP_DENY:-no-such-line-placeholder}" "$CANNED/network-policy-agent.log" \
+          >"$BATS_TEST_TMPDIR/host/var/log/aws-routed-eni/network-policy-agent.log" || true
+        bash -c "$(sed "s|/host|$BATS_TEST_TMPDIR/host|g" "$BATS_TEST_TMPDIR/payload")"
+        ;;
+      delete) echo "$*" >>"$BATS_TEST_TMPDIR/debug-deleted" ;;
+      *) echo "kubectl stub: unexpected -n call: $*" >&2; exit 1 ;;
+    esac
+    ;;
   delete)
+    if [[ "$2" == pod ]]; then rm -f "$KSTATE/Pod-$3.json"; exit 0; fi
+    if [[ "$2" == clusternetworkpolicies.networking.k8s.aws ]]; then
+      for name in "${@:3}"; do [[ "$name" == --* ]] || rm -f "$KSTATE/ClusterNetworkPolicy-$name.json"; done
+      exit 0
+    fi
     [[ "$2" == namespace ]] || { echo "kubectl stub: unexpected delete: $*" >&2; exit 1; }
     shift 2
     for namespace in "$@"; do
@@ -312,10 +359,40 @@ JSON
 JSON
 }
 
-# kube-bench v0.17.0 `run --json`, as seen live on 2026-12-06: `Controls[].tests[].results[]` with
-# `test_number`, `test_desc`, `status`, `scored`, `expected_result`, and the remediation and the
-# whole kubelet config (with the node's providerID) in `remediation` and `actual_value`. The
-# kubelet's `/configz` answer wraps its KubeletConfiguration in `kubeletconfig`.
+# The segmentation section's canned answers. The Admin rules, as `kubectl get
+# clusternetworkpolicies.networking.k8s.aws -o json` lists them (the platform's, and another
+# controller's that must be left out), and the network policy agent's log in the line shapes of the
+# EKS user guide (networking/cni-network-policy.adoc, "Network policy logs"; the same lines
+# test/netpol-node-log.bats uses): one DENY per call from the probe pod (10.0.1.50), a DENY from
+# another pod to the same target that must not be taken for the probe's, and an accepted DNS flow.
+canned_network_policy() {
+  cat >"$CANNED/clusternetworkpolicies.json" <<'JSON'
+{"apiVersion": "v1", "kind": "List", "items": [
+ {"apiVersion": "networking.k8s.aws/v1alpha1", "kind": "ClusterNetworkPolicy",
+  "metadata": {"name": "platform-team-to-platform", "uid": "u1", "resourceVersion": "9", "managedFields": [{"manager": "kustomize-controller"}]},
+  "spec": {"tier": "Admin", "priority": 40, "subject": {"namespaces": {"matchLabels": {"k8s-hardening-test/namespace-type": "team"}}},
+           "egress": [{"name": "deny-platform-namespaces", "action": "Deny", "to": [{"namespaces": {"matchExpressions": [{"key": "k8s-hardening-test/namespace-type", "operator": "NotIn", "values": ["team"]}]}}]}]},
+  "status": {"conditions": [{"type": "Accepted", "status": "True"}]}},
+ {"apiVersion": "networking.k8s.aws/v1alpha1", "kind": "ClusterNetworkPolicy",
+  "metadata": {"name": "platform-dns", "uid": "u2"},
+  "spec": {"tier": "Admin", "priority": 10, "subject": {"namespaces": {"matchLabels": {}}}}},
+ {"apiVersion": "networking.k8s.aws/v1alpha1", "kind": "ClusterNetworkPolicy",
+  "metadata": {"name": "other-controllers-rule", "uid": "u3"}, "spec": {"tier": "Admin", "priority": 1}}]}
+JSON
+  {
+    agent_line 10.0.1.50 41001 10.0.2.60 8080 TCP DENY
+    agent_line 10.0.1.50 41002 169.254.169.254 80 TCP DENY
+    agent_line 10.0.1.50 41003 10.0.3.70 9443 TCP DENY
+    agent_line 10.0.1.50 41004 93.184.216.34 443 TCP DENY
+    agent_line 10.0.1.50 41005 172.20.0.10 53 UDP ACCEPT
+    agent_line 10.0.9.9 41006 10.0.2.60 8080 TCP DENY
+  } >"$CANNED/network-policy-agent.log"
+}
+# One log line: source address and port, destination address and port, protocol, verdict.
+agent_line() {
+  printf '{"level":"info","ts":"2026-12-12T10:00:00.000Z","logger":"ebpf-client","msg":"Flow Info: ","Src IP":"%s","Src Port":%s,"Dest IP":"%s","Dest Port":%s,"Proto":"%s","Verdict":"%s"}\n' "$@"
+}
+
 # `kubectl get validatingwebhookconfigurations -o json`: Kyverno's resource webhook (a policy's
 # `Fail` entry, with the chart's namespace exclusions merged into the selector, and an `Ignore`
 # entry), its policy-validation webhook, and a configuration that is not Kyverno's.
@@ -406,6 +483,10 @@ Error from server (Forbidden): error when creating "STDIN": pods "privileged-pod
 TEXT
 }
 
+# kube-bench v0.17.0 `run --json`, as seen live on 2026-12-06: `Controls[].tests[].results[]` with
+# `test_number`, `test_desc`, `status`, `scored`, `expected_result`, and the remediation and the
+# whole kubelet config (with the node's providerID) in `remediation` and `actual_value`. The
+# kubelet's `/configz` answer wraps its KubeletConfiguration in `kubeletconfig`.
 canned_kube_bench() {
   cat >"$CANNED/kube-bench.json" <<JSON
 {"Controls": [{"id": "3", "version": "eks-1.8.0", "detected_version": "", "text": "Worker Node Security Configuration",
@@ -721,7 +802,7 @@ TEXT
   [[ "$(jq -r 'select(.kind == "Namespace" and .metadata.name == "k8sht-evidence-probe") | .metadata.labels["pod-security.kubernetes.io/enforce"]' <<<"$applied")" == restricted ]]
   [[ "$(jq -r 'select(.kind == "Namespace" and .metadata.name == "k8sht-evidence-probe") | .metadata.labels | "\(.["k8s-hardening-test/namespace-type"]) \(.["k8s-hardening-test/owner"])"' <<<"$applied")" == "platform platform-engineering" ]]
   local pods
-  pods=$(jq -c 'select(.kind == "Pod")' <<<"$applied")
+  pods=$(jq -c 'select(.kind == "Pod" and .metadata.namespace == "k8sht-evidence-probe")' <<<"$applied")
   [[ "$(jq -r '.spec.nodeSelector["karpenter.sh/nodepool"]' <<<"$pods")" == $'platform\nproduct' ]]
   [[ "$(jq -c 'select(.spec.nodeSelector["karpenter.sh/nodepool"] == "platform") | .spec.tolerations' <<<"$pods")" == \
     '[{"key":"k8s-hardening-test/pool","operator":"Equal","value":"platform","effect":"NoSchedule"}]' ]]
@@ -830,14 +911,15 @@ TEXT
 
 # The namespaces the run creates must pass the cluster's own rule: kyverno judges them offline
 # with the real policy, as the API server's webhook would.
-@test "the probe's and kube-bench's namespaces are admitted by require-namespace-psa-level" {
+@test "the probe's, kube-bench's and the network evidence namespaces are admitted by require-namespace-psa-level and the classification policy" {
   run "$EVIDENCE"
   ((status == 0))
   jq -c '.items[] | select(.kind == "Namespace")' "$KUBECTL_APPLIED" | jq -s '{apiVersion: "v1", kind: "List", items: .}' >"$BATS_TEST_TMPDIR/namespaces.json"
-  [[ "$(jq '.items | length' "$BATS_TEST_TMPDIR/namespaces.json")" -eq 2 ]]
-  run kyverno apply "$BATS_TEST_DIRNAME/../platform/policies/require-namespace-psa-level.yaml" --resource "$BATS_TEST_TMPDIR/namespaces.json" --remove-color
+  [[ "$(jq '.items | length' "$BATS_TEST_TMPDIR/namespaces.json")" -eq 3 ]]
+  run kyverno apply "$BATS_TEST_DIRNAME/../platform/policies/require-namespace-psa-level.yaml" "$BATS_TEST_DIRNAME/../platform/policies/require-namespace-classification.yaml" \
+    --resource "$BATS_TEST_TMPDIR/namespaces.json" --remove-color
   ((status == 0))
-  [[ "$output" == *"pass: 2, fail: 0"* ]]
+  [[ "$output" == *"pass: 6, fail: 0"* ]]
 }
 
 @test "the kubelet config of the kube-bench node is written without what differs per node" {
@@ -862,5 +944,126 @@ TEXT
   ((status != 0))
   [[ "$output" == *"timed out waiting"* ]]
   [[ "$output" == *"evidence"*"failed"* ]]
+  [[ -z "$(ls "$KSTATE")" ]]
+}
+
+# --- Network segmentation (ADR 0011) -----------------------------------------------------------
+# The probe pod's calls are `kubectl exec` into curl, whose exit status the stub plays (28, a
+# timeout, is a dropped packet), and the node's `DENY` lines come from a canned agent log read
+# through scripts/netpol-node-log.sh, which the stub's `debug` and `-n` branches serve. Real
+# output replaces both after the first live session (test/fixtures/README.md).
+
+@test "a denied probe with matching DENY lines is recorded as blocked and attributable, without addresses" {
+  run "$EVIDENCE"
+  ((status == 0))
+  local probe="$REPO/evidence/network-policy/segmentation-probe.json"
+  [[ "$(jq -r '.[] | "\(.call) | \(.result) | \(.attributable) | \(.curlExitCode)"' "$probe")" == \
+    $'a call to a host no policy allows | blocked | true | 28\na call to a pod in a platform namespace | blocked | true | 28\na call to a pod in another team namespace | blocked | true | 28\na call to the instance metadata service | blocked | true | 28' ]]
+  # Each failure sits next to the node's matching line, trimmed to protocol, port and verdict.
+  [[ "$(jq -c '.[] | select(.call | endswith("another team namespace")) | .nodeDenyLines' "$probe")" == '[{"proto":"TCP","destPort":8080,"verdict":"DENY"}]' ]]
+  [[ "$(jq -c '.[] | select(.call | endswith("metadata service")) | [.destination, .nodeDenyLines[0].destPort]' "$probe")" == '["169.254.169.254",80]' ]]
+  # Pod addresses change every session (ADR 0010), so none is kept.
+  run ! grep -q -e 10.0.1.50 -e 10.0.2.60 -e 10.0.3.70 -e 93.184.216.34 "$probe"
+}
+
+@test "a probe call that succeeds fails the run, says which, and writes no probe file" {
+  STUB_REACH=169.254.169.254 run "$EVIDENCE"
+  ((status != 0))
+  [[ "$output" == *"'a call to the instance metadata service' was not blocked"* ]]
+  [[ ! -e "$REPO/evidence/network-policy/segmentation-probe.json" ]]
+  [[ ! -e "$REPO/evidence/network-policy/admin-rule-ordering.json" ]]
+  # Its pods and the throwaway namespaces are still deleted.
+  [[ -z "$(ls "$KSTATE")" ]]
+}
+
+@test "a call that is refused instead of dropped counts as reaching its target, and fails the run" {
+  STUB_REACH=:8080 STUB_REACH_EXIT=7 run "$EVIDENCE"
+  ((status != 0))
+  [[ "$output" == *"'a call to a pod in another team namespace' was not blocked (curl exit 7"* ]]
+}
+
+@test "a probe that fails with no DENY line is reported as not attributable, and the others stay attributed" {
+  # Without the metadata call's line, and without the probe's own line for the other team's pod:
+  # another pod's DENY to the same target must not be taken for the probe's.
+  STUB_DROP_DENY='169.254.169.254\|"Src IP":"10.0.1.50","Src Port":41001' run "$EVIDENCE"
+  ((status == 0))
+  [[ "$output" == *"'a call to the instance metadata service' failed but the node logged no DENY line"* ]]
+  [[ "$output" == *"'a call to a pod in another team namespace' failed but the node logged no DENY line"* ]]
+  local probe="$REPO/evidence/network-policy/segmentation-probe.json"
+  [[ "$(jq -r '.[] | "\(.call | split(" ") | last) \(.attributable) \(.nodeDenyLines | length)"' "$probe")" == $'allows true 1\nnamespace true 1\nnamespace false 0\nservice false 0' ]]
+}
+
+@test "the DENY lines are read from the probe's node in the platform-labelled, privileged evidence namespace" {
+  run "$EVIDENCE"
+  ((status == 0))
+  [[ "$(wc -l <"$BATS_TEST_TMPDIR/debug-calls")" -eq 1 ]]
+  grep -q -e 'debug node/i-0product -n k8sht-evidence-netpol --profile=sysadmin' "$BATS_TEST_TMPDIR/debug-calls"
+  grep -q -- '-n k8sht-evidence-netpol delete pod node-debugger-i-0product-x7k2p' "$BATS_TEST_TMPDIR/debug-deleted"
+  local namespace
+  namespace=$(jq -c 'select(.kind == "Namespace" and .metadata.name == "k8sht-evidence-netpol") | .metadata.labels' <<<"$(jq -c '.items[]' "$KUBECTL_APPLIED")")
+  [[ "$namespace" == '{"pod-security.kubernetes.io/enforce":"privileged","pod-security.kubernetes.io/enforce-version":"latest","k8s-hardening-test/namespace-type":"platform","k8s-hardening-test/owner":"platform-engineering"}' ]]
+}
+
+@test "the probe and its target meet PSA restricted in their team namespaces, on the product pool, with images pinned by digest" {
+  run "$EVIDENCE"
+  ((status == 0))
+  local pods
+  pods=$(jq -c '.items[] | select(.kind == "Pod" and (.metadata.namespace | IN("storefront", "payments")))' "$KUBECTL_APPLIED")
+  [[ "$(jq -r '"\(.metadata.namespace)/\(.metadata.name)"' <<<"$pods")" == $'storefront/netpol-probe\npayments/netpol-target' ]]
+  jq -e -s 'all(.[];
+      .spec.nodeSelector["karpenter.sh/nodepool"] == "product"
+      and .spec.automountServiceAccountToken == false
+      and .spec.securityContext.runAsNonRoot == true
+      and .spec.securityContext.seccompProfile.type == "RuntimeDefault"
+      and all(.spec.containers[];
+        (.image | test("@sha256:[0-9a-f]{64}$"))
+        and .securityContext.allowPrivilegeEscalation == false
+        and .securityContext.capabilities.drop == ["ALL"]))' <<<"$pods" >/dev/null
+  # The platform's own policies admit them: kyverno judges the pods offline, as the webhook would.
+  jq -s '{apiVersion: "v1", kind: "List", items: .}' <<<"$pods" >"$BATS_TEST_TMPDIR/segmentation-pods.json"
+  local -a policies=("$BATS_TEST_DIRNAME"/../platform/policies/{disallow-privileged-containers,disallow-host-pid,disallow-host-ipc,disallow-host-network,require-no-privilege-escalation,disallow-workloads-in-default}.yaml)
+  run kyverno apply "${policies[@]}" --resource "$BATS_TEST_TMPDIR/segmentation-pods.json" --remove-color
+  ((status == 0))
+  [[ "$output" == *"fail: 0, warn: 0, error: 0"* ]]
+}
+
+@test "the Admin rules are exported as the cluster holds them, the platform's only, without status or metadata noise" {
+  run "$EVIDENCE"
+  ((status == 0))
+  local rules="$REPO/evidence/kubectl/clusternetworkpolicies.json"
+  [[ "$(jq -r '.[].name' "$rules")" == $'platform-dns\nplatform-team-to-platform' ]]
+  [[ "$(jq -c '.[] | select(.name == "platform-team-to-platform") | [.spec.priority, .spec.egress[0].action]' "$rules")" == '[40,"Deny"]' ]]
+  run ! grep -q -e uid -e managedFields -e status -e other-controllers-rule "$rules"
+}
+
+@test "the ordering experiment applies an Accept at priority 5 and a Deny at priority 6, and records that the Deny came first" {
+  run "$EVIDENCE"
+  ((status == 0))
+  local policies
+  policies=$(jq -c '.items[] | select(.kind == "ClusterNetworkPolicy") | [.metadata.name, .spec.priority, .spec.egress[0].action, (.spec.ingress // [] | length)]' "$KUBECTL_APPLIED")
+  [[ "$policies" == $'["evidence-ordering-accept",5,"Accept",1]\n["evidence-ordering-deny",6,"Deny",0]' ]]
+  local ordering="$REPO/evidence/network-policy/admin-rule-ordering.json"
+  [[ "$(jq -c '[.evaluatedFirst, .callWithAcceptAlone.curlExitCode, .callWithBoth.curlExitCode]' "$ordering")" == '["Deny",7,28]' ]]
+}
+
+@test "the ordering experiment records an agent that orders by priority alone" {
+  STUB_ACCEPT_FIRST=1 run "$EVIDENCE"
+  ((status == 0))
+  local ordering="$REPO/evidence/network-policy/admin-rule-ordering.json"
+  [[ "$(jq -c '[.evaluatedFirst, .callWithBoth.curlExitCode, .callWithBoth.reached]' "$ordering")" == '["Accept",7,true]' ]]
+}
+
+@test "an Accept that never lets the probe through fails the ordering experiment instead of recording a wrong answer" {
+  # With the Accept in place the target still times out: nothing was shown about the order.
+  STUB_ORDER_BROKEN=1 run "$EVIDENCE"
+  ((status != 0))
+  [[ "$output" == *"Accept never let the probe reach the target"* ]]
+  [[ ! -e "$REPO/evidence/network-policy/admin-rule-ordering.json" ]]
+  [[ -z "$(ls "$KSTATE")" ]]
+}
+
+@test "a run that fails during the segmentation section still deletes its pods, the ordering rules and the namespaces" {
+  STUB_FAIL="kubectl exec" run "$EVIDENCE"
+  ((status != 0))
   [[ -z "$(ls "$KSTATE")" ]]
 }

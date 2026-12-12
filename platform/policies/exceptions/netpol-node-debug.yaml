@@ -1,0 +1,42 @@
+# The second policy exemption: the evidence run reads the network policy agent's `DENY` lines from
+# the probe's node with AWS's documented `kubectl debug node --profile=sysadmin` (EKS user guide,
+# automode/create-node-class.adoc, "Network policy event logs"; scripts/netpol-node-log.sh), and
+# that profile's pod is privileged, in the node's PID, IPC and network namespaces. The profile is
+# expected to set only `privileged` on the container, so `allowPrivilegeEscalation` stays unset
+# and require-no-privilege-escalation objects too (from memory of kubectl's debug profiles, not
+# read or run: the first live run confirms the pod's spec, and drops the fifth policy if it
+# sets the field). The exemption therefore excuses these five policies, CIS-EKSAM-1.1.0 4.2.1 to
+# 4.2.5, and no other; the pod meets the rest unchanged.
+#
+# Scoped like kube-bench-host-pid.yaml, which explains the pattern: `request.namespace` is the
+# throwaway evidence namespace, and the pod is the one `kubectl debug` names itself,
+# `node-debugger-<node>-<suffix>`. A pod of another name in that namespace, or the same name in
+# another namespace, is refused. The name is client-chosen, so as with kube-bench the guarantee also
+# rests on who may create pods in that namespace: the provisioner alone. An exemption is honoured
+# only in the `kyverno` namespace (platform/kyverno/helmrelease.yaml), where teams cannot write.
+#
+# Only a Pod is matched, not a controller: `kubectl debug` creates a bare Pod.
+#
+# Controls: CIS-EKSAM-1.1.0 4.2.1, CIS-EKSAM-1.1.0 4.2.2, CIS-EKSAM-1.1.0 4.2.3, CIS-EKSAM-1.1.0 4.2.4, CIS-EKSAM-1.1.0 4.2.5
+apiVersion: policies.kyverno.io/v1
+kind: PolicyException
+metadata:
+  name: netpol-node-debug
+  namespace: kyverno
+spec:
+  policyRefs:
+    - kind: ValidatingPolicy
+      name: disallow-privileged-containers
+    - kind: ValidatingPolicy
+      name: disallow-host-pid
+    - kind: ValidatingPolicy
+      name: disallow-host-ipc
+    - kind: ValidatingPolicy
+      name: disallow-host-network
+    - kind: ValidatingPolicy
+      name: require-no-privilege-escalation
+  matchConditions:
+    - name: node-debugger-pod
+      expression: >-
+        request.namespace == 'k8sht-evidence-netpol' &&
+        object.kind == 'Pod' && object.metadata.name.startsWith('node-debugger-')

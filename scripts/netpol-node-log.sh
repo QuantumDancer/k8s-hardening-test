@@ -21,9 +21,14 @@
 # How it reads the node: AWS's documented `kubectl debug node --profile=sysadmin` (EKS user
 # guide, automode/create-node-class.adoc, "Network policy event logs": the log is
 # /var/log/aws-routed-eni/network-policy-agent.log, read from the debug container's /host). The
-# debug pod goes into `kube-system`, which the Kyverno webhook and PSA leave alone, so no policy
-# exception is needed; a hostNetwork pod is not subject to network policy. The pod is deleted
-# afterwards. Authentication is the owner's, through the `k8sht` kube context.
+# debug pod goes into `kube-system` by default, which the Kyverno webhook and PSA leave alone, so no
+# policy exception is needed; a hostNetwork pod is not subject to network policy. The pod is
+# deleted afterwards. Authentication is the owner's, through the `k8sht` kube context.
+#
+# `K8SHT_DEBUG_NAMESPACE` moves the pod to another namespace. `mise run evidence` sets it to its
+# throwaway `k8sht-evidence-netpol` namespace, so that an evidence run does not write into
+# `kube-system`; the namespace must then be platform-labelled, at PSA `privileged`, and covered by
+# platform/policies/exceptions/netpol-node-debug.yaml, which admits the pod.
 set -euo pipefail
 
 script_dir=$(dirname "${BASH_SOURCE[0]}")
@@ -31,6 +36,7 @@ script_dir=$(dirname "${BASH_SOURCE[0]}")
 source "$script_dir/session-lib.sh"
 
 debug_image=${K8SHT_DEBUG_IMAGE:-public.ecr.aws/amazonlinux/amazonlinux:2023}
+debug_namespace=${K8SHT_DEBUG_NAMESPACE:-kube-system}
 log_file=/host/var/log/aws-routed-eni/network-policy-agent.log
 # The agent's process name is not documented. This pattern is a guess at it, matched against each
 # process's `comm`; override it when `cpu` finds nothing (it then lists the busiest processes).
@@ -50,16 +56,16 @@ kubectl_session() {
 # read with `logs`, not attached, which works the same without a terminal.
 node_run() {
   local node=$1 payload=$2 created pod
-  created=$(kubectl_session debug "node/$node" -n kube-system --profile=sysadmin --image="$debug_image" -- bash -c "$payload")
+  created=$(kubectl_session debug "node/$node" -n "$debug_namespace" --profile=sysadmin --image="$debug_image" -- bash -c "$payload")
   pod=$(grep -oE 'node-debugger-[a-z0-9.-]+' <<<"$created" | head -n 1)
   if [[ -z "$pod" ]]; then
     echo "netpol-node-log.sh: kubectl debug did not name its pod: $created" >&2
     return 1
   fi
   # shellcheck disable=SC2064 # $pod is meant to be expanded now
-  trap "kubectl --context '$session_cluster' -n kube-system delete pod '$pod' --ignore-not-found --wait=false >/dev/null" RETURN
-  kubectl_session -n kube-system wait "pod/$pod" --for=jsonpath='{.status.phase}'=Succeeded --timeout=300s >/dev/null
-  kubectl_session -n kube-system logs "$pod"
+  trap "kubectl --context '$session_cluster' -n '$debug_namespace' delete pod '$pod' --ignore-not-found --wait=false >/dev/null" RETURN
+  kubectl_session -n "$debug_namespace" wait "pod/$pod" --for=jsonpath='{.status.phase}'=Succeeded --timeout=300s >/dev/null
+  kubectl_session -n "$debug_namespace" logs "$pod"
 }
 
 nodes_of() {

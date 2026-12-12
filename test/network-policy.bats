@@ -55,3 +55,37 @@ setup() {
   grep -q 'depends_on = \[kubernetes_config_map_v1.network_policy_controller\]' "$nodepools"
   grep -qE '^ +"enable-network-policy-controller" += "true"$' "$nodepools"
 }
+
+@test "the Admin rules of OpenTofu and Flux have distinct priorities, and the Pass comes last" {
+  # `priority = 10` in the flux unit's module, `priority: 30` in Flux's manifest.
+  tofu=$(grep -hoE '^ +priority += [0-9]+' infra/modules/flux/network-policy.tf | grep -oE '[0-9]+')
+  flux=$(grep -hoE '^  priority: [0-9]+' platform/policies/network/cluster-network-policies.yaml | grep -oE '[0-9]+')
+  all=$(printf '%s\n%s\n' "$tofu" "$flux")
+  [[ -z "$(sort -n <<<"$all" | uniq -d)" ]]
+  pass=$(sed -n '/^  name: platform-pass$/,$p' platform/policies/network/cluster-network-policies.yaml | grep -m1 '^  priority:' | grep -oE '[0-9]+')
+  [[ "$pass" == "$(sort -n <<<"$all" | tail -n 1)" ]]
+}
+
+@test "the Accept rule names an address and the Deny rule names namespaces, so no traffic matches both" {
+  rules=platform/policies/network/cluster-network-policies.yaml
+  accept=$(sed -n '/^  name: platform-pod-identity$/,/^---$/p' $rules)
+  deny=$(sed -n '/^  name: platform-team-to-platform$/,/^---$/p' $rules)
+  [[ "$accept" == *'action: Accept'* && "$accept" == *'networks: ["169.254.170.23/32"]'* ]]
+  [[ "$deny" == *'action: Deny'* && "$deny" == *'operator: NotIn'* && "$deny" != *'networks:'* ]]
+}
+
+@test "each team namespace is classified, restricted and starts isolated by platform-default-deny" {
+  for team in storefront payments; do
+    file=platform/tenants/$team.yaml
+    grep -q "^    k8s-hardening-test/namespace-type: team$" "$file"
+    grep -q "^    k8s-hardening-test/owner: $team$" "$file"
+    grep -q "^    pod-security.kubernetes.io/enforce: restricted$" "$file"
+    # No Pod Identity opt-in until increment 6.
+    ! grep -q '^    k8s-hardening-test/pod-identity:' "$file"
+    # The default deny selects every pod and lists both directions, with no rules.
+    grep -q "^  name: platform-default-deny$" "$file"
+    grep -q "^  namespace: $team$" "$file"
+    grep -q "^  podSelector: {}$" "$file"
+    ! grep -qE '^  (ingress|egress):' "$file"
+  done
+}
