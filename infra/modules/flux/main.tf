@@ -303,11 +303,14 @@ module "flux_operator_bootstrap" {
         flux_sync_path      = var.sync_path
         flux_verify_subject = local.flux_verify_subject
         # The API server's addresses (the private subnets' CIDRs and the `kubernetes` Service's
-        # ClusterIP, `local.api_server_networks`) as the `from` and `to` peers of a NetworkPolicy, a JSON
-        # array, which is also a YAML flow sequence: a layer writes `from: ${api_server_peers}`
+        # ClusterIP, `local.api_server_networks`) as the `from` and `to` peers of a NetworkPolicy,
+        # a YAML flow sequence: a layer writes `from: ${api_server_peers}`
         # (platform/kyverno/networkpolicy.yaml). One value for every layer, so each addresses the
-        # API server the same way without a CIDR in Git (ADR 0011).
-        api_server_peers = jsonencode([for cidr in local.api_server_networks : { ipBlock = { cidr = cidr } }])
+        # API server the same way without a CIDR in Git (ADR 0011). No quotes and no backslashes,
+        # so not `jsonencode`: the bootstrap Job writes each value into a double-quoted YAML scalar
+        # (`printf '  %s: "%s"'` in the module's bootstrap.sh), which a `"` ends early; the first
+        # live start with the JSON form failed there (#110).
+        api_server_peers = "[${join(", ", [for cidr in local.api_server_networks : "{ipBlock: {cidr: ${cidr}}}"])}]"
       }
     }
   }
