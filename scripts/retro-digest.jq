@@ -18,9 +18,12 @@ def user_line:
   elif test("^<local-command-caveat>") then empty
   elif test("^<task-notification>") then
     "  NOTE: " + ((capture("<summary>(?<s>[^<]*)</summary>").s) // "task notification" | trunc(200))
+  # A hand-back opens with the harness's fixed notice, one unindented paragraph ending "The report
+  # follows:"; the harness indents every line of the report by two spaces. Cutting up to the first
+  # indented line leaves the report's opening, where the outcome is.
   elif test("<agent-message from=") then
     "  HANDBACK " + ((capture("<agent-message from=\"(?<a>[^\"]*)\"").a) // "?") + ": "
-      + (sub("(?s)^.*?characters\\.?"; "") | sub("(?s)^.*?\\n  "; "") | oneline | trunc(500))
+      + (sub("(?s)^.*?\\n  "; "") | oneline | trunc(500))
   elif startswith("This session is being continued") then "  COMPACTED"
   else "USER: " + (oneline | trunc(1500)) end;
 

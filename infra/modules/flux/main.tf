@@ -311,7 +311,7 @@ module "flux_operator_bootstrap" {
         # quote, a backslash or a space breaks the bootstrap, as the JSON and flow-sequence forms
         # did on the first live starts (#110). test/runtime-info.bats holds check:platform's
         # placeholders to that path. The upstream code: `scripts/bootstrap.sh` of the registry
-        # module at the version above, sections "Runtime info ConfigMap" and "Substitute runtime
+        # module (v0.10.0, the `version` above), sections "Runtime info ConfigMap" and "Substitute runtime
         # info variables"; after a plan, a copy sits in the unit's `.terragrunt-cache/*/*/.terraform/
         # modules/flux_operator_bootstrap/`.
         api_server_cidr_a       = var.api_server_cidrs[0]

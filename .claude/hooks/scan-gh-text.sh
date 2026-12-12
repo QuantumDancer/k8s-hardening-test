@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Claude Code PreToolUse hook on Bash: blocks a `gh` command whose text would publish a
-# confidential value to GitHub. The Git hooks only see commits; issue and PR titles, bodies and
+# confidential value to GitHub, and steers `gh ... view --comments` to the `--json` form. The Git hooks only see commits; issue and PR titles, bodies and
 # comments reach the public repo through `gh` alone. Scans the command line itself (inline
 # `--title`, `--body`) and every file it names with `--body-file` or `-F`, since agents write
 # bodies to tmp/ first. Exit 2 blocks the call and hands stderr to the agent; anything else lets
@@ -29,16 +29,26 @@ block() {
 #
 # The hook rewrites a bare `--comments` to the `--json` form instead of refusing it: the upstream
 # skills keep writing `--comments`, and a refusal cost a retry in every session of increment 4.
-# The rewrite goes back through `updatedInput` at the end, after the scans, so a chain that also
-# publishes is still judged. Any other spelling (`--comments=true`) is still refused.
+# Only a command that is nothing but one `gh ... view` is rewritten: plain words, no quote, chain,
+# pipe, redirect or substitution, so the token replaced can only be that call's flag, never text
+# another call would publish. Anything else (a chain, `--comments=true`) is refused as before, which
+# costs a retry but never changes what runs. The rewrite goes back through `updatedInput` at the
+# end, after the scans.
 json_form='--json number,title,body,labels,comments'
 rewritten=''
 gh_repo_flag='([[:space:]]+(-R|--repo)([[:space:]]+|=)[^[:space:]]+)*'
 if [[ "$command" =~ (^|[^[:alnum:]_./-])gh${gh_repo_flag}[[:space:]]+(issue|pr)[[:space:]]+view[[:space:]] &&
   "$command" =~ (^|[[:space:]])--comments([[:space:]=]|$) &&
   "$command" != *--json* ]]; then
-  rewritten=$(sed -E "s/(^|[[:space:]])--comments([[:space:]]|$)/\1$json_form\2/g" <<<"$command")
-  [[ "$rewritten" != "$command" ]] ||
+  # A plain word: no whitespace (a newline would start another command), quote, chain, pipe,
+  # redirect, substitution or escape.
+  word="[^[:space:];&|<>()\$\`'\"\\]+"
+  standalone_view="^[ ]*gh([ ]+(-R|--repo)([ ]+|=)$word)*[ ]+(issue|pr)[ ]+view([ ]+$word)+[ ]*$"
+  bare_comments='[ ]--comments([ ]|$)'
+  if [[ "$command" =~ $standalone_view && "$command" =~ $bare_comments ]]; then
+    rewritten=$(sed -E "s/ --comments( |$)/ $json_form\1/" <<<"$command")
+  fi
+  [[ -n "$rewritten" ]] ||
     block "off a TTY, \`gh issue view --comments\` and \`gh pr view --comments\` print only the comments, and nothing on a thread without any. Use \`gh issue view <number> $json_form\` (\`gh pr view\` takes the same flag), as docs/agents/issue-tracker.md says"
 fi
 

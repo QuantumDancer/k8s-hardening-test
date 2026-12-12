@@ -85,10 +85,13 @@ run_hook_on() {
 
 @test "view --comments is rewritten with -R or --repo between gh and the subcommand" {
   run_hook_on "gh -R owner/repo issue view 30 --comments"
+  ((status == 0))
   [[ "$(jq -r .hookSpecificOutput.updatedInput.command <<<"$output")" == *"issue view 30 --json number,title"* ]]
   run_hook_on "gh --repo owner/repo pr view 56 --comments"
+  ((status == 0))
   [[ "$(jq -r .hookSpecificOutput.updatedInput.command <<<"$output")" == *"pr view 56 --json number,title"* ]]
   run_hook_on "gh --repo=owner/repo issue view 30 --comments"
+  ((status == 0))
   [[ "$(jq -r .hookSpecificOutput.updatedInput.command <<<"$output")" == *"issue view 30 --json number,title"* ]]
   run_hook_on "gh -R owner/repo issue view 30 --comments --json comments"
   ((status == 0))
@@ -101,10 +104,30 @@ run_hook_on() {
   [[ "$output" == *"--json number,title,body,labels,comments"* ]]
 }
 
-@test "a rewritten view chained with a publishing call is still scanned" {
-  echo "Grafana answers on grafana.$FAKE_DOMAIN." >tmp/comment.md
-  run_hook_on "gh issue view 30 --comments; gh issue comment 30 --body-file tmp/comment.md"
+@test "view --comments beside anything but plain words is never rewritten" {
+  # A rewrite there could change text another call publishes. Such a command is blocked, or, when
+  # its `--comments` is no bare token (`--comments;`), let through unchanged as before the rewrite.
+  local command
+  for command in \
+    "gh issue view 30 --comments; gh issue comment 30 --body 'see --comments'" \
+    "gh issue view 30 --comments | head" \
+    "gh issue view 30 --comments && echo --comments" \
+    $'gh issue view 30 --comments\ngh issue comment 30 --body done --comments' \
+    "gh -R 'owner/repo;x' issue view 30 --comments" \
+    "gh -R owner/repo;echo issue view 30 --comments" \
+    "jq -n '\"gh issue view 30 --comments\"'"; do
+    run_hook_on "$command"
+    [[ "$output" != *updatedInput* ]]
+  done
+  run_hook_on "gh issue view 30 --comments | head"
   ((status == 2))
+}
+
+@test "a view chained with a publishing call is blocked, and its body still scanned" {
+  echo "Grafana answers on grafana.$FAKE_DOMAIN." >tmp/comment.md
+  run_hook_on "gh issue view 30 --comments --json title; gh issue comment 30 --body-file tmp/comment.md"
+  ((status == 2))
+  [[ "$output" == *"tmp/comment.md"* ]]
 }
 
 @test "view with --json, or without --comments, passes" {
