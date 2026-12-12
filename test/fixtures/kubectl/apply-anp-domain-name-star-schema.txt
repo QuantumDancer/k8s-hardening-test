@@ -1,0 +1,1 @@
+The ApplicationNetworkPolicy "probe-star" is invalid: spec.egress[0].to[0].domainNames[0]: Invalid value: "*": spec.egress[0].to[0].domainNames[0] in body should match '^(\*\.)?([a-zA-z0-9]([-a-zA-Z0-9_]*[a-zA-Z0-9])?\.)+[a-zA-z0-9]([-a-zA-Z0-9_]*[a-zA-Z0-9])?\.?$'

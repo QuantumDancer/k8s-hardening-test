@@ -28,6 +28,7 @@ results:
       - storefront/second-rule-wildcard
       - storefront/inner-wildcard
       - storefront/malformed
+      - storefront/schema-gaps
     result: fail
   - policy: restrict-anp-domain-names
     isValidatingPolicy: true

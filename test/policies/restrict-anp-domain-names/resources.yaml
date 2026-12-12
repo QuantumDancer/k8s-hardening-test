@@ -103,6 +103,20 @@ spec:
     - to:
         - domainNames: [intranet, "example.com.", "api..example.com", "-bad.example.com", "api.example.com/path"]
 ---
+# What the CRD's pattern admits (an underscore, a label that starts with `^` through its `A-z`
+# range) and this policy refuses: the part of the policy that is not only defence in depth.
+apiVersion: networking.k8s.aws/v1alpha1
+kind: ApplicationNetworkPolicy
+metadata:
+  name: schema-gaps
+  namespace: storefront
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - domainNames: ["api_internal.example.com", "^a.example.com", "*.example.com."]
+---
 # A platform namespace is not judged.
 apiVersion: networking.k8s.aws/v1alpha1
 kind: ApplicationNetworkPolicy

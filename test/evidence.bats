@@ -516,12 +516,15 @@ TEXT
   cat >"$CANNED/rejection-ApplicationNetworkPolicy-anp-ipblock.txt" <<TEXT
 $anp disallow-anp-ipblock failed: OWASP-K8S-2025 K07: ApplicationNetworkPolicy anp-ipblock uses an ipBlock, which a team namespace may not open. Fix: select the peer with podSelector or namespaceSelector, or name an external host with domainNames on an egress rule.
 TEXT
-  cat >"$CANNED/rejection-ApplicationNetworkPolicy-anp-star.txt" <<TEXT
-$anp restrict-anp-domain-names failed: OWASP-K8S-2025 K07: ApplicationNetworkPolicy anp-star has domain names that are neither an exact host nor a *. prefix on a registrable domain: *. Fix: name the exact host (api.example.com), or a wildcard under a domain you mean to open entirely (*.example.com); * and *.com are not allowed.
-TEXT
-  cat >"$CANNED/rejection-ApplicationNetworkPolicy-anp-star-com.txt" <<TEXT
-$anp restrict-anp-domain-names failed: OWASP-K8S-2025 K07: ApplicationNetworkPolicy anp-star-com has domain names that are neither an exact host nor a *. prefix on a registrable domain: *.com. Fix: name the exact host (api.example.com), or a wildcard under a domain you mean to open entirely (*.example.com); * and *.com are not allowed.
-TEXT
+  # `*` and `*.com` never reach Kyverno: the CRD's own pattern on domainNames refuses them first.
+  # The `*` answer is the recording of 2026-12-12 (the run named the object probe-star; the name is
+  # substituted, as test/fixtures/README.md says). The `*.com` answer is Stub, not recorded: the
+  # same recording with the value replaced, the pattern being the one that refuses it; capture the
+  # real text at the next session.
+  sed 's/probe-star/anp-star/' "$BATS_TEST_DIRNAME/fixtures/kubectl/apply-anp-domain-name-star-schema.txt" \
+    >"$CANNED/rejection-ApplicationNetworkPolicy-anp-star.txt"
+  sed -e 's/probe-star/anp-star-com/' -e 's/"\*"/"*.com"/' "$BATS_TEST_DIRNAME/fixtures/kubectl/apply-anp-domain-name-star-schema.txt" \
+    >"$CANNED/rejection-ApplicationNetworkPolicy-anp-star-com.txt"
   cat >"$CANNED/rejection-ApplicationNetworkPolicy-anp-aws-wildcard.txt" <<TEXT
 $anp restrict-anp-aws-endpoints failed: OWASP-K8S-2025 K08: ApplicationNetworkPolicy anp-aws-wildcard names AWS endpoints (*.amazonaws.com) in namespace storefront, which has no Pod Identity opt-in. Fix: ask platform engineering to opt the namespace in (label k8s-hardening-test/pod-identity: enabled), or remove the amazonaws.com names.
 TEXT
@@ -788,7 +791,7 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
   ((status == 0))
   grep -q -- "--context k8sht apply --dry-run=server -f -" "$KUBECTL_CALLS"
   local rejections="$REPO/evidence/kyverno/dry-run-rejections.json"
-  [[ "$(jq -r '.[] | .case' "$rejections")" == $'a Deployment in default\na Deployment without allowPrivilegeEscalation in the kube-bench namespace\na Namespace without a PSA level\na Namespace without a type and owner\na NodePort Service in default\na Pod that opts out of the mesh in a team namespace\na hostPID Pod under another name in the kube-bench namespace\na privileged Pod in default\nan ApplicationNetworkPolicy named platform-egress in a team namespace\nan ApplicationNetworkPolicy with *.amazonaws.com in a team namespace\nan ApplicationNetworkPolicy with an AWS host and no Pod Identity opt-in in a team namespace\nan ApplicationNetworkPolicy with an ipBlock in a team namespace\nan ApplicationNetworkPolicy with the domain name * in a team namespace\nan ApplicationNetworkPolicy with the domain name *.com in a team namespace' ]]
+  [[ "$(jq -r '.[] | .case' "$rejections")" == $'a Deployment in default\na Deployment without allowPrivilegeEscalation in the kube-bench namespace\na Namespace without a PSA level\na Namespace without a type and owner\na NodePort Service in default\na Pod that opts out of the mesh in a team namespace\na hostPID Pod under another name in the kube-bench namespace\na privileged Pod in default\nan ApplicationNetworkPolicy named platform-egress in a team namespace\nan ApplicationNetworkPolicy with *.amazonaws.com in a team namespace\nan ApplicationNetworkPolicy with an AWS host and no Pod Identity opt-in in a team namespace\nan ApplicationNetworkPolicy with an ipBlock in a team namespace\nan ApplicationNetworkPolicy with the domain name * in a team namespace (rejected by the CRD schema)\nan ApplicationNetworkPolicy with the domain name *.com in a team namespace (rejected by the CRD schema)' ]]
   [[ "$(jq -r '.[] | select(.case | startswith("a hostPID Pod")) | .message' "$rejections")" == *'Policy disallow-host-pid failed: CIS-EKSAM-1.1.0 4.2.2: '*'. Fix: remove hostPID'* ]]
   [[ "$(jq -c '.[] | select(.case | startswith("a hostPID Pod")) | .request | [.metadata.namespace, .metadata.name, .spec.hostPID]' "$rejections")" == '["k8sht-evidence-kube-bench","host-pid-probe",true]' ]]
   [[ "$(jq -c '.[] | select(.case == "a NodePort Service in default") | .request | [.kind, .metadata.namespace, .spec.type]' "$rejections")" == '["Service","default","NodePort"]' ]]
@@ -825,8 +828,13 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
   [[ "$(jq -r '.[] | select(.case | startswith("an ApplicationNetworkPolicy")) | .request | "\(.apiVersion) \(.kind) \(.metadata.namespace)"' "$rejections" | sort -u)" == \
     'networking.k8s.aws/v1alpha1 ApplicationNetworkPolicy storefront' ]]
   [[ "$(jq -c '.[] | select(.case | contains("an ipBlock")) | .request.spec.egress' "$rejections")" == '[{"to":[{"ipBlock":{"cidr":"0.0.0.0/0"}}]}]' ]]
-  [[ "$(jq -c '.[] | select(.case | endswith("domain name * in a team namespace")) | .request.spec.egress' "$rejections")" == '[{"to":[{"domainNames":["*"]}]}]' ]]
-  [[ "$(jq -r '.[] | select(.case | contains("*.com")) | .message' "$rejections")" == *'Policy restrict-anp-domain-names failed: OWASP-K8S-2025 K07: '*'. Fix: name the exact host'* ]]
+  [[ "$(jq -c '.[] | select(.case | contains("domain name * ")) | .request.spec.egress' "$rejections")" == '[{"to":[{"domainNames":["*"]}]}]' ]]
+  # `*` and `*.com` are refused by the CRD schema before Kyverno sees them (live, 2026-12-12), so
+  # the record is the API server's own message and says so in the case name.
+  [[ "$(jq -r '.[] | select(.case | contains("domain name * ")) | .case' "$rejections")" == *'(rejected by the CRD schema)' ]]
+  [[ "$(jq -r '.[] | select(.case | contains("domain name * ")) | .message' "$rejections")" == 'The ApplicationNetworkPolicy "anp-star" is invalid: spec.egress[0].to[0].domainNames[0]: Invalid value: "*"'*'in body should match'* ]]
+  [[ "$(jq -r '.[] | select(.case | contains("*.com")) | .case' "$rejections")" == *'(rejected by the CRD schema)' ]]
+  [[ "$(jq -r '.[] | select(.case | contains("*.com")) | .message' "$rejections")" == *'is invalid: spec.egress[0].to[0].domainNames[0]: Invalid value: "*.com"'* ]]
   [[ "$(jq -r '.[] | select(.case | contains("*.amazonaws.com")) | .message' "$rejections")" == *'Policy restrict-anp-aws-endpoints failed: OWASP-K8S-2025 K08: '*'. Fix: ask platform engineering'* ]]
   [[ "$(jq -r '.[] | select(.case | contains("no Pod Identity opt-in")) | .message' "$rejections")" == *'Policy restrict-anp-aws-endpoints failed: OWASP-K8S-2025 K08: '* ]]
   [[ "$(jq -r '.[] | select(.case | contains("platform-egress")) | .message' "$rejections")" == *'Policy disallow-anp-platform-name failed: OWASP-K8S-2025 K07: '*'. Fix: rename it'* ]]

@@ -9,6 +9,20 @@
 #   catches the catch-alls, not every shared suffix (deferred: the coverage matrix lists it).
 # - DNS is case-insensitive and the policy agent compares lookups, so names are judged lowercased.
 #   A trailing dot is not accepted in either form.
+#
+# Defence in depth for most of this (found live, 2026-12-12, #112): the ApplicationNetworkPolicy
+# CRD's own OpenAPI pattern on `spec.egress[].to[].domainNames[]`,
+#     ^(\*\.)?([a-zA-z0-9]([-a-zA-Z0-9_]*[a-zA-Z0-9])?\.)+[a-zA-z0-9]([-a-zA-Z0-9_]*[a-zA-Z0-9])?\.?$
+# makes the API server refuse `*`, `*.com`, single labels, mid-label wildcards, empty labels and
+# slashes before Kyverno is asked, so the live evidence records the schema's message for `*` and
+# `*.com`. The pattern is AWS's, not ours, and may loosen, so this policy keeps judging those
+# shapes (the fixtures cover them). What the pattern admits and this policy refuses, and so what
+# only this policy stops today:
+# - a trailing dot (`example.com.`), which the pattern allows with `\.?$`;
+# - an underscore in a label (`api_internal.example.com`), which is no host name;
+# - a label that starts with one of `[ ] ^ _` or a backtick, because the pattern's start-of-label
+#   class is written `A-z`, a range that includes them (`^a.example.com`).
+# The pattern also lets `*.co.uk` through, as this policy does (see above).
 apiVersion: policies.kyverno.io/v1
 kind: ValidatingPolicy
 metadata:

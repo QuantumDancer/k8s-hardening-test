@@ -580,10 +580,17 @@ anp_case() {
 }
 anp_case "an ApplicationNetworkPolicy with an ipBlock in a team namespace" \
   "Policy disallow-anp-ipblock failed: OWASP-K8S-2025 K07" anp-ipblock '{"ipBlock": {"cidr": "0.0.0.0/0"}}'
-anp_case "an ApplicationNetworkPolicy with the domain name * in a team namespace" \
-  "Policy restrict-anp-domain-names failed: OWASP-K8S-2025 K07" anp-star '{"domainNames": ["*"]}'
-anp_case "an ApplicationNetworkPolicy with the domain name *.com in a team namespace" \
-  "Policy restrict-anp-domain-names failed: OWASP-K8S-2025 K07" anp-star-com '{"domainNames": ["*.com"]}'
+# `*` and `*.com` are the two shapes the CRD's own OpenAPI pattern on domainNames already refuses
+# (live, 2026-12-12: the API server answered `The ApplicationNetworkPolicy "..." is invalid:
+# spec.egress[0].to[0].domainNames[0]: Invalid value: ...` and Kyverno never saw the request). The
+# pattern wants at least two labels after an optional `*.`. So these two cases record the schema's
+# rejection under its own name, not Kyverno's message, which the policy still gives in the offline
+# fixtures (restrict-anp-domain-names is defence in depth for them). Every other case here passes
+# the pattern, and so must come from the named policy.
+anp_case "an ApplicationNetworkPolicy with the domain name * in a team namespace (rejected by the CRD schema)" \
+  'The ApplicationNetworkPolicy "anp-star" is invalid: spec.egress[0].to[0].domainNames[0]: Invalid value: "*"' anp-star '{"domainNames": ["*"]}'
+anp_case "an ApplicationNetworkPolicy with the domain name *.com in a team namespace (rejected by the CRD schema)" \
+  'The ApplicationNetworkPolicy "anp-star-com" is invalid: spec.egress[0].to[0].domainNames[0]: Invalid value: "*.com"' anp-star-com '{"domainNames": ["*.com"]}'
 anp_case "an ApplicationNetworkPolicy with *.amazonaws.com in a team namespace" \
   "Policy restrict-anp-aws-endpoints failed: OWASP-K8S-2025 K08" anp-aws-wildcard '{"domainNames": ["*.amazonaws.com"]}'
 anp_case "an ApplicationNetworkPolicy with an AWS host and no Pod Identity opt-in in a team namespace" \
