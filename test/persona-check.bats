@@ -192,10 +192,10 @@ STUB
 
 # ── Stages ───────────────────────────────────────────────────────────────────────────────────
 
-@test "signs in with --no-browser as the persona's own profile and says to use a private window" {
+@test "signs in with --no-browser as the persona's test-user profile and says to use a private window" {
   run "$CHECK" "$PERSONA" <<<"$ENTERS"
   [ "$status" -eq 0 ]
-  grep -qxF "aws sso login --profile $PERSONA --no-browser" "$CALLS"
+  grep -qxF "aws sso login --profile $PERSONA-test --no-browser" "$CALLS"
   [[ "$output" == *"private"* ]]
 }
 
@@ -223,7 +223,7 @@ STUB
 @test "writes the persona's own context and user, named by the persona" {
   run "$CHECK" "$PERSONA" <<<"$ENTERS"
   [ "$status" -eq 0 ]
-  grep -qxF "aws eks update-kubeconfig --name k8sht --alias $PERSONA --user-alias $PERSONA --profile $PERSONA --region eu-central-1" "$CALLS"
+  grep -qxF "aws eks update-kubeconfig --name k8sht --alias $PERSONA --user-alias $PERSONA --profile $PERSONA-test --region eu-central-1" "$CALLS"
   jq -e --arg p "$PERSONA" '(.contexts[] | select(.name == $p) | .context.user) == $p' "$KUBECONFIG_JSON.before-removal"
 }
 
@@ -269,8 +269,8 @@ STUB
   [ "$status" -eq 0 ]
   grep -qxF "kubectl --context $PERSONA auth whoami" "$CALLS"
   grep -qxF "kubectl --context $PERSONA get pods --all-namespaces" "$CALLS"
-  grep -qxF "aws eks list-clusters --profile $PERSONA" "$CALLS"
-  grep -qxF "aws s3 ls --profile $PERSONA" "$CALLS"
+  grep -qxF "aws eks list-clusters --profile $PERSONA-test" "$CALLS"
+  grep -qxF "aws s3 ls --profile $PERSONA-test" "$CALLS"
   [[ "$output" == *"Forbidden"* ]]
   [[ "$output" == *"AccessDenied"* ]]
 }

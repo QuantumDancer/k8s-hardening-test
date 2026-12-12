@@ -28,7 +28,9 @@ declare -A placeholders=(
   [flux_artifact_url]=oci://ghcr.io/example/manifests
   [flux_sync_tag]=example-branch
   [flux_sync_path]=clusters/example
-  [flux_verify_subject]='^https://github\.com/example/repo/\.github/workflows/publish\.yml@refs/heads/example-branch$'
+  # Dots as `[.]`, the way the module writes them: `\.` breaks the bootstrap Job's ConfigMap
+  # (test/runtime-info.bats holds every placeholder to what the Job carries).
+  [flux_verify_subject]='^https://github[.]com/example/repo/[.]github/workflows/publish[.]yml@refs/heads/example-branch$'
   # The API server peers, one plain CIDR each, as the `flux` unit writes them.
   [api_server_cidr_a]='192.0.2.0/25'
   [api_server_cidr_b]='192.0.2.128/25'
