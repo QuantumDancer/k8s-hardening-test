@@ -105,7 +105,6 @@ setup() {
 }
 
 @test "the tenants layer waits for the mesh layer, which waits for platform-services" {
-  grep -A3 '^  dependsOn:' clusters/sandbox/tenants.yaml | grep -q -- '- name: mesh$'
-  ! grep -A3 '^  dependsOn:' clusters/sandbox/tenants.yaml | grep -q -- '- name: platform-services$'
-  grep -A3 '^  dependsOn:' clusters/sandbox/mesh.yaml | grep -q -- '- name: platform-services$'
+  [[ "$(grep -A3 '^  dependsOn:' clusters/sandbox/tenants.yaml | grep -- '- name:')" == '    - name: mesh' ]]
+  [[ "$(grep -A3 '^  dependsOn:' clusters/sandbox/mesh.yaml | grep -- '- name:')" == '    - name: platform-services' ]]
 }
