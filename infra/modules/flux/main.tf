@@ -79,11 +79,24 @@ locals {
   # it. Only `.` needs escaping: the `sync_ref` validation in variables.tf keeps every other regexp metacharacter out.
   flux_verify_subject = "^https://github\\.com/${replace(var.repository, ".", "\\.")}/\\.github/workflows/publish\\.yml@refs/heads/${replace(var.sync_ref, ".", "\\.")}$"
 
-  # The PSA labels of `flux-system`. The module writes them at creation (`common_metadata`) and
-  # the FluxInstance's `commonMetadata` keeps them once Flux owns the namespace.
-  flux_system_psa_labels = {
+  # The PSA and classification labels of `flux-system` (the latter satisfy
+  # platform/policies/require-namespace-classification.yaml once Kyverno runs, OWASP-K8S-2025
+  # K07). The module writes them at creation (`common_metadata`) and the FluxInstance's
+  # `commonMetadata` keeps them once Flux owns the namespace.
+  flux_system_labels = {
     "pod-security.kubernetes.io/enforce"         = "restricted"
     "pod-security.kubernetes.io/enforce-version" = "latest"
+    "k8s-hardening-test/namespace-type"          = "platform"
+    "k8s-hardening-test/owner"                   = "platform-engineering"
+  }
+
+  # The toleration of the `platform` pool's taint (infra/modules/node-pools), for the Operator's
+  # chart values and the bootstrap Job. The controllers' copy is in the patch text below.
+  platform_toleration = {
+    key      = "k8s-hardening-test/pool"
+    operator = "Equal"
+    value    = "platform"
+    effect   = "NoSchedule"
   }
 
   # No `pullSecret`: the package is public and the sync is anonymous. `distribution.registry` is
@@ -92,7 +105,7 @@ locals {
   # way to add cosign keyless verification to the generated `OCIRepository` (v0.64.1
   # docs/guides/instance/instance-customization.md); a patch target must not name a namespace.
   # Keep this and clusters/sandbox/flux/fluxinstance.yaml in step: test/flux-sync.bats compares them
-  # (the sync block and the patch; `commonMetadata` is the same labels as `flux_system_psa_labels`).
+  # (the sync block and the patch; `commonMetadata` is the same labels as `flux_system_labels`).
   flux_instance = {
     apiVersion = "fluxcd.controlplane.io/v1"
     kind       = "FluxInstance"
@@ -110,7 +123,7 @@ locals {
         networkPolicy = false
       }
       commonMetadata = {
-        labels = local.flux_system_psa_labels
+        labels = local.flux_system_labels
       }
       sync = {
         kind = "OCIRepository"
@@ -130,6 +143,24 @@ locals {
                     subject: ${local.flux_verify_subject}
           EOT
           target = { kind = "OCIRepository", name = "flux-system" }
+          }, {
+          # Flux's controllers on the tainted `platform` pool (ADR 0003; the taint and label are
+          # in infra/modules/node-pools). Increment 3 left them unplaced, so they landed on the
+          # Spot `product` pool: an oversight, fixed here and in the manifest in Git.
+          patch  = <<-EOT
+            - op: add
+              path: /spec/template/spec/nodeSelector
+              value:
+                karpenter.sh/nodepool: platform
+            - op: add
+              path: /spec/template/spec/tolerations
+              value:
+                - key: k8s-hardening-test/pool
+                  operator: Equal
+                  value: platform
+                  effect: NoSchedule
+          EOT
+          target = { kind = "Deployment" }
         }]
       }
     }
@@ -143,13 +174,17 @@ locals {
 # the module v0.10.0 has no securityContext input for it. The namespace is on the PSA level
 # allowlist (platform/policies/require-namespace-psa-level.yaml), and the Kyverno pod policy for
 # 4.2.5 excludes it (platform/policies/require-no-privilege-escalation.yaml). The name is the
-# module's `bootstrap_namespace` default. Controls: OWASP-K8S-2025 K01
+# module's `bootstrap_namespace` default. The classification labels are what
+# platform/policies/require-namespace-classification.yaml asks for. Controls: OWASP-K8S-2025 K01,
+# OWASP-K8S-2025 K07
 resource "kubernetes_namespace_v1" "bootstrap" {
   metadata {
     name = "flux-operator-bootstrap"
     labels = {
       "pod-security.kubernetes.io/enforce"         = "baseline"
       "pod-security.kubernetes.io/enforce-version" = "latest"
+      "k8s-hardening-test/namespace-type"          = "platform"
+      "k8s-hardening-test/owner"                   = "platform-engineering"
     }
   }
 }
@@ -178,7 +213,7 @@ module "flux_operator_bootstrap" {
   # namespaces").
   create_bootstrap_namespace = false
   common_metadata = {
-    labels = local.flux_system_psa_labels
+    labels = local.flux_system_labels
   }
 
   # The network policies come first: under `DefaultDeny` the bootstrap Job and the Flux pods have
@@ -203,8 +238,36 @@ module "flux_operator_bootstrap" {
     #     ghcr.io/controlplaneio-fluxcd/charts/flux-operator@<digest>
     #
     # Redo it when the version is bumped. Controls: OWASP-K8S-2025 K04
+    #
+    # The Operator runs on the `platform` pool (ADR 0003), as the HelmRelease that takes the
+    # release over says too (clusters/sandbox/flux/helmrelease.yaml: keep the two in step, or the
+    # takeover moves the pod). Increment 3 placed neither: an oversight.
     operator_chart = {
       version = var.operator_chart_version
+      values_yaml = yamlencode({
+        nodeSelector = { "karpenter.sh/nodepool" = "platform" }
+        tolerations  = [local.platform_toleration]
+      })
+    }
+  }
+
+  # The bootstrap Job's pod, which the Job itself runs before any Flux exists. Both settings are
+  # needed: the toleration lets it onto the tainted `platform` pool, and the affinity (which
+  # replaces the module's default `kubernetes.io/os=linux`, so that is repeated) keeps it off the
+  # `product` pool.
+  job = {
+    tolerations = [local.platform_toleration]
+    affinity = {
+      nodeAffinity = {
+        requiredDuringSchedulingIgnoredDuringExecution = {
+          nodeSelectorTerms = [{
+            matchExpressions = [
+              { key = "kubernetes.io/os", operator = "In", values = ["linux"] },
+              { key = "karpenter.sh/nodepool", operator = "In", values = ["platform"] },
+            ]
+          }]
+        }
+      }
     }
   }
 

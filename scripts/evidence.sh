@@ -206,6 +206,12 @@ jq '[.items[] | .scope as $scope | .results[]?
     | sort_by(.policy, .rule, .scope.kind, (.scope.namespace // ""), .scope.name)' <<<"$reports_json" |
   evidence_write kyverno/policy-reports.json
 
+# The labels every namespace the run creates carries: they are platform namespaces, which the
+# namespace classification policy (platform/policies/require-namespace-classification.yaml) demands
+# of every namespace (OWASP-K8S-2025 K07); without them it would refuse the throwaway namespaces
+# below. The Namespace dry-runs use them too, so that only the policy a case is about objects.
+classification_labels='{"k8s-hardening-test/namespace-type": "platform", "k8s-hardening-test/owner": "platform-engineering"}'
+
 # ── Dry-run rejections ──────────────────────────────────────────────────────────────────────────
 # Enforcement shown against the real API server (ADR 0005): each case is a manifest sent with
 # `kubectl apply --dry-run=server`, which runs the whole admission chain, webhooks included, and
@@ -226,7 +232,7 @@ jq '[.items[] | .scope as $scope | .results[]?
 # The privileged Pod is meant for PSA, so `default` must carry its `restricted` label (the
 # `policies` layer applies it). The Deployment, which PSA only warns about, reaches Kyverno, and
 # must comply with the other policies so that only its namespace is objectionable.
-# Controls: OWASP-K8S-2025 K01, OWASP-K8S-2025 K06, CIS-EKSAM-1.1.0 4.5.2
+# Controls: OWASP-K8S-2025 K01, OWASP-K8S-2025 K06, OWASP-K8S-2025 K07, CIS-EKSAM-1.1.0 4.5.2
 dry_run_cases=()
 dry_run_rejection() {
   local case_name=$1 expected=$2 manifest=$3 message
@@ -246,9 +252,15 @@ dry_run_rejection "a NodePort Service in default" "OWASP-K8S-2025 K06" '{
   "metadata": {"name": "nodeport-service", "namespace": "default"},
   "spec": {"type": "NodePort", "selector": {"app": "web"}, "ports": [{"port": 80}]}
 }'
+# Each Namespace case carries the labels the other namespace policy asks for, so that only the
+# policy the case is about rejects it (see the expected-text note above).
 dry_run_rejection "a Namespace without a PSA level" "OWASP-K8S-2025 K01" '{
   "apiVersion": "v1", "kind": "Namespace",
-  "metadata": {"name": "unlabelled-namespace"}
+  "metadata": {"name": "unlabelled-namespace", "labels": '"$classification_labels"'}
+}'
+dry_run_rejection "a Namespace without a type and owner" "OWASP-K8S-2025 K07" '{
+  "apiVersion": "v1", "kind": "Namespace",
+  "metadata": {"name": "unclassified-namespace", "labels": {"pod-security.kubernetes.io/enforce": "restricted", "pod-security.kubernetes.io/enforce-version": "latest"}}
 }'
 dry_run_rejection "a Deployment in default" "CIS-EKSAM-1.1.0 4.5.2" '{
   "apiVersion": "apps/v1", "kind": "Deployment",
@@ -304,13 +316,13 @@ delete_probe_namespace() {
 }
 
 probe_started=1
-jq -n --arg namespace "$probe_namespace_name" --arg image "$probe_image" '{
+jq -n --argjson classification "$classification_labels" --arg namespace "$probe_namespace_name" --arg image "$probe_image" '{
     apiVersion: "v1",
     kind: "List",
     items: ([{
       apiVersion: "v1",
       kind: "Namespace",
-      metadata: {name: $namespace, labels: {"pod-security.kubernetes.io/enforce": "restricted", "pod-security.kubernetes.io/enforce-version": "latest"}}
+      metadata: {name: $namespace, labels: ({"pod-security.kubernetes.io/enforce": "restricted", "pod-security.kubernetes.io/enforce-version": "latest"} + $classification)}
     }] + [$ARGS.positional[] as $pool | {
       apiVersion: "v1",
       kind: "Pod",
@@ -464,13 +476,13 @@ jq '([.results[]? | .resourceID as $resource | .controls[]? | select(.status.sta
 kube_bench_version=0.17.0
 kube_bench_image=docker.io/aquasec/kube-bench:v$kube_bench_version@sha256:6ec44f70a156bc2b622a421c6848b280bfd514fd28ae198d8e78ea1c943984ea
 kube_bench_node=$(kubectl_session get pod probe-product -n "$probe_namespace_name" -o json | jq -er '.spec.nodeName')
-jq -n --arg namespace "$kube_bench_namespace" --arg image "$kube_bench_image" --arg node "$kube_bench_node" '{
+jq -n --argjson classification "$classification_labels" --arg namespace "$kube_bench_namespace" --arg image "$kube_bench_image" --arg node "$kube_bench_node" '{
     apiVersion: "v1",
     kind: "List",
     items: [{
       apiVersion: "v1",
       kind: "Namespace",
-      metadata: {name: $namespace, labels: {"pod-security.kubernetes.io/enforce": "privileged", "pod-security.kubernetes.io/enforce-version": "latest"}}
+      metadata: {name: $namespace, labels: ({"pod-security.kubernetes.io/enforce": "privileged", "pod-security.kubernetes.io/enforce-version": "latest"} + $classification)}
     }, {
       apiVersion: "batch/v1",
       kind: "Job",

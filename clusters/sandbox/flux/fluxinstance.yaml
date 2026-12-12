@@ -10,10 +10,10 @@
 # the patch in step with `local.flux_instance` in infra/modules/flux/main.tf; test/flux-sync.bats
 # compares them.
 #
-# Controls: OWASP-K8S-2025 K04, OWASP-K8S-2025 K01 (the PSA labels below), OWASP-K8S-2025 K07 (no
-# default network policy)
+# Controls: OWASP-K8S-2025 K04, OWASP-K8S-2025 K01 (the PSA labels below), OWASP-K8S-2025 K07 (the
+# classification labels below, and no default network policy)
 #
-# `commonMetadata` keeps the PSA labels of the `flux-system` namespace once Flux owns it and the
+# `commonMetadata` keeps the PSA and classification labels of the `flux-system` namespace once Flux owns it and the
 # bootstrap stops writing it. A server-side dry-run of
 # `pod-security.kubernetes.io/enforce=restricted` on the namespace passed with no warnings (#90). The bootstrap's `common_metadata`
 # (infra/modules/flux) carries the same labels.
@@ -33,6 +33,8 @@ spec:
     labels:
       pod-security.kubernetes.io/enforce: restricted
       pod-security.kubernetes.io/enforce-version: latest
+      k8s-hardening-test/namespace-type: platform
+      k8s-hardening-test/owner: platform-engineering
   distribution:
     version: ${flux_version}
     registry: ghcr.io/fluxcd
@@ -54,3 +56,21 @@ spec:
         target:
           kind: OCIRepository
           name: flux-system
+      # Flux's controllers run on the tainted `platform` pool, as ADR 0003 intends for platform
+      # workloads (pool label and taint: infra/modules/node-pools). Increment 3 left them without
+      # either, so they landed on the Spot `product` pool; that was an oversight, not a decision.
+      # The Operator's HelmRelease (helmrelease.yaml) and the bootstrap carry the same placement.
+      - patch: |
+          - op: add
+            path: /spec/template/spec/nodeSelector
+            value:
+              karpenter.sh/nodepool: platform
+          - op: add
+            path: /spec/template/spec/tolerations
+            value:
+              - key: k8s-hardening-test/pool
+                operator: Equal
+                value: platform
+                effect: NoSchedule
+        target:
+          kind: Deployment

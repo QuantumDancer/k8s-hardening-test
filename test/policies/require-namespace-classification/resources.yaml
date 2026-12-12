@@ -1,0 +1,85 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: storefront
+  labels:
+    k8s-hardening-test/namespace-type: team
+    k8s-hardening-test/owner: storefront
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: payments
+  labels:
+    k8s-hardening-test/namespace-type: team
+    k8s-hardening-test/owner: payments
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: flux-system
+  labels:
+    k8s-hardening-test/namespace-type: platform
+    k8s-hardening-test/owner: platform-engineering
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: unlabelled
+---
+# PSA labels only.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: psa-only
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: no-owner
+  labels:
+    k8s-hardening-test/namespace-type: platform
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: no-type
+  labels:
+    k8s-hardening-test/owner: platform-engineering
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: unknown-type
+  labels:
+    k8s-hardening-test/namespace-type: system
+    k8s-hardening-test/owner: platform-engineering
+---
+# A team namespace owned by platform engineering.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: team-owned-by-platform
+  labels:
+    k8s-hardening-test/namespace-type: team
+    k8s-hardening-test/owner: platform-engineering
+---
+# A platform namespace owned by a product team.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: platform-owned-by-team
+  labels:
+    k8s-hardening-test/namespace-type: platform
+    k8s-hardening-test/owner: storefront
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: unknown-owner
+  labels:
+    k8s-hardening-test/namespace-type: team
+    k8s-hardening-test/owner: checkout

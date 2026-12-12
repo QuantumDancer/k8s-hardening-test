@@ -4,10 +4,11 @@
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
-  - namespaces/psa-labels.yaml
+  - namespaces/namespace-labels.yaml
   - disallow-node-exposing-services.yaml
   - disallow-workloads-in-default.yaml
   - require-namespace-psa-level.yaml
+  - require-namespace-classification.yaml
   - disallow-privileged-containers.yaml
   - disallow-host-pid.yaml
   - disallow-host-ipc.yaml
