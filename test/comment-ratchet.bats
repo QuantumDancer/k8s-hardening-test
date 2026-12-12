@@ -44,6 +44,34 @@ setup() {
   [ "$status" -eq 0 ]
 }
 
+@test "a deferred-work marker without an issue fails, whatever the baseline" {
+  for word in "TO""DO" "FIX""ME" "X""XX"; do
+    printf '#!/usr/bin/env bash\n# why one\n# %s: later\necho hi\n' "$word" >"$ROOT/scripts/a.sh"
+    run "$CHECK" "$ROOT"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"scripts/a.sh:3: deferred-work marker without an issue"* ]]
+  done
+}
+
+@test "a trailing marker without an issue fails too" {
+  printf 'echo plain // %s tidy up\n' "TO""DO" >"$ROOT/scripts/b.sh"
+  run "$CHECK" "$ROOT"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"scripts/b.sh:1: deferred-work marker"* ]]
+}
+
+@test "a marker that cites an issue passes and does not count against the baseline" {
+  printf '#!/usr/bin/env bash\n# why one\n# why two\n# %s(#92): prune old tags\necho hi\n' "TO""DO" >"$ROOT/scripts/a.sh"
+  run "$CHECK" "$ROOT"
+  [ "$status" -eq 0 ]
+}
+
+@test "the marker word inside a name or outside a comment passes" {
+  printf 'staged=%s\necho %s\n' '"tmp.XXXXXX"' "TO""DO" >"$ROOT/scripts/b.sh"
+  run "$CHECK" "$ROOT"
+  [ "$status" -eq 0 ]
+}
+
 @test "update never raises a count" {
   printf '# one\n# two\n# three\n# four\n' >"$ROOT/scripts/a.sh"
   run "$CHECK" --update "$ROOT"

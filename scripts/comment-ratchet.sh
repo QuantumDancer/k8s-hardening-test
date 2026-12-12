@@ -1,12 +1,7 @@
 #!/usr/bin/env bash
 # Usage: comment-ratchet.sh [--update] [root]
-#
-# The comment ratchet behind `check:comments`. Prose comments are banned in new code; the ones that
-# exist are frozen in .comment-baseline (`<count> <path>`). Fails when a file has more prose
-# comment lines than its baseline (a new file's baseline is 0), or fewer (lock the gain in with
-# --update), or when the baseline names an untracked file. --update only ever lowers counts, except that it seeds a missing baseline.
-# Exempt, because a tool or a repo rule needs them: shebangs, `Controls:` citations, `shellcheck`
-# and `trivy:` directives, `#MISE`/`#USAGE` task headers, and `Stub, not recorded:` markers.
+# A count below the baseline fails too, so a deletion is locked in by --update and cannot be
+# quietly undone; --update never raises a count once a baseline exists.
 set -euo pipefail
 
 update=0
@@ -17,12 +12,21 @@ fi
 root=${1:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}
 baseline="$root/.comment-baseline"
 
+marker='T[O]DO|F[I]XME|X[X]X'
+exempt="Controls:|shellcheck |trivy:|^#MISE|^#USAGE|Stub, not recorded:|($marker)[(]#[0-9]+[)]"
+
 count_prose() {
-  awk '
+  awk -v exempt="$exempt" '
     FNR == 1 && /^#!/ { next }
-    /^[ \t]*(#|\/\/)/ && !/Controls:|shellcheck |trivy:|^#MISE|^#USAGE|Stub, not recorded:/ { n++ }
+    /^[ \t]*(#|\/\/)/ && $0 !~ exempt { n++ }
     END { print n + 0 }
   ' "$1"
+}
+
+failed=0
+fail() {
+  echo "check:comments: $1" >&2
+  failed=1
 }
 
 declare -A allowed=() current=()
@@ -42,13 +46,11 @@ while IFS= read -r -d '' file; do
   [[ -f "$root/$file" && ! -L "$root/$file" ]] || continue
   n=$(count_prose "$root/$file")
   ((n > 0)) && current["$file"]=$n
-done < <(git -C "$root" ls-files -z)
 
-failed=0
-fail() {
-  echo "check:comments: $1" >&2
-  failed=1
-}
+  while IFS=: read -r line _; do
+    fail "$file:$line: deferred-work marker without an issue; file one and write it as <marker>(#<issue>)"
+  done < <(grep -nP "(#|//).*\\b($marker)\\b(?!\\(#[0-9]+\\))" "$root/$file" || true)
+done < <(git -C "$root" ls-files -z)
 
 for file in "${!current[@]}"; do
   n=${current[$file]}
@@ -70,6 +72,5 @@ if ((update)); then
   for file in "${!current[@]}"; do
     ((current[$file] > 0)) && printf '%s %s\n' "${current[$file]}" "$file"
   done | sort -k2 >"$baseline"
-  exit "$failed"
 fi
 exit "$failed"
