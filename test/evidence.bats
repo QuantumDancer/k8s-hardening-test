@@ -374,8 +374,8 @@ JSON
 # The segmentation section's canned answers. The Admin rules, as `kubectl get
 # clusternetworkpolicies.networking.k8s.aws -o json` lists them (the platform's, and another
 # controller's that must be left out), and the network policy agent's log in the line shapes of the
-# EKS user guide (networking/cni-network-policy.adoc, "Network policy logs"; the same lines
-# test/netpol-node-log.bats uses): one DENY per call from the probe pod (10.0.1.50), a DENY from
+# real agent's flow-line shape (test/fixtures/netpol/network-policy-agent.log; the flow is in `msg`
+# text, as test/netpol-node-log.bats replays): one DENY per call from the probe pod (10.0.1.50), a DENY from
 # another pod to the same target that must not be taken for the probe's, and an accepted DNS flow.
 canned_network_policy() {
   cat >"$CANNED/clusternetworkpolicies.json" <<'JSON'
@@ -426,7 +426,7 @@ JSON
 }
 # One log line: source address and port, destination address and port, protocol, verdict.
 agent_line() {
-  printf '{"level":"info","ts":"2026-12-12T10:00:00.000Z","logger":"ebpf-client","msg":"Flow Info: ","Src IP":"%s","Src Port":%s,"Dest IP":"%s","Dest Port":%s,"Proto":"%s","Verdict":"%s"}\n' "$@"
+  printf '{"level":"info","ts":"2026-12-12T10:00:00.000Z","caller":"runtime/asm_amd64.s:1264","msg":"Flow Info: Src IP: %s Src Port: %s Dest IP: %s Dest Port: %s Proto %s Verdict %s Direction egress, Tier DEFAULT"}\n' "$@"
 }
 
 # `kubectl get validatingwebhookconfigurations -o json`: Kyverno's resource webhook (a policy's
@@ -1109,7 +1109,7 @@ TEXT
 @test "a probe that fails with no DENY line is reported as not attributable, and the others stay attributed" {
   # Without the metadata call's line, and without the probe's own line for the other team's pod:
   # another pod's DENY to the same target must not be taken for the probe's.
-  STUB_DROP_DENY='169.254.169.254\|"Src IP":"10.0.1.50","Src Port":41001' run "$EVIDENCE"
+  STUB_DROP_DENY='169.254.169.254\|Src IP: 10.0.1.50 Src Port: 41001' run "$EVIDENCE"
   ((status == 0))
   [[ "$output" == *"'a call to the instance metadata service' failed but the node logged no DENY line"* ]]
   [[ "$output" == *"'a call to a pod in another team namespace' failed but the node logged no DENY line"* ]]
