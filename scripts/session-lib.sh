@@ -18,7 +18,7 @@
   # The platform's Flux layers (GLOSSARY.md), in ADR 0007's order, each a Flux Kustomization in
   # flux-system. `access` is the one start.sh waits for. The names are declared in
   # clusters/sandbox/; change both together.
-  session_flux_layers=(access kyverno policies platform-services tenants)
+  session_flux_layers=(access kyverno policies platform-services mesh tenants)
   session_flux_wait_layer=access
   # The ref the `flux` unit syncs when K8SHT_FLUX_REF is unset. infra/sandbox/eu-central-1/flux
   # keeps its own copy of this default.

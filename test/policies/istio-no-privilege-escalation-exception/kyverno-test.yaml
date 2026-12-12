@@ -1,0 +1,47 @@
+# Fixtures of the PolicyException platform/policies/exceptions/istio-no-privilege-escalation.yaml
+# against require-no-privilege-escalation: it excuses the Pods of the ztunnel and istio-cni-node
+# DaemonSets in `istio-system` (`skip`), and nothing else (`fail`, with the policy's message).
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: istio-no-privilege-escalation-exception
+policies:
+  - ../../../platform/policies/require-no-privilege-escalation.yaml
+exceptions:
+  - ../../../platform/policies/exceptions/istio-no-privilege-escalation.yaml
+resources:
+  - resources.yaml
+results:
+  - policy: require-no-privilege-escalation
+    isValidatingPolicy: true
+    kind: Pod
+    resources:
+      - istio-system/ztunnel-x7k2p
+      - istio-system/istio-cni-node-x7k2p
+    result: skip
+  # istiod meets the policy and needs no exemption.
+  - policy: require-no-privilege-escalation
+    isValidatingPolicy: true
+    kind: Pod
+    resources:
+      - istio-system/istiod-6c9d7b8f5-x7k2p
+    result: pass
+  - policy: require-no-privilege-escalation
+    isValidatingPolicy: true
+    kind: Pod
+    resources:
+      - storefront/ztunnel-x7k2p
+      - storefront/istio-cni-node-x7k2p
+      - istio-system/ztunnel-bare
+      - istio-system/other-daemonset-x7k2p
+      - istio-system/ztunnel-from-deployment-x7k2p
+    result: fail
+checks:
+  - match:
+      policy:
+        kind: ValidatingPolicy
+        metadata:
+          name: require-no-privilege-escalation
+    assert:
+      "(object.status != 'fail' || object.message.startsWith('CIS-EKSAM-1.1.0 4.2.5: '))": true
+      "(object.status != 'fail' || object.message.contains('. Fix: '))": true

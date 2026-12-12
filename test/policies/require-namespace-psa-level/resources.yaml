@@ -29,6 +29,16 @@ kind: Namespace
 metadata:
   name: unlabelled
 ---
+# The allowlisted mesh namespace at its permitted level: istio-cni and ztunnel add NET_ADMIN and
+# SYS_ADMIN and mount hostPath volumes, which `baseline` forbids.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: istio-system
+  labels:
+    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/enforce-version: latest
+---
 # Other labels, but no enforce level.
 apiVersion: v1
 kind: Namespace
