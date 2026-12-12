@@ -86,7 +86,7 @@ locals {
 # namespace are fixed by AWS. Created, not adopted: a new Auto Mode cluster has no such ConfigMap,
 # and an apply that finds one fails instead of overwriting what someone else put there.
 #
-# Controls: CIS-EKSAM-1.1.0 4.3.1, CIS-EKSAM-1.1.0 4.3.2, OWASP-K8S-2025 K07
+# Controls: CIS-EKSAM-1.1.0 4.3.1, CIS-EKS-2.1.0 4.3.1, CIS-EKSAM-1.1.0 4.3.2, OWASP-K8S-2025 K07
 resource "kubernetes_config_map_v1" "network_policy_controller" {
   metadata {
     name      = "amazon-vpc-cni"
@@ -129,7 +129,7 @@ resource "kubernetes_config_map_v1" "network_policy_controller" {
 # controller still off blocks DNS for every pod and no policy can allow it (EKS user guide,
 # automode/auto-net-pol.adoc, "Using DefaultDeny with CoreDNS").
 #
-# Controls: CIS-EKSAM-1.1.0 4.3.1, CIS-EKSAM-1.1.0 4.3.2, OWASP-K8S-2025 K07
+# Controls: CIS-EKSAM-1.1.0 4.3.1, CIS-EKS-2.1.0 4.3.1, CIS-EKSAM-1.1.0 4.3.2, OWASP-K8S-2025 K07
 resource "kubernetes_manifest" "node_class" {
   manifest = {
     apiVersion = "eks.amazonaws.com/v1"
