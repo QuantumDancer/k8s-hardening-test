@@ -187,9 +187,13 @@ case "$1" in
       nodepools.karpenter.sh) cat "$CANNED/nodepools.json" ;;
       validatingwebhookconfigurations) cat "$CANNED/webhooks.json" ;;
       policyreports.wgpolicyk8s.io,clusterpolicyreports.wgpolicyk8s.io) cat "$CANNED/policy-reports.json" ;;
-      # The segmentation pods also get the address the canned DENY lines name.
-      pod) jq '.spec.nodeName = "i-0" + .spec.nodeSelector["karpenter.sh/nodepool"]
-               | .status.podIP = (if .metadata.name == "netpol-probe" then "10.0.1.50" else "10.0.2.60" end)' "$KSTATE/Pod-$3.json" ;;
+      # The segmentation pods also get the address the canned DENY lines name, and the annotation
+      # istio-cni sets on a pod it has redirected to ztunnel (STUB_UNMESHED leaves it off).
+      pod) jq --arg meshed "${STUB_UNMESHED:-}" '.spec.nodeName = "i-0" + .spec.nodeSelector["karpenter.sh/nodepool"]
+               | .status.podIP = (if .metadata.name == "netpol-probe" then "10.0.1.50" else "10.0.2.60" end)
+               | if $meshed == "" then .metadata.annotations["ambient.istio.io/redirection"] = "enabled" else . end' "$KSTATE/Pod-$3.json" ;;
+      peerauthentications.security.istio.io) cat "$CANNED/peerauthentications.json" ;;
+      authorizationpolicies.security.istio.io) cat "$CANNED/authorizationpolicies.json" ;;
       pods) echo '{"items": [{"metadata": {"name": "kyverno-admission-controller-7d9f"}, "status": {"podIP": "10.0.3.70"}}]}' ;;
       clusternetworkpolicies.networking.k8s.aws) cat "$CANNED/clusternetworkpolicies.json" ;;
       node) cat "$CANNED/node-$3.json" ;;
@@ -199,18 +203,26 @@ case "$1" in
     ;;
   # `kubectl logs` merges stderr into stdout, so kube-bench's warnings come before its one-line
   # JSON report (seen live on 2026-12-06: the log's first line was not JSON).
-  logs) echo 'W1206 17:20:01.000000       1 util.go:100] Unable to get Kubernetes version'
-        jq -c . "$CANNED/kube-bench.json" ;;
+  # ztunnel's log (`logs -n istio-system -l app=ztunnel`) is a different call: the canned lines,
+  # minus those STUB_DROP_ZTUNNEL matches.
+  logs)
+    if [[ "$*" == *"app=ztunnel"* ]]; then
+      grep -v -e "${STUB_DROP_ZTUNNEL:-no-such-line-placeholder}" "$CANNED/ztunnel.log" || true
+      exit 0
+    fi
+    echo 'W1206 17:20:01.000000       1 util.go:100] Unable to get Kubernetes version'
+    jq -c . "$CANNED/kube-bench.json" ;;
   # `kubectl exec <pod> -n <ns> -- curl ... <url>` from the segmentation probe: curl's exit status,
   # which `kubectl exec` passes on. Every call times out (28), as a dropped packet does, except the
   # ordering experiment's port 8080 once its Accept rule exists and, unless STUB_ACCEPT_FIRST says
-  # the agent orders by priority, its Deny does not; then the target refuses (7). STUB_REACH makes
-  # the calls whose URL contains it succeed, with the exit status STUB_REACH_EXIT (default 0).
+  # the agent orders by priority, its Deny does not; then the target's ztunnel closes the
+  # connection (56, a failure receiving data). STUB_REACH makes the calls whose URL contains it
+  # succeed, with the exit status STUB_REACH_EXIT (default 0).
   exec)
     url="${*: -1}"
     code=28
     if [[ "$url" == *":8080/" && -z "${STUB_ORDER_BROKEN:-}" && -e "$KSTATE/ClusterNetworkPolicy-evidence-ordering-accept.json" ]]; then
-      if [[ ! -e "$KSTATE/ClusterNetworkPolicy-evidence-ordering-deny.json" || -n "${STUB_ACCEPT_FIRST:-}" ]]; then code=7; fi
+      if [[ ! -e "$KSTATE/ClusterNetworkPolicy-evidence-ordering-deny.json" || -n "${STUB_ACCEPT_FIRST:-}" ]]; then code=56; fi
     fi
     [[ -n "${STUB_REACH:-}" && "$url" == *"$STUB_REACH"* ]] && code=${STUB_REACH_EXIT:-0}
     exit "$code"
@@ -379,8 +391,32 @@ canned_network_policy() {
  {"apiVersion": "networking.k8s.aws/v1alpha1", "kind": "ClusterNetworkPolicy",
   "metadata": {"name": "other-controllers-rule", "uid": "u3"}, "spec": {"tier": "Admin", "priority": 1}}]}
 JSON
+  # The mesh's objects, `kubectl get <kind>.security.istio.io --all-namespaces -o json`, with the
+  # server-set metadata the export drops. Stub, not recorded: replace with recordings after the
+  # first live session (test/fixtures/README.md).
+  cat >"$CANNED/peerauthentications.json" <<'JSON'
+{"apiVersion": "v1", "kind": "List", "items": [
+ {"apiVersion": "security.istio.io/v1", "kind": "PeerAuthentication",
+  "metadata": {"name": "default", "namespace": "istio-system", "uid": "u1", "managedFields": [{"manager": "kustomize-controller"}]},
+  "spec": {"mtls": {"mode": "STRICT"}}, "status": {}}]}
+JSON
+  cat >"$CANNED/authorizationpolicies.json" <<'JSON'
+{"apiVersion": "v1", "kind": "List", "items": [
+ {"apiVersion": "security.istio.io/v1", "kind": "AuthorizationPolicy",
+  "metadata": {"name": "platform-allow-nothing", "namespace": "payments", "uid": "u2"}, "spec": {}},
+ {"apiVersion": "security.istio.io/v1", "kind": "AuthorizationPolicy",
+  "metadata": {"name": "platform-allow-nothing", "namespace": "storefront", "uid": "u3"}, "spec": {}}]}
+JSON
+  # ztunnel's access log in the shape Istio documents for it (key=value fields after the message),
+  # on the target's node: the probe's call, closed by the allow-nothing policy, an allowed
+  # connection that must not count, and a rejection between other namespaces. Stub, not recorded.
   {
-    agent_line 10.0.1.50 41001 10.0.2.60 8080 TCP DENY
+    echo '2026-12-12T10:00:01.100000Z	info	access	connection complete	src.addr=10.0.1.50:41111 src.workload="netpol-probe" src.namespace="storefront" src.identity="spiffe://cluster.local/ns/storefront/sa/default" dst.addr=10.0.2.60:15008 dst.hbone_addr=10.0.2.60:8080 dst.workload="netpol-target" dst.namespace="payments" dst.identity="spiffe://cluster.local/ns/payments/sa/default" direction="inbound" bytes_sent=0 bytes_recv=0 duration="0ms" error="connection closed due to policy rejection: allow policies exist, but none allow"'
+    echo '2026-12-12T10:00:02.100000Z	info	access	connection complete	src.addr=10.0.1.50:41112 src.workload="netpol-probe" src.namespace="storefront" dst.addr=10.0.2.61:15008 dst.workload="other" dst.namespace="storefront" direction="inbound" bytes_sent=5 bytes_recv=5 duration="3ms"'
+    echo '2026-12-12T10:00:03.100000Z	info	access	connection complete	src.addr=10.0.7.7:41113 src.workload="x" src.namespace="elsewhere" dst.addr=10.0.2.60:15008 dst.workload="netpol-target" dst.namespace="payments" direction="inbound" error="connection closed due to policy rejection: allow policies exist, but none allow"'
+  } >"$CANNED/ztunnel.log"
+  {
+    agent_line 10.0.1.50 41001 10.0.2.60 15008 TCP DENY
     agent_line 10.0.1.50 41002 169.254.169.254 80 TCP DENY
     agent_line 10.0.1.50 41003 10.0.3.70 9443 TCP DENY
     agent_line 10.0.1.50 41004 93.184.216.34 443 TCP DENY
@@ -494,6 +530,9 @@ $anp restrict-anp-aws-endpoints failed: OWASP-K8S-2025 K08: ApplicationNetworkPo
 TEXT
   cat >"$CANNED/rejection-ApplicationNetworkPolicy-platform-egress.txt" <<TEXT
 $anp disallow-anp-platform-name failed: OWASP-K8S-2025 K07: ApplicationNetworkPolicy platform-egress starts with platform-, a prefix reserved for the platform NetworkPolicys in the namespace. Fix: rename it without the platform- prefix, so that it cannot collide with, and corrupt, a platform NetworkPolicy.
+TEXT
+  cat >"$CANNED/rejection-Pod-mesh-opt-out.txt" <<TEXT
+$anp disallow-mesh-opt-out failed: OWASP-K8S-2025 K07: Pod mesh-opt-out sets istio.io/dataplane-mode to none, which takes it out of the mesh, so it would accept and send plaintext. Fix: remove the istio.io/dataplane-mode label from the pod, so that it keeps the namespace's ambient enrollment.
 TEXT
   cat >"$CANNED/rejection-Pod-host-pid-probe.txt" <<'TEXT'
 Error from server (Forbidden): error when creating "STDIN": admission webhook "vpol.validate.kyverno.svc-fail" denied the request: Policy disallow-host-pid failed: CIS-EKSAM-1.1.0 4.2.2: Pod host-pid-probe shares the host process ID namespace (hostPID is true). Fix: remove hostPID or set it to false.
@@ -749,7 +788,7 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
   ((status == 0))
   grep -q -- "--context k8sht apply --dry-run=server -f -" "$KUBECTL_CALLS"
   local rejections="$REPO/evidence/kyverno/dry-run-rejections.json"
-  [[ "$(jq -r '.[] | .case' "$rejections")" == $'a Deployment in default\na Deployment without allowPrivilegeEscalation in the kube-bench namespace\na Namespace without a PSA level\na Namespace without a type and owner\na NodePort Service in default\na hostPID Pod under another name in the kube-bench namespace\na privileged Pod in default\nan ApplicationNetworkPolicy named platform-egress in a team namespace\nan ApplicationNetworkPolicy with *.amazonaws.com in a team namespace\nan ApplicationNetworkPolicy with an AWS host and no Pod Identity opt-in in a team namespace\nan ApplicationNetworkPolicy with an ipBlock in a team namespace\nan ApplicationNetworkPolicy with the domain name * in a team namespace\nan ApplicationNetworkPolicy with the domain name *.com in a team namespace' ]]
+  [[ "$(jq -r '.[] | .case' "$rejections")" == $'a Deployment in default\na Deployment without allowPrivilegeEscalation in the kube-bench namespace\na Namespace without a PSA level\na Namespace without a type and owner\na NodePort Service in default\na Pod that opts out of the mesh in a team namespace\na hostPID Pod under another name in the kube-bench namespace\na privileged Pod in default\nan ApplicationNetworkPolicy named platform-egress in a team namespace\nan ApplicationNetworkPolicy with *.amazonaws.com in a team namespace\nan ApplicationNetworkPolicy with an AWS host and no Pod Identity opt-in in a team namespace\nan ApplicationNetworkPolicy with an ipBlock in a team namespace\nan ApplicationNetworkPolicy with the domain name * in a team namespace\nan ApplicationNetworkPolicy with the domain name *.com in a team namespace' ]]
   [[ "$(jq -r '.[] | select(.case | startswith("a hostPID Pod")) | .message' "$rejections")" == *'Policy disallow-host-pid failed: CIS-EKSAM-1.1.0 4.2.2: '*'. Fix: remove hostPID'* ]]
   [[ "$(jq -c '.[] | select(.case | startswith("a hostPID Pod")) | .request | [.metadata.namespace, .metadata.name, .spec.hostPID]' "$rejections")" == '["k8sht-evidence-kube-bench","host-pid-probe",true]' ]]
   [[ "$(jq -c '.[] | select(.case == "a NodePort Service in default") | .request | [.kind, .metadata.namespace, .spec.type]' "$rejections")" == '["Service","default","NodePort"]' ]]
@@ -1004,13 +1043,51 @@ TEXT
   run "$EVIDENCE"
   ((status == 0))
   local probe="$REPO/evidence/network-policy/segmentation-probe.json"
-  [[ "$(jq -r '.[] | "\(.call) | \(.result) | \(.attributable) | \(.curlExitCode)"' "$probe")" == \
-    $'a call to a host no policy allows | blocked | true | 28\na call to a pod in a platform namespace | blocked | true | 28\na call to a pod in another team namespace | blocked | true | 28\na call to the instance metadata service | blocked | true | 28' ]]
-  # Each failure sits next to the node's matching line, trimmed to protocol, port and verdict.
-  [[ "$(jq -c '.[] | select(.call | endswith("another team namespace")) | .nodeDenyLines' "$probe")" == '[{"proto":"TCP","destPort":8080,"verdict":"DENY"}]' ]]
+  [[ "$(jq -r '.[] | "\(.call) | \(.result) | \(.refusedBy) | \(.attributable) | \(.curlExitCode)"' "$probe")" == \
+    $'a call to a host no policy allows | blocked | network policy | true | 28\na call to a pod in a platform namespace | blocked | network policy | true | 28\na call to a pod in another team namespace | blocked | network policy | true | 28\na call to a pod in another team namespace, with the network policy opened | refused | mesh AuthorizationPolicy | true | 56\na call to the instance metadata service | blocked | network policy | true | 28' ]]
+  # Each failure sits next to the node's matching line, trimmed to protocol, port and verdict. The
+  # meshed cross-team call is a DENY of the HBONE port, not of the app's.
+  [[ "$(jq -c '.[] | select(.call | endswith("another team namespace")) | [.port, .networkPort, .nodeDenyLines]' "$probe")" == '[8080,15008,[{"proto":"TCP","destPort":15008,"verdict":"DENY"}]]' ]]
   [[ "$(jq -c '.[] | select(.call | endswith("metadata service")) | [.destination, .nodeDenyLines[0].destPort]' "$probe")" == '["169.254.169.254",80]' ]]
   # Pod addresses change every session (ADR 0010), so none is kept.
   run ! grep -q -e 10.0.1.50 -e 10.0.2.60 -e 10.0.3.70 -e 93.184.216.34 "$probe"
+}
+
+@test "with the network policy opened, the mesh's refusal is attributed to the AuthorizationPolicy from ztunnel's log" {
+  run "$EVIDENCE"
+  ((status == 0))
+  local probe="$REPO/evidence/network-policy/segmentation-probe.json"
+  # Only the probe-to-target rejection counts: not the allowed connection, nor another source's.
+  [[ "$(jq -c '.[] | select(.refusedBy == "mesh AuthorizationPolicy") | .ztunnelLines' "$probe")" == \
+    '[{"direction":"inbound","error":"connection closed due to policy rejection: allow policies exist, but none allow"}]' ]]
+  # Names only, as for the node's lines.
+  run ! grep -q -e 10.0.7.7 -e 41111 "$probe"
+  # ztunnel's log is read with a selector, so every line of every pod (a selector's default is 10).
+  grep -q -- 'logs -n istio-system -l app=ztunnel --tail=-1' "$KUBECTL_CALLS"
+}
+
+@test "a refusal ztunnel did not log is reported as not attributable to the AuthorizationPolicy, and does not fail the run" {
+  STUB_DROP_ZTUNNEL='policy rejection' run "$EVIDENCE"
+  ((status == 0))
+  [[ "$output" == *"ztunnel logged no policy rejection for it"* ]]
+  [[ "$(jq -c '.[] | select(.refusedBy == "mesh AuthorizationPolicy") | [.attributable, .ztunnelLines]' "$REPO/evidence/network-policy/segmentation-probe.json")" == '[false,[]]' ]]
+}
+
+@test "a probe pod that ztunnel does not redirect fails the run before anything is written for the probe" {
+  STUB_UNMESHED=1 run "$EVIDENCE"
+  ((status != 0))
+  [[ "$output" == *"is not redirected to ztunnel"* ]]
+  [[ ! -e "$REPO/evidence/network-policy/segmentation-probe.json" ]]
+  [[ -z "$(ls "$KSTATE")" ]]
+}
+
+@test "the mesh's PeerAuthentication and AuthorizationPolicys are exported with their specs, without server-set metadata" {
+  run "$EVIDENCE"
+  ((status == 0))
+  [[ "$(jq -c '.[] | [.namespace, .name, .spec]' "$REPO/evidence/kubectl/peerauthentications.json")" == '["istio-system","default",{"mtls":{"mode":"STRICT"}}]' ]]
+  [[ "$(jq -c '[.[] | [.namespace, .name, .spec]]' "$REPO/evidence/kubectl/authorizationpolicies.json")" == \
+    '[["payments","platform-allow-nothing",{}],["storefront","platform-allow-nothing",{}]]' ]]
+  run ! grep -q -e uid -e managedFields -e status "$REPO/evidence/kubectl/peerauthentications.json" "$REPO/evidence/kubectl/authorizationpolicies.json"
 }
 
 @test "a probe call that succeeds fails the run, says which, and writes no probe file" {
@@ -1037,7 +1114,7 @@ TEXT
   [[ "$output" == *"'a call to the instance metadata service' failed but the node logged no DENY line"* ]]
   [[ "$output" == *"'a call to a pod in another team namespace' failed but the node logged no DENY line"* ]]
   local probe="$REPO/evidence/network-policy/segmentation-probe.json"
-  [[ "$(jq -r '.[] | "\(.call | split(" ") | last) \(.attributable) \(.nodeDenyLines | length)"' "$probe")" == $'allows true 1\nnamespace true 1\nnamespace false 0\nservice false 0' ]]
+  [[ "$(jq -r '.[] | "\(.call | split(" ") | last) \(.attributable) \(.nodeDenyLines | length)"' "$probe")" == $'allows true 1\nnamespace true 1\nnamespace false 0\nopened true 0\nservice false 0' ]]
 }
 
 @test "the DENY lines are read from the probe's node in the platform-labelled, privileged evidence namespace" {
@@ -1089,15 +1166,17 @@ TEXT
   local policies
   policies=$(jq -c '.items[] | select(.kind == "ClusterNetworkPolicy") | [.metadata.name, .spec.priority, .spec.egress[0].action, (.spec.ingress // [] | length)]' "$KUBECTL_APPLIED")
   [[ "$policies" == $'["evidence-ordering-accept",5,"Accept",1]\n["evidence-ordering-deny",6,"Deny",0]' ]]
+  # The probes are meshed, so the call the rules match is the HBONE hop to the target's 15008.
+  [[ "$(jq -c '.items[] | select(.kind == "ClusterNetworkPolicy") | .spec.egress[0].ports' "$KUBECTL_APPLIED" | sort -u)" == '[{"portNumber":{"protocol":"TCP","port":15008}}]' ]]
   local ordering="$REPO/evidence/network-policy/admin-rule-ordering.json"
-  [[ "$(jq -c '[.evaluatedFirst, .callWithAcceptAlone.curlExitCode, .callWithBoth.curlExitCode]' "$ordering")" == '["Deny",7,28]' ]]
+  [[ "$(jq -c '[.evaluatedFirst, .callWithAcceptAlone.curlExitCode, .callWithBoth.curlExitCode]' "$ordering")" == '["Deny",56,28]' ]]
 }
 
 @test "the ordering experiment records an agent that orders by priority alone" {
   STUB_ACCEPT_FIRST=1 run "$EVIDENCE"
   ((status == 0))
   local ordering="$REPO/evidence/network-policy/admin-rule-ordering.json"
-  [[ "$(jq -c '[.evaluatedFirst, .callWithBoth.curlExitCode, .callWithBoth.reached]' "$ordering")" == '["Accept",7,true]' ]]
+  [[ "$(jq -c '[.evaluatedFirst, .callWithBoth.curlExitCode, .callWithBoth.reached]' "$ordering")" == '["Accept",56,true]' ]]
 }
 
 @test "an Accept that never lets the probe through fails the ordering experiment instead of recording a wrong answer" {

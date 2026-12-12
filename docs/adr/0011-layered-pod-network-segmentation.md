@@ -89,8 +89,12 @@ Istio ambient runs from the upstream Helm charts through Flux, with no platform 
 - **AWS-managed:** IMDS. Auto Mode fixes the hop limit at 1, so pods cannot reach it.
 - **Evidence.** `mise run evidence` (ADR 0010) starts a probe pod in a team namespace. The probe
   tries a cross-team call, IMDS, a platform namespace and a non-allowlisted FQDN, and records each
-  failure next to the node's `DENY` lines.
-- **First-session checks.** These are unverified today:
+  failure next to the node's `DENY` lines. The probe runs meshed, so the cross-team call is
+  dropped at port 15008. A fifth entry opens the network layer for that call and shows the
+  mesh's `AuthorizationPolicy` refusing it, from ztunnel's log. The `PeerAuthentication` and the
+  `AuthorizationPolicy`s are exported with the configuration.
+- **First-session checks.** `scripts/mesh-check.sh` makes the probes check and the FQDN check below. These are
+  unverified today:
   - probes under `DefaultDeny` and under the allow-nothing `AuthorizationPolicy`
   - Pod Identity credentials from an ambient pod
   - FQDN policies alongside ztunnel's DNS capture

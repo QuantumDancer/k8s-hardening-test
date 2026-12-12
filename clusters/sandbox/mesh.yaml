@@ -1,9 +1,8 @@
 # Layer `mesh` (GLOSSARY.md, ADR 0007, ADR 0011): the objects that configure the whole mesh. They
 # are their own layer because their kinds come from CRDs that a HelmRelease in `platform-services`
 # installs: one Kustomization holding both would fail its dry-run before it applied the chart.
-# It waits for `platform-services`, which is Ready once istiod and the node agents are. (`tenants`
-# still depends on `platform-services` alone; the increment that enrols the team namespaces should
-# point it here, so that no team pod starts before `STRICT` applies.)
+# It waits for `platform-services`, which is Ready once istiod and the node agents are. `tenants`
+# depends on this layer, so that no team pod starts before `STRICT` applies.
 #
 # It substitutes nothing from `flux-runtime-info`: none of its objects takes a variable.
 apiVersion: kustomize.toolkit.fluxcd.io/v1

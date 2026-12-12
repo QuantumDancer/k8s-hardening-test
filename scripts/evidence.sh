@@ -8,10 +8,13 @@
 # - `evidence/aws/`: AWS CLI exports, trimmed by jq to what the controls need;
 # - `evidence/kubescape/`: the Kubescape `cis-eks-t1.8.0` results, one entry per control;
 # - `evidence/kubectl/`: the NodeClass and NodePool specs, the platform's Admin
-#   `ClusterNetworkPolicy`s, and `can-i-<group>.json`, each persona group's rights from `kubectl
-#   auth can-i --list` through impersonation;
-# - `evidence/network-policy/`: the segmentation probe's four forbidden calls, each next to the
-#   probe node's `DENY` lines, and which of an Admin `Accept` and `Deny` the agent evaluates first;
+#   `ClusterNetworkPolicy`s, the mesh's `PeerAuthentication`s and `AuthorizationPolicy`s, and
+#   `can-i-<group>.json`, each persona group's rights from `kubectl auth can-i --list` through
+#   impersonation;
+# - `evidence/network-policy/`: the segmentation probe's forbidden calls, each with the layer that
+#   refused it (network policy, next to the probe node's `DENY` lines, or the mesh's
+#   `AuthorizationPolicy`, next to ztunnel's log), and which of an Admin `Accept` and `Deny` the
+#   agent evaluates first;
 # - `evidence/kyverno/webhook-configuration.json`: Kyverno's webhooks' failure policy and namespace selectors;
 # - `evidence/kyverno/policy-reports.json`: the results of Kyverno's background scans, per policy and resource;
 # - `evidence/kyverno/dry-run-rejections.json`: server-side dry-runs that admission rejects, with the messages;
@@ -587,6 +590,19 @@ anp_case "an ApplicationNetworkPolicy with an AWS host and no Pod Identity opt-i
   "Policy restrict-anp-aws-endpoints failed: OWASP-K8S-2025 K08" anp-aws-host '{"domainNames": ["dynamodb.eu-central-1.amazonaws.com"]}'
 anp_case "an ApplicationNetworkPolicy named platform-egress in a team namespace" \
   "Policy disallow-anp-platform-name failed: OWASP-K8S-2025 K07" platform-egress '{"domainNames": ["api.example.com"]}'
+# The mesh opt-out (#114; ADR 0011, "Istio ambient"): a pod of a team namespace that takes itself
+# out of the mesh. It meets PSA `restricted` and the platform's pod policies, so that only the
+# opt-out is objectionable (see the expected-text note above).
+# Controls: OWASP-K8S-2025 K07
+dry_run_rejection "a Pod that opts out of the mesh in a team namespace" "Policy disallow-mesh-opt-out failed: OWASP-K8S-2025 K07" '{
+  "apiVersion": "v1", "kind": "Pod",
+  "metadata": {"name": "mesh-opt-out", "namespace": "storefront", "labels": {"istio.io/dataplane-mode": "none"}},
+  "spec": {
+    "securityContext": {"runAsNonRoot": true, "runAsUser": 65535, "seccompProfile": {"type": "RuntimeDefault"}},
+    "containers": [{"name": "app", "image": "registry.k8s.io/pause:3.10.1",
+      "securityContext": {"allowPrivilegeEscalation": false, "capabilities": {"drop": ["ALL"]}}}]
+  }
+}'
 jq -s 'sort_by(.case)' <<<"${dry_run_cases[*]}" | evidence_write kyverno/dry-run-rejections.json
 
 # `kubectl logs` merges kube-bench's stderr into its stdout, so warnings can come before the
@@ -620,9 +636,14 @@ jq '.kubeletconfig | del(.providerID, .maxPods, .kubeReserved)' <<<"$kubelet_con
 #
 # - `evidence/kubectl/clusternetworkpolicies.json`: the platform's Admin rules, as the cluster
 #   holds them (OpenTofu's and Flux's), and the NodeClass with `DefaultDeny` is the export above.
-# - `evidence/network-policy/segmentation-probe.json`: a probe pod in `storefront` tries four
-#   calls the platform forbids, and each failure is written next to the `DENY` lines the probe
-#   node's network policy agent logged for it.
+# - `evidence/kubectl/peerauthentications.json` and `authorizationpolicies.json`: the mesh's
+#   configuration, as the cluster holds it: `STRICT` mTLS mesh-wide, and the allow-nothing policy
+#   in each team namespace (the team's own `AuthorizationPolicy`s, once teams write them, appear
+#   there too).
+# - `evidence/network-policy/segmentation-probe.json`: a probe pod in `storefront`, meshed like
+#   every pod of a team namespace, tries four calls the platform forbids, and each failure is
+#   written next to the `DENY` lines the probe node's network policy agent logged for it. A fifth
+#   entry opens the network layer for the cross-team call and shows the mesh refusing it.
 # - `evidence/network-policy/admin-rule-ordering.json`: which of an Admin `Accept` and an Admin
 #   `Deny` the agent evaluates first.
 #
@@ -630,6 +651,16 @@ jq '.kubeletconfig | del(.providerID, .maxPods, .kubeReserved)' <<<"$kubelet_con
 cnp_json=$(kubectl_session get clusternetworkpolicies.networking.k8s.aws -o json)
 jq '[.items[] | select(.metadata.name | startswith("platform-")) | {apiVersion, kind, name: .metadata.name, spec}]
     | sort_by(.name)' <<<"$cnp_json" | evidence_write kubectl/clusternetworkpolicies.json
+
+# The mesh's configuration (ADR 0011; OWASP-K8S-2025 K07): the `PeerAuthentication` that makes mTLS
+# `STRICT`, and the `AuthorizationPolicy`s, of which the platform's allow-nothing one in each team
+# namespace is what refuses an unlisted caller. Both kinds are exported in full across namespaces,
+# trimmed to their identity and spec, so a diff shows a change of mode or of rules.
+for resource in peerauthentications authorizationpolicies; do
+  mesh_json=$(kubectl_session get "$resource.security.istio.io" --all-namespaces -o json)
+  jq '[.items[] | {apiVersion, kind, namespace: .metadata.namespace, name: .metadata.name, spec}]
+      | sort_by(.namespace, .name)' <<<"$mesh_json" | evidence_write "kubectl/$resource.json"
+done
 
 # The probe and its target are bare pods, one in each team namespace, on the `product` pool where
 # team pods run. The probe image is curl's, pinned by digest (ADR 0008: the index docker.io served
@@ -693,7 +724,19 @@ kubectl_session wait --for=condition=Ready "pod/$segmentation_target_pod" -n "$s
 probe_json=$(kubectl_session get pod "$segmentation_probe_pod" -n "$segmentation_probe_namespace" -o json)
 probe_pod_ip=$(jq -er '.status.podIP' <<<"$probe_json")
 probe_pod_node=$(jq -er '.spec.nodeName' <<<"$probe_json")
-target_pod_ip=$(kubectl_session get pod "$segmentation_target_pod" -n "$segmentation_target_namespace" -o json | jq -er '.status.podIP')
+target_json=$(kubectl_session get pod "$segmentation_target_pod" -n "$segmentation_target_namespace" -o json)
+target_pod_ip=$(jq -er '.status.podIP' <<<"$target_json")
+# Both pods are meshed by their namespaces' enrolment, with no label of their own. istio-cni
+# annotates a pod `ambient.istio.io/redirection: enabled` once it has set up the redirection to
+# ztunnel (Istio docs, "Ambient traffic redirection"); a pod that started before istio-cni was
+# ready on its node lacks it (ADR 0011, "New nodes"), and a probe that bypassed ztunnel would
+# evidence the network layer alone, so the run stops instead.
+for pod_json in "$probe_json" "$target_json"; do
+  if [[ "$(jq -r '.metadata.annotations["ambient.istio.io/redirection"] // "absent"' <<<"$pod_json")" != enabled ]]; then
+    echo "evidence.sh: the pod $(jq -r '.metadata.namespace + "/" + .metadata.name' <<<"$pod_json") is not redirected to ztunnel (no ambient.istio.io/redirection: enabled annotation), so the probe would not run meshed; nothing was written for the probe." >&2
+    exit 1
+  fi
+done
 # The platform namespace's pod is Kyverno's admission controller: it always runs, in a platform
 # namespace, and listens on 9443 (platform/kyverno/networkpolicy.yaml).
 kyverno_pod_ip=$(kubectl_session get pods -n kyverno -l app.kubernetes.io/component=admission-controller -o json | jq -er '.items[0].status.podIP')
@@ -710,71 +753,90 @@ curl_exit() {
     curl -sS -k -o /dev/null --max-time 5 "$1" >/dev/null 2>&1 || result=$?
   echo "$result"
 }
-call_names=() call_destinations=() call_ips=() call_ports=() call_exits=()
+call_names=() call_destinations=() call_ips=() call_ports=() call_net_ports=() call_exits=()
 probe_call() {
-  local name=$1 destination=$2 dest_ip=$3 port=$4 url=$5 result
+  local name=$1 destination=$2 dest_ip=$3 port=$4 net_port=$5 url=$6 result
   result=$(curl_exit "$url")
   if [[ "$result" != 28 ]]; then
     echo "evidence.sh: the probe's '$name' was not blocked (curl exit $result, 28 is a timeout); the platform's network rules did not hold, so nothing was written for the probe." >&2
     exit 1
   fi
-  call_names+=("$name") call_destinations+=("$destination") call_ips+=("$dest_ip") call_ports+=("$port") call_exits+=("$result")
+  call_names+=("$name") call_destinations+=("$destination") call_ips+=("$dest_ip") call_ports+=("$port") call_net_ports+=("$net_port") call_exits+=("$result")
 }
+# The probe is meshed, which changes what the network layer sees of the first call only. A call to
+# a pod that is in the mesh too leaves the probe's ztunnel as HBONE, to the target's port 15008
+# (ADR 0011, "Port 15008"), so the agent drops a packet to 15008 and the app port 8080 never
+# appears in its log; that is the port the call is attributed by (`networkPort` below). The other
+# three go to destinations outside the mesh, which ztunnel passes through unchanged.
+#
 # The first call is the cross-team one: both namespaces are team namespaces, so the Admin `Deny`
 # does not match it, and `platform-default-deny` is what drops it. The platform call is the Admin
 # `Deny`'s. IMDS is out of any policy's reach anyway (Auto Mode fixes the hop limit at 1, ADR
 # 0011), and `DefaultDeny` drops it first. The host has no rule at all: with no
-# `ApplicationNetworkPolicy` anywhere, a name nobody allowed is as unreachable as any other.
-probe_call "a call to a pod in another team namespace" "a pod in $segmentation_target_namespace" "$target_pod_ip" 8080 "http://$target_pod_ip:8080/"
-probe_call "a call to the instance metadata service" "169.254.169.254" 169.254.169.254 80 "http://169.254.169.254/latest/meta-data/"
-probe_call "a call to a pod in a platform namespace" "the Kyverno admission controller in kyverno" "$kyverno_pod_ip" 9443 "https://$kyverno_pod_ip:9443/"
-probe_call "a call to a host no policy allows" "example.com" "" 443 "https://example.com/"
+# `ApplicationNetworkPolicy` anywhere, a name nobody allowed is as unreachable as any other. Its
+# name lookup goes through ztunnel's DNS capture (the pod's DNS queries are redirected to ztunnel),
+# and the call still gets as far as the dropped connection, not a failed lookup (curl exit 6).
+probe_call "a call to a pod in another team namespace" "a pod in $segmentation_target_namespace" "$target_pod_ip" 8080 15008 "http://$target_pod_ip:8080/"
+probe_call "a call to the instance metadata service" "169.254.169.254" 169.254.169.254 80 80 "http://169.254.169.254/latest/meta-data/"
+probe_call "a call to a pod in a platform namespace" "the Kyverno admission controller in kyverno" "$kyverno_pod_ip" 9443 9443 "https://$kyverno_pod_ip:9443/"
+probe_call "a call to a host no policy allows" "example.com" "" 443 443 "https://example.com/"
 
 # The probe node's `DENY` lines, read with scripts/netpol-node-log.sh from a debug pod in the
 # throwaway evidence namespace (PolicyException: platform/policies/exceptions/netpol-node-debug.yaml).
-# A call is attributed to network policy when the log holds a `DENY` from the probe's address on
-# the call's port, to its address where the call names one (the host's address changes, so that
-# call matches the port alone). A blocked call with no such line is recorded as not attributable
-# and reported, but does not fail the run: the call did fail, and the evidence says it cannot
-# say why. The lines are trimmed to protocol, port and verdict, and the addresses, which change
-# every session, are left out (ADR 0010).
+# A call is attributed to network policy (`refusedBy`) when the log holds a `DENY` from the probe's
+# address on the port the network layer sees for it (`networkPort`: 15008 for the meshed call, the
+# call's own port otherwise), to its address where the call names one (the host's address changes,
+# so that call matches the port alone). A blocked call with no such line is recorded as not
+# attributable and reported, but does not fail the run: the call did fail, and the evidence says
+# it cannot say why. The lines are trimmed to protocol, port and verdict, and the addresses, which
+# change every session, are left out (ADR 0010).
 deny_lines=$(K8SHT_DEBUG_NAMESPACE=$netpol_namespace "$script_dir/netpol-node-log.sh" deny --raw "$probe_pod_node" |
   jq -Rsc '[split("\n")[] | fromjson? | select(.Verdict == "DENY")]')
 probe_results=()
 for index in "${!call_names[@]}"; do
   probe_results+=("$(jq -n --arg call "${call_names[index]}" --arg destination "${call_destinations[index]}" \
-    --arg dest "${call_ips[index]}" --argjson port "${call_ports[index]}" --argjson exit "${call_exits[index]}" \
-    --arg src "$probe_pod_ip" --argjson denies "$deny_lines" '
-      [$denies[] | select(."Src IP" == $src and ."Dest Port" == $port and ($dest == "" or ."Dest IP" == $dest))
+    --arg dest "${call_ips[index]}" --argjson port "${call_ports[index]}" --argjson net_port "${call_net_ports[index]}" \
+    --argjson exit "${call_exits[index]}" --arg src "$probe_pod_ip" --argjson denies "$deny_lines" '
+      [$denies[] | select(."Src IP" == $src and ."Dest Port" == $net_port and ($dest == "" or ."Dest IP" == $dest))
         | {proto: .Proto, destPort: ."Dest Port", verdict: .Verdict}] | unique as $lines
-      | {call: $call, destination: $destination, port: $port, curlExitCode: $exit, result: "blocked",
-         attributable: ($lines | length > 0), nodeDenyLines: $lines}')")
+      | {call: $call, destination: $destination, port: $port, networkPort: $net_port, curlExitCode: $exit, result: "blocked",
+         refusedBy: "network policy", attributable: ($lines | length > 0), nodeDenyLines: $lines}')")
   if [[ "$(jq -r .attributable <<<"${probe_results[-1]}")" != true ]]; then
     echo "evidence.sh: the probe's '${call_names[index]}' failed but the node logged no DENY line for it, so the failure is not attributable to network policy (recorded as such in evidence/network-policy/segmentation-probe.json)." >&2
   fi
 done
-printf '%s\n' "${probe_results[@]}" | jq -s 'sort_by(.call)' | evidence_write network-policy/segmentation-probe.json
 
 # ── Admin rule ordering ─────────────────────────────────────────────────────────────────────────
 # ADR 0011 assumed, and the EKS user guide says ("Evaluation order": every `Deny` before any
 # `Accept`, whatever the priorities), that the agent evaluates an Admin `Deny` first; the
 # platform's rules are disjoint, so they do not depend on it. This observes it. Two throwaway
-# rules match the same call, probe to target on TCP 8080, which the target does not listen on: an
-# `Accept` at priority 5 (with the matching ingress rule, because the target's own
-# `platform-default-deny` would otherwise drop the call after the `Accept`), and then a `Deny` at
-# priority 6. The `Accept` alone must let the call reach the target (refused, curl exit 7),
-# or the experiment shows nothing. With the `Deny` added, a call that times out again (28) means
-# the `Deny` was evaluated first although its priority number is higher; a call still refused
-# means priority alone decides. A rule takes a moment to reach the node, so each phase polls up to
-# 12 times; "priority alone" is therefore the answer only if the call was refused throughout.
-# Controls: CIS-EKSAM-1.1.0 4.3.2
+# rules match the same call, probe to target, which the probes' mesh carries as HBONE on TCP 15008
+# (the target listens on nothing): an `Accept` at priority 5 (with the matching ingress rule,
+# because the target's own `platform-default-deny` would otherwise drop the call after the
+# `Accept`), and then a `Deny` at priority 6. The `Accept` alone must let the call through the
+# network layer or the experiment shows nothing; then the target's ztunnel judges it, and the
+# allow-nothing `AuthorizationPolicy` refuses it (curl exit other than 28: the connection is
+# accepted by the probe's own ztunnel and then closed). With the `Deny` added, a call that times
+# out again (28) means the `Deny` was evaluated first although its priority number is higher; a
+# call still refused by the mesh means priority alone decides. A rule takes a moment to reach the
+# node, so each phase polls up to 12 times; "priority alone" is therefore the answer only if the
+# call was refused throughout.
+#
+# The first phase doubles as the mesh's evidence: the call is refused with the network layer
+# open, so the only layer left to refuse it is the `AuthorizationPolicy`, and ztunnel's log on the
+# target's node says so (the `policy rejection` line). That entry is appended to the probe's
+# results, and the file is written here, after the phase, rather than with the four network
+# entries: an Accept that lets nothing through shows nothing about the mesh either, and fails the
+# run before anything is written.
+#
+# Controls: CIS-EKSAM-1.1.0 4.3.2, OWASP-K8S-2025 K07
 poll_interval=${K8SHT_EVIDENCE_POLL_INTERVAL:-5}
 ordering_url="http://$target_pod_ip:8080/"
 ordering_policy() {
   jq -n --arg name "$1" --argjson priority "$2" --arg action "$3" --arg probe_namespace "$segmentation_probe_namespace" \
     --arg target_namespace "$segmentation_target_namespace" '
       def namespace($name): {namespaces: {matchLabels: {"kubernetes.io/metadata.name": $name}}};
-      def ports: [{portNumber: {protocol: "TCP", port: 8080}}];
+      def ports: [{portNumber: {protocol: "TCP", port: 15008}}];
       {apiVersion: "v1", kind: "List", items: [
         {apiVersion: "networking.k8s.aws/v1alpha1", kind: "ClusterNetworkPolicy", metadata: {name: $name},
          spec: ({
@@ -792,9 +854,40 @@ for ((attempt = 1; attempt <= 12; attempt++)); do
   sleep "$poll_interval"
 done
 if [[ "$accept_exit" == 28 ]]; then
-  echo "evidence.sh: the ordering experiment's Accept never let the probe reach the target, so it shows nothing about the order; nothing was written for it." >&2
+  echo "evidence.sh: the ordering experiment's Accept never let the probe reach the target, so it shows nothing about the order or about the mesh's refusal; nothing was written for either." >&2
   exit 1
 fi
+
+# ztunnel's access log, on every node (a DaemonSet in `istio-system`, a platform namespace that
+# `kubectl logs` reaches through the kubelet, not the pod network): the inbound connection the
+# target's ztunnel closed with `error="connection closed due to policy rejection: ..."`, between
+# a source of `storefront` and a destination of `payments`. Names and namespaces only, no
+# addresses (ADR 0010). `--tail=-1` because a selector's default is 10 lines per pod. A line takes
+# a moment to appear, so it polls like the phases above. The line's exact field names are those
+# of ztunnel's access log (Istio docs, "Observability"; unverified against this version, see
+# test/fixtures/README.md), and the match is deliberately loose: `policy rejection` and the two
+# namespaces, from the field or from the SPIFFE identity.
+mesh_refusals='[]'
+for ((attempt = 1; attempt <= 12; attempt++)); do
+  mesh_refusals=$(kubectl_session logs -n istio-system -l app=ztunnel --tail=-1 --since=15m |
+    jq -Rsc --arg src "$segmentation_probe_namespace" --arg dst "$segmentation_target_namespace" --arg dst_pod "$segmentation_target_pod" '
+      [split("\n")[]
+        | select(contains("policy rejection")
+                 and test("src\\.namespace=\"?\($src)\"?( |$)|/ns/\($src)/")
+                 and test("dst\\.namespace=\"?\($dst)\"?( |$)|dst\\.workload=\"?\($dst_pod)\"?( |$)|/ns/\($dst)/"))
+        | {direction: ((capture("direction=\"?(?<d>[a-z]+)")? // {d: null}).d),
+           error: ((capture("error=\"(?<e>[^\"]*)\"")? // {e: null}).e)}] | unique')
+  [[ "$mesh_refusals" != '[]' ]] && break
+  sleep "$poll_interval"
+done
+probe_results+=("$(jq -n --arg destination "a pod in $segmentation_target_namespace" --argjson exit "$accept_exit" --argjson lines "$mesh_refusals" '
+  {call: "a call to a pod in another team namespace, with the network policy opened", destination: $destination,
+   port: 8080, networkPort: 15008, curlExitCode: $exit, result: "refused", refusedBy: "mesh AuthorizationPolicy",
+   attributable: ($lines | length > 0), ztunnelLines: $lines}')")
+if [[ "$mesh_refusals" == '[]' ]]; then
+  echo "evidence.sh: the probe's call with the network policy opened failed (curl exit $accept_exit) but ztunnel logged no policy rejection for it, so the failure is not attributable to the AuthorizationPolicy (recorded as such in evidence/network-policy/segmentation-probe.json)." >&2
+fi
+printf '%s\n' "${probe_results[@]}" | jq -s 'sort_by(.call)' | evidence_write network-policy/segmentation-probe.json
 ordering_policy "$ordering_deny_policy" 6 Deny | kubectl_session apply -f -
 deny_exit=$accept_exit
 for ((attempt = 1; attempt <= 12; attempt++)); do

@@ -1,6 +1,6 @@
 # The `storefront` team namespace (ADR 0006, ADR 0011; glossary: Team namespace), as far as network
-# segmentation needs it. Quotas, `LimitRange`s, Argo CD, the AppProject, hostnames and the Pod
-# Identity opt-in arrive with increment 6 (#35), and the mesh with the next ticket of increment 4.
+# segmentation and the mesh need it. Quotas, `LimitRange`s, Argo CD, the AppProject, hostnames and
+# the Pod Identity opt-in arrive with increment 6 (#35).
 #
 # - The labels classify it: `namespace-type: team` and `owner: storefront`
 #   (require-namespace-classification.yaml). The platform's Admin `ClusterNetworkPolicy`s tell team
@@ -8,10 +8,23 @@
 #   `k8s-hardening-test/pod-identity` label: no workload here may reach the Pod Identity agent
 #   until increment 6 grants it.
 # - PSA `restricted`, the level every team namespace runs at (require-namespace-psa-level.yaml).
+# - `istio.io/dataplane-mode: ambient` enrols every pod of the namespace in the mesh (ADR 0011):
+#   its traffic is mTLS, and the `PeerAuthentication` in `istio-system` makes that `STRICT`. A pod
+#   cannot opt out (disallow-mesh-opt-out.yaml), and a team cannot relabel the namespace.
 # - `platform-default-deny` selects every pod for both directions and allows nothing, so the
 #   namespace starts isolated, from the other namespaces and from itself (ADR 0006). Teams open
 #   what they need with their own `ApplicationNetworkPolicy`s. The `platform-` prefix is the
 #   platform's; a team policy may not use it, so it can never overwrite this one.
+# - `platform-mesh-probes` lets the kubelet's health probes in. Ambient rewrites a probe's source
+#   address to the link-local `169.254.7.127` (Istio docs, "Ambient and Kubernetes NetworkPolicy"),
+#   so under the default deny a meshed pod's probes would fail, and the pod never become Ready,
+#   without this. The kind cannot be a `ClusterNetworkPolicy`, which takes no CIDRs on ingress.
+#   Only IPv4: the cluster is IPv4 (the IPv6 address is `fd16:9254:7127:1337:ffff:ffff:ffff:ffff`).
+# - `platform-allow-nothing` is an `AuthorizationPolicy` with no rules, which ztunnel reads as
+#   "allow nothing": once a policy selects a workload, only what a policy allows gets through, and
+#   this one allows nothing, so a meshed call into the namespace fails until the team writes an
+#   `AuthorizationPolicy` of its own that names the caller's service account (ADR 0011). It is the
+#   mesh's counterpart of `platform-default-deny`.
 #
 # Controls: CIS-EKSAM-1.1.0 4.3.2, OWASP-K8S-2025 K01, OWASP-K8S-2025 K07
 apiVersion: v1
@@ -21,6 +34,7 @@ metadata:
   labels:
     k8s-hardening-test/namespace-type: team
     k8s-hardening-test/owner: storefront
+    istio.io/dataplane-mode: ambient
     pod-security.kubernetes.io/enforce: restricted
     pod-security.kubernetes.io/enforce-version: latest
 ---
@@ -34,3 +48,24 @@ spec:
   policyTypes:
     - Ingress
     - Egress
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: platform-mesh-probes
+  namespace: storefront
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - ipBlock:
+            cidr: 169.254.7.127/32
+---
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: platform-allow-nothing
+  namespace: storefront
+spec: {}

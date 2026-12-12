@@ -1,6 +1,9 @@
 # Layer `tenants` (GLOSSARY.md, ADR 0007, ADR 0006): the team namespaces and what the platform
-# grants them. Empty until increment 6; it is the last layer, so teams start after everything
-# they rely on.
+# grants them. It is the last layer, so teams start after everything they rely on. It waits for
+# `mesh` (which itself waits for `platform-services`): the team namespaces carry an
+# `AuthorizationPolicy`, whose kind the mesh's CRDs provide, and no team pod may start before the
+# mesh-wide `STRICT` applies. stop.sh deletes the layers in the reverse of `dependsOn`, so this
+# one goes before `mesh`.
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
@@ -11,7 +14,7 @@ spec:
   retryInterval: 1m
   timeout: 5m
   dependsOn:
-    - name: platform-services
+    - name: mesh
   sourceRef:
     kind: OCIRepository
     name: flux-system

@@ -86,6 +86,26 @@ setup() {
     grep -q "^  name: platform-default-deny$" "$file"
     grep -q "^  namespace: $team$" "$file"
     grep -q "^  podSelector: {}$" "$file"
-    ! grep -qE '^  (ingress|egress):' "$file"
+    # Only that document: `platform-mesh-probes` below it has an ingress rule.
+    deny=$(sed -n '/^  name: platform-default-deny$/,/^---$/p' "$file")
+    [[ "$deny" != *$'\n  ingress:'* && "$deny" != *$'\n  egress:'* ]]
   done
+}
+
+@test "each team namespace is enrolled in the mesh, admits ambient's kubelet probe source, and allows no meshed call" {
+  for team in storefront payments; do
+    file=platform/tenants/$team.yaml
+    grep -q "^    istio.io/dataplane-mode: ambient$" "$file"
+    probes=$(sed -n '/^  name: platform-mesh-probes$/,/^---$/p' "$file")
+    [[ "$probes" == *"namespace: $team"* && "$probes" == *'cidr: 169.254.7.127/32'* && "$probes" == *'- Ingress'* && "$probes" != *'- Egress'* ]]
+    # The allow-nothing policy has no rules: an empty spec.
+    allow_nothing=$(sed -n '/^kind: AuthorizationPolicy$/,$p' "$file")
+    [[ "$allow_nothing" == *$'name: platform-allow-nothing\n  namespace: '"$team"$'\nspec: {}'* ]]
+  done
+}
+
+@test "the tenants layer waits for the mesh layer, which waits for platform-services" {
+  grep -A3 '^  dependsOn:' clusters/sandbox/tenants.yaml | grep -q -- '- name: mesh$'
+  ! grep -A3 '^  dependsOn:' clusters/sandbox/tenants.yaml | grep -q -- '- name: platform-services$'
+  grep -A3 '^  dependsOn:' clusters/sandbox/mesh.yaml | grep -q -- '- name: platform-services$'
 }

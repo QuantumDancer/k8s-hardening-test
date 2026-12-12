@@ -412,7 +412,8 @@ kubernetes_namespace_v1.bootstrap
 # Kustomizations in reverse `dependsOn` order (ADR 0007). The list is deliberately out of order.
 
 STOP_LAYERS='{"items":[
-  {"metadata":{"name":"tenants"},"spec":{"timeout":"5m","dependsOn":[{"name":"platform-services"}]}},
+  {"metadata":{"name":"tenants"},"spec":{"timeout":"5m","dependsOn":[{"name":"mesh"}]}},
+  {"metadata":{"name":"mesh"},"spec":{"timeout":"5m","dependsOn":[{"name":"platform-services"}]}},
   {"metadata":{"name":"flux"},"spec":{"timeout":"10m"}},
   {"metadata":{"name":"kyverno"},"spec":{"timeout":"10m"}},
   {"metadata":{"name":"flux-system"},"spec":{"timeout":"10m"}},
@@ -425,7 +426,7 @@ STOP_LAYERS='{"items":[
   STUB_CLUSTERS='["k8sht"]' STUB_LAYERS="$STOP_LAYERS" run "$STOP"
   echo "$output"
   ((status == 0))
-  [[ "$(cat "$ORDER_CALLS")" == $'suspend-instance\nsuspend-root\ndelete-tenants\ndelete-platform-services\ndelete-policies\ndelete-kyverno\ndestroy' ]]
+  [[ "$(cat "$ORDER_CALLS")" == $'suspend-instance\nsuspend-root\ndelete-tenants\ndelete-mesh\ndelete-platform-services\ndelete-policies\ndelete-kyverno\ndestroy' ]]
 }
 
 @test "stop suspends through the operator's reconcile annotation and the Kustomization's suspend field" {
@@ -474,7 +475,7 @@ STOP_LAYERS='{"items":[
   echo "$output"
   ((status == 0))
   [[ "$output" == *"policies"* && "$output" == *"warn"* ]]
-  [[ "$(cat "$ORDER_CALLS")" == $'suspend-instance\nsuspend-root\ndelete-tenants\ndelete-platform-services\ndelete-policies\ndelete-kyverno\ndestroy' ]]
+  [[ "$(cat "$ORDER_CALLS")" == $'suspend-instance\nsuspend-root\ndelete-tenants\ndelete-mesh\ndelete-platform-services\ndelete-policies\ndelete-kyverno\ndestroy' ]]
 }
 
 # The `kyverno` layer's Namespace is pruned beside its HelmRelease, so the chart's pre-delete hook
@@ -486,7 +487,7 @@ mutatingwebhookconfiguration.admissionregistration.k8s.io/kyverno-resource-mutat
 validatingwebhookconfiguration.admissionregistration.k8s.io/aws-load-balancer-webhook
 ' run "$STOP"
   ((status == 0))
-  [[ "$(cat "$ORDER_CALLS")" == $'suspend-instance\nsuspend-root\ndelete-tenants\ndelete-platform-services\ndelete-policies\ndelete-kyverno\ndelete-webhooks:validatingwebhookconfiguration.admissionregistration.k8s.io/kyverno-resource-validating-webhook-cfg mutatingwebhookconfiguration.admissionregistration.k8s.io/kyverno-resource-mutating-webhook-cfg\ndestroy' ]]
+  [[ "$(cat "$ORDER_CALLS")" == $'suspend-instance\nsuspend-root\ndelete-tenants\ndelete-mesh\ndelete-platform-services\ndelete-policies\ndelete-kyverno\ndelete-webhooks:validatingwebhookconfiguration.admissionregistration.k8s.io/kyverno-resource-validating-webhook-cfg mutatingwebhookconfiguration.admissionregistration.k8s.io/kyverno-resource-mutating-webhook-cfg\ndestroy' ]]
 }
 
 @test "a webhook configuration that cannot be deleted is a warning, and the destroy still runs" {

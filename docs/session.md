@@ -98,7 +98,7 @@ the apply, `start.sh` waits up to 5 minutes (`K8SHT_FLUX_WAIT`) for the `access`
 and fails naming it otherwise; the other four layers' states are printed, not waited for.
 `stop.sh` removes the `flux` unit from state instead of destroying it. While the cluster is up and
 the `k8sht` context exists, it also has Flux remove the platform layers first (ADR 0007): it
-suspends the `FluxInstance` and the root `flux-system` Kustomization, then deletes the `tenants`,
+suspends the `FluxInstance` and the root `flux-system` Kustomization, then deletes the `tenants`, `mesh`,
 `platform-services`, `policies` and `kyverno` Kustomizations in reverse `dependsOn` order, each
 waiting until what it applied is gone. Otherwise a PodDisruptionBudget such as Kyverno's would
 block the nodes' drain once the NodePools are gone, and the NodeClass destroy would time out. A
