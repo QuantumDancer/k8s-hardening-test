@@ -68,24 +68,43 @@ run_hook_on() {
   ((status == 0))
 }
 
-@test "view --comments without --json blocks, naming the --json form" {
-  run_hook_on "gh issue view 30 --comments"
-  ((status == 2))
-  [[ "$output" == *"--json number,title,body,labels,comments"* ]]
+@test "view --comments without --json is rewritten to the --json form, other fields kept" {
+  local input
+  input=$(jq -n --arg cwd "$PWD" '{tool_name: "Bash", cwd: $cwd,
+    tool_input: {command: "gh issue view 30 --comments", description: "Read issue 30"}}')
+  run "$HOOK" <<<"$input"
+  ((status == 0))
+  [[ "$(jq -r .hookSpecificOutput.updatedInput.command <<<"$output")" == "gh issue view 30 --json number,title,body,labels,comments" ]]
+  [[ "$(jq -r .hookSpecificOutput.updatedInput.description <<<"$output")" == "Read issue 30" ]]
+  [[ "$(jq -r '.hookSpecificOutput.permissionDecision // "none"' <<<"$output")" == none ]]
 
-  run_hook_on "gh pr view 56 --comments"
-  ((status == 2))
+  run_hook_on "gh pr view 56 --comments --repo owner/repo"
+  ((status == 0))
+  [[ "$(jq -r .hookSpecificOutput.updatedInput.command <<<"$output")" == "gh pr view 56 --json number,title,body,labels,comments --repo owner/repo" ]]
 }
 
-@test "view --comments blocks with -R or --repo between gh and the subcommand" {
+@test "view --comments is rewritten with -R or --repo between gh and the subcommand" {
   run_hook_on "gh -R owner/repo issue view 30 --comments"
-  ((status == 2))
+  [[ "$(jq -r .hookSpecificOutput.updatedInput.command <<<"$output")" == *"issue view 30 --json number,title"* ]]
   run_hook_on "gh --repo owner/repo pr view 56 --comments"
-  ((status == 2))
+  [[ "$(jq -r .hookSpecificOutput.updatedInput.command <<<"$output")" == *"pr view 56 --json number,title"* ]]
   run_hook_on "gh --repo=owner/repo issue view 30 --comments"
-  ((status == 2))
+  [[ "$(jq -r .hookSpecificOutput.updatedInput.command <<<"$output")" == *"issue view 30 --json number,title"* ]]
   run_hook_on "gh -R owner/repo issue view 30 --comments --json comments"
   ((status == 0))
+  [[ -z "$output" ]]
+}
+
+@test "view --comments in another spelling still blocks, naming the --json form" {
+  run_hook_on "gh issue view 30 --comments=true"
+  ((status == 2))
+  [[ "$output" == *"--json number,title,body,labels,comments"* ]]
+}
+
+@test "a rewritten view chained with a publishing call is still scanned" {
+  echo "Grafana answers on grafana.$FAKE_DOMAIN." >tmp/comment.md
+  run_hook_on "gh issue view 30 --comments; gh issue comment 30 --body-file tmp/comment.md"
+  ((status == 2))
 }
 
 @test "view with --json, or without --comments, passes" {

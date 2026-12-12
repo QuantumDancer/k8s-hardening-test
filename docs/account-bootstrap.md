@@ -274,14 +274,15 @@ decision: record it where the organization records its changes.
 
 Prove one persona end to end. Add a profile for one test user, with its own `sso-session` so that
 signing in as the test user does not replace your administrator sign-in. The `sso_role_name` is
-the permission set's name, which is the user's group name; the example uses the storefront lead:
+the permission set's name, which is the user's group name. Name the profile after the test user,
+`<group>-test`, the name `mise run persona-check` looks for. The example uses the storefront lead:
 
 ```ini
 [sso-session <test-sso-session>]
 sso_start_url = <identity-center-start-url>
 sso_region = <identity-center-home-region>
 
-[profile <test-user-profile>]
+[profile k8sht-storefront-lead-test]
 sso_session = <test-sso-session>
 sso_account_id = <sandbox-account-id>
 sso_role_name = k8sht-storefront-lead
@@ -294,10 +295,10 @@ silently reuses that session: the token then reaches only `AdministratorAccess`,
 call fails with `GetRoleCredentials: No access`.
 
 ```sh
-aws sso login --profile <test-user-profile> --no-browser
-aws sts get-caller-identity --profile <test-user-profile> --query Arn --output text
-aws eks list-clusters --profile <test-user-profile>
-aws s3 ls --profile <test-user-profile>
+aws sso login --profile k8sht-storefront-lead-test --no-browser
+aws sts get-caller-identity --profile k8sht-storefront-lead-test --query Arn --output text
+aws eks list-clusters --profile k8sht-storefront-lead-test
+aws s3 ls --profile k8sht-storefront-lead-test
 ```
 
 The sign-in asks for the password and the MFA code. `get-caller-identity` names the group's own

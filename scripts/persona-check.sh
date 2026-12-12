@@ -106,8 +106,10 @@ if [[ -z "$persona" || -z "${persona_kubernetes_group[$persona]:-}" ]]; then
   echo "Unknown persona \"$persona\". Usage: mise run persona-check <persona>, one of: $(printf '%s\n' "${!persona_kubernetes_group[@]}" | sort | paste -sd' ')" >&2
   exit 2
 fi
-# The profile defaults to the persona's name; docs/account-bootstrap.md, step 11, adds it.
-profile=${K8SHT_PERSONA_PROFILE:-$persona}
+# The profile defaults to the persona's test user's name, `<group>-test` (docs/account-bootstrap.md,
+# steps 10 and 11): the owner's profiles carry that name, and the old default, the bare group name,
+# needed K8SHT_PERSONA_PROFILE on every run of increment 4.
+profile=${K8SHT_PERSONA_PROFILE:-$persona-test}
 
 # What the checks print goes here unredacted, and only the redacted copy reaches the screen.
 transcript=$(mktemp)

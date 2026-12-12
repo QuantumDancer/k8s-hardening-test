@@ -4,7 +4,7 @@
 # comments reach the public repo through `gh` alone. Scans the command line itself (inline
 # `--title`, `--body`) and every file it names with `--body-file` or `-F`, since agents write
 # bodies to tmp/ first. Exit 2 blocks the call and hands stderr to the agent; anything else lets
-# the normal permission flow decide.
+# the normal permission flow decide, with the command rewritten if stdout carries `updatedInput`.
 set -uo pipefail
 
 input=$(cat)
@@ -26,11 +26,20 @@ block() {
 # line is enough: it can misfire on a chain that mentions `--json` for another `gh` call, which
 # only lets the bad form through, never blocks a good one. `-R`/`--repo` may sit between `gh` and
 # the subcommand (`gh -R owner/repo issue view 30 --comments`), so the pattern skips them.
+#
+# The hook rewrites a bare `--comments` to the `--json` form instead of refusing it: the upstream
+# skills keep writing `--comments`, and a refusal cost a retry in every session of increment 4.
+# The rewrite goes back through `updatedInput` at the end, after the scans, so a chain that also
+# publishes is still judged. Any other spelling (`--comments=true`) is still refused.
+json_form='--json number,title,body,labels,comments'
+rewritten=''
 gh_repo_flag='([[:space:]]+(-R|--repo)([[:space:]]+|=)[^[:space:]]+)*'
 if [[ "$command" =~ (^|[^[:alnum:]_./-])gh${gh_repo_flag}[[:space:]]+(issue|pr)[[:space:]]+view[[:space:]] &&
   "$command" =~ (^|[[:space:]])--comments([[:space:]=]|$) &&
   "$command" != *--json* ]]; then
-  block "off a TTY, \`gh issue view --comments\` and \`gh pr view --comments\` print only the comments, and nothing on a thread without any. Use \`gh issue view <number> --json number,title,body,labels,comments\` (\`gh pr view\` takes the same flag), as docs/agents/issue-tracker.md says"
+  rewritten=$(sed -E "s/(^|[[:space:]])--comments([[:space:]]|$)/\1$json_form\2/g" <<<"$command")
+  [[ "$rewritten" != "$command" ]] ||
+    block "off a TTY, \`gh issue view --comments\` and \`gh pr view --comments\` print only the comments, and nothing on a thread without any. Use \`gh issue view <number> $json_form\` (\`gh pr view\` takes the same flag), as docs/agents/issue-tracker.md says"
 fi
 
 # The values file sits in the main worktree, found the way the Git hooks find it, so this works
@@ -53,3 +62,14 @@ while IFS= read -r body_file; do
 done < <(grep -oE -- '(--body-file|-F)[ =]+[^ ;|&)]+' <<<"$command" | sed -E 's/^(--body-file|-F)[ =]+//')
 
 ((status == 0)) || block "replace each value with its placeholder before publishing"
+
+# No permission decision goes with the rewrite, so the normal permission flow still judges the call.
+if [[ -n "$rewritten" ]]; then
+  jq -n --argjson input "$input" --arg command "$rewritten" --arg json_form "$json_form" '{
+    hookSpecificOutput: {
+      hookEventName: "PreToolUse",
+      updatedInput: ($input.tool_input + {command: $command}),
+      additionalContext: "scan-gh-text rewrote `--comments` to `\($json_form)`: off a TTY, `--comments` prints only the comments (docs/agents/issue-tracker.md)."
+    }
+  }'
+fi

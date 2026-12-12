@@ -194,9 +194,8 @@ and stops, naming the `workstation-ip` key, when it differs from that value in
 `confidential-values`. Update the value there and re-run `start.sh`.
 
 To act in the cluster as a persona, run the guided check with the persona's group name (one of the
-`k8sht-*` groups of `docs/account-bootstrap.md`; the AWS profile defaults to that name, so a
-profile named otherwise, such as `k8sht-platform-engineer-test`, needs `K8SHT_PERSONA_PROFILE`, as
-it did in the first live run):
+`k8sht-*` groups of `docs/account-bootstrap.md`; the AWS profile defaults to the test user's name,
+`<group>-test`, and `K8SHT_PERSONA_PROFILE` names one called otherwise):
 
 ```sh
 mise run persona-check k8sht-storefront-lead

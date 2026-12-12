@@ -8,6 +8,11 @@ each phase, though each phase needed only the previous one's outcome.
 
 `docs/session.md` holds the commands; this page holds the split.
 
+Spawn each phase agent as `subagent_type: live-phase` (`.claude/agents/live-phase.md`). The
+`executor` type refuses background runs and anything longer than 10 minutes, so in increment 4 one
+executor declined the start and another capped it with `timeout`, and the orchestrator ended up
+running the live work in its own context.
+
 ## The live slot
 
 One agent holds the live slot at a time. The cluster, the SSO token and the kubeconfig are
