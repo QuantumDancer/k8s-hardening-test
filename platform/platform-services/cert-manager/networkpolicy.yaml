@@ -50,3 +50,26 @@ spec:
       ports:
         - protocol: TCP
           port: 443
+---
+# The bootstrap egress list (infra/modules/flux/network-policy.tf) leaves out quay.io, the chart's
+# registry. Its blobs redirect to cdn01.quay.io (12 of 12 sampled, December 2026); no readable Quay
+# page lists other CDN hosts, so a redirect elsewhere shows as a pull timeout.
+apiVersion: networking.k8s.aws/v1alpha1
+kind: ApplicationNetworkPolicy
+metadata:
+  name: source-controller-quay
+  namespace: flux-system
+spec:
+  podSelector:
+    matchLabels:
+      app: source-controller
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - domainNames:
+            - quay.io
+            - cdn01.quay.io
+      ports:
+        - protocol: TCP
+          port: 443

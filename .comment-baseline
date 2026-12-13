@@ -69,7 +69,7 @@
 4 platform/mesh/peerauthentication.yaml
 4 platform/platform-services/cert-manager/helmrelease.yaml
 2 platform/platform-services/cert-manager/namespace.yaml
-6 platform/platform-services/cert-manager/networkpolicy.yaml
+9 platform/platform-services/cert-manager/networkpolicy.yaml
 11 platform/platform-services/cert-manager/ocirepository.yaml
 15 platform/platform-services/istio/helmrelease.yaml
 6 platform/platform-services/istio/namespace.yaml
