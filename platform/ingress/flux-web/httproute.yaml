@@ -1,0 +1,23 @@
+# The Service and its UI port 9080 are the chart's (`fullnameOverride` and `ports.web`,
+# helmrelease.yaml).
+#
+# Controls: OWASP-K8S-2025 K06
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: flux-web
+  namespace: flux-web
+spec:
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      namespace: gateway
+      name: gateway
+      sectionName: flux
+  hostnames:
+    - flux.${test_domain}
+  rules:
+    - backendRefs:
+        - kind: Service
+          name: flux-web
+          port: 9080

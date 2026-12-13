@@ -1,0 +1,68 @@
+# Replaces the chart's own policy (`web.networkPolicy.create: false`), which admitted every
+# namespace on 9080. The Gateway reaches the UI as HBONE on 15008, so the UI port never shows here
+# (ADR 0011); the AuthorizationPolicy checks the port and the caller's identity.
+#
+# Controls: CIS-EKSAM-1.1.0 4.3.2, OWASP-K8S-2025 K06, OWASP-K8S-2025 K07
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: flux-web-from-gateway
+  namespace: flux-web
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: flux-web
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: gateway
+          podSelector:
+            matchLabels:
+              gateway.networking.k8s.io/gateway-name: gateway
+      ports:
+        - protocol: TCP
+          port: 15008
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: flux-web-api-server
+  namespace: flux-web
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: flux-web
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - ipBlock:
+            cidr: ${api_server_cidr_a}
+        - ipBlock:
+            cidr: ${api_server_cidr_b}
+        - ipBlock:
+            cidr: ${kubernetes_service_cidr}
+      ports:
+        - protocol: TCP
+          port: 443
+---
+# The kubelet's probes arrive from 169.254.7.127 in an ambient namespace, on the chart's health port.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: platform-mesh-probes
+  namespace: flux-web
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - ipBlock:
+            cidr: 169.254.7.127/32
+      ports:
+        - protocol: TCP
+          port: 8081

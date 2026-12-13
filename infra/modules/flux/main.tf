@@ -254,11 +254,12 @@ module "flux_operator_bootstrap" {
     #
     # Redo it when the version is bumped. Controls: OWASP-K8S-2025 K04
     #
-    # Keep the Operator's placement in step with the HelmRelease that takes the release over
+    # Keep the Operator's values in step with the HelmRelease that takes the release over
     # (clusters/sandbox/flux/helmrelease.yaml), or the takeover moves the pod.
     operator_chart = {
       version = var.operator_chart_version
       values_yaml = yamlencode({
+        web          = { enabled = false }
         nodeSelector = { "karpenter.sh/nodepool" = "platform" }
         tolerations  = [local.platform_toleration]
       })

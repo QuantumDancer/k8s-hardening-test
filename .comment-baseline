@@ -1,7 +1,7 @@
 19 .claude/hooks/scan-gh-text.sh
 2 clusters/sandbox/access.yaml
 14 clusters/sandbox/flux/fluxinstance.yaml
-6 clusters/sandbox/flux/helmrelease.yaml
+7 clusters/sandbox/flux/helmrelease.yaml
 6 clusters/sandbox/flux/ocirepository.yaml
 1 clusters/sandbox/flux.yaml
 2 clusters/sandbox/ingress.yaml
@@ -52,6 +52,12 @@
 6 platform/ingress/cloudflared/certificate.yaml
 10 platform/ingress/cloudflared/deployment.yaml
 8 platform/ingress/cloudflared/networkpolicy.yaml
+4 platform/ingress/flux-web/authorizationpolicy.yaml
+15 platform/ingress/flux-web/helmrelease.yaml
+3 platform/ingress/flux-web/httproute.yaml
+5 platform/ingress/flux-web/networkpolicy.yaml
+3 platform/ingress/flux-web/ocirepository.yaml
+13 platform/ingress/flux-web/rbac.yaml
 3 platform/ingress/gateway/certificates.yaml
 8 platform/ingress/gateway/gateway.yaml
 5 platform/ingress/gateway/networkpolicy.yaml
@@ -98,7 +104,7 @@
 19 scripts/control-cross-check.sh
 5 scripts/evidence-check.sh
 7 scripts/evidence-lib.sh
-168 scripts/evidence.sh
+186 scripts/evidence.sh
 6 scripts/integrate.sh
 21 scripts/mesh-check.sh
 30 scripts/netpol-node-log.sh
@@ -117,7 +123,7 @@
 2 test/access-rbac.bats
 2 test/confidentiality-hooks.bats
 3 test/control-cross-check.bats
-62 test/evidence.bats
+65 test/evidence.bats
 3 test/fixtures.bats
 9 test/flux-sync.bats
 2 test/gh-text-scan.bats

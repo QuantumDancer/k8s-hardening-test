@@ -55,12 +55,18 @@ As amended in increment 5 (#34), the platform publishes too, and the tunnel is w
   server-only mode) in its own mesh-enrolled platform namespace, not inside the operator in
   `flux-system`, which is outside the mesh and bound to cluster-admin; the operator's built-in UI
   is switched off. The anonymous identity is bound to a role that reads Flux's API groups only: no
-  `Secret`s, no `ConfigMap`s, no actions. Network policy and an `AuthorizationPolicy` admit only the
-  Gateway's mesh identity, so Access is the only way in. The production alternative is OIDC
-  against the company's identity provider, with groups mapped to RBAC and actions enabled. OIDC
-  through Cloudflare Access for SaaS was rejected here: it needs a second tofu-written workload
-  secret (against ADR 0013) and RBAC keyed on an email, a second identity model beside Identity
-  Center.
+  `Secret`s, no `ConfigMap`s, no actions. The UI server's own service account does not keep the
+  chart's role, which read every resource and could impersonate any user or group, so
+  `system:masters` too; no chart value turns that role off, so a Flux post-renderer deletes it. The
+  account may impersonate only the anonymous identity, and reads with its own rights only what the
+  dashboard summarises without exposing it (Flux objects, Nodes, Pods, Jobs, Namespaces), never a
+  `Secret` or a `ConfigMap`. The post-renderer also sets `flux-system` as the UI's Flux namespace,
+  where the server would otherwise look for Flux in its own. Network policy and an
+  `AuthorizationPolicy` admit only the Gateway's mesh identity, so Access is the only way in. The
+  production alternative is OIDC against the company's identity provider, with groups mapped to
+  RBAC and actions enabled. OIDC through Cloudflare Access for SaaS was rejected here: it needs a
+  second tofu-written workload secret (against ADR 0013) and RBAC keyed on an email, a second
+  identity model beside Identity Center.
 - **Hostnames are listed, not wildcarded.** The test domain also serves other purposes, so the
   DNS records, tunnel routes and Access destinations are created per published hostname from an
   explicit list, and the Gateway has one listener per hostname.

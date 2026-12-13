@@ -13,9 +13,12 @@ spec:
   chartRef:
     kind: OCIRepository
     name: flux-operator
-  # Same placement as the bootstrap installed (`operator_chart.values_yaml`, infra/modules/flux):
-  # keep the two in step, or the takeover moves the pod.
+  # Same values as the bootstrap installed (`operator_chart.values_yaml`, infra/modules/flux):
+  # keep the two in step, or the takeover moves the pod. The UI runs apart, in `flux-web`
+  # (ADR 0004), not inside the cluster-admin operator.
   values:
+    web:
+      enabled: false
     nodeSelector:
       karpenter.sh/nodepool: platform
     tolerations:

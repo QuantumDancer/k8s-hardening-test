@@ -56,7 +56,8 @@ The mesh adds mTLS and authorization by workload identity.
 
 Istio ambient runs from the upstream Helm charts through Flux, with no platform overrides.
 
-- **Enrolled namespaces.** The two team namespaces, `gateway` and `cloudflared`'s namespace. Istio
+- **Enrolled namespaces.** The two team namespaces, `gateway`, `cloudflared`'s namespace and
+  `flux-web`, where the Flux UI runs (ADR 0004). Istio
   keeps its generated Gateway pod itself out of the mesh, so the hop from `cloudflared` to the
   Gateway is TLS through the ingress CA (ADR 0018), and the hop from the Gateway to the app is mTLS.
   Platform namespaces stay out: the API server, which calls Kyverno's webhook, cannot speak mesh

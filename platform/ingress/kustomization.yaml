@@ -9,3 +9,10 @@ resources:
   - gateway/certificates.yaml
   - gateway/gateway.yaml
   - gateway/networkpolicy.yaml
+  - flux-web/namespace.yaml
+  - flux-web/ocirepository.yaml
+  - flux-web/rbac.yaml
+  - flux-web/networkpolicy.yaml
+  - flux-web/authorizationpolicy.yaml
+  - flux-web/helmrelease.yaml
+  - flux-web/httproute.yaml

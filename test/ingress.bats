@@ -133,3 +133,139 @@ published_hostnames() {
   [[ "$(gateway_yq -o json -I 0 'select(.kind == "NetworkPolicy") | select(.spec.policyTypes[] == "Egress") | .spec.egress')" == \
     '[{"to":[{"namespaceSelector":{"matchLabels":{"kubernetes.io/metadata.name":"istio-system"}},"podSelector":{"matchLabels":{"app":"istiod"}}}],"ports":[{"protocol":"TCP","port":15012}]},{"to":[{"namespaceSelector":{"matchLabels":{"kubernetes.io/metadata.name":"flux-web"}}},{"namespaceSelector":{"matchLabels":{"kubernetes.io/metadata.name":"storefront"}}}],"ports":[{"protocol":"TCP","port":15008}]}]' ]]
 }
+
+@test "every manifest under platform/ingress is part of the layer" {
+  local file
+  for file in $(cd platform/ingress && find . -name '*.yaml' ! -name kustomization.yaml | sed 's|^\./||' | sort); do
+    [[ "$(yq ".resources | contains([\"$file\"])" platform/ingress/kustomization.yaml)" == true ]] || {
+      echo "not in platform/ingress/kustomization.yaml: $file" >&2
+      return 1
+    }
+  done
+}
+
+flux_web_yq() {
+  yq ea "$@" platform/ingress/flux-web/*.yaml
+}
+
+flux_web_json() {
+  yq ea -o json -I 0 '[.]' platform/ingress/flux-web/*.yaml
+}
+
+gateway_json() {
+  yq ea -o json -I 0 '[.]' "$GATEWAY_DIR"/*.yaml
+}
+
+FLUX_WEB_RELEASE='select(.kind == "HelmRelease" and .metadata.name == "flux-web")'
+
+@test "the flux-web namespace is a platform namespace at PSA restricted, enrolled in ambient" {
+  [[ "$(flux_web_yq -o json -I 0 'select(.kind == "Namespace") | [.metadata.name, .metadata.labels]')" == \
+    '["flux-web",{"pod-security.kubernetes.io/enforce":"restricted","pod-security.kubernetes.io/enforce-version":"latest","k8s-hardening-test/namespace-type":"platform","k8s-hardening-test/owner":"platform-engineering","istio.io/dataplane-mode":"ambient"}]' ]]
+}
+
+@test "the UI comes from the operator's own chart, at the version the flux unit installs, verified the same way" {
+  local chart
+  chart=$(flux_web_yq "$FLUX_WEB_RELEASE | .spec.chartRef.name")
+  [[ "$(flux_web_yq "$FLUX_WEB_RELEASE | .spec.chartRef.kind")" == OCIRepository ]]
+  [[ "$(flux_web_yq -o json -I 0 "select(.kind == \"OCIRepository\" and .metadata.name == \"$chart\") | [.metadata.namespace, .spec]")" == \
+    "[\"flux-web\",$(yq -o json -I 0 '.spec' clusters/sandbox/flux/ocirepository.yaml)]" ]]
+  [[ "$(yq '.spec.verify.provider' clusters/sandbox/flux/ocirepository.yaml)" == cosign ]]
+  [[ "$(flux_web_yq "select(.kind == \"OCIRepository\") | .spec.ref.tag")" == \
+    "$(sed -n '/^variable "operator_chart_version"/,/^}/s/^ *default *= *"\(.*\)"$/\1/p' infra/modules/flux/variables.tf)" ]]
+}
+
+@test "the UI release runs the web server alone, without the chart's CRDs, network policy or web roles" {
+  [[ "$(flux_web_yq -o json -I 0 "$FLUX_WEB_RELEASE | .spec.values | [.fullnameOverride, .installCRDs, .web.enabled // true, .web.serverOnly, .web.networkPolicy.create, .web.rbac.createRoles]")" == \
+    '["flux-web",false,true,true,false,false]' ]]
+}
+
+@test "the UI reads as an explicit anonymous identity, which may read Flux's API groups and nothing else" {
+  local auth group reader
+  auth=$(flux_web_yq -o json -I 0 "$FLUX_WEB_RELEASE | .spec.values.web.config.authentication")
+  [[ "$(jq -r '.type' <<<"$auth")" == Anonymous ]]
+  [[ -n "$(jq -r '.anonymous.username // ""' <<<"$auth")" ]]
+  group=$(jq -r '.anonymous.groups | if length == 1 then .[0] else error("one group expected") end' <<<"$auth")
+  reader=$(flux_web_yq "select(.kind == \"ClusterRoleBinding\" and (.subjects | length) == 1 and .subjects[0].kind == \"Group\" and .subjects[0].name == \"$group\") | .roleRef.name")
+  [[ -n "$reader" ]]
+  [[ "$(flux_web_yq -o json -I 0 "select(.kind == \"ClusterRole\" and .metadata.name == \"$reader\") | .rules")" == \
+    '[{"apiGroups":["fluxcd.controlplane.io","source.toolkit.fluxcd.io","source.extensions.fluxcd.io","kustomize.toolkit.fluxcd.io","helm.toolkit.fluxcd.io","notification.toolkit.fluxcd.io","image.toolkit.fluxcd.io"],"resources":["*"],"verbs":["get","list","watch"]}]' ]]
+  [[ "$(flux_web_yq "select(.kind == \"RoleBinding\" or .kind == \"ClusterRoleBinding\") | .subjects[] | select(.kind != \"ServiceAccount\") | .name")" == "$group" ]]
+}
+
+@test "the post-renderer deletes the chart's view role and its binding, which let the server impersonate anyone" {
+  local name patches
+  name=$(flux_web_yq "$FLUX_WEB_RELEASE | .spec.values.fullnameOverride")
+  patches=$(flux_web_yq -o json -I 0 "$FLUX_WEB_RELEASE | [.spec.postRenderers[].kustomize.patches[]]")
+  for kind_name in "ClusterRole $name-view" "ClusterRoleBinding $name"; do
+    read -r kind object <<<"$kind_name"
+    [[ "$(jq -r --arg kind "$kind" --arg name "$object" '[.[] | select(.target.kind == $kind and .target.name == $name) | .patch] | if length == 1 then .[0] else error("one patch expected") end' <<<"$patches" |
+      yq -o json -I 0 '[."$patch", .kind, .metadata.name]')" == "[\"delete\",\"$kind\",\"$object\"]" ]]
+  done
+}
+
+@test "the post-renderer points the server at flux-system as Flux's namespace, not its own" {
+  local name patch
+  name=$(flux_web_yq "$FLUX_WEB_RELEASE | .spec.values.fullnameOverride")
+  patch=$(flux_web_yq "$FLUX_WEB_RELEASE | .spec.postRenderers[].kustomize.patches[] | select(.target.kind == \"Deployment\" and .target.name == \"$name\") | .patch")
+  [[ "$(yq -o json -I 0 '.spec.template.spec.containers[] | select(.name == "manager") | .env[] | select(.name == "RUNTIME_NAMESPACE")' <<<"$patch")" == \
+    '{"name":"RUNTIME_NAMESPACE","value":"flux-system","valueFrom":null}' ]]
+}
+
+@test "the server's own account impersonates only the anonymous identity and reads no Secret or ConfigMap" {
+  local name auth rules
+  name=$(flux_web_yq "$FLUX_WEB_RELEASE | .spec.values.fullnameOverride")
+  auth=$(flux_web_yq -o json -I 0 "$FLUX_WEB_RELEASE | .spec.values.web.config.authentication.anonymous")
+  rules=$(flux_web_json | jq -c --arg name "$name" '
+    . as $all
+    | [.[] | select(.kind == "ClusterRoleBinding" or .kind == "RoleBinding")
+        | select(any(.subjects[]; .kind == "ServiceAccount" and .name == $name and .namespace == "flux-web"))
+        | {kind: .roleRef.kind, name: .roleRef.name, namespace: .metadata.namespace}] as $roles
+    | [$all[] | select(. as $role | any($roles[]; .kind == $role.kind and .name == $role.metadata.name
+                                            and (.kind == "ClusterRole" or .namespace == $role.metadata.namespace)))
+        | .rules[]]')
+  [[ "$(jq 'length' <<<"$rules")" -gt 0 ]]
+  [[ "$(jq -c '[.[] | select(.verbs | index("impersonate")) | {resources, resourceNames, verbs}] | sort_by(.resources)' <<<"$rules")" == \
+    "$(jq -c '[{resources: ["groups"], resourceNames: .groups, verbs: ["impersonate"]}, {resources: ["users"], resourceNames: [.username], verbs: ["impersonate"]}]' <<<"$auth")" ]]
+  [[ "$(jq -c '[.[] | select(.verbs | index("impersonate") | not) | .verbs[]] | unique' <<<"$rules")" == '["get","list","watch"]' ]]
+  [[ "$(jq -c '[.[] | select(.resources | index("secrets") or index("configmaps"))]' <<<"$rules")" == '[]' ]]
+  [[ "$(jq -c '[.[] | select((.resources | index("*")) and (.apiGroups | any(endswith("fluxcd.io") or endswith("fluxcd.controlplane.io")) | not))]' <<<"$rules")" == '[]' ]]
+  [[ "$(jq -c '[.[] | select(.apiGroups | index("*"))]' <<<"$rules")" == '[]' ]]
+}
+
+@test "the HTTPRoute names the Gateway's flux listener and its hostname, and sends to the UI port of the chart's Service" {
+  local route listener
+  route=$(flux_web_yq -o json -I 0 'select(.kind == "HTTPRoute")')
+  listener=$(gateway_json | jq -c '.[] | select(.kind == "Gateway") | {namespace: .metadata.namespace, name: .metadata.name, listener: (.spec.listeners[] | select(.name == "flux"))}')
+  [[ "$(jq -c '.spec.parentRefs' <<<"$route")" == \
+    "$(jq -c '[{group: "gateway.networking.k8s.io", kind: "Gateway", namespace, name, sectionName: .listener.name}]' <<<"$listener")" ]]
+  [[ "$(jq -c '.spec.hostnames' <<<"$route")" == "$(jq -c '[.listener.hostname]' <<<"$listener")" ]]
+  [[ "$(jq -c '.spec.rules' <<<"$route")" == \
+    "[{\"backendRefs\":[{\"kind\":\"Service\",\"name\":\"$(flux_web_yq "$FLUX_WEB_RELEASE | .spec.values.fullnameOverride")\",\"port\":9080}]}]" ]]
+}
+
+@test "the mesh admits only the Gateway's identity to flux-web, on the UI port alone" {
+  local gateway
+  gateway=$(gateway_yq 'select(.kind == "Gateway") | "cluster.local/ns/" + .metadata.namespace + "/sa/" + .metadata.name + "-istio"')
+  [[ "$(flux_web_json | jq -c '[.[] | select(.kind == "AuthorizationPolicy") | {namespace: .metadata.namespace, spec}]')" == \
+    "[{\"namespace\":\"flux-web\",\"spec\":{\"action\":\"ALLOW\",\"rules\":[{\"from\":[{\"source\":{\"principals\":[\"$gateway\"]}}],\"to\":[{\"operation\":{\"ports\":[\"$(flux_web_yq 'select(.kind == "HTTPRoute") | .spec.rules[0].backendRefs[0].port')\"]}}]}]}}]" ]]
+}
+
+@test "the UI pod admits only the Gateway's pods, on the mesh port the Gateway's egress opens" {
+  local gateway_peer gateway_port
+  gateway_peer=$(gateway_json | jq -c '.[] | select(.kind == "Gateway") | {namespaceSelector: {matchLabels: {"kubernetes.io/metadata.name": .metadata.namespace}}, podSelector: {matchLabels: {"gateway.networking.k8s.io/gateway-name": .metadata.name}}}')
+  gateway_port=$(gateway_json | jq -c '.[] | select(.kind == "NetworkPolicy" and (.spec.policyTypes | index("Egress"))) | .spec.egress[] | select(any(.to[]; .namespaceSelector.matchLabels["kubernetes.io/metadata.name"] == "flux-web")) | .ports')
+  [[ "$gateway_port" == '[{"protocol":"TCP","port":15008}]' ]]
+  [[ "$(flux_web_json | jq -c '[.[] | select(.kind == "NetworkPolicy" and (.spec.policyTypes | index("Ingress"))) | {pods: .spec.podSelector, ingress: .spec.ingress}] | sort_by(.pods | length)')" == \
+    "[{\"pods\":{},\"ingress\":[{\"from\":[{\"ipBlock\":{\"cidr\":\"169.254.7.127/32\"}}],\"ports\":[{\"protocol\":\"TCP\",\"port\":8081}]}]},{\"pods\":{\"matchLabels\":{\"app.kubernetes.io/instance\":\"flux-web\"}},\"ingress\":[{\"from\":[$gateway_peer],\"ports\":$gateway_port}]}]" ]]
+}
+
+@test "the UI pod sends only to the API server, on 443" {
+  # shellcheck disable=SC2016
+  [[ "$(flux_web_json | jq -c '[.[] | select(.kind == "NetworkPolicy" and (.spec.policyTypes | index("Egress"))) | {pods: .spec.podSelector, egress: .spec.egress}]')" == \
+    '[{"pods":{"matchLabels":{"app.kubernetes.io/instance":"flux-web"}},"egress":[{"to":[{"ipBlock":{"cidr":"${api_server_cidr_a}"}},{"ipBlock":{"cidr":"${api_server_cidr_b}"}},{"ipBlock":{"cidr":"${kubernetes_service_cidr}"}}],"ports":[{"protocol":"TCP","port":443}]}]}]' ]]
+}
+
+@test "the operator serves no UI, in the bootstrap's chart values and in the release that takes it over" {
+  [[ "$(yq '.spec.values.web.enabled' clusters/sandbox/flux/helmrelease.yaml)" == false ]]
+  grep -qE '^ +web += \{ enabled = false \}$' infra/modules/flux/main.tf
+}

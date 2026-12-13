@@ -757,6 +757,66 @@ key_readers=$(jq -s --arg namespace "$ingress_ca_namespace" --arg secret "$ingre
     | {secret: {namespace: $namespace, name: $secret}, serviceAccountsReviewed: $reviewed, mustNotRead: $must_not_read, readers: .}' <<<"$answers")
 evidence_write kubectl/ingress-ca-key-readers.json <<<"$key_readers"
 
+# The `kubectl auth can-i --as` question, asked as above, for the Flux UI's anonymous identity (with
+# the `system:authenticated` the API server adds when the UI impersonates it) and for the UI
+# server's account. `system:masters` is what the chart's own role let the server impersonate
+# (platform/ingress/flux-web/helmrelease.yaml); listing Kustomizations is the one read the UI needs,
+# so its refusal means the reviews asked about the wrong identity.
+#
+# Controls: CIS-EKSAM-1.1.0 4.1.2, CIS-EKSAM-1.1.0 4.1.8, OWASP-K8S-2025 K06
+flux_web_release_json=$(kubectl_session get helmreleases.helm.toolkit.fluxcd.io flux-web -n flux-web -o json)
+flux_web_deployment_json=$(kubectl_session get deployment flux-web -n flux-web -o json)
+flux_web_reviews=$(jq -n --argjson release "$flux_web_release_json" --argjson deployment "$flux_web_deployment_json" '
+    ($release.spec.values.web.config.authentication.anonymous // error("the flux-web HelmRelease names no anonymous identity")) as $ui
+    | ($deployment.spec.template.spec.serviceAccountName // "default") as $account
+    | def review($user; $groups; $attributes): {apiVersion: "authorization.k8s.io/v1", kind: "SubjectAccessReview",
+        spec: {user: $user, groups: $groups, resourceAttributes: $attributes}};
+      [$ui.username, ($ui.groups + ["system:authenticated"])] as [$ui_user, $ui_groups]
+    | ["system:serviceaccount:flux-web:\($account)", ["system:serviceaccounts", "system:serviceaccounts:flux-web", "system:authenticated"]] as [$sa_user, $sa_groups]
+    | {apiVersion: "v1", kind: "List", items: [
+        (([$ui_user, $ui_groups], [$sa_user, $sa_groups]) as [$user, $groups] | ("secrets", "configmaps") as $resource | ("get", "list", "watch") as $verb
+          | review($user; $groups; {verb: $verb, resource: $resource})),
+        (("list", "patch") as $verb | review($ui_user; $ui_groups; {verb: $verb, group: "kustomize.toolkit.fluxcd.io", resource: "kustomizations"})),
+        review($sa_user; $sa_groups; {verb: "impersonate", resource: "users", name: $ui_user}),
+        ($ui.groups[] as $group | review($sa_user; $sa_groups; {verb: "impersonate", resource: "groups", name: $group})),
+        review($sa_user; $sa_groups; {verb: "impersonate", resource: "groups", name: "system:masters"})]}')
+flux_web_answers=$(kubectl_session create -f - -o json <<<"$flux_web_reviews")
+flux_web_access=$(jq -s --argjson release "$flux_web_release_json" --argjson deployment "$flux_web_deployment_json" '
+    $release.spec.values.web.config.authentication.anonymous as $ui
+    | [.[] | if .kind == "List" then .items[] else . end | .spec.resourceAttributes as $r
+        | {as: (if .spec.user == $ui.username then "ui" else "server" end), verb: $r.verb,
+           resource: ($r.resource + if ($r.group // "") != "" then "." + $r.group else "" end), name: $r.name,
+           allowed: (.status.allowed == true)}
+        | .name as $name
+        | .expected = ((.as == "ui" and .verb == "list" and .resource == "kustomizations.kustomize.toolkit.fluxcd.io")
+                       or (.as == "server" and .verb == "impersonate"
+                           and ((.resource == "users" and $name == $ui.username) or (.resource == "groups" and ($ui.groups | index($name)) != null))))
+        | with_entries(select(.value != null))] as $answers
+    | [$answers[] | select(.allowed != .expected) | "\(.as) \(.verb) \(.resource)\(if .name then " " + .name else "" end) is \(if .allowed then "allowed" else "refused" end)"] as $wrong
+    | if $wrong == [] then . else error("the access of the Flux UI is not as intended (ADR 0004): \($wrong | join("; "))") end
+    | {uiIdentity: {user: $ui.username, groups: $ui.groups},
+       serverServiceAccount: "flux-web/\($deployment.spec.template.spec.serviceAccountName)",
+       answers: ($answers | map(del(.expected)) | sort_by(.as, .resource, .verb, .name))}' <<<"$flux_web_answers")
+evidence_write kubectl/flux-web-access-reviews.json <<<"$flux_web_access"
+
+# With `web.enabled: false` the chart sets `WEB_SERVER_PORT` to 0, which keeps the operator from
+# starting its web server, and renders neither the `http-web` port nor the Service's 9080 (chart
+# 0.64.1 templates/deployment.yaml and service.yaml, cmd/operator/main.go).
+#
+# Controls: OWASP-K8S-2025 K06, CIS-EKS-2.1.0 4.1.1
+operator_deployment_json=$(kubectl_session get deployment flux-operator -n flux-system -o json)
+operator_service_json=$(kubectl_session get service flux-operator -n flux-system -o json)
+operator_without_ui=$(jq -n --argjson deployment "$operator_deployment_json" --argjson service "$operator_service_json" '
+    {deployment: "\($deployment.metadata.namespace)/\($deployment.metadata.name)",
+     containers: [$deployment.spec.template.spec.containers[]
+       | {name, webServerPort: ([.env[]? | select(.name == "WEB_SERVER_PORT") | .value] | first),
+          ports: [.ports[]? | {name, containerPort}]}],
+     service: {name: "\($service.metadata.namespace)/\($service.metadata.name)", ports: [$service.spec.ports[] | {name, port}]}}
+    | [(.containers[] | select(.webServerPort != "0" or any(.ports[]; .name == "http-web" or .containerPort == 9080)) | "container \(.name)"),
+       (.service.ports[] | select(.name == "http-web" or .port == 9080) | "Service port \(.port)")] as $ui
+    | if $ui == [] then . else error("flux-system/flux-operator still serves the UI (\($ui | join(", "))); web.enabled must be false in both of its values (ADR 0004)") end')
+evidence_write kubectl/flux-operator-without-ui.json <<<"$operator_without_ui"
+
 # The token goes to curl through a config file, never on its command line, and no tunnel,
 # application or policy ID is kept. Endpoints are from the Cloudflare API reference (cfd_tunnel,
 # cfd_tunnel/{id}/configurations, access/apps, access/policies); the response shapes are the
@@ -874,8 +934,58 @@ listeners_json=$(printf '%s\n' "${listener_results[@]}" | jq -s --argjson gatewa
     listeners: .,
     plainHttp: {url: $url, curlExitCode: $exit, httpStatus: $status}}')
 evidence_write ingress/gateway-listeners.json <<<"$listeners_json"
+
+# cloudflared's position is where a compromised internet-facing pod would sit: from there the UI
+# must be unreachable except through the Gateway.
+#
+# Controls: OWASP-K8S-2025 K06, OWASP-K8S-2025 K07
+flux_web_url=http://flux-web.flux-web.svc.cluster.local:9080/
+outside_exit=$(session_curl_exit "$ingress_probe_pod" "$ingress_probe_namespace" "$flux_web_url")
+if [[ "$blocked_exit_codes" != *" $outside_exit "* ]]; then
+  echo "evidence.sh: the call from $ingress_probe_namespace/$ingress_probe_pod to the Flux UI at $flux_web_url was not blocked as it should be (curl exit $outside_exit, not one of$blocked_exit_codes); nothing was written for it." >&2
+  exit 1
+fi
+jq -n --arg from "$ingress_probe_namespace/$ingress_probe_pod" --arg url "$flux_web_url" --argjson exit "$outside_exit" \
+  '{from: $from, url: $url, curlExitCode: $exit, result: "blocked"}' | evidence_write ingress/flux-web-from-outside-the-gateway.json
 delete_ingress_probe
 ingress_probe_started=
+
+# The listener probe above went through the Gateway to the UI. The Gateway pod is not in the mesh
+# but sends HBONE itself, so only the UI's ztunnel logs the call: an inbound connection on 15008
+# that names both SPIFFE identities is mutual TLS (ADR 0018). The fields are matched as loosely as
+# in the segmentation probe, for the same reason.
+#
+# Controls: OWASP-K8S-2025 K07
+flux_hostname=$(jq -r '.spec.listeners[] | select(.name == "flux") | .hostname' <<<"$gateway_json")
+flux_status=$(jq -r --arg hostname "$flux_hostname" '.listeners[] | select(.hostname == $hostname) | .httpStatus' <<<"$listeners_json")
+if [[ "$flux_status" != 200 ]]; then
+  echo "evidence.sh: the Gateway answered $flux_hostname with '${flux_status:-no listener}', not 200, so the call did not reach the Flux UI; nothing was written for the Gateway's hop to it." >&2
+  exit 1
+fi
+gateway_namespace=$(jq -r '.metadata.namespace' <<<"$gateway_json")
+gateway_account="$(jq -r '.metadata.name' <<<"$gateway_json")-istio"
+hbone_lines='[]'
+for ((attempt = 1; attempt <= 12; attempt++)); do
+  hbone_lines=$(kubectl_session logs -n istio-system -l app=ztunnel --tail=-1 --since=15m |
+    jq -Rsc --arg namespace "$gateway_namespace" --arg account "$gateway_account" '
+      def field($name): (capture("\($name)=\"?(?<v>[^\" ]*)\"?( |$)")? // {v: null}).v;
+      [split("\n")[]
+        | select(contains("connection complete") and (contains("error=") | not)
+                 and test("src\\.identity=\"?spiffe://[^/ ]+/ns/\($namespace)/sa/\($account)\"?( |$)")
+                 and test("dst\\.namespace=\"?flux-web\"?( |$)|dst\\.identity=\"?spiffe://[^/ ]+/ns/flux-web/"))
+        | {direction: field("direction"), srcIdentity: field("src\\.identity"), dstIdentity: field("dst\\.identity"),
+           dstPort: (field("dst\\.addr") // "" | split(":") | last | tonumber? // null),
+           appPort: (field("dst\\.hbone_addr") // "" | split(":") | last | tonumber? // null)}]
+      | unique')
+  [[ "$hbone_lines" != '[]' ]] && break
+  sleep "$poll_interval"
+done
+if [[ "$hbone_lines" == '[]' ]]; then
+  echo "evidence.sh: ztunnel logged no completed connection from the Gateway's identity to flux-web, so the hop's mutual TLS is not shown; nothing was written for it." >&2
+  exit 1
+fi
+jq -n --arg route "$flux_hostname" --argjson status "$flux_status" --argjson lines "$hbone_lines" \
+  '{route: $route, httpStatusThroughGateway: $status, ztunnelLines: $lines}' | evidence_write ingress/gateway-to-flux-web-mtls.json
 
 # Until a team route exists (increment 8), the Gateway answers storefront's hostname with 404. From
 # the workstation, Access answers first, with a redirect to its login on the account's team domain,

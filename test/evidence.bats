@@ -143,6 +143,7 @@ STUB
   canned_cloudflared
   canned_ingress_ca
   canned_gateway
+  canned_flux_web
   export K8SHT_EVIDENCE_POLL_INTERVAL=0
   cat >"$BATS_TEST_TMPDIR/bin/kubectl" <<'STUB'
 #!/usr/bin/env bash
@@ -167,12 +168,19 @@ case "$1" in
     ;;
   wait) ;;
   # One answer per SubjectAccessReview, printed one object after another, or as a List.
+  # The CA key's readers are listed as "<user> <verb>", every other allowed question as
+  # "<user> <verb> <resource>[.<group>][ <name>]".
   create)
     input=$(cat)
-    printf '%s\n' "$input" >"$BATS_TEST_TMPDIR/reviews.json"
-    jq -c --rawfile readers "$CANNED/ingress-ca-readers.txt" '.items[]
-        | "\(.spec.user) \(.spec.resourceAttributes.verb)" as $question
-        | .status.allowed = ($readers | split("\n") | index($question) != null)' <<<"$input" |
+    reviews="$BATS_TEST_TMPDIR/reviews.json"
+    [[ -e "$reviews" ]] && reviews="$BATS_TEST_TMPDIR/reviews-flux-web.json"
+    printf '%s\n' "$input" >"$reviews"
+    jq -c --rawfile readers "$CANNED/ingress-ca-readers.txt" --rawfile allowed "$CANNED/flux-web-allowed.txt" '.items[]
+        | .spec.resourceAttributes as $r
+        | "\(.spec.user) \($r.verb)" as $question
+        | "\(.spec.user) \($r.verb) \($r.resource)\(if ($r.group // "") != "" then "." + $r.group else "" end)\(if $r.name then " " + $r.name else "" end)" as $full
+        | .status.allowed = (($r.namespace == "cert-manager" and $r.resource == "secrets" and ($readers | split("\n") | index($question) != null))
+                             or ($allowed | split("\n") | index($full) != null))' <<<"$input" |
       if [[ -n "${STUB_REVIEWS_AS_LIST:-}" ]]; then jq -s '{apiVersion: "v1", kind: "List", items: .}'; else cat; fi
     ;;
   auth)
@@ -203,6 +211,7 @@ case "$1" in
       namespaces) cat "$CANNED/namespaces.json" ;;
       services) cat "$CANNED/services.json" ;;
       gateways.gateway.networking.k8s.io) cat "$CANNED/gateway.json" ;;
+      helmreleases.helm.toolkit.fluxcd.io | deployment | service) cat "$CANNED/$2-$3.json" ;;
       node) cat "$CANNED/node-$3.json" ;;
       --raw) [[ "$3" == /api/v1/nodes/i-0product/proxy/configz ]] && cat "$CANNED/configz.json" ;;
       *) echo "kubectl stub: unexpected get: $*" >&2; exit 1 ;;
@@ -221,13 +230,14 @@ case "$1" in
     url="${*: -1}"
     if [[ "$2" == ingress-probe ]]; then
       printf '%s\n' "$*" >>"$BATS_TEST_TMPDIR/ingress-probe-calls"
+      [[ "$url" == http://flux-web.* ]] && exit "${STUB_OUTSIDE_EXIT:-28}"
       [[ "$url" == http://* ]] && { printf '000'; echo "curl: (52) Empty reply from server" >&2; exit "${STUB_PLAIN_HTTP_EXIT:-52}"; }
       [[ -n "${STUB_TLS_EXIT:-}" ]] && { printf '000'; echo "curl: (60) SSL certificate problem: unable to get local issuer certificate" >&2; exit "$STUB_TLS_EXIT"; }
       host=${url#https://}
       host=${host%/}
       sed "s/HOSTNAME/$host/g" "$CANNED/tls-verbose.txt" >&2
       [[ -n "${STUB_CLIENT_CERT:-}" ]] && echo '* TLSv1.3 (IN), TLS handshake, Request CERT (13):' >&2
-      printf '%s\n' "${STUB_INSIDE_STATUS:-404}"
+      if [[ "$host" == flux.* ]]; then printf '%s\n' "${STUB_FLUX_STATUS:-200}"; else printf '%s\n' "${STUB_INSIDE_STATUS:-404}"; fi
       sed "s/HOSTNAME/$host/g" "$CANNED/tls-certs.txt"
       exit 0
     fi
@@ -479,6 +489,51 @@ Cert:-----BEGIN CERTIFICATE-----
 MIIBbTCCAROgAwIBAgIRAKm+
 -----END CERTIFICATE-----
 TEXT
+}
+
+# Stub, not recorded: hand-written from the flux-web and operator manifests (chart 0.64.1
+# templates/deployment.yaml and service.yaml) and the ztunnel access-log shape above. Capture at the
+# next session: kubectl get of the flux-web HelmRelease and Deployment, the flux-operator Deployment
+# and Service, the review answers, and ztunnel's lines for the Gateway's calls to flux-web.
+canned_flux_web() {
+  cat >"$CANNED/helmreleases.helm.toolkit.fluxcd.io-flux-web.json" <<'JSON'
+{"apiVersion": "helm.toolkit.fluxcd.io/v2", "kind": "HelmRelease",
+ "metadata": {"name": "flux-web", "namespace": "flux-web", "uid": "h1"},
+ "spec": {"values": {"fullnameOverride": "flux-web", "installCRDs": false,
+   "web": {"serverOnly": true, "config": {"authentication": {"type": "Anonymous",
+     "anonymous": {"username": "flux-web-anonymous", "groups": ["flux-web-readers"]}}}}}},
+ "status": {"conditions": [{"type": "Ready", "status": "True"}]}}
+JSON
+  cat >"$CANNED/deployment-flux-web.json" <<'JSON'
+{"apiVersion": "apps/v1", "kind": "Deployment", "metadata": {"name": "flux-web", "namespace": "flux-web", "uid": "d1"},
+ "spec": {"template": {"spec": {"serviceAccountName": "flux-web", "containers": [{"name": "manager",
+   "env": [{"name": "RUNTIME_NAMESPACE", "value": "flux-system"}, {"name": "WEB_SERVER_PORT", "value": "9080"}],
+   "ports": [{"name": "http-metrics", "containerPort": 8080, "protocol": "TCP"}, {"name": "http", "containerPort": 8081, "protocol": "TCP"},
+             {"name": "http-web", "containerPort": 9080, "protocol": "TCP"}]}]}}}}
+JSON
+  cat >"$CANNED/deployment-flux-operator.json" <<'JSON'
+{"apiVersion": "apps/v1", "kind": "Deployment", "metadata": {"name": "flux-operator", "namespace": "flux-system", "uid": "d2"},
+ "spec": {"template": {"spec": {"serviceAccountName": "flux-operator", "containers": [{"name": "manager",
+   "image": "ghcr.io/controlplaneio-fluxcd/flux-operator:v0.64.1",
+   "env": [{"name": "RUNTIME_NAMESPACE", "valueFrom": {"fieldRef": {"fieldPath": "metadata.namespace"}}},
+           {"name": "REPORTING_INTERVAL", "value": "5m"}, {"name": "WEB_SERVER_PORT", "value": "0"}],
+   "ports": [{"name": "http-metrics", "containerPort": 8080, "protocol": "TCP"}, {"name": "http", "containerPort": 8081, "protocol": "TCP"}]}]}}},
+ "status": {"readyReplicas": 1}}
+JSON
+  cat >"$CANNED/service-flux-operator.json" <<'JSON'
+{"apiVersion": "v1", "kind": "Service", "metadata": {"name": "flux-operator", "namespace": "flux-system", "uid": "v9"},
+ "spec": {"type": "ClusterIP", "clusterIP": "172.20.30.30", "ports": [{"name": "http", "port": 8080, "protocol": "TCP", "targetPort": "http-metrics"}]}}
+JSON
+  printf '%s\n' \
+    'flux-web-anonymous list kustomizations.kustomize.toolkit.fluxcd.io' \
+    'system:serviceaccount:flux-web:flux-web impersonate users flux-web-anonymous' \
+    'system:serviceaccount:flux-web:flux-web impersonate groups flux-web-readers' >"$CANNED/flux-web-allowed.txt"
+  {
+    echo '2026-12-13T10:00:01.100000Z	info	access	connection complete	src.addr=10.0.1.90:52000 src.workload="gateway-istio-5d8f7c9b6-q2w3e" src.namespace="gateway" src.identity="spiffe://cluster.local/ns/gateway/sa/gateway-istio" dst.addr=10.0.2.91:15008 dst.hbone_addr="10.0.2.91:9080" dst.service="flux-web.flux-web.svc.cluster.local" dst.workload="flux-web-7c9d8b5f4-k8s9t" dst.namespace="flux-web" dst.identity="spiffe://cluster.local/ns/flux-web/sa/flux-web" direction="inbound" bytes_sent=4012 bytes_recv=512 duration="12ms"'
+    echo '2026-12-13T10:00:01.200000Z	info	access	connection complete	src.addr=10.0.1.90:52001 src.workload="gateway-istio-5d8f7c9b6-q2w3e" src.namespace="gateway" src.identity="spiffe://cluster.local/ns/gateway/sa/gateway-istio" dst.addr=10.0.2.91:15008 dst.hbone_addr="10.0.2.91:9080" dst.service="flux-web.flux-web.svc.cluster.local" dst.workload="flux-web-7c9d8b5f4-k8s9t" dst.namespace="flux-web" dst.identity="spiffe://cluster.local/ns/flux-web/sa/flux-web" direction="inbound" bytes_sent=811 bytes_recv=430 duration="4ms"'
+    echo '2026-12-13T10:00:02.100000Z	info	access	connection complete	src.addr=10.0.1.95:52100 src.workload="other" src.namespace="gateway" src.identity="spiffe://cluster.local/ns/gateway/sa/default" dst.addr=10.0.2.91:15008 dst.hbone_addr="10.0.2.91:9080" dst.workload="flux-web-7c9d8b5f4-k8s9t" dst.namespace="flux-web" dst.identity="spiffe://cluster.local/ns/flux-web/sa/flux-web" direction="inbound" bytes_sent=0 bytes_recv=0 duration="0ms" error="connection closed due to policy rejection: allow policies exist, but none allow"'
+    echo '2026-12-13T10:00:03.100000Z	info	access	connection complete	src.addr=10.0.1.90:52002 src.workload="gateway-istio-5d8f7c9b6-q2w3e" src.namespace="gateway" src.identity="spiffe://cluster.local/ns/gateway/sa/gateway-istio" dst.addr=10.0.2.92:15008 dst.hbone_addr="10.0.2.92:8080" dst.workload="web-1" dst.namespace="storefront" dst.identity="spiffe://cluster.local/ns/storefront/sa/web" direction="inbound" bytes_sent=10 bytes_recv=10 duration="2ms"'
+  } >>"$CANNED/ztunnel.log"
 }
 
 canned_can_i() {
@@ -907,13 +962,13 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
   local listeners="$REPO/evidence/ingress/gateway-listeners.json"
   [[ "$(jq -c '[.gateway, .programmed]' "$listeners")" == '["gateway/gateway",true]' ]]
   [[ "$(jq -r '.listeners[] | "\(.name) \(.hostname) \(.port) \(.curlExitCode) \(.verifiedAgainstIngressCaAlone) \(.clientCertificateRequested) \(.httpStatus)"' "$listeners")" == \
-    $'flux flux.<test-domain> 443 0 true false 404\nstorefront storefront.<test-domain> 443 0 true false 404' ]]
+    $'flux flux.<test-domain> 443 0 true false 200\nstorefront storefront.<test-domain> 443 0 true false 404' ]]
   [[ "$(jq -c '.listeners[1].chain' "$listeners")" == \
     '[{"subject":"","issuer":"CN = ingress-ca","subjectAltName":"DNS:storefront.<test-domain>"},{"subject":"CN = ingress-ca","issuer":"CN = ingress-ca"}]' ]]
   local calls="$BATS_TEST_TMPDIR/ingress-probe-calls"
   grep -q -F -- "--cacert /etc/ingress-ca/ca.crt --connect-to storefront.$DOMAIN:443:gateway-istio.gateway.svc.cluster.local:443" "$calls"
   grep -q -F -- "https://flux.$DOMAIN/" "$calls"
-  run ! grep -E -- ' (-k|--insecure) ' "$calls"
+  run ! grep -E -- ' (-k|--insecure) .*https://' "$calls"
 }
 
 @test "the in-mesh probe runs where cloudflared does: its namespace and label, the CA's certificate alone, PSA restricted" {
@@ -990,6 +1045,119 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
   ((status != 0))
   [[ "$output" == *"Access"* ]]
   [[ ! -e "$REPO/evidence/ingress/storefront-without-route.json" ]]
+}
+
+@test "the Flux UI's identity and the UI server's account are refused Secrets and ConfigMaps; the server impersonates only the UI's identity" {
+  run "$EVIDENCE"
+  ((status == 0))
+  local access="$REPO/evidence/kubectl/flux-web-access-reviews.json"
+  [[ "$(jq '.answers | length' "$access")" -eq 17 ]]
+  [[ "$(jq -c '[.uiIdentity, .serverServiceAccount]' "$access")" == \
+    '[{"user":"flux-web-anonymous","groups":["flux-web-readers"]},"flux-web/flux-web"]' ]]
+  [[ "$(jq -r '.answers[] | select(.resource == "secrets" or .resource == "configmaps") | "\(.as) \(.verb) \(.resource) \(.allowed)"' "$access" | sort | tr '\n' ' ')" == \
+    'server get configmaps false server get secrets false server list configmaps false server list secrets false server watch configmaps false server watch secrets false ui get configmaps false ui get secrets false ui list configmaps false ui list secrets false ui watch configmaps false ui watch secrets false ' ]]
+  [[ "$(jq -r '.answers[] | select(.resource != "secrets" and .resource != "configmaps") | "\(.as) \(.verb) \(.resource) \(.name // "-") \(.allowed)"' "$access" | sort | tr '\n' ' ')" == \
+    'server impersonate groups flux-web-readers true server impersonate groups system:masters false server impersonate users flux-web-anonymous true ui list kustomizations.kustomize.toolkit.fluxcd.io - true ui patch kustomizations.kustomize.toolkit.fluxcd.io - false ' ]]
+  [[ "$(jq -c '[.items[] | select(.spec.user == "flux-web-anonymous") | .spec.groups] | unique' "$BATS_TEST_TMPDIR/reviews-flux-web.json")" == \
+    '[["flux-web-readers","system:authenticated"]]' ]]
+  [[ "$(jq -c '[.items[] | select(.spec.resourceAttributes.resource == "secrets") | .spec.resourceAttributes.namespace // ""] | unique' "$BATS_TEST_TMPDIR/reviews-flux-web.json")" == '[""]' ]]
+}
+
+@test "a Flux UI identity or server account that may read Secrets fails the run, named" {
+  local who
+  for who in flux-web-anonymous system:serviceaccount:flux-web:flux-web; do
+    canned_flux_web
+    echo "$who list secrets" >>"$CANNED/flux-web-allowed.txt"
+    rm -rf "$REPO/evidence"
+    run "$EVIDENCE"
+    ((status != 0))
+    [[ "$output" == *"list secrets"*"allowed"* ]]
+    [[ ! -e "$REPO/evidence/kubectl/flux-web-access-reviews.json" ]]
+  done
+}
+
+@test "a UI server that may impersonate system:masters fails the run: the chart's view role is back" {
+  echo 'system:serviceaccount:flux-web:flux-web impersonate groups system:masters' >>"$CANNED/flux-web-allowed.txt"
+  run "$EVIDENCE"
+  ((status != 0))
+  [[ "$output" == *"impersonate groups system:masters"* ]]
+  [[ ! -e "$REPO/evidence/kubectl/flux-web-access-reviews.json" ]]
+}
+
+@test "a UI identity that cannot list Kustomizations fails the run: the reviews did not ask about the bound identity" {
+  sed -i '/^flux-web-anonymous list/d' "$CANNED/flux-web-allowed.txt"
+  run "$EVIDENCE"
+  ((status != 0))
+  [[ "$output" == *"list kustomizations.kustomize.toolkit.fluxcd.io"* ]]
+  [[ ! -e "$REPO/evidence/kubectl/flux-web-access-reviews.json" ]]
+}
+
+@test "ztunnel's lines for the Gateway's calls to flux-web are recorded: HBONE, with both mesh identities, no addresses" {
+  run "$EVIDENCE"
+  ((status == 0))
+  local mtls="$REPO/evidence/ingress/gateway-to-flux-web-mtls.json"
+  [[ "$(jq -c . "$mtls")" == \
+    '{"route":"flux.<test-domain>","httpStatusThroughGateway":200,"ztunnelLines":[{"direction":"inbound","srcIdentity":"spiffe://cluster.local/ns/gateway/sa/gateway-istio","dstIdentity":"spiffe://cluster.local/ns/flux-web/sa/flux-web","dstPort":15008,"appPort":9080}]}' ]]
+  run ! grep -e '10\.0\.' "$mtls"
+}
+
+@test "a Gateway call to flux-web that ztunnel did not log fails the run" {
+  STUB_DROP_ZTUNNEL='gateway-istio.*flux-web' run "$EVIDENCE"
+  ((status != 0))
+  [[ "$output" == *"ztunnel"*"flux-web"* ]]
+  [[ ! -e "$REPO/evidence/ingress/gateway-to-flux-web-mtls.json" ]]
+}
+
+@test "a Flux UI that does not answer 200 through the Gateway fails the run" {
+  STUB_FLUX_STATUS=503 run "$EVIDENCE"
+  ((status != 0))
+  [[ "$output" == *"flux.$DOMAIN"*"503"* ]]
+  [[ ! -e "$REPO/evidence/ingress/gateway-to-flux-web-mtls.json" ]]
+}
+
+@test "a pod outside the Gateway, where cloudflared runs, cannot reach the Flux UI, recorded with curl's exit code" {
+  run "$EVIDENCE"
+  ((status == 0))
+  [[ "$(jq -c . "$REPO/evidence/ingress/flux-web-from-outside-the-gateway.json")" == \
+    '{"from":"cloudflared/ingress-probe","url":"http://flux-web.flux-web.svc.cluster.local:9080/","curlExitCode":28,"result":"blocked"}' ]]
+}
+
+@test "a pod outside the Gateway that reaches the Flux UI, or fails on the name lookup, fails the run" {
+  local exit_code
+  for exit_code in 0 6; do
+    rm -rf "$REPO/evidence"
+    STUB_OUTSIDE_EXIT=$exit_code run "$EVIDENCE"
+    ((status != 0))
+    [[ "$output" == *"flux-web"*"curl exit $exit_code"* ]]
+    [[ ! -e "$REPO/evidence/ingress/flux-web-from-outside-the-gateway.json" ]]
+  done
+}
+
+@test "the flux-operator Deployment in flux-system serves no UI: no web port in the pod or the Service, web server port 0" {
+  run "$EVIDENCE"
+  ((status == 0))
+  [[ "$(jq -c . "$REPO/evidence/kubectl/flux-operator-without-ui.json")" == \
+    '{"deployment":"flux-system/flux-operator","containers":[{"name":"manager","webServerPort":"0","ports":[{"name":"http-metrics","containerPort":8080},{"name":"http","containerPort":8081}]}],"service":{"name":"flux-system/flux-operator","ports":[{"name":"http","port":8080}]}}' ]]
+}
+
+@test "a flux-operator that still serves the UI fails the run" {
+  local variant
+  for variant in deployment service; do
+    canned_flux_web
+    if [[ "$variant" == deployment ]]; then
+      jq '.spec.template.spec.containers[0].env[2].value = "9080" | .spec.template.spec.containers[0].ports += [{"name": "http-web", "containerPort": 9080}]' \
+        "$CANNED/deployment-flux-operator.json" >"$CANNED/edited.json"
+      mv "$CANNED/edited.json" "$CANNED/deployment-flux-operator.json"
+    else
+      jq '.spec.ports += [{"name": "http-web", "port": 9080}]' "$CANNED/service-flux-operator.json" >"$CANNED/edited.json"
+      mv "$CANNED/edited.json" "$CANNED/service-flux-operator.json"
+    fi
+    rm -rf "$REPO/evidence"
+    run "$EVIDENCE"
+    ((status != 0))
+    [[ "$output" == *"flux-operator"*"UI"* ]]
+    [[ ! -e "$REPO/evidence/kubectl/flux-operator-without-ui.json" ]]
+  done
 }
 
 @test "a Certificate from the ingress-ca issuer in a team namespace is recorded as refused by restrict-ingress-ca-issuer" {

@@ -1,0 +1,21 @@
+# No selector, so it covers every workload here: once an ALLOW policy applies, ztunnel refuses
+# what it does not name. With Access, it is what keeps the login-less UI private (ADR 0004). The
+# principal is the account Istio generates for the Gateway `gateway` (`<gateway>-istio`).
+#
+# Controls: OWASP-K8S-2025 K06, OWASP-K8S-2025 K07
+apiVersion: security.istio.io/v1
+kind: AuthorizationPolicy
+metadata:
+  name: flux-web-from-gateway
+  namespace: flux-web
+spec:
+  action: ALLOW
+  rules:
+    - from:
+        - source:
+            principals:
+              - cluster.local/ns/gateway/sa/gateway-istio
+      to:
+        - operation:
+            ports:
+              - "9080"
