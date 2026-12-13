@@ -1,5 +1,6 @@
 # Vendor formats were checked against terraform-provider-cloudflare v5.30.0 (docs/resources:
-# zero_trust_tunnel_cloudflared, _config, dns_record, zero_trust_access_policy and _application).
+# zero_trust_tunnel_cloudflared, _config, dns_record, zero_trust_access_policy and _application;
+# docs/data-sources: zero_trust_access_identity_providers).
 # The token is not output: the `flux` unit reads it by this unit's tunnel ID (ADR 0013).
 #
 # Controls: OWASP-K8S-2025 K06 (the only way in is Access, and no AWS load balancer exists)
@@ -16,8 +17,15 @@ terraform {
 
 provider "cloudflare" {}
 
+# Without `allowed_idps` an Access application accepts every login method of the account; a new
+# organisation's default is the Cloudflare identity provider (Cloudflare One, "One-time PIN login").
+data "cloudflare_zero_trust_access_identity_providers" "account" {
+  account_id = var.account_id
+}
+
 locals {
-  fqdns = { for host in var.hostnames : host => "${host}.${var.test_domain}" }
+  fqdns            = { for host in var.hostnames : host => "${host}.${var.test_domain}" }
+  one_time_pin_idp = one([for idp in data.cloudflare_zero_trust_access_identity_providers.account.result : idp.id if idp.type == "onetimepin"])
 }
 
 resource "cloudflare_zero_trust_tunnel_cloudflared" "session" {
@@ -82,5 +90,13 @@ resource "cloudflare_zero_trust_access_application" "published" {
     id         = cloudflare_zero_trust_access_policy.owner.id
     precedence = 1
   }]
+  allowed_idps     = [local.one_time_pin_idp]
   session_duration = "1h"
+
+  lifecycle {
+    precondition {
+      condition     = local.one_time_pin_idp != null
+      error_message = "The Cloudflare account has no one-time PIN login method. Add it once (Zero Trust, Integrations, Identity providers, Add new identity provider, One-time PIN; docs/account-bootstrap.md, \"The Cloudflare API token\"), then re-apply."
+    }
+  }
 }

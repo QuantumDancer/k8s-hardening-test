@@ -52,6 +52,13 @@ setup() {
   run ! grep -E 'no_tls_verify += true' infra/modules/tunnel/main.tf
 }
 
+@test "the Access application allows only the account's one-time PIN login method, looked up by its type, and refuses to apply without one" {
+  grep -qE '^data "cloudflare_zero_trust_access_identity_providers" "account" \{$' infra/modules/tunnel/main.tf
+  grep -qE '^ +one_time_pin_idp += one\(\[for idp in data\.cloudflare_zero_trust_access_identity_providers\.account\.result : idp\.id if idp\.type == "onetimepin"\]\)$' infra/modules/tunnel/main.tf
+  grep -qE '^ +allowed_idps += \[local\.one_time_pin_idp\]$' infra/modules/tunnel/main.tf
+  grep -qE '^ +condition += local\.one_time_pin_idp != null$' infra/modules/tunnel/main.tf
+}
+
 @test "the flux unit writes the token as a write-only Secret in the cloudflared namespace, which no layer declares" {
   grep -qE '^ +data_wo += \{$' infra/modules/flux/main.tf
   run ! grep -rE '^kind: Namespace$' platform/ingress/cloudflared

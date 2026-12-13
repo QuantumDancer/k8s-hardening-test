@@ -59,19 +59,25 @@ The `tunnel` unit (ADR 0004) manages the Cloudflare side of the ingress path wit
 token, made once by hand. In the Cloudflare dashboard, create a **custom API token** (My Profile,
 API Tokens) with exactly these permissions:
 
-| Scope   | Group                       | Permission |
-| ------- | --------------------------- | ---------- |
-| Account | Cloudflare Tunnel           | Edit       |
-| Account | Access: Apps and Policies   | Edit       |
-| Zone    | DNS                         | Edit       |
+| Scope   | Group                                                 | Permission |
+| ------- | ----------------------------------------------------- | ---------- |
+| Account | Cloudflare Tunnel                                     | Edit       |
+| Account | Access: Apps and Policies                             | Edit       |
+| Account | Access: Organizations, Identity Providers, and Groups | Read       |
+| Zone    | DNS                                                   | Edit       |
 
 Set the account resources to the one account, and the zone resources to the test domain's zone
-only: not "All accounts" or "All zones". The unit creates no identity provider and no group. It
-relies on the Zero Trust organisation existing already and on its built-in one-time PIN login being
-on, which a new organisation has by default; if the Access login page offers no PIN, enable it
-once in the dashboard (Zero Trust, Settings, Authentication). Managing the identity provider from
-OpenTofu would need Access: Organizations, Identity Providers, and Groups (Edit) as well, which the
-token deliberately does not carry.
+only: not "All accounts" or "All zones". The Read scope is there for the one-time PIN: an Access
+application without an explicit list of login methods accepts every method the account has, so the
+unit looks up the one-time PIN login method's ID and allows that one alone, and `mise run evidence`
+reads the list back to show it. Read is enough: the unit creates no identity provider and no group.
+
+It relies on the Zero Trust organisation existing already, with the one-time PIN among its login
+methods. A new organisation no longer gets it by default (its default is the Cloudflare identity
+provider), so if the account has none, add it once in the dashboard: Zero Trust, Integrations,
+Identity providers, Add new identity provider, One-time PIN. Without it, the `tunnel` unit's apply
+stops and names this step. Managing the login method from OpenTofu would need the Edit permission
+of that scope, which the token deliberately does not carry.
 
 The canonical copy lives in your password manager. Store the working copy in GNOME Keyring, as
 the state passphrase is, and export it into the shell that runs a session:
