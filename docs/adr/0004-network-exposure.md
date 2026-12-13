@@ -23,8 +23,9 @@ Deployment that Flux reconciles; OpenTofu creates the tunnel, its routing rules,
 the Access application per session, with a scoped Cloudflare API token that never enters the
 cluster. The tunnel token reaches `cloudflared` as a write-only, tofu-written `Secret` read with
 `--token-file` (ADR 0013). `CIS-EKSAM-1.1.0 5.4.4` (TLS on load balancer listeners) becomes an exception, because there are no
-AWS load balancers. Cloudflare sees traffic in plaintext; the hop from `cloudflared` to the app is
-encrypted by the service mesh, not by the tunnel.
+AWS load balancers. Cloudflare sees traffic in plaintext; inside the cluster, the hop from
+`cloudflared` to the Gateway is TLS through the in-cluster **ingress CA**, and the hop from the
+Gateway to the app is mesh mTLS (ADR 0018).
 
 ## Considered Options
 

@@ -145,6 +145,12 @@ only through the Cloudflare tunnel and behind Access. A **product team** is gran
 onboarding; the **platform** uses it for its own read-only tools.
 _Avoid_: exposing, ingress (for the grant itself), going public
 
+**Ingress CA**:
+The per-**session** certificate authority, created inside the cluster, that signs the shared
+Gateway's certificates; only `cloudflared` trusts it, so the hop from the tunnel to the Gateway is
+encrypted although the Gateway is outside the mesh.
+_Avoid_: cluster CA (the Kubernetes API server's own), root CA, platform CA
+
 **Kubernetes operator**:
 A controller that reconciles custom resources inside the cluster; always written in full, never as
 bare "operator".

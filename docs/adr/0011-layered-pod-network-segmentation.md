@@ -56,8 +56,9 @@ The mesh adds mTLS and authorization by workload identity.
 
 Istio ambient runs from the upstream Helm charts through Flux, with no platform overrides.
 
-- **Enrolled namespaces.** The two team namespaces, `gateway` and `cloudflared`'s namespace. The
-  path from `cloudflared` through the Gateway to the app is therefore mTLS, as ADR 0004 says.
+- **Enrolled namespaces.** The two team namespaces, `gateway` and `cloudflared`'s namespace. Istio
+  keeps its generated Gateway pod itself out of the mesh, so the hop from `cloudflared` to the
+  Gateway is TLS through the ingress CA (ADR 0018), and the hop from the Gateway to the app is mTLS.
   Platform namespaces stay out: the API server, which calls Kyverno's webhook, cannot speak mesh
   mTLS.
 - **Enforcement.** Flux sets the enrollment label on each namespace. Kyverno rejects team pods that
@@ -74,7 +75,7 @@ Istio ambient runs from the upstream Helm charts through Flux, with no platform 
 - **What a cross-team call needs.** Four things: the caller's egress policy, the callee's ingress
   policy, the callee's `AuthorizationPolicy`, and a valid mesh identity.
 - **The Gateway.** The shared Gateway is Istio's own Gateway API implementation, in the enrolled
-  `gateway` namespace.
+  `gateway` namespace. Its pod is not meshed (ADR 0018); it calls apps over HBONE as a mesh client.
 - **L7 demonstration.** One waypoint stands in front of `payments`. The platform grants it at
   onboarding like publishing, because teams cannot create Gateways. `payments` restricts by method
   and path which of `storefront`'s calls it accepts.
