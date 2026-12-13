@@ -114,10 +114,10 @@ work branch instead, export its name before `start.sh` or any apply of the `flux
 (the branch with `/` as `-`) a running cluster's `FluxInstance` syncs. The branch needs a published
 platform artifact (ADR 0008). After
 the apply, `start.sh` waits up to 5 minutes (`K8SHT_FLUX_WAIT`) for the `access` layer to be Ready
-and fails naming it otherwise; the other four layers' states are printed, not waited for.
+and fails naming it otherwise; the other layers' states are printed, not waited for.
 `stop.sh` removes the `flux` unit from state instead of destroying it. While the cluster is up and
 the `k8sht` context exists, it also has Flux remove the platform layers first (ADR 0007): it
-suspends the `FluxInstance` and the root `flux-system` Kustomization, then deletes the `tenants`, `mesh`,
+suspends the `FluxInstance` and the root `flux-system` Kustomization, then deletes the `ingress` and `tenants`, `mesh`,
 `platform-services`, `policies` and `kyverno` Kustomizations in reverse `dependsOn` order, each
 waiting until what it applied is gone. Otherwise a PodDisruptionBudget such as Kyverno's would
 block the nodes' drain once the NodePools are gone, and the NodeClass destroy would time out. A

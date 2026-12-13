@@ -4,6 +4,7 @@
 6 clusters/sandbox/flux/helmrelease.yaml
 6 clusters/sandbox/flux/ocirepository.yaml
 1 clusters/sandbox/flux.yaml
+2 clusters/sandbox/ingress.yaml
 2 clusters/sandbox/kyverno.yaml
 4 clusters/sandbox/mesh.yaml
 2 clusters/sandbox/platform-services.yaml
@@ -18,19 +19,19 @@
 12 infra/modules/alerts/main.tf
 81 infra/modules/cluster/main.tf
 4 infra/modules/cluster/outputs.tf
-89 infra/modules/flux/main.tf
+96 infra/modules/flux/main.tf
 44 infra/modules/flux/network-policy.tf
 4 infra/modules/flux/variables.tf
 46 infra/modules/identity/main.tf
 24 infra/modules/network/main.tf
 48 infra/modules/node-pools/main.tf
-5 infra/modules/tunnel/main.tf
 18 infra/modules/provisioner/alert.tf
 25 infra/modules/provisioner/main.tf
+5 infra/modules/tunnel/main.tf
 23 infra/root.hcl
 2 infra/sandbox/account.hcl
 5 infra/sandbox/eu-central-1/cluster/terragrunt.hcl
-13 infra/sandbox/eu-central-1/flux/terragrunt.hcl
+14 infra/sandbox/eu-central-1/flux/terragrunt.hcl
 3 infra/sandbox/eu-central-1/node-pools/terragrunt.hcl
 1 infra/sandbox/_global/alerts/terraform.auto.tfvars.example
 9 infra/sandbox/_global/provisioner/terragrunt.hcl
@@ -48,6 +49,8 @@
 7 platform/access/bindings.yaml
 12 platform/access/read-no-secrets.yaml
 4 platform/access/team-roles.yaml
+8 platform/ingress/cloudflared/deployment.yaml
+7 platform/ingress/cloudflared/networkpolicy.yaml
 6 platform/kyverno/clusterrole-anp.yaml
 25 platform/kyverno/helmrelease.yaml
 18 platform/kyverno/networkpolicy.yaml
@@ -76,7 +79,7 @@
 12 platform/policies/restrict-anp-aws-endpoints.yaml
 25 platform/policies/restrict-anp-domain-names.yaml
 14 platform/tenants/storefront.yaml
-8 renovate.json5
+9 renovate.json5
 26 scripts/apply-github-settings.sh
 6 scripts/comment-ratchet.sh
 23 scripts/confidentiality-scan.sh
@@ -84,7 +87,7 @@
 19 scripts/control-cross-check.sh
 5 scripts/evidence-check.sh
 7 scripts/evidence-lib.sh
-148 scripts/evidence.sh
+151 scripts/evidence.sh
 6 scripts/integrate.sh
 21 scripts/mesh-check.sh
 30 scripts/netpol-node-log.sh
@@ -108,6 +111,7 @@
 9 test/flux-sync.bats
 2 test/gh-text-scan.bats
 4 test/gitleaks-allowlist.bats
+3 test/ingress.bats
 4 test/mesh-check.bats
 5 test/netpol-node-log.bats
 8 test/network-policy.bats

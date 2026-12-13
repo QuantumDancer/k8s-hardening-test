@@ -676,6 +676,21 @@ segmentation_started=
 delete_probe_namespace
 probe_started=
 
+# The running pod's spec, with the per-session name, UID, address and node left out. `ready` is
+# the `/ready` probe's result, so it is true only while the tunnel is connected.
+#
+# Controls: CIS-EKSAM-1.1.0 4.4.1, OWASP-K8S-2025 K08
+kubectl_session get pods -n cloudflared -l app.kubernetes.io/name=cloudflared -o json |
+  jq 'if (.items | length) == 1 then .items[0] else error("expected one cloudflared pod, found \(.items | length)") end
+      | {ready: (any(.status.conditions[]?; .type == "Ready" and .status == "True")),
+         serviceAccountName: .spec.serviceAccountName,
+         automountServiceAccountToken: .spec.automountServiceAccountToken,
+         securityContext: .spec.securityContext,
+         containers: [.spec.containers[] | {name, image, args, env, envFrom, readinessProbe, securityContext, volumeMounts}
+                      | with_entries(select(.value != null))],
+         volumes: .spec.volumes}' |
+  evidence_write kubectl/cloudflared-pod.json
+
 # The token goes to curl through a config file, never on its command line, and no tunnel,
 # application or policy ID is kept. Endpoints are from the Cloudflare API reference (cfd_tunnel,
 # cfd_tunnel/{id}/configurations, access/apps, access/policies); the response shapes are the
@@ -695,6 +710,7 @@ cloudflare_get() {
 tunnel_name=$session_cluster
 tunnels_json=$(cloudflare_get "cfd_tunnel?name=$tunnel_name&is_deleted=false")
 tunnel_id=$(jq -er --arg name "$tunnel_name" '.result | if length == 1 then .[0].id else error("expected one tunnel named \($name), found \(length)") end' <<<"$tunnels_json")
+jq '.result[0] | {status}' <<<"$tunnels_json" | evidence_write cloudflare/tunnel-status.json
 routes_json=$(cloudflare_get "cfd_tunnel/$tunnel_id/configurations")
 jq '{ingress: [.result.config.ingress[] | {hostname, service}]}' <<<"$routes_json" |
   evidence_write cloudflare/tunnel-routes.json

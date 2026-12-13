@@ -140,6 +140,7 @@ STUB
   canned_rejection
   canned_network_policy
   canned_cloudflare
+  canned_cloudflared
   export K8SHT_EVIDENCE_POLL_INTERVAL=0
   cat >"$BATS_TEST_TMPDIR/bin/kubectl" <<'STUB'
 #!/usr/bin/env bash
@@ -179,7 +180,10 @@ case "$1" in
                | if $meshed == "" then .metadata.annotations["ambient.istio.io/redirection"] = "enabled" else . end' "$KSTATE/Pod-$3.json" ;;
       peerauthentications.security.istio.io) cat "$CANNED/peerauthentications.json" ;;
       authorizationpolicies.security.istio.io) cat "$CANNED/authorizationpolicies.json" ;;
-      pods) echo '{"items": [{"metadata": {"name": "kyverno-admission-controller-7d9f"}, "status": {"podIP": "10.0.3.70"}}]}' ;;
+      pods)
+        if [[ "$*" == *"-n cloudflared"* ]]; then cat "$CANNED/cloudflared-pods.json"; else
+          echo '{"items": [{"metadata": {"name": "kyverno-admission-controller-7d9f"}, "status": {"podIP": "10.0.3.70"}}]}'
+        fi ;;
       clusternetworkpolicies.networking.k8s.aws) cat "$CANNED/clusternetworkpolicies.json" ;;
       node) cat "$CANNED/node-$3.json" ;;
       --raw) [[ "$3" == /api/v1/nodes/i-0product/proxy/configz ]] && cat "$CANNED/configz.json" ;;
@@ -245,6 +249,29 @@ esac
 STUB
   chmod +x "$BATS_TEST_TMPDIR/bin/kubectl"
   PATH="$BATS_TEST_TMPDIR/bin:$PATH"
+}
+
+# Stub, not recorded: hand-written from the cloudflared Deployment; capture at the next session.
+canned_cloudflared() {
+  cat >"$CANNED/cloudflared-pods.json" <<'JSON'
+{"items": [{
+  "metadata": {"name": "cloudflared-6f7c9d8b5-x2k4q", "namespace": "cloudflared", "uid": "0a1b2c3d-0000-0000-0000-000000000000",
+    "labels": {"app.kubernetes.io/name": "cloudflared"}},
+  "spec": {
+    "nodeName": "i-0platform",
+    "serviceAccountName": "cloudflared",
+    "automountServiceAccountToken": false,
+    "securityContext": {"runAsNonRoot": true, "runAsUser": 65532, "fsGroup": 65532, "seccompProfile": {"type": "RuntimeDefault"}},
+    "containers": [{
+      "name": "cloudflared",
+      "image": "docker.io/cloudflare/cloudflared:2026.12.0@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254",
+      "args": ["tunnel", "--no-autoupdate", "--no-prechecks", "--metrics", "0.0.0.0:2000", "run", "--token-file", "/etc/cloudflared/token/token"],
+      "readinessProbe": {"httpGet": {"path": "/ready", "port": "metrics"}, "periodSeconds": 10},
+      "securityContext": {"allowPrivilegeEscalation": false, "readOnlyRootFilesystem": true, "capabilities": {"drop": ["ALL"]}},
+      "volumeMounts": [{"name": "tunnel-token", "mountPath": "/etc/cloudflared/token", "readOnly": true}]}],
+    "volumes": [{"name": "tunnel-token", "secret": {"secretName": "tunnel-token", "defaultMode": 288}}]},
+  "status": {"phase": "Running", "podIP": "10.0.1.80", "conditions": [{"type": "Ready", "status": "True"}]}}]}
+JSON
 }
 
 # Stub, not recorded: hand-written from the API reference and the provider schema; capture at the next session.
@@ -625,6 +652,31 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
   [[ "$(jq -c '.include' "$policy")" == '[{"email":{"email":"<owner-email>"}}]' ]]
   [[ "$(jq -c '.require' "$policy")" == '[{"ip":{"ip":"<workstation-ip>/32"}}]' ]]
   run ! grep -r -e "$DOMAIN" -e "$EMAIL" -e "$CF_ACCOUNT" -e cafebabe "$REPO/evidence"
+}
+
+@test "the cloudflared pod spec is exported with the token mounted as a file, and no environment or token argument" {
+  run "$EVIDENCE"
+  ((status == 0))
+  local pod="$REPO/evidence/kubectl/cloudflared-pod.json"
+  [[ "$(jq -c '.containers[0].args | index("--token-file")' "$pod")" == 6 ]]
+  [[ "$(jq -c '.containers[0].volumeMounts' "$pod")" == '[{"name":"tunnel-token","mountPath":"/etc/cloudflared/token","readOnly":true}]' ]]
+  [[ "$(jq -c '.volumes' "$pod")" == '[{"name":"tunnel-token","secret":{"secretName":"tunnel-token","defaultMode":288}}]' ]]
+  [[ "$(jq -r '.ready' "$pod")" == true ]]
+  [[ "$(jq -c '.containers[0] | has("env")' "$pod")" == false ]]
+  run ! grep -e '"uid"' -e 'x2k4q' -e '10.0.1.80' "$pod"
+}
+
+@test "an absent cloudflared pod fails the run instead of writing an empty file" {
+  echo '{"items": []}' >"$CANNED/cloudflared-pods.json"
+  run "$EVIDENCE"
+  ((status != 0))
+  [[ "$output" == *"cloudflared"* ]]
+}
+
+@test "the tunnel's health as Cloudflare reports it is exported" {
+  run "$EVIDENCE"
+  ((status == 0))
+  [[ "$(jq -c . "$REPO/evidence/cloudflare/tunnel-status.json")" == '{"status":"healthy"}' ]]
 }
 
 @test "the Cloudflare API token reaches curl through a config file and is never in the evidence" {

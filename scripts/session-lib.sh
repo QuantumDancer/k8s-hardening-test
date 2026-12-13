@@ -11,7 +11,7 @@
   session_iam_path=/k8sht-session/
 
   # The names are declared in clusters/sandbox/; change both together.
-  session_flux_layers=(access kyverno policies platform-services mesh tenants)
+  session_flux_layers=(access kyverno policies platform-services mesh ingress tenants)
   session_flux_wait_layer=access
   # infra/sandbox/eu-central-1/flux keeps its own copy of this default.
   session_flux_default_ref=main

@@ -25,6 +25,7 @@ declare -A placeholders=(
   [api_server_cidr_a]='192.0.2.0/25'
   [api_server_cidr_b]='192.0.2.128/25'
   [kubernetes_service_cidr]='198.51.100.1/32'
+  [test_domain]=test.example
 )
 
 rendered=$(mktemp)
