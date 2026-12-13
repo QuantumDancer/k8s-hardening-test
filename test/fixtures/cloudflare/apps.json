@@ -1,0 +1,101 @@
+{
+  "result": [
+    {
+      "id": "00000000-0000-4000-8000-f00000000001",
+      "uid": "00000000-0000-4000-8000-f00000000001",
+      "type": "self_hosted",
+      "name": "k8sht published hostnames",
+      "aud": "<access-aud>",
+      "created_at": "2026-12-13T14:56:27Z",
+      "updated_at": "2026-12-13T17:27:59Z",
+      "domain": "flux.<test-domain>",
+      "self_hosted_domains": [
+        "flux.<test-domain>",
+        "storefront.<test-domain>"
+      ],
+      "destinations": [
+        {
+          "type": "public",
+          "uri": "flux.<test-domain>"
+        },
+        {
+          "type": "public",
+          "uri": "storefront.<test-domain>"
+        }
+      ],
+      "app_launcher_visible": true,
+      "allowed_idps": [
+        "00000000-0000-4000-8000-f00000000011"
+      ],
+      "tags": [],
+      "auto_redirect_to_identity": false,
+      "policies": [
+        {
+          "created_at": "2026-12-13T14:56:26Z",
+          "decision": "allow",
+          "exclude": [],
+          "id": "00000000-0000-4000-8000-f00000000006",
+          "include": [
+            {
+              "email": {
+                "email": "<owner-email>"
+              }
+            }
+          ],
+          "name": "k8sht owner from the workstation",
+          "require": [
+            {
+              "ip": {
+                "ip": "<workstation-ip>/32"
+              }
+            }
+          ],
+          "uid": "00000000-0000-4000-8000-f00000000006",
+          "updated_at": "2026-12-13T14:56:26Z",
+          "reusable": true,
+          "precedence": 1
+        },
+        {
+          "created_at": "2026-12-13T17:27:58Z",
+          "decision": "allow",
+          "exclude": [],
+          "id": "00000000-0000-4000-8000-f00000000007",
+          "include": [
+            {
+              "email": {
+                "email": "<owner-email>"
+              }
+            }
+          ],
+          "name": "k8sht owner from the workstation over IPv6",
+          "require": [
+            {
+              "ip": {
+                "ip": "<workstation-ipv6-prefix>::/64"
+              }
+            }
+          ],
+          "uid": "00000000-0000-4000-8000-f00000000007",
+          "updated_at": "2026-12-13T17:27:58Z",
+          "reusable": true,
+          "precedence": 2
+        }
+      ],
+      "session_duration": "1h",
+      "enable_binding_cookie": false,
+      "http_only_cookie_attribute": true,
+      "options_preflight_bypass": false,
+      "eager_redirect_cookie_setting": true
+    }
+  ],
+  "success": true,
+  "errors": [],
+  "messages": [],
+  "result_info": {
+    "page": 1,
+    "per_page": 1000,
+    "count": 1,
+    "total_count": 1,
+    "total_pages": 1
+  }
+}

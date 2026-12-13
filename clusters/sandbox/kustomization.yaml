@@ -7,4 +7,5 @@ resources:
   - policies.yaml
   - platform-services.yaml
   - mesh.yaml
+  - ingress.yaml
   - tenants.yaml

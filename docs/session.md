@@ -72,6 +72,20 @@ scripts/start.sh   # builds every unit under infra/sandbox/eu-central-1/
 scripts/stop.sh    # destroys them again
 ```
 
+Both, and `mise run evidence`, also need the Cloudflare API token of the `tunnel` unit in the
+environment, as `CLOUDFLARE_API_TOKEN`, and refuse without it before changing anything:
+
+```sh
+export CLOUDFLARE_API_TOKEN=$(secret-tool lookup project k8s-hardening-test purpose cloudflare-api-token)
+```
+
+How the token is made, its scope and where it is kept: `docs/account-bootstrap.md`, step 2. The
+`tunnel` unit applies before the cluster, so a missing token, a token without the scope, or a
+hostname that clashes with an existing DNS record fails the start before anything billable exists.
+It is destroyed after the cluster, so the tunnel has no live connection left when it is deleted.
+Nothing is left at Cloudflare after a stop; the orphan check does not look there, since only
+OpenTofu creates those resources.
+
 Both first check that the `k8sht-sandbox` SSO token outlasts the run: 20 minutes for a start (the
 measured 13 with margin) and 12 for a stop (the measured 9 to 10: about a minute to prune the Flux
 layers, 2.5 to drain the nodes and 5 to destroy), overridable with
@@ -100,10 +114,10 @@ work branch instead, export its name before `start.sh` or any apply of the `flux
 (the branch with `/` as `-`) a running cluster's `FluxInstance` syncs. The branch needs a published
 platform artifact (ADR 0008). After
 the apply, `start.sh` waits up to 5 minutes (`K8SHT_FLUX_WAIT`) for the `access` layer to be Ready
-and fails naming it otherwise; the other four layers' states are printed, not waited for.
+and fails naming it otherwise; the other layers' states are printed, not waited for.
 `stop.sh` removes the `flux` unit from state instead of destroying it. While the cluster is up and
 the `k8sht` context exists, it also has Flux remove the platform layers first (ADR 0007): it
-suspends the `FluxInstance` and the root `flux-system` Kustomization, then deletes the `tenants`, `mesh`,
+suspends the `FluxInstance` and the root `flux-system` Kustomization, then deletes the `ingress` and `tenants`, `mesh`,
 `platform-services`, `policies` and `kyverno` Kustomizations in reverse `dependsOn` order, each
 waiting until what it applied is gone. Otherwise a PodDisruptionBudget such as Kyverno's would
 block the nodes' drain once the NodePools are gone, and the NodeClass destroy would time out. A
@@ -301,8 +315,38 @@ them. Then it deletes both namespaces, also when the run fails. If a run is kill
 them yourself with
 `kubectl --context k8sht delete namespace k8sht-evidence-probe k8sht-evidence-kube-bench`. Every file is
 redacted with the values in `confidential-values` first; a run whose output still holds a
-confidential value fails and writes nothing for that file. Review the diff, then commit it. A
+confidential value fails and writes nothing for that file. It also reads the tunnel's routing rules
+and the Access application and policy back from the Cloudflare API (`evidence/cloudflare/`), with
+`CLOUDFLARE_API_TOKEN`, and fails when either is missing at Cloudflare or when the application
+allows any login method but the one-time PIN. From the workstation it asks every published
+hostname without signing in and fails unless Access redirects it to its login. To show that only
+the Gateway reaches the Flux UI, it starts a meshed pod in the namespace `k8sht-evidence-flux-web`
+and, for the first half of the probe, a NetworkPolicy `evidence-probe-ingress` in `flux-web` that
+admits it; both go when the probe ends, also when the run fails. If a run is killed hard, delete them with
+`kubectl --context k8sht delete networkpolicy evidence-probe-ingress -n flux-web` and
+`kubectl --context k8sht delete namespace k8sht-evidence-flux-web`. Review the diff, then commit it. A
 failed run may leave a mix of new and old files: run it again, or `git restore evidence`.
+
+### The Access login
+
+The closing gate of increment 5 ends with one login through Access by hand, which no script can
+do without an Access service token (out of scope, #121). After `mise run evidence` has passed and
+before `stop.sh`, from the workstation:
+
+1. Open `https://flux.<test-domain>/` in a private browser window. Access answers with its login
+   page, which offers the one-time PIN alone.
+2. Enter the owner's email, then the PIN that Access mails to it.
+3. The Flux UI opens: every Flux layer listed with its reconciliation status, all Ready.
+
+An Access 403 after the PIN means the policy did not match the address the browser came from.
+Access shows that address on the page. Over IPv6 it must lie in the /64 of
+`<workstation-ipv6-prefix>`, the address's first four hextets, which the `tunnel` unit reads from
+`confidential-values`. A home connection's prefix can change, so update the value and re-run
+`scripts/start.sh` to apply it.
+
+Record the result in the closing gate's issue in words ("logged in with the one-time PIN, every
+layer Ready"), without the test domain, the email or a screenshot that shows either. A login page
+that offers another method than the PIN, or a UI that shows no layers, fails the gate.
 
 ## 6. Publish a work branch's platform artifact
 

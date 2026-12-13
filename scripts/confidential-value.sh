@@ -1,11 +1,17 @@
 #!/usr/bin/env bash
-# Fails closed: a missing file, a missing key or an empty value is an error that names the key,
-# never a value, so the account guard cannot silently compare against nothing. Only this script's
-# own errors are value-free: OpenTofu's diagnostic for a failed account guard shows the compared
-# IDs.
+# Fails closed unless `--optional`: a missing file, a missing key or an empty value is an error that
+# names the key, never a value, so the account guard cannot silently compare against nothing. Only
+# this script's own errors are value-free: OpenTofu's diagnostic for a failed account guard shows
+# the compared IDs.
+# `--optional` (for a value not every workstation has): an absent or empty key prints nothing.
 set -euo pipefail
 
-key=${1:?usage: confidential-value.sh <key>}
+optional=false
+if [[ "${1:-}" == --optional ]]; then
+  optional=true
+  shift
+fi
+key=${1:?usage: confidential-value.sh [--optional] <key>}
 
 # The file is untracked, so only the main worktree has it. It is found the way the Git hooks find
 # it, through the parent of the shared Git directory, so this works from a linked worktree too.
@@ -25,5 +31,6 @@ while IFS= read -r line || [[ -n "$line" ]]; do
   fi
 done <"$values_file"
 
+$optional && exit 0
 echo "confidential-value: $values_file has no value for <$key>; add it (see confidential-values.example)." >&2
 exit 1

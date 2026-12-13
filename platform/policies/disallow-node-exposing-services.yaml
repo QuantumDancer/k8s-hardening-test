@@ -17,7 +17,7 @@ kind: ValidatingPolicy
 metadata:
   name: disallow-node-exposing-services
   annotations:
-    k8s-hardening-test/controls: "OWASP-K8S-2025 K06"
+    k8s-hardening-test/controls: "OWASP-K8S-2025 K06, CIS-EKSAM-1.1.0 5.4.4"
 spec:
   validationActions: [Deny]
   matchConstraints:

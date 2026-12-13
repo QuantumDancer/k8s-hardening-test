@@ -1,0 +1,18 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ingress-ca/issuers.yaml
+  - cloudflared/certificate.yaml
+  - cloudflared/deployment.yaml
+  - cloudflared/networkpolicy.yaml
+  - gateway/namespace.yaml
+  - gateway/certificates.yaml
+  - gateway/gateway.yaml
+  - gateway/networkpolicy.yaml
+  - flux-web/namespace.yaml
+  - flux-web/ocirepository.yaml
+  - flux-web/rbac.yaml
+  - flux-web/networkpolicy.yaml
+  - flux-web/authorizationpolicy.yaml
+  - flux-web/helmrelease.yaml
+  - flux-web/httproute.yaml

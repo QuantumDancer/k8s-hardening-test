@@ -36,6 +36,16 @@ dependency "network" {
   mock_outputs_allowed_terraform_commands = ["init", "validate", "destroy", "state"]
 }
 
+# Only the ID is read; the module fetches the token itself (ADR 0013), so no output carries it.
+dependency "tunnel" {
+  config_path = "../tunnel"
+
+  mock_outputs = {
+    tunnel_id = "00000000-0000-0000-0000-000000000000"
+  }
+  mock_outputs_allowed_terraform_commands = ["init", "validate", "destroy", "state"]
+}
+
 # The network policies this unit applies are `ClusterNetworkPolicy`s, a CRD that only exists once
 # the `node-pools` unit has switched on Auto Mode's network policy controller (assumed, as the
 # docs do not say when the CRDs appear: `kubernetes_manifest` needs the CRD at plan time, so this
@@ -50,6 +60,10 @@ inputs = {
   certificate_authority_data = dependency.cluster.outputs.certificate_authority_data
   service_ipv4_cidr          = dependency.cluster.outputs.service_ipv4_cidr
   api_server_cidrs           = dependency.network.outputs.private_subnet_cidrs
+  tunnel_id                  = dependency.tunnel.outputs.tunnel_id
+
+  cloudflare_account_id = run_cmd("--terragrunt-quiet", "${get_repo_root()}/scripts/confidential-value.sh", "cloudflare-account-id")
+  test_domain           = run_cmd("--terragrunt-quiet", "${get_repo_root()}/scripts/confidential-value.sh", "test-domain")
 
   region      = include.root.locals.region
   aws_profile = include.root.locals.profile

@@ -1,0 +1,25 @@
+# Only for its `ca.crt`, the ingress CA's certificate, which is all the Deployment mounts (ADR 0018).
+# cloudflared cannot present a client certificate (cloudflared#860), so the key pair is unused. It
+# is for client auth only, so that whoever reads this Secret cannot pose as a Gateway listener:
+# cloudflared verifies with Go's crypto/x509 defaults, which require the server auth usage
+# (`VerifyOptions.KeyUsages`: "An empty list means ExtKeyUsageServerAuth").
+#
+# Controls: OWASP-K8S-2025 K07
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: ingress-ca-trust
+  namespace: cloudflared
+spec:
+  commonName: cloudflared
+  secretName: ingress-ca-trust
+  usages:
+    - digital signature
+    - client auth
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: ingress-ca

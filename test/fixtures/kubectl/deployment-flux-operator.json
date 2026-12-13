@@ -1,0 +1,229 @@
+{
+  "apiVersion": "apps/v1",
+  "kind": "Deployment",
+  "metadata": {
+    "annotations": {
+      "deployment.kubernetes.io/revision": "2",
+      "meta.helm.sh/release-name": "flux-operator",
+      "meta.helm.sh/release-namespace": "flux-system"
+    },
+    "creationTimestamp": "2026-12-13T15:09:17Z",
+    "generation": 2,
+    "labels": {
+      "app.kubernetes.io/instance": "flux-operator",
+      "app.kubernetes.io/managed-by": "Helm",
+      "app.kubernetes.io/name": "flux-operator",
+      "app.kubernetes.io/version": "v0.64.1",
+      "helm.sh/chart": "flux-operator-0.64.1_97f91d64c480",
+      "helm.toolkit.fluxcd.io/name": "flux-operator",
+      "helm.toolkit.fluxcd.io/namespace": "flux-system"
+    },
+    "name": "flux-operator",
+    "namespace": "flux-system",
+    "resourceVersion": "2753",
+    "uid": "79bb742e-3d51-4bf8-8ae5-018f18a526e6"
+  },
+  "spec": {
+    "progressDeadlineSeconds": 600,
+    "replicas": 1,
+    "revisionHistoryLimit": 10,
+    "selector": {
+      "matchLabels": {
+        "app.kubernetes.io/instance": "flux-operator",
+        "app.kubernetes.io/name": "flux-operator"
+      }
+    },
+    "strategy": {
+      "rollingUpdate": {
+        "maxSurge": "25%",
+        "maxUnavailable": "25%"
+      },
+      "type": "RollingUpdate"
+    },
+    "template": {
+      "metadata": {
+        "annotations": {
+          "prometheus.io/path": "/metrics",
+          "prometheus.io/port": "8080",
+          "prometheus.io/scrape": "true"
+        },
+        "labels": {
+          "app.kubernetes.io/instance": "flux-operator",
+          "app.kubernetes.io/managed-by": "Helm",
+          "app.kubernetes.io/name": "flux-operator",
+          "app.kubernetes.io/version": "v0.64.1",
+          "helm.sh/chart": "flux-operator-0.64.1_97f91d64c480"
+        }
+      },
+      "spec": {
+        "affinity": {
+          "nodeAffinity": {
+            "requiredDuringSchedulingIgnoredDuringExecution": {
+              "nodeSelectorTerms": [
+                {
+                  "matchExpressions": [
+                    {
+                      "key": "kubernetes.io/os",
+                      "operator": "In",
+                      "values": [
+                        "linux"
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        "containers": [
+          {
+            "args": [
+              "--log-level=info",
+              "--metrics-addr=:8080",
+              "--health-addr=:8081"
+            ],
+            "env": [
+              {
+                "name": "RUNTIME_NAMESPACE",
+                "valueFrom": {
+                  "fieldRef": {
+                    "apiVersion": "v1",
+                    "fieldPath": "metadata.namespace"
+                  }
+                }
+              },
+              {
+                "name": "REPORTING_INTERVAL",
+                "value": "5m"
+              },
+              {
+                "name": "WEB_SERVER_PORT",
+                "value": "0"
+              }
+            ],
+            "image": "ghcr.io/controlplaneio-fluxcd/flux-operator:v0.64.1",
+            "imagePullPolicy": "IfNotPresent",
+            "livenessProbe": {
+              "failureThreshold": 3,
+              "httpGet": {
+                "path": "/healthz",
+                "port": "http",
+                "scheme": "HTTP"
+              },
+              "initialDelaySeconds": 15,
+              "periodSeconds": 20,
+              "successThreshold": 1,
+              "timeoutSeconds": 1
+            },
+            "name": "manager",
+            "ports": [
+              {
+                "containerPort": 8080,
+                "name": "http-metrics",
+                "protocol": "TCP"
+              },
+              {
+                "containerPort": 8081,
+                "name": "http",
+                "protocol": "TCP"
+              }
+            ],
+            "readinessProbe": {
+              "failureThreshold": 3,
+              "httpGet": {
+                "path": "/readyz",
+                "port": "http",
+                "scheme": "HTTP"
+              },
+              "initialDelaySeconds": 5,
+              "periodSeconds": 10,
+              "successThreshold": 1,
+              "timeoutSeconds": 1
+            },
+            "resources": {
+              "limits": {
+                "cpu": "2",
+                "memory": "1Gi"
+              },
+              "requests": {
+                "cpu": "100m",
+                "memory": "64Mi"
+              }
+            },
+            "securityContext": {
+              "allowPrivilegeEscalation": false,
+              "capabilities": {
+                "drop": [
+                  "ALL"
+                ]
+              },
+              "readOnlyRootFilesystem": true,
+              "runAsNonRoot": true,
+              "seccompProfile": {
+                "type": "RuntimeDefault"
+              }
+            },
+            "terminationMessagePath": "/dev/termination-log",
+            "terminationMessagePolicy": "File",
+            "volumeMounts": [
+              {
+                "mountPath": "/tmp",
+                "name": "temp"
+              }
+            ]
+          }
+        ],
+        "dnsPolicy": "ClusterFirst",
+        "nodeSelector": {
+          "karpenter.sh/nodepool": "platform"
+        },
+        "restartPolicy": "Always",
+        "schedulerName": "default-scheduler",
+        "securityContext": {},
+        "serviceAccount": "flux-operator",
+        "serviceAccountName": "flux-operator",
+        "terminationGracePeriodSeconds": 30,
+        "tolerations": [
+          {
+            "effect": "NoSchedule",
+            "key": "k8s-hardening-test/pool",
+            "operator": "Equal",
+            "value": "platform"
+          }
+        ],
+        "volumes": [
+          {
+            "emptyDir": {},
+            "name": "temp"
+          }
+        ]
+      }
+    }
+  },
+  "status": {
+    "availableReplicas": 1,
+    "conditions": [
+      {
+        "lastTransitionTime": "2026-12-13T15:09:35Z",
+        "lastUpdateTime": "2026-12-13T15:09:35Z",
+        "message": "Deployment has minimum availability.",
+        "reason": "MinimumReplicasAvailable",
+        "status": "True",
+        "type": "Available"
+      },
+      {
+        "lastTransitionTime": "2026-12-13T15:09:18Z",
+        "lastUpdateTime": "2026-12-13T15:10:21Z",
+        "message": "ReplicaSet \"flux-operator-77dc47bf49\" has successfully progressed.",
+        "reason": "NewReplicaSetAvailable",
+        "status": "True",
+        "type": "Progressing"
+      }
+    ],
+    "observedGeneration": 2,
+    "readyReplicas": 1,
+    "replicas": 1,
+    "terminatingReplicas": 0,
+    "updatedReplicas": 1
+  }
+}

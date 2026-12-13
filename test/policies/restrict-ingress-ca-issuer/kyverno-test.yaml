@@ -1,0 +1,56 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: restrict-ingress-ca-issuer
+policies:
+  - ../../../platform/policies/restrict-ingress-ca-issuer.yaml
+resources:
+  - resources.yaml
+results:
+  - policy: restrict-ingress-ca-issuer
+    isValidatingPolicy: true
+    kind: Certificate
+    resources:
+      - gateway/listener-flux
+      - cloudflared/ingress-ca-trust
+      - cert-manager/ingress-ca
+      - storefront/own-issuer
+      - storefront/self-signed
+    result: pass
+  - policy: restrict-ingress-ca-issuer
+    isValidatingPolicy: true
+    kind: CertificateRequest
+    resources:
+      - gateway/listener-flux-1
+    result: pass
+  - policy: restrict-ingress-ca-issuer
+    isValidatingPolicy: true
+    kind: Certificate
+    resources:
+      - storefront/listener-flux
+      - storefront/kind-in-lower-case
+      - flux-web/flux-ui
+      - cert-manager/ingress-ca-copy
+    result: fail
+  - policy: restrict-ingress-ca-issuer
+    isValidatingPolicy: true
+    kind: CertificateRequest
+    resources:
+      - payments/storefront-1
+    result: fail
+  - policy: restrict-ingress-ca-issuer
+    isValidatingPolicy: true
+    kind: Certificate
+    resources:
+      - kube-system/excluded
+    result: skip
+checks:
+  - match:
+      policy:
+        kind: ValidatingPolicy
+        metadata:
+          name: restrict-ingress-ca-issuer
+    assert:
+      "(object.status != 'fail' || object.message.startsWith('OWASP-K8S-2025 K07: '))": true
+      "(object.status != 'fail' || object.message.contains('. Fix: '))": true
+      "(object.status != 'fail' || object.message.endsWith('.'))": true

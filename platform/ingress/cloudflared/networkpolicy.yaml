@@ -1,0 +1,109 @@
+# cloudflared dials the edge on 7844 (TCP `http2`, UDP `quic`). The peers are the published IPv4
+# addresses of region1 and region2.v2.argotunnel.com, not the names: the policy agent admits a
+# `domainNames` address only ~30 s after the pod's own lookup, and cloudflared redials cached
+# addresses later (ADR 0011). Re-read them with each cloudflared bump (last 2026-12-13):
+# https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/configure-tunnels/tunnel-with-firewall/
+#
+# Controls: CIS-EKSAM-1.1.0 4.3.2, OWASP-K8S-2025 K07
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: cloudflared-edge
+  namespace: cloudflared
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: cloudflared
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 198.41.192.167/32
+        - ipBlock:
+            cidr: 198.41.192.67/32
+        - ipBlock:
+            cidr: 198.41.192.57/32
+        - ipBlock:
+            cidr: 198.41.192.107/32
+        - ipBlock:
+            cidr: 198.41.192.27/32
+        - ipBlock:
+            cidr: 198.41.192.7/32
+        - ipBlock:
+            cidr: 198.41.192.227/32
+        - ipBlock:
+            cidr: 198.41.192.47/32
+        - ipBlock:
+            cidr: 198.41.192.37/32
+        - ipBlock:
+            cidr: 198.41.192.77/32
+        - ipBlock:
+            cidr: 198.41.200.13/32
+        - ipBlock:
+            cidr: 198.41.200.193/32
+        - ipBlock:
+            cidr: 198.41.200.33/32
+        - ipBlock:
+            cidr: 198.41.200.233/32
+        - ipBlock:
+            cidr: 198.41.200.53/32
+        - ipBlock:
+            cidr: 198.41.200.63/32
+        - ipBlock:
+            cidr: 198.41.200.113/32
+        - ipBlock:
+            cidr: 198.41.200.73/32
+        - ipBlock:
+            cidr: 198.41.200.43/32
+        - ipBlock:
+            cidr: 198.41.200.23/32
+      ports:
+        - protocol: TCP
+          port: 7844
+        - protocol: UDP
+          port: 7844
+---
+# The Gateway's pod is not in the mesh, so cloudflared reaches it on the HTTPS listener port
+# itself, not on 15008 (ADR 0018); Envoy binds that port in the pod. The pod label is Istio's
+# (source in platform/ingress/gateway/networkpolicy.yaml).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: cloudflared-gateway
+  namespace: cloudflared
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: cloudflared
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: gateway
+          podSelector:
+            matchLabels:
+              gateway.networking.k8s.io/gateway-name: gateway
+      ports:
+        - protocol: TCP
+          port: 443
+---
+# The kubelet's probes arrive from 169.254.7.127 in an ambient namespace, as in the team namespaces.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: platform-mesh-probes
+  namespace: cloudflared
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - ipBlock:
+            cidr: 169.254.7.127/32
+      ports:
+        - protocol: TCP
+          port: 2000

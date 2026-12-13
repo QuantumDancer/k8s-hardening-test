@@ -11,7 +11,7 @@
   session_iam_path=/k8sht-session/
 
   # The names are declared in clusters/sandbox/; change both together.
-  session_flux_layers=(access kyverno policies platform-services mesh tenants)
+  session_flux_layers=(access kyverno policies platform-services mesh ingress tenants)
   session_flux_wait_layer=access
   # infra/sandbox/eu-central-1/flux keeps its own copy of this default.
   session_flux_default_ref=main
@@ -108,6 +108,17 @@ session_guard() {
   if ((sso_minutes_left < expected_minutes)); then
     echo "$refusal The SSO token expires in $sso_minutes_left minutes, and $script is expected to take up to $expected_minutes." \
       "$(session_short_token_advice)" >&2
+    return 1
+  fi
+}
+
+# A stop that found the token missing would destroy the cluster and only then fail at the tunnel.
+session_cloudflare_guard() {
+  local script=$1
+  if [[ -z "${CLOUDFLARE_API_TOKEN:-}" ]]; then
+    echo "$script: Nothing was changed. CLOUDFLARE_API_TOKEN is not set. Export it from the keyring with:" \
+      "export CLOUDFLARE_API_TOKEN=\$(secret-tool lookup project k8s-hardening-test purpose cloudflare-api-token)" \
+      "(docs/account-bootstrap.md, step 2)." >&2
     return 1
   fi
 }

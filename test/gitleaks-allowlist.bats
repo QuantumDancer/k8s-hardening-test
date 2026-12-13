@@ -58,3 +58,14 @@ scan() {
   scan
   [ "$status" -eq 0 ]
 }
+
+@test "the Cloudflare token's secret-tool store line passes, and a key appended to it is reported" {
+  local line
+  line="$(printf '%s ' secret-tool store "--label='k8s-hardening-test cloudflare'" project k8s-hardening-test purpose)cloudflare-api-token"
+  printf '%s\n' "$line" >"$BATS_TEST_TMPDIR/scan/notes.md"
+  scan
+  [ "$status" -eq 0 ]
+  printf '%s %s\n' "$line" "$KEY_LINE" >"$BATS_TEST_TMPDIR/scan/notes.md"
+  scan
+  [ "$status" -eq 1 ]
+}

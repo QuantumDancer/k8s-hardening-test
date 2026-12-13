@@ -1,0 +1,171 @@
+{
+  "apiVersion": "helm.toolkit.fluxcd.io/v2",
+  "kind": "HelmRelease",
+  "metadata": {
+    "creationTimestamp": "2026-12-13T15:52:08Z",
+    "finalizers": [
+      "finalizers.fluxcd.io"
+    ],
+    "generation": 1,
+    "labels": {
+      "kustomize.toolkit.fluxcd.io/name": "ingress",
+      "kustomize.toolkit.fluxcd.io/namespace": "flux-system"
+    },
+    "name": "flux-web",
+    "namespace": "flux-web",
+    "resourceVersion": "63159",
+    "uid": "f0a5f7c1-c639-4ba2-9acc-d7f2d2021bb6"
+  },
+  "spec": {
+    "chartRef": {
+      "kind": "OCIRepository",
+      "name": "flux-operator"
+    },
+    "install": {
+      "remediation": {
+        "retries": 3
+      }
+    },
+    "interval": "1h",
+    "postRenderers": [
+      {
+        "kustomize": {
+          "patches": [
+            {
+              "patch": "$patch: delete\napiVersion: rbac.authorization.k8s.io/v1\nkind: ClusterRole\nmetadata:\n  name: flux-web-view\n",
+              "target": {
+                "kind": "ClusterRole",
+                "name": "flux-web-view"
+              }
+            },
+            {
+              "patch": "$patch: delete\napiVersion: rbac.authorization.k8s.io/v1\nkind: ClusterRoleBinding\nmetadata:\n  name: flux-web\n",
+              "target": {
+                "kind": "ClusterRoleBinding",
+                "name": "flux-web"
+              }
+            },
+            {
+              "patch": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: flux-web\nspec:\n  template:\n    spec:\n      containers:\n        - name: manager\n          env:\n            - name: RUNTIME_NAMESPACE\n              value: flux-system\n              valueFrom: null\n",
+              "target": {
+                "kind": "Deployment",
+                "name": "flux-web"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "timeout": "5m",
+    "upgrade": {
+      "remediation": {
+        "retries": 3
+      }
+    },
+    "values": {
+      "fullnameOverride": "flux-web",
+      "installCRDs": false,
+      "nodeSelector": {
+        "karpenter.sh/nodepool": "platform"
+      },
+      "tolerations": [
+        {
+          "effect": "NoSchedule",
+          "key": "k8s-hardening-test/pool",
+          "operator": "Equal",
+          "value": "platform"
+        }
+      ],
+      "web": {
+        "config": {
+          "authentication": {
+            "anonymous": {
+              "groups": [
+                "flux-web-readers"
+              ],
+              "username": "flux-web-anonymous"
+            },
+            "type": "Anonymous"
+          },
+          "metrics": {
+            "disabled": true
+          }
+        },
+        "networkPolicy": {
+          "create": false
+        },
+        "rbac": {
+          "createRoles": false
+        },
+        "serverOnly": true
+      }
+    }
+  },
+  "status": {
+    "conditions": [
+      {
+        "lastTransitionTime": "2026-12-13T15:52:34Z",
+        "message": "Helm install succeeded for release flux-web/flux-web.v1 with chart flux-operator@0.64.1+97f91d64c480",
+        "observedGeneration": 1,
+        "reason": "InstallSucceeded",
+        "status": "True",
+        "type": "Ready"
+      },
+      {
+        "lastTransitionTime": "2026-12-13T15:52:34Z",
+        "message": "Helm install succeeded for release flux-web/flux-web.v1 with chart flux-operator@0.64.1+97f91d64c480",
+        "observedGeneration": 1,
+        "reason": "InstallSucceeded",
+        "status": "True",
+        "type": "Released"
+      }
+    ],
+    "history": [
+      {
+        "action": "install",
+        "apiVersion": "v2",
+        "appVersion": "v0.64.1",
+        "chartName": "flux-operator",
+        "chartVersion": "0.64.1+97f91d64c480",
+        "configDigest": "sha256:c9d7f4dfe5fe233008c38bd59d93b7d17ab1653f37184a6a5013b12c6665cb43",
+        "digest": "sha256:c26fc4fb67a4db0c709df188d67e4d26b08eba14804926104bb7e5710873ecb1",
+        "firstDeployed": "2026-12-13T15:52:13Z",
+        "lastDeployed": "2026-12-13T15:52:13Z",
+        "name": "flux-web",
+        "namespace": "flux-web",
+        "ociDigest": "sha256:97f91d64c480950d44ce40ea2fd66e90a6c03a45f879a9569590c2a39c16dc84",
+        "status": "deployed",
+        "version": 1
+      }
+    ],
+    "inventory": {
+      "entries": [
+        {
+          "id": "flux-web_flux-web__ServiceAccount",
+          "v": "v1"
+        },
+        {
+          "id": "flux-web_flux-web-web-config__Secret",
+          "v": "v1"
+        },
+        {
+          "id": "flux-web_flux-web__Service",
+          "v": "v1"
+        },
+        {
+          "id": "flux-web_flux-web_apps_Deployment",
+          "v": "v1"
+        }
+      ]
+    },
+    "lastAttemptedConfigDigest": "sha256:c9d7f4dfe5fe233008c38bd59d93b7d17ab1653f37184a6a5013b12c6665cb43",
+    "lastAttemptedGeneration": 1,
+    "lastAttemptedReleaseAction": "install",
+    "lastAttemptedReleaseActionDuration": "21.029442364s",
+    "lastAttemptedRevision": "0.64.1+97f91d64c480",
+    "lastAttemptedRevisionDigest": "sha256:97f91d64c480950d44ce40ea2fd66e90a6c03a45f879a9569590c2a39c16dc84",
+    "observedGeneration": 1,
+    "observedPostRenderersDigest": "sha256:7f7d5e063863e85c56c97279cb46f96b3c247fcde29b0f743b33fdd85fb0660d",
+    "storageNamespace": "flux-web"
+  }
+}

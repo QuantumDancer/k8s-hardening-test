@@ -24,6 +24,8 @@ setup() {
   echo '{"Version":1}' >"$CACHE"
 
   unset K8SHT_START_EXPECTED_MINUTES K8SHT_STOP_EXPECTED_MINUTES K8SHT_PROVISIONER_SESSION
+  # Stub, not recorded: a placeholder; the scripts only test that the variable is set.
+  export CLOUDFLARE_API_TOKEN=example-token
 
   mkdir -p "$BATS_TEST_TMPDIR/bin"
   export TERRAGRUNT_CALLS="$BATS_TEST_TMPDIR/terragrunt-calls"
@@ -291,6 +293,23 @@ assert_refused() {
   assert_refused
 }
 
+@test "start and stop refuse without a Cloudflare API token, naming where to get it, and change nothing" {
+  unset CLOUDFLARE_API_TOKEN
+  run "$START"
+  ((status != 0))
+  [[ "$output" == *"Nothing was changed"* && "$output" == *"secret-tool lookup project k8s-hardening-test purpose cloudflare-api-token"* ]]
+  [[ ! -s "$TERRAGRUNT_CALLS" && -e "$CACHE" ]]
+  run "$STOP"
+  ((status != 0))
+  [[ "$output" == *"Nothing was changed"* ]]
+  [[ ! -s "$TERRAGRUNT_CALLS" && -e "$CACHE" ]]
+}
+
+@test "the Cloudflare token is never printed by a refusal or a run" {
+  run "$START"
+  [[ "$output" != *"example-token"* ]]
+}
+
 @test "start clears the credential cache and names the session start" {
   run "$START"
   ((status == 0))
@@ -371,6 +390,18 @@ STOP_LAYERS='{"items":[
   ((status == 0))
   grep -q -- '--context k8sht -n flux-system annotate fluxinstance flux fluxcd.controlplane.io/reconcile=disabled --overwrite' "$KUBECTL_CALLS"
   grep -qF -- '--context k8sht -n flux-system patch kustomization flux-system --type=merge -p {"spec":{"suspend":true}}' "$KUBECTL_CALLS"
+}
+
+@test "stop deletes the ingress layer, which only waits for mesh, before the mesh and with the tenants" {
+  local layers='{"items":[
+    {"metadata":{"name":"mesh"},"spec":{"timeout":"5m","dependsOn":[{"name":"platform-services"}]}},
+    {"metadata":{"name":"ingress"},"spec":{"timeout":"5m","dependsOn":[{"name":"mesh"}]}},
+    {"metadata":{"name":"tenants"},"spec":{"timeout":"5m","dependsOn":[{"name":"mesh"}]}},
+    {"metadata":{"name":"platform-services"},"spec":{"timeout":"10m"}}
+  ]}'
+  STUB_CLUSTERS='["k8sht"]' STUB_LAYERS="$layers" run "$STOP"
+  ((status == 0))
+  [[ "$(cat "$ORDER_CALLS")" == $'suspend-instance\nsuspend-root\ndelete-ingress\ndelete-tenants\ndelete-mesh\ndelete-platform-services\ndestroy' ]]
 }
 
 @test "stop orders a layer it has never heard of by its dependsOn" {
@@ -504,7 +535,8 @@ LAYERS_READY='{"items":[
   [[ "$output" == *"policies: Ready"* ]]
   [[ "$output" == *"platform-services: Ready"* ]]
   [[ "$output" == *"tenants: not found"* ]]
-  run ! grep -E ' wait .*(kyverno|policies|platform-services|tenants)' "$KUBECTL_CALLS"
+  [[ "$output" == *"ingress: not found"* ]]
+  run ! grep -E ' wait .*(kyverno|policies|platform-services|ingress|tenants)' "$KUBECTL_CALLS"
 }
 
 @test "start leaves a kubeconfig context for the cluster that authenticates as the provisioner" {

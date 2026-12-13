@@ -1,0 +1,116 @@
+{
+  "uiIdentity": {
+    "user": "flux-web-anonymous",
+    "groups": [
+      "flux-web-readers"
+    ]
+  },
+  "serverServiceAccount": "flux-web/flux-web",
+  "answers": [
+    {
+      "as": "server",
+      "verb": "get",
+      "resource": "configmaps",
+      "allowed": false
+    },
+    {
+      "as": "server",
+      "verb": "list",
+      "resource": "configmaps",
+      "allowed": false
+    },
+    {
+      "as": "server",
+      "verb": "watch",
+      "resource": "configmaps",
+      "allowed": false
+    },
+    {
+      "as": "server",
+      "verb": "impersonate",
+      "resource": "groups",
+      "name": "flux-web-readers",
+      "allowed": true
+    },
+    {
+      "as": "server",
+      "verb": "impersonate",
+      "resource": "groups",
+      "name": "system:masters",
+      "allowed": false
+    },
+    {
+      "as": "server",
+      "verb": "get",
+      "resource": "secrets",
+      "allowed": false
+    },
+    {
+      "as": "server",
+      "verb": "list",
+      "resource": "secrets",
+      "allowed": false
+    },
+    {
+      "as": "server",
+      "verb": "watch",
+      "resource": "secrets",
+      "allowed": false
+    },
+    {
+      "as": "server",
+      "verb": "impersonate",
+      "resource": "users",
+      "name": "flux-web-anonymous",
+      "allowed": true
+    },
+    {
+      "as": "ui",
+      "verb": "get",
+      "resource": "configmaps",
+      "allowed": false
+    },
+    {
+      "as": "ui",
+      "verb": "list",
+      "resource": "configmaps",
+      "allowed": false
+    },
+    {
+      "as": "ui",
+      "verb": "watch",
+      "resource": "configmaps",
+      "allowed": false
+    },
+    {
+      "as": "ui",
+      "verb": "list",
+      "resource": "kustomizations.kustomize.toolkit.fluxcd.io",
+      "allowed": true
+    },
+    {
+      "as": "ui",
+      "verb": "patch",
+      "resource": "kustomizations.kustomize.toolkit.fluxcd.io",
+      "allowed": false
+    },
+    {
+      "as": "ui",
+      "verb": "get",
+      "resource": "secrets",
+      "allowed": false
+    },
+    {
+      "as": "ui",
+      "verb": "list",
+      "resource": "secrets",
+      "allowed": false
+    },
+    {
+      "as": "ui",
+      "verb": "watch",
+      "resource": "secrets",
+      "allowed": false
+    }
+  ]
+}

@@ -1,0 +1,206 @@
+{
+  "apiVersion": "v1",
+  "items": [
+    {
+      "apiVersion": "cert-manager.io/v1",
+      "kind": "Certificate",
+      "metadata": {
+        "creationTimestamp": "2026-12-13T15:52:07Z",
+        "generation": 1,
+        "labels": {
+          "kustomize.toolkit.fluxcd.io/name": "ingress",
+          "kustomize.toolkit.fluxcd.io/namespace": "flux-system"
+        },
+        "name": "ingress-ca",
+        "namespace": "cert-manager",
+        "resourceVersion": "28129",
+        "uid": "7a6664d2-f5bf-44f9-af82-5137205e742d"
+      },
+      "spec": {
+        "commonName": "ingress-ca",
+        "isCA": true,
+        "issuerRef": {
+          "group": "cert-manager.io",
+          "kind": "ClusterIssuer",
+          "name": "selfsigned"
+        },
+        "privateKey": {
+          "algorithm": "ECDSA",
+          "size": 256
+        },
+        "secretName": "ingress-ca"
+      },
+      "status": {
+        "conditions": [
+          {
+            "lastTransitionTime": "2026-12-13T15:52:08Z",
+            "message": "Certificate is up to date and has not expired",
+            "observedGeneration": 1,
+            "reason": "Ready",
+            "status": "True",
+            "type": "Ready"
+          }
+        ],
+        "notAfter": "2027-03-13T15:52:08Z",
+        "notBefore": "2026-12-13T15:52:08Z",
+        "renewalTime": "2027-02-11T15:52:08Z",
+        "revision": 1
+      }
+    },
+    {
+      "apiVersion": "cert-manager.io/v1",
+      "kind": "Certificate",
+      "metadata": {
+        "creationTimestamp": "2026-12-13T15:52:07Z",
+        "generation": 1,
+        "labels": {
+          "kustomize.toolkit.fluxcd.io/name": "ingress",
+          "kustomize.toolkit.fluxcd.io/namespace": "flux-system"
+        },
+        "name": "ingress-ca-trust",
+        "namespace": "cloudflared",
+        "resourceVersion": "28174",
+        "uid": "e9801da2-bc38-424d-9022-ff4ac1529946"
+      },
+      "spec": {
+        "commonName": "cloudflared",
+        "issuerRef": {
+          "group": "cert-manager.io",
+          "kind": "ClusterIssuer",
+          "name": "ingress-ca"
+        },
+        "privateKey": {
+          "algorithm": "ECDSA",
+          "size": 256
+        },
+        "secretName": "ingress-ca-trust",
+        "usages": [
+          "digital signature",
+          "client auth"
+        ]
+      },
+      "status": {
+        "conditions": [
+          {
+            "lastTransitionTime": "2026-12-13T15:52:09Z",
+            "message": "Certificate is up to date and has not expired",
+            "observedGeneration": 1,
+            "reason": "Ready",
+            "status": "True",
+            "type": "Ready"
+          }
+        ],
+        "notAfter": "2027-03-13T15:52:08Z",
+        "notBefore": "2026-12-13T15:52:08Z",
+        "renewalTime": "2027-02-11T15:52:08Z",
+        "revision": 1
+      }
+    },
+    {
+      "apiVersion": "cert-manager.io/v1",
+      "kind": "Certificate",
+      "metadata": {
+        "creationTimestamp": "2026-12-13T15:52:07Z",
+        "generation": 1,
+        "labels": {
+          "kustomize.toolkit.fluxcd.io/name": "ingress",
+          "kustomize.toolkit.fluxcd.io/namespace": "flux-system"
+        },
+        "name": "listener-flux",
+        "namespace": "gateway",
+        "resourceVersion": "28173",
+        "uid": "cf212a47-a3a7-4ead-bde8-1127e19c600d"
+      },
+      "spec": {
+        "dnsNames": [
+          "flux.<test-domain>"
+        ],
+        "issuerRef": {
+          "group": "cert-manager.io",
+          "kind": "ClusterIssuer",
+          "name": "ingress-ca"
+        },
+        "privateKey": {
+          "algorithm": "ECDSA",
+          "size": 256
+        },
+        "secretName": "listener-flux",
+        "usages": [
+          "digital signature",
+          "server auth"
+        ]
+      },
+      "status": {
+        "conditions": [
+          {
+            "lastTransitionTime": "2026-12-13T15:52:08Z",
+            "message": "Certificate is up to date and has not expired",
+            "observedGeneration": 1,
+            "reason": "Ready",
+            "status": "True",
+            "type": "Ready"
+          }
+        ],
+        "notAfter": "2027-03-13T15:52:08Z",
+        "notBefore": "2026-12-13T15:52:08Z",
+        "renewalTime": "2027-02-11T15:52:08Z",
+        "revision": 1
+      }
+    },
+    {
+      "apiVersion": "cert-manager.io/v1",
+      "kind": "Certificate",
+      "metadata": {
+        "creationTimestamp": "2026-12-13T15:52:08Z",
+        "generation": 1,
+        "labels": {
+          "kustomize.toolkit.fluxcd.io/name": "ingress",
+          "kustomize.toolkit.fluxcd.io/namespace": "flux-system"
+        },
+        "name": "listener-storefront",
+        "namespace": "gateway",
+        "resourceVersion": "28178",
+        "uid": "c9eb12d2-63ab-4f00-9957-dc8a7fa29a4a"
+      },
+      "spec": {
+        "dnsNames": [
+          "storefront.<test-domain>"
+        ],
+        "issuerRef": {
+          "group": "cert-manager.io",
+          "kind": "ClusterIssuer",
+          "name": "ingress-ca"
+        },
+        "privateKey": {
+          "algorithm": "ECDSA",
+          "size": 256
+        },
+        "secretName": "listener-storefront",
+        "usages": [
+          "digital signature",
+          "server auth"
+        ]
+      },
+      "status": {
+        "conditions": [
+          {
+            "lastTransitionTime": "2026-12-13T15:52:09Z",
+            "message": "Certificate is up to date and has not expired",
+            "observedGeneration": 1,
+            "reason": "Ready",
+            "status": "True",
+            "type": "Ready"
+          }
+        ],
+        "notAfter": "2027-03-13T15:52:08Z",
+        "notBefore": "2026-12-13T15:52:08Z",
+        "renewalTime": "2027-02-11T15:52:08Z",
+        "revision": 1
+      }
+    }
+  ],
+  "kind": "List",
+  "metadata": {
+    "resourceVersion": ""
+  }
+}

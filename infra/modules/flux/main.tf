@@ -21,6 +21,10 @@ terraform {
       source  = "hashicorp/helm"
       version = "~> 3.0"
     }
+    cloudflare = {
+      source  = "cloudflare/cloudflare"
+      version = "~> 5.30"
+    }
   }
 }
 
@@ -47,6 +51,8 @@ provider "helm" {
     }
   }
 }
+
+provider "cloudflare" {}
 
 locals {
   # Flux syncs the branch's platform artifact from GHCR, not Git: source-controller cannot read
@@ -165,6 +171,44 @@ resource "kubernetes_namespace_v1" "bootstrap" {
   }
 }
 
+# `cloudflared`'s namespace is this unit's, not Flux's, so that the token Secret has a place to go
+# before the `ingress` layer starts, and pruning that layer never deletes the Secret.
+#
+# Controls: OWASP-K8S-2025 K01, OWASP-K8S-2025 K07
+resource "kubernetes_namespace_v1" "cloudflared" {
+  metadata {
+    name = "cloudflared"
+    labels = {
+      "pod-security.kubernetes.io/enforce"         = "restricted"
+      "pod-security.kubernetes.io/enforce-version" = "latest"
+      "k8s-hardening-test/namespace-type"          = "platform"
+      "k8s-hardening-test/owner"                   = "platform-engineering"
+      "istio.io/dataplane-mode"                    = "ambient"
+    }
+  }
+}
+
+# The token is in this unit's state alone (ADR 0013), which stop.sh drops; no other unit outputs it.
+data "cloudflare_zero_trust_tunnel_cloudflared_token" "session" {
+  account_id = var.cloudflare_account_id
+  tunnel_id  = var.tunnel_id
+}
+
+# `data_wo` keeps the value out of this resource's state; the revision stays 1 because the state
+# ends with the session.
+#
+# Controls: OWASP-K8S-2025 K08, CIS-EKSAM-1.1.0 4.4.1
+resource "kubernetes_secret_v1" "tunnel_token" {
+  metadata {
+    name      = "tunnel-token"
+    namespace = kubernetes_namespace_v1.cloudflared.metadata[0].name
+  }
+  data_wo = {
+    token = data.cloudflare_zero_trust_tunnel_cloudflared_token.session.token
+  }
+  data_wo_revision = 1
+}
+
 module "flux_operator_bootstrap" {
   source  = "controlplaneio-fluxcd/flux-operator-bootstrap/kubernetes"
   version = "0.10.0"
@@ -210,11 +254,12 @@ module "flux_operator_bootstrap" {
     #
     # Redo it when the version is bumped. Controls: OWASP-K8S-2025 K04
     #
-    # Keep the Operator's placement in step with the HelmRelease that takes the release over
+    # Keep the Flux Operator's values in step with the HelmRelease that takes the release over
     # (clusters/sandbox/flux/helmrelease.yaml), or the takeover moves the pod.
     operator_chart = {
       version = var.operator_chart_version
       values_yaml = yamlencode({
+        web          = { enabled = false }
         nodeSelector = { "karpenter.sh/nodepool" = "platform" }
         tolerations  = [local.platform_toleration]
       })
@@ -271,6 +316,7 @@ module "flux_operator_bootstrap" {
         api_server_cidr_a       = var.api_server_cidrs[0]
         api_server_cidr_b       = var.api_server_cidrs[1]
         kubernetes_service_cidr = "${cidrhost(var.service_ipv4_cidr, 1)}/32"
+        test_domain             = var.test_domain
       }
     }
   }

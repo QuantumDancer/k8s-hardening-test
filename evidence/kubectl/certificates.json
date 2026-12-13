@@ -1,0 +1,91 @@
+[
+  {
+    "namespace": "cert-manager",
+    "name": "ingress-ca",
+    "spec": {
+      "commonName": "ingress-ca",
+      "isCA": true,
+      "issuerRef": {
+        "group": "cert-manager.io",
+        "kind": "ClusterIssuer",
+        "name": "selfsigned"
+      },
+      "privateKey": {
+        "algorithm": "ECDSA",
+        "size": 256
+      },
+      "secretName": "ingress-ca"
+    },
+    "ready": true
+  },
+  {
+    "namespace": "cloudflared",
+    "name": "ingress-ca-trust",
+    "spec": {
+      "commonName": "cloudflared",
+      "issuerRef": {
+        "group": "cert-manager.io",
+        "kind": "ClusterIssuer",
+        "name": "ingress-ca"
+      },
+      "privateKey": {
+        "algorithm": "ECDSA",
+        "size": 256
+      },
+      "secretName": "ingress-ca-trust",
+      "usages": [
+        "digital signature",
+        "client auth"
+      ]
+    },
+    "ready": true
+  },
+  {
+    "namespace": "gateway",
+    "name": "listener-flux",
+    "spec": {
+      "dnsNames": [
+        "flux.<test-domain>"
+      ],
+      "issuerRef": {
+        "group": "cert-manager.io",
+        "kind": "ClusterIssuer",
+        "name": "ingress-ca"
+      },
+      "privateKey": {
+        "algorithm": "ECDSA",
+        "size": 256
+      },
+      "secretName": "listener-flux",
+      "usages": [
+        "digital signature",
+        "server auth"
+      ]
+    },
+    "ready": true
+  },
+  {
+    "namespace": "gateway",
+    "name": "listener-storefront",
+    "spec": {
+      "dnsNames": [
+        "storefront.<test-domain>"
+      ],
+      "issuerRef": {
+        "group": "cert-manager.io",
+        "kind": "ClusterIssuer",
+        "name": "ingress-ca"
+      },
+      "privateKey": {
+        "algorithm": "ECDSA",
+        "size": 256
+      },
+      "secretName": "listener-storefront",
+      "usages": [
+        "digital signature",
+        "server auth"
+      ]
+    },
+    "ready": true
+  }
+]

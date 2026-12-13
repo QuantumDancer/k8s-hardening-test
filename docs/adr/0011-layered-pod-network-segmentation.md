@@ -56,8 +56,10 @@ The mesh adds mTLS and authorization by workload identity.
 
 Istio ambient runs from the upstream Helm charts through Flux, with no platform overrides.
 
-- **Enrolled namespaces.** The two team namespaces, `gateway` and `cloudflared`'s namespace. The
-  path from `cloudflared` through the Gateway to the app is therefore mTLS, as ADR 0004 says.
+- **Enrolled namespaces.** The two team namespaces, `gateway`, `cloudflared`'s namespace and
+  `flux-web`, where the Flux UI runs (ADR 0004). Istio
+  keeps its generated Gateway pod itself out of the mesh, so the hop from `cloudflared` to the
+  Gateway is TLS through the ingress CA (ADR 0018), and the hop from the Gateway to the app is mTLS.
   Platform namespaces stay out: the API server, which calls Kyverno's webhook, cannot speak mesh
   mTLS.
 - **Enforcement.** Flux sets the enrollment label on each namespace. Kyverno rejects team pods that
@@ -74,7 +76,7 @@ Istio ambient runs from the upstream Helm charts through Flux, with no platform 
 - **What a cross-team call needs.** Four things: the caller's egress policy, the callee's ingress
   policy, the callee's `AuthorizationPolicy`, and a valid mesh identity.
 - **The Gateway.** The shared Gateway is Istio's own Gateway API implementation, in the enrolled
-  `gateway` namespace.
+  `gateway` namespace. Its pod is not meshed (ADR 0018); it calls apps over HBONE as a mesh client.
 - **L7 demonstration.** One waypoint stands in front of `payments`. The platform grants it at
   onboarding like publishing, because teams cannot create Gateways. `payments` restricts by method
   and path which of `storefront`'s calls it accepts.
@@ -93,6 +95,15 @@ Istio ambient runs from the upstream Helm charts through Flux, with no platform 
   against an Admin deny. Team pods cannot use `hostNetwork`, and the kubelet requires
   authentication.
 - **Partial:** the new-node race described above.
+- **Partial:** FQDN rules hold an address only briefly. The policy agent admits a `domainNames`
+  address for about 30 seconds after the pod's own lookup, then drops new connections to it until
+  the pod looks it up again (TCP and UDP alike; probes under 30 s were accepted, over 30 s denied,
+  increment 5's closing gate, #126). A lookup answered before the agent's DNS proxy attaches to a
+  new pod teaches it nothing. A client that caches addresses and redials later is cut off:
+  `cloudflared`'s first pod could not reach the edge for five minutes. So `cloudflared` names
+  Cloudflare's published edge addresses by `ipBlock` instead; clients that resolve before each
+  connection, such as Flux's controllers, keep FQDN rules. Production alternative: an egress proxy
+  that allowlists by name.
 - **AWS-managed:** IMDS. Auto Mode fixes the hop limit at 1, so pods cannot reach it.
 - **Evidence.** `mise run evidence` (ADR 0010) starts a probe pod in a team namespace. The probe
   tries a cross-team call, IMDS, a platform namespace and a non-allowlisted FQDN, and records each

@@ -77,7 +77,7 @@ _Avoid_: infra, base layer
 
 **Layer**:
 One of the **platform**'s ordered Flux units (`access`, `kyverno`, `policies`,
-`platform-services`, `mesh`, `tenants`), each reconciled only after those it depends on are ready.
+`platform-services`, `mesh`, `ingress`, `tenants`), each reconciled only after those it depends on are ready.
 _Avoid_: stage, phase, tier
 
 **Platform artifact**:
@@ -135,9 +135,21 @@ _Avoid_: bootstrap (unqualified), `_global`, base infra
 
 **Workstation**:
 The single machine outside AWS from which the blueprint is provisioned and administered; its egress
-IP is the only source allowed to reach the cluster's public API endpoint and the published
-applications.
+IPv4 address is the only source allowed to reach the cluster's public API endpoint, and that address
+or its IPv6 /64 the only sources Access admits to the published applications.
 _Avoid_: laptop, client, bastion
+
+**Publishing**:
+Making an application reachable from the internet under its own hostname on the shared Gateway,
+only through the Cloudflare tunnel and behind Access. A **product team** is granted it at
+onboarding; the **platform** uses it for its own read-only tools.
+_Avoid_: exposing, ingress (for the grant itself), going public
+
+**Ingress CA**:
+The per-**session** certificate authority, created inside the cluster, that signs the shared
+Gateway's certificates; only `cloudflared` trusts it, so the hop from the tunnel to the Gateway is
+encrypted although the Gateway is outside the mesh.
+_Avoid_: cluster CA (the Kubernetes API server's own), root CA, platform CA
 
 **Kubernetes operator**:
 A controller that reconciles custom resources inside the cluster; always written in full, never as
@@ -175,7 +187,7 @@ _Avoid_: monitor, supervisor, health check
 ## Confidentiality
 
 **Confidential value**:
-An account-specific value (account ID, test domain, workstation IP, SSO names) that is not a
+An account-specific value (account ID, test domain, workstation IP and IPv6 prefix, SSO names) that is not a
 credential but must not appear in the public repo or its issues; replaced by a named placeholder
 such as `<sandbox-account-id>`. Distinct from a secret, which grants access.
 _Avoid_: secret, sensitive data, PII

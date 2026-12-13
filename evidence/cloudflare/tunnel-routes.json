@@ -1,0 +1,23 @@
+{
+  "ingress": [
+    {
+      "hostname": "flux.<test-domain>",
+      "service": "https://gateway-istio.gateway.svc.cluster.local:443",
+      "originRequest": {
+        "caPool": "/etc/cloudflared/ingress-ca/ca.crt",
+        "matchSNItoHost": true
+      }
+    },
+    {
+      "hostname": "storefront.<test-domain>",
+      "service": "https://gateway-istio.gateway.svc.cluster.local:443",
+      "originRequest": {
+        "caPool": "/etc/cloudflared/ingress-ca/ca.crt",
+        "matchSNItoHost": true
+      }
+    },
+    {
+      "service": "http_status:404"
+    }
+  ]
+}

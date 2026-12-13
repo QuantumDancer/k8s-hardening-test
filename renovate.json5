@@ -26,6 +26,11 @@
     },
   ],
 
+  // The kubernetes manager has no default file pattern.
+  kubernetes: {
+    managerFilePatterns: ["/^platform/ingress/.+\\.yaml$/"],
+  },
+
   // TODO(#129): add groups for the OpenTofu providers and the Terragrunt sources.
   packageRules: [
     {

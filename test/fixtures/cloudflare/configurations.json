@@ -1,0 +1,37 @@
+{
+  "success": true,
+  "errors": [],
+  "messages": [],
+  "result": {
+    "tunnel_id": "00000000-0000-4000-8000-f00000000002",
+    "version": 1,
+    "config": {
+      "ingress": [
+        {
+          "service": "https://gateway-istio.gateway.svc.cluster.local:443",
+          "hostname": "flux.<test-domain>",
+          "originRequest": {
+            "caPool": "/etc/cloudflared/ingress-ca/ca.crt",
+            "matchSNItoHost": true
+          }
+        },
+        {
+          "service": "https://gateway-istio.gateway.svc.cluster.local:443",
+          "hostname": "storefront.<test-domain>",
+          "originRequest": {
+            "caPool": "/etc/cloudflared/ingress-ca/ca.crt",
+            "matchSNItoHost": true
+          }
+        },
+        {
+          "service": "http_status:404"
+        }
+      ],
+      "warp-routing": {
+        "enabled": false
+      }
+    },
+    "source": "cloudflare",
+    "created_at": "2026-12-13T14:56:28.257122Z"
+  }
+}

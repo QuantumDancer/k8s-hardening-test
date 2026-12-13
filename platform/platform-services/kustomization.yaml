@@ -6,3 +6,7 @@ resources:
   - istio/networkpolicy.yaml
   - istio/ocirepository.yaml
   - istio/helmrelease.yaml
+  - cert-manager/namespace.yaml
+  - cert-manager/networkpolicy.yaml
+  - cert-manager/ocirepository.yaml
+  - cert-manager/helmrelease.yaml

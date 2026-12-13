@@ -1,0 +1,1 @@
+302 https://<access-team>.cloudflareaccess.com/cdn-cgi/access/login/flux.<test-domain>?kid=<access-aud>&meta=<access-meta-jwt>&redirect_url=%2F

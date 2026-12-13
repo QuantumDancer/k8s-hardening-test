@@ -1,0 +1,62 @@
+# The ingress rule is the only check on who connects to the Gateway: cloudflared cannot present a
+# client certificate (ADR 0018). The Gateway's calls to the apps are HBONE to their port 15008, so
+# the app port never shows here (ADR 0011). Istio labels the pods it generates for a Gateway with
+# `gateway.networking.k8s.io/gateway-name: <Gateway name>`:
+# https://github.com/istio/istio/blob/1.32.1/manifests/charts/istio-control/istio-discovery/files/kube-gateway.yaml
+#
+# Controls: CIS-EKSAM-1.1.0 4.3.2, OWASP-K8S-2025 K07
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: gateway-from-cloudflared
+  namespace: gateway
+spec:
+  podSelector:
+    matchLabels:
+      gateway.networking.k8s.io/gateway-name: gateway
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: cloudflared
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: cloudflared
+      ports:
+        - protocol: TCP
+          port: 443
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: gateway-egress
+  namespace: gateway
+spec:
+  podSelector:
+    matchLabels:
+      gateway.networking.k8s.io/gateway-name: gateway
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: istio-system
+          podSelector:
+            matchLabels:
+              app: istiod
+      ports:
+        - protocol: TCP
+          port: 15012
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: flux-web
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: storefront
+      ports:
+        - protocol: TCP
+          port: 15008

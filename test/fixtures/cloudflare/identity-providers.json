@@ -1,0 +1,47 @@
+{
+  "result": [
+    {
+      "id": "00000000-0000-4000-8000-f00000000004",
+      "type": "cloudflare",
+      "uid": "00000000-0000-4000-8000-f00000000004",
+      "name": "",
+      "version": "<version>",
+      "config": {
+        "redirect_url": "https://<access-team>.cloudflareaccess.com/cdn-cgi/access/callback",
+        "restrict_to_account_members": true
+      },
+      "scim_config": {
+        "enabled": false,
+        "user_deprovision": false,
+        "seat_deprovision": false,
+        "group_member_deprovision": false
+      }
+    },
+    {
+      "id": "00000000-0000-4000-8000-f00000000011",
+      "type": "onetimepin",
+      "uid": "00000000-0000-4000-8000-f00000000011",
+      "name": "",
+      "version": "<version>",
+      "config": {
+        "redirect_url": "https://<access-team>.cloudflareaccess.com/cdn-cgi/access/callback"
+      },
+      "scim_config": {
+        "enabled": false,
+        "user_deprovision": false,
+        "seat_deprovision": false,
+        "group_member_deprovision": false
+      }
+    }
+  ],
+  "success": true,
+  "errors": [],
+  "messages": [],
+  "result_info": {
+    "page": 1,
+    "per_page": 200,
+    "count": 2,
+    "total_count": 2,
+    "total_pages": 1
+  }
+}

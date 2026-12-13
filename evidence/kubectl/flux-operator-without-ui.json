@@ -1,0 +1,28 @@
+{
+  "deployment": "flux-system/flux-operator",
+  "containers": [
+    {
+      "name": "manager",
+      "webServerPort": "0",
+      "ports": [
+        {
+          "name": "http-metrics",
+          "containerPort": 8080
+        },
+        {
+          "name": "http",
+          "containerPort": 8081
+        }
+      ]
+    }
+  ],
+  "service": {
+    "name": "flux-system/flux-operator",
+    "ports": [
+      {
+        "name": "http",
+        "port": 8080
+      }
+    ]
+  }
+}

@@ -53,6 +53,46 @@ fails with this command in the error message.
 Rotating the passphrase needs a `fallback` method in the generated encryption block, so decrypt
 with the old one and save with the new one. It is not a one-line change.
 
+### The Cloudflare API token
+
+The `tunnel` unit (ADR 0004) manages the Cloudflare side of the ingress path with one standing
+token, made once by hand. In the Cloudflare dashboard, create a **custom API token** (My Profile,
+API Tokens) with exactly these permissions:
+
+| Scope   | Group                                                 | Permission |
+| ------- | ----------------------------------------------------- | ---------- |
+| Account | Cloudflare Tunnel                                     | Edit       |
+| Account | Access: Apps and Policies                             | Edit       |
+| Account | Access: Organizations, Identity Providers, and Groups | Read       |
+| Zone    | DNS                                                   | Edit       |
+
+Set the account resources to the one account, and the zone resources to the test domain's zone
+only: not "All accounts" or "All zones". The Read scope is there for the one-time PIN: an Access
+application without an explicit list of login methods accepts every method the account has, so the
+unit looks up the one-time PIN login method's ID and allows that one alone, and `mise run evidence`
+reads the list back to show it. Read is enough: the unit creates no identity provider and no group.
+
+It relies on the Zero Trust organisation existing already, with the one-time PIN among its login
+methods. A new organisation no longer gets it by default (its default is the Cloudflare identity
+provider), so if the account has none, add it once in the dashboard: Zero Trust, Integrations,
+Identity providers, Add new identity provider, One-time PIN. Without it, the `tunnel` unit's apply
+stops and names this step. Managing the login method from OpenTofu would need the Edit permission
+of that scope, which the token deliberately does not carry.
+
+The canonical copy lives in your password manager. Store the working copy in GNOME Keyring, as
+the state passphrase is, and export it into the shell that runs a session:
+
+```sh
+secret-tool store --label='k8s-hardening-test cloudflare' project k8s-hardening-test purpose cloudflare-api-token
+export CLOUDFLARE_API_TOKEN=$(secret-tool lookup project k8s-hardening-test purpose cloudflare-api-token)
+```
+
+The Cloudflare provider reads `CLOUDFLARE_API_TOKEN` itself, so the token is in no tfvars file, no
+state and never in the cluster. `start.sh`, `stop.sh` and `mise run evidence` refuse to run
+without it. The account ID, the zone ID, the test domain and the owner's email come from
+`confidential-values` (`cloudflare-account-id`, `cloudflare-zone-id`, `test-domain`,
+`owner-email`; see `confidential-values.example`).
+
 ## 3. Set the alert address
 
 ```sh

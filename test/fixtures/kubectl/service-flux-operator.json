@@ -1,0 +1,52 @@
+{
+  "apiVersion": "v1",
+  "kind": "Service",
+  "metadata": {
+    "annotations": {
+      "meta.helm.sh/release-name": "flux-operator",
+      "meta.helm.sh/release-namespace": "flux-system"
+    },
+    "creationTimestamp": "2026-12-13T15:09:17Z",
+    "labels": {
+      "app.kubernetes.io/instance": "flux-operator",
+      "app.kubernetes.io/managed-by": "Helm",
+      "app.kubernetes.io/name": "flux-operator",
+      "app.kubernetes.io/version": "v0.64.1",
+      "helm.sh/chart": "flux-operator-0.64.1_97f91d64c480",
+      "helm.toolkit.fluxcd.io/name": "flux-operator",
+      "helm.toolkit.fluxcd.io/namespace": "flux-system"
+    },
+    "name": "flux-operator",
+    "namespace": "flux-system",
+    "resourceVersion": "2570",
+    "uid": "dafabcdd-53dc-4062-aace-941b7e450eeb"
+  },
+  "spec": {
+    "clusterIP": "172.20.192.150",
+    "clusterIPs": [
+      "172.20.192.150"
+    ],
+    "internalTrafficPolicy": "Cluster",
+    "ipFamilies": [
+      "IPv4"
+    ],
+    "ipFamilyPolicy": "SingleStack",
+    "ports": [
+      {
+        "name": "http",
+        "port": 8080,
+        "protocol": "TCP",
+        "targetPort": "http-metrics"
+      }
+    ],
+    "selector": {
+      "app.kubernetes.io/instance": "flux-operator",
+      "app.kubernetes.io/name": "flux-operator"
+    },
+    "sessionAffinity": "None",
+    "type": "ClusterIP"
+  },
+  "status": {
+    "loadBalancer": {}
+  }
+}

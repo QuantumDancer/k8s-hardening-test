@@ -38,6 +38,22 @@ variable "service_ipv4_cidr" {
   type        = string
 }
 
+variable "cloudflare_account_id" {
+  description = "The Cloudflare account ID (the `cloudflare-account-id` confidential value), by which the tunnel's token is read."
+  type        = string
+  sensitive   = true
+}
+
+variable "tunnel_id" {
+  description = "The ID of the `tunnel` unit's tunnel, whose token `cloudflared` runs with (ADR 0013)."
+  type        = string
+}
+
+variable "test_domain" {
+  description = "The test domain (the `test-domain` confidential value), which the ingress layer's Gateway listeners are named under. Not marked sensitive, unlike in the `tunnel` unit: it goes into a ConfigMap the bootstrap module iterates over, and the name is in public DNS anyway."
+  type        = string
+}
+
 variable "artifact_url" {
   description = "The oci:// URL of the public GHCR package that holds the platform artifact. Lowercase, as GHCR requires."
   type        = string

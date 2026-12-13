@@ -1,0 +1,13 @@
+{
+  "route": "flux.<test-domain>",
+  "httpStatusThroughGateway": 200,
+  "ztunnelLines": [
+    {
+      "direction": "inbound",
+      "srcIdentity": "spiffe://cluster.local/ns/gateway/sa/gateway-istio",
+      "dstIdentity": "spiffe://cluster.local/ns/flux-web/sa/flux-web",
+      "dstPort": 15008,
+      "appPort": 9080
+    }
+  ]
+}

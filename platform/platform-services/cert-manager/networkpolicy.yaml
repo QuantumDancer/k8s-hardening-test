@@ -1,0 +1,75 @@
+# Under `DefaultDeny` the webhook, which fails closed, would otherwise reject every write of a
+# cert-manager resource. DNS is the Admin rule from the `flux` unit; the kubelet's probes need no
+# rule while the namespace is not meshed. The `SelfSigned` and `CA` issuers call nothing outside
+# the cluster, so the API server is the only egress (an ACME or Vault issuer would need more).
+# CIDRs as in platform/kyverno/networkpolicy.yaml. The last document, in flux-system, is quay.io.
+#
+# Controls: CIS-EKSAM-1.1.0 4.3.2, OWASP-K8S-2025 K07
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: cert-manager-webhook-ingress
+  namespace: cert-manager
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/component: webhook
+      app.kubernetes.io/instance: cert-manager
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - ipBlock:
+            cidr: ${api_server_cidr_a}
+        - ipBlock:
+            cidr: ${api_server_cidr_b}
+        - ipBlock:
+            cidr: ${kubernetes_service_cidr}
+      ports:
+        - protocol: TCP
+          port: 10250
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: cert-manager-api-server-egress
+  namespace: cert-manager
+spec:
+  podSelector: {}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - ipBlock:
+            cidr: ${api_server_cidr_a}
+        - ipBlock:
+            cidr: ${api_server_cidr_b}
+        - ipBlock:
+            cidr: ${kubernetes_service_cidr}
+      ports:
+        - protocol: TCP
+          port: 443
+---
+# The bootstrap egress list (infra/modules/flux/network-policy.tf) leaves out quay.io, the chart's
+# registry. Its blobs redirect to cdn01.quay.io (12 of 12 sampled, December 2026); no readable Quay
+# page lists other CDN hosts, so a redirect elsewhere shows as a pull timeout.
+apiVersion: networking.k8s.aws/v1alpha1
+kind: ApplicationNetworkPolicy
+metadata:
+  name: source-controller-quay
+  namespace: flux-system
+spec:
+  podSelector:
+    matchLabels:
+      app: source-controller
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - domainNames:
+            - quay.io
+            - cdn01.quay.io
+      ports:
+        - protocol: TCP
+          port: 443

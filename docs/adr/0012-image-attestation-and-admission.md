@@ -67,7 +67,7 @@ CIS §5.1 assumes ECR. Its statuses are:
 Flux 2.8 or later (source-controller 1.8, the first to verify cosign v3 bundles) pulls every chart
 through an `OCIRepository` referenced by `chartRef`. Where upstream signs the chart, `verify` with
 `provider: cosign` and `matchOIDCIdentity` pins the upstream release workflow. Charts upstream does
-not sign (Istio) or publishes only over HTTPS (cloudflared) are `OWASP-K8S-2025 K04` partial.
+not sign (Istio) are `OWASP-K8S-2025 K04` partial.
 Kyverno stores its chart signatures in a separate repository (`ghcr.io/kyverno/signatures`), and
 Flux cannot read them: source-controller looks for a signature only beside the artifact, and the
 `verify` block has no field for another repository (#83, read from source-controller 1.10.2, not
@@ -81,6 +81,12 @@ no signature: `cosign verify` finds none on any digest, and no referrer or `.sig
 [OCIRepositories](../../platform/platform-services/istio/ocirepository.yaml), without `verify`, and
 are `OWASP-K8S-2025 K04` partial with the same production alternative. (Istio's older registry,
 `gcr.io/istio-release/charts`, stops at 1.30.9.)
+
+The cert-manager chart (v1.21.3, `quay.io/jetstack/charts`, ADR 0018) is signed, but with a cosign
+key and SHA-512 digests, and source-controller verifies key signatures with SHA-256 only. Its
+[OCIRepository](../../platform/platform-services/cert-manager/ocirepository.yaml) is therefore pinned
+by tag and digest without `verify`, after a manual `cosign verify` of the digest, and is
+`OWASP-K8S-2025 K04` partial until Flux or cert-manager closes the gap (#138).
 
 The Flux Operator chart's signature sits beside it, so Flux verifies it with `verify`. The
 bootstrap installs the first copy with `helm upgrade --install`, which cannot verify; that copy is
@@ -111,3 +117,10 @@ checked with `cosign verify` when the version is pinned, and the `flux` Kustomiz
   admitted; per-session evidence would show the problem without blocking it.
 - **Registry allowlist only for platform images**: simpler, but drops signatures that upstreams do
   publish.
+
+As amended in increment 5 (#34), `cloudflared` is deployed from plain manifests, not from its
+chart, so it is no longer named under Helm charts above. The upstream chart is built
+around a locally managed tunnel with a credentials file, while this tunnel is managed remotely and
+reads `--token-file` (ADR 0004, ADR 0013). The image is pinned by tag and updated by Renovate like
+the other platform images; it falls under the image rules above, `OWASP-K8S-2025 K04` partial if
+upstream does not sign it.

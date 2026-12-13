@@ -1,0 +1,43 @@
+# cert-manager also writes `ca.crt` into each Secret; that Istio then asks no client certificate in
+# `Terminate` mode is unverified from source, so `mise run evidence` checks it on the handshake.
+#
+# Controls: OWASP-K8S-2025 K07
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: listener-flux
+  namespace: gateway
+spec:
+  secretName: listener-flux
+  dnsNames:
+    - flux.${test_domain}
+  usages:
+    - digital signature
+    - server auth
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: ingress-ca
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: listener-storefront
+  namespace: gateway
+spec:
+  secretName: listener-storefront
+  dnsNames:
+    - storefront.${test_domain}
+  usages:
+    - digital signature
+    - server auth
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: ingress-ca

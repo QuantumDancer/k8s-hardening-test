@@ -2,6 +2,37 @@
   {
     "apiVersion": "security.istio.io/v1",
     "kind": "AuthorizationPolicy",
+    "namespace": "flux-web",
+    "name": "flux-web-from-gateway",
+    "spec": {
+      "action": "ALLOW",
+      "rules": [
+        {
+          "from": [
+            {
+              "source": {
+                "principals": [
+                  "cluster.local/ns/gateway/sa/gateway-istio"
+                ]
+              }
+            }
+          ],
+          "to": [
+            {
+              "operation": {
+                "ports": [
+                  "9080"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "apiVersion": "security.istio.io/v1",
+    "kind": "AuthorizationPolicy",
     "namespace": "payments",
     "name": "platform-allow-nothing",
     "spec": {}
