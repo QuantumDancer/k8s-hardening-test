@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+#MISE description="Lower .comment-baseline to the current prose comment counts"
+set -euo pipefail
+
+exec "$(dirname "${BASH_SOURCE[0]}")/../../scripts/comment-ratchet.sh" --update

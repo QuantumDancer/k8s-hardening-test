@@ -1,22 +1,12 @@
 #!/usr/bin/env bash
-# Usage: apply-github-settings.sh [owner/repo]
-#
-# Applies the repo's protection as code: the `main` ruleset from .github/rulesets/main.json,
-# squash-only merges, secret scanning with push protection, and Dependabot alerts (which
-# Renovate's vulnerability PRs depend on). Human-run: it needs the owner's `gh` login with admin
-# rights on the repo. Running it again changes nothing, so it is also how drift is undone.
-#
 # Controls: OWASP-K8S-2025 K04
 set -euo pipefail
 
 repo=${1:-QuantumDancer/k8s-hardening-test}
 definition="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/.github/rulesets/main.json"
 
-# --- The ruleset definition ---------------------------------------------------------------------
 # JSON holds no comments, so the reasons for .github/rulesets/main.json are here.
 #
-# - No direct pushes: the `pull_request` rule makes every change to `main` arrive by pull request.
-#   No force pushes and no deletion: `non_fast_forward` and `deletion`.
 # - `allowed_merge_methods: [squash]` with `required_linear_history`: GitHub writes and signs the
 #   squash commit, and the PR title becomes its Conventional Commit subject. The repo settings
 #   below switch the other two methods off as well, so the merge button does not offer them.
@@ -36,12 +26,10 @@ definition="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/.github/rulesets/ma
 #   `bypass_mode: always` would let the admin push straight to `main`; `exempt` would skip the
 #   rules silently, without an audit entry.
 
-# --- Read before any write -----------------------------------------------------------------------
-# The ruleset is found by its name, the one key that survives being deleted and recreated. Every
-# read and judgement happens before the first write, so a failure here leaves the repo untouched.
-# With `pipefail`, a failed read stops the script instead of looking like an empty list, which
-# would create a second ruleset next to the first. `includes_parents=false` keeps out rulesets
-# inherited from an organization, which a repository-level PUT could not update.
+# The ruleset is found by its name, the one key that survives being deleted and recreated. With
+# `pipefail`, a failed read stops the script instead of looking like an empty list, which would
+# create a second ruleset next to the first. `includes_parents=false` keeps out rulesets inherited
+# from an organization, which a repository-level PUT could not update.
 name=$(jq -r .name "$definition")
 ids=$(gh api --paginate "repos/$repo/rulesets?includes_parents=false" |
   jq -r --arg name "$name" '.[] | select(.name == $name) | .id')
@@ -53,10 +41,8 @@ if ((${#ids[@]} > 1)); then
   exit 1
 fi
 
-# --- Repo settings -------------------------------------------------------------------------------
 # Before the ruleset, so that the ruleset's squash-only rule meets a repo that already offers only
-# squash. A PATCH sets these fields to fixed values and leaves the others alone, so repeating it
-# changes nothing. Secret scanning and push protection are free on a public repo.
+# squash.
 gh api --method PATCH "repos/$repo" --input - >/dev/null <<'JSON'
 {
   "allow_squash_merge": true,
@@ -70,12 +56,8 @@ gh api --method PATCH "repos/$repo" --input - >/dev/null <<'JSON'
 }
 JSON
 
-# Dependabot alerts have an endpoint of their own; PUT turns them on and is a no-op when on.
 gh api --method PUT "repos/$repo/vulnerability-alerts"
 
-# --- The ruleset ---------------------------------------------------------------------------------
-# Create it when absent; otherwise PUT the whole definition over it, which replaces its rules,
-# bypass list and conditions, so edits made in the web UI are reverted to the committed ones.
 if [[ -z "${ids[0]}" ]]; then
   gh api --method POST "repos/$repo/rulesets" --input "$definition" >/dev/null
   echo "apply-github-settings: created ruleset \"$name\" on $repo"

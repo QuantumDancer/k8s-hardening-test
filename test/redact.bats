@@ -1,7 +1,4 @@
 #!/usr/bin/env bats
-# scripts/redact.sh, the one redaction step every evidence file passes through (ADR 0010). It is a
-# filter: raw text in, the same text with each confidential value replaced by its placeholder out.
-# The values file is a fixture in the test's directory, so no real value is read.
 
 bats_require_minimum_version 1.5.0
 
@@ -44,13 +41,10 @@ VALUES
   [[ "$output" == *'"<workstation-ip>/32"'* ]]
   [[ "$output" == *'"accountId": "<sandbox-account-id>"'* ]]
   [[ "$output" == *'"arn:aws:iam::<sandbox-account-id>:role/aws-reserved/'* ]]
-  # Matched ignoring case, as the confidentiality hooks match.
   [[ "$output" == *'"ssoSession": "<sso-session>"'* ]]
   [[ "$output" != *"$ACCOUNT"* && "$output" != *"$IP"* && "$output" != *[Ee]xample-[Ss][Ss][Oo]* ]]
 }
 
-# Identity Center names each permission set's role `AWSReservedSSO_<permission set>_<suffix>`, the
-# suffix 16 hex digits unique to the instance. The permission set name is the repo's own and stays.
 @test "an SSO role keeps its permission set name and loses its suffix" {
   local raw="{\"principalArn\": \"arn:aws:iam::$ACCOUNT:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_k8sht-storefront-lead_76425a07ab12cd34\",
  \"username\": \"arn:aws:sts::$ACCOUNT:assumed-role/AWSReservedSSO_k8sht_platform-engineer_0f1e2d3c4b5a6978/{{SessionName}}\"}"
@@ -81,8 +75,6 @@ VALUES
   [[ "$output" == '{"arn": "arn:aws:ecr:eu-central-1:<account-id>:repository/x", "AccountId": "<account-id>"}' ]]
 }
 
-# A commit SHA or a resource ID is hex, so a run of 12 digits inside one is not an account ID.
-# Redacting it corrupted evidence/manifest.json's `commit` and a security group ID (seen on 2026-12-06).
 @test "a 12-digit run inside a hex or alphanumeric string is not an account ID" {
   local raw="{\"commit\": \"ab${UNLISTED_ACCOUNT}cd01\", \"sg\": \"sg-${UNLISTED_ACCOUNT}abcde\", \"eni\": \"eni-0${UNLISTED_ACCOUNT}\"}"
   run --separate-stderr "$REDACT" "$VALUES" <<<"$raw"
@@ -90,9 +82,6 @@ VALUES
   [[ "$output" == "$raw" ]]
 }
 
-# `kubectl auth whoami` on EKS prints the session's temporary access key ID (ASIA...) and the
-# role's unique ID (AROA...) as extra attributes (seen live on 2026-12-12, #107). Neither is a
-# listed value nor a 12-digit number, so the steps above alone left both in the pasted output.
 @test "a temporary access key ID and a role unique ID are replaced by placeholders" {
   # Spelled in pieces, as the account IDs are, so that the secret scan does not take them for keys.
   local key="ASIA""ABCDEFGHIJKLMNOP" role_id="AROA""ABCDEFGHIJKLMNOPQ"
@@ -113,7 +102,6 @@ principalId   $role_id:test-user"
 }
 
 @test "a value that contains another value is replaced whole" {
-  # The account ID is a substring of a longer listed value: the longer one must win.
   printf 'sandbox-account-id=%s\nsso-profile=k8sht-%s-admin\n' "$ACCOUNT" "$ACCOUNT" >"$VALUES"
   run --separate-stderr "$REDACT" "$VALUES" <<<"profile k8sht-$ACCOUNT-admin"
   ((status == 0))
@@ -121,7 +109,6 @@ principalId   $role_id:test-user"
 }
 
 @test "a value with regular expression characters is matched literally" {
-  # The dots of an IP must not match any character.
   run --separate-stderr "$REDACT" "$VALUES" <<<"cidr 203x0x113x7/32, ip $IP"
   ((status == 0))
   [[ "$output" == 'cidr 203x0x113x7/32, ip <workstation-ip>' ]]

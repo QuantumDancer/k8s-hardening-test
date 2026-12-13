@@ -1,13 +1,7 @@
 #!/usr/bin/env bats
-# scripts/provisioner-credentials.sh, run as the AWS CLI and SDKs run a profile's
-# `credential_process`: no arguments, from any directory, JSON expected on stdout. `aws` is a stub on
-# PATH that records its arguments and answers `sts assume-role` with credentials expiring at
-# $STUB_EXPIRATION, so STS is never called. `$XDG_RUNTIME_DIR` points into the test's directory.
-#
-# The script reads the sandbox account ID through scripts/confidential-value.sh, which finds the
-# confidential values file through the shared Git directory. So each test copies both scripts into
-# a throwaway repo that holds a fake values file, and runs the copy from outside that repo. The
-# script sources scripts/session-lib.sh for the cache path, so that is copied too.
+# scripts/confidential-value.sh finds the confidential values file through the shared Git
+# directory, so each test copies the scripts into a throwaway repo that holds a fake values file,
+# and runs the copy from outside that repo.
 #
 # Output format source: botocore 1.44.4 (the AWS CLI v2.42.5's), credentials.py `ProcessProvider`,
 # which requires `Version` 1 and reads `AccessKeyId`, `SecretAccessKey`, `SessionToken` and
@@ -36,7 +30,6 @@ setup() {
   STUB_EXPIRATION=$(in_minutes 60)
   export STUB_EXPIRATION
 
-  # The stub answers `sts assume-role` in the AWS CLI's JSON shape, one line per call recorded.
   mkdir -p "$BATS_TEST_TMPDIR/bin"
   cat >"$BATS_TEST_TMPDIR/bin/aws" <<'STUB'
 #!/usr/bin/env bash
@@ -65,12 +58,10 @@ STUB
   cd "$BATS_TEST_TMPDIR" || exit
 }
 
-# An ISO 8601 time the given number of minutes from now, as the AWS CLI prints it.
 in_minutes() {
   date -u -d "$1 minutes" +%Y-%m-%dT%H:%M:%S+00:00
 }
 
-# A cache file as an earlier run would have left it.
 write_cache() {
   printf '{"Version":1,"AccessKeyId":"cached-access-key-id","SecretAccessKey":"cached-secret","SessionToken":"cached-token","Expiration":"%s"}\n' \
     "$1" >"$CACHE"

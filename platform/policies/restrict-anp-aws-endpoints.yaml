@@ -1,11 +1,9 @@
-# A team's ApplicationNetworkPolicy names an `amazonaws.com` host only when its namespace has the
-# Pod Identity opt-in, and then only exact service hosts (OWASP-K8S-2025 K08; ADR 0011, "Team
-# policies"; scope and match conditions: see disallow-anp-ipblock). AWS endpoints are useful only
-# with credentials, and credentials reach a pod only through Pod Identity, which the platform
-# grants per namespace with the label `k8s-hardening-test/pod-identity: enabled` (the Admin rule
-# that admits the agent's address keys on the same label). A team that can reach AWS without that
-# grant would be one stolen key from the whole API; a wildcard under `amazonaws.com` would reach
-# every customer's endpoints on the shared domain (AWS says the same of provider wildcards).
+# AWS endpoints are useful only with credentials, and credentials reach a pod only through Pod
+# Identity, which the platform grants per namespace with the label
+# `k8s-hardening-test/pod-identity: enabled` (the Admin rule that admits the agent's address keys
+# on the same label). A team that can reach AWS without that grant would be one stolen key from the
+# whole API; a wildcard under `amazonaws.com` would reach every customer's endpoints on the shared
+# domain (AWS says the same of provider wildcards).
 #
 # - A name is an AWS endpoint when it is `amazonaws.com` or ends in `.amazonaws.com`, compared
 #   lowercased and without a trailing dot, so neither `S3.AmazonAWS.com` nor `s3.amazonaws.com.`

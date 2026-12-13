@@ -1,12 +1,4 @@
 #!/usr/bin/env bats
-# The committed-evidence check (`check:evidence`), pointed at a small fixture repository holding
-# one commit, a manifest and a matrix header that name it, and redacted evidence. Tests assert
-# only the exit code and the message naming the file and what is wrong.
-#
-# Why it exists: in increment 2 the redaction step replaced a 12-digit run inside the manifest's
-# commit SHA and inside security group IDs, and the damaged evidence was committed. The redaction
-# has its own tests (test/redact.bats); this check looks at what was actually committed, whatever
-# step damaged it.
 
 CHECK="$BATS_TEST_DIRNAME/../scripts/evidence-check.sh"
 
@@ -25,8 +17,6 @@ setup() {
 | Evidence date: | 2026-12-08 |
 | Commit SHA: | \`$SHA\` |
 MATRIX
-  # Placeholders in the positions real evidence holds them: inside an ARN, after a permission set
-  # name, before a CIDR suffix.
   cat >"$ROOT/evidence/aws/access.json" <<'JSON'
 {"principal": "arn:aws:iam::<sandbox-account-id>:role/AWSReservedSSO_k8sht-it-security_<sso-role-suffix>",
  "cidr": "<workstation-ip>/32"}
@@ -55,8 +45,6 @@ JSON
 }
 
 @test "a manifest commit that is not a full SHA fails" {
-  # Short, so that only this rule trips: no placeholder for rule 1, and the matrix header is
-  # changed to match for rule 3.
   printf '{"commit": "%s"}\n' "${SHA:0:12}" >"$ROOT/evidence/manifest.json"
   sed -i "s/$SHA/${SHA:0:12}/" "$ROOT/docs/coverage-matrix.md"
   run "$CHECK" "$ROOT"
@@ -67,7 +55,6 @@ JSON
 
 @test "a manifest commit that is not in the history passes, since a squash merge drops it" {
   local other
-  # Full length in the fixture's object format, but no commit the fixture holds.
   other=$(printf 'f%.0s' $(seq "${#SHA}"))
   printf '{"commit": "%s"}\n' "$other" >"$ROOT/evidence/manifest.json"
   sed -i "s/$SHA/$other/" "$ROOT/docs/coverage-matrix.md"

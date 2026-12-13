@@ -1,7 +1,4 @@
 #!/usr/bin/env bats
-# The control-token cross-check (`check:matrix`), driven as `mise run check` drives it: pointed at
-# a small fixture tree that is a real Git repository, since the check scans `git ls-files`. Tests
-# assert only the exit code and the message naming the file and the offending token.
 
 # Citation tokens are spelled in pieces so that this file passes the cross-check and the
 # confidentiality hooks when it is committed: a literal token here would be a citation. For the
@@ -19,9 +16,6 @@ setup() {
   mkdir -p "$ROOT/docs/adr" "$ROOT/infra" "$ROOT/policies"
   git init --quiet --initial-branch=main "$ROOT"
 
-  # The passing tree: a partial row linking two files (one with an anchor), an implemented row
-  # and an AWS-managed row, each with its evidence, and planned rows with no Where, each cited
-  # where its Where says.
   cat >"$ROOT/docs/coverage-matrix.md" <<MATRIX
 # Coverage matrix
 
@@ -57,7 +51,6 @@ MATRIX
   echo '{}' >"$ROOT/evidence/bench.json"
   echo "A bare $BARE_CIS is discussed here." >"$ROOT/docs/adr/0001-x.md"
   echo "$BARE_CIS" >"$ROOT/GLOSSARY.md"
-  # Prose naming a benchmark, even with its edition, but no control id is not a citation.
   cat >"$ROOT/README.md" <<README
 Benchmarked against the OWASP Kubernetes Top 10 (2025) and the CIS EKS Auto Mode Benchmark.
 The CIS EKS Auto Mode v1.1.0 target comes with a short CIS EKS v2.1.0 delta.
@@ -72,14 +65,12 @@ metadata:
 POLICY
 }
 
-# Stages the fixture tree and runs the check against it.
 run_check() {
   git -C "$ROOT" add -A
   run "$CHECK" "$ROOT"
   echo "$output"
 }
 
-# Asserts that the last run failed and that its message contains each argument.
 assert_fails_naming() {
   ((status != 0))
   local expected
@@ -129,10 +120,6 @@ assert_fails_naming() {
   run_check
   assert_fails_naming "docs/coverage-matrix.md" "$EKS 3.1.1" "no Where"
 }
-
-# The statuses that claim proof must link it: `implemented` is "backed by evidence" and
-# `AWS-managed` is "defended with evidence" (the matrix's status list). Increment 2's review found
-# AWS-managed rows the ticket required to be complete, missing cells no check looked at.
 
 @test "an implemented row with an empty Evidence fails" {
   sed -i "s#| \[cluster\](evidence/cluster.json) |#| |#" "$ROOT/docs/coverage-matrix.md"

@@ -1,8 +1,3 @@
-# The session's EKS Auto Mode cluster (ADR 0003). Its public endpoint admits only the workstation
-# (ADR 0004), its API data is envelope-encrypted with a per-session customer-managed key (ADR
-# 0013), all five control plane log types go to a log group this module owns (ADR 0014), and the
-# provisioner is the only principal with an EKS access policy (ADR 0002).
-#
 # Vendor formats were checked against terraform-provider-aws v6.75.0
 # (website/docs/r/eks_cluster.html.markdown: the Auto Mode example, its cluster and node role
 # policies, and the arguments below) and the EKS user guide (control-plane-logs, envelope-encryption,
@@ -26,19 +21,10 @@ terraform {
 
 data "aws_caller_identity" "current" {}
 
-# The provisioner (ADR 0002), looked up rather than built from the session's caller ARN, so the
-# access entry names the role itself.
 data "aws_iam_role" "provisioner" {
   name = "k8sht-provisioner"
 }
 
-# ---------------------------------------------------------------------------------------------
-# The workstation's egress IP
-# ---------------------------------------------------------------------------------------------
-
-# Looked up at plan time, never committed (ADR 0004). The response body is the IP and a newline;
-# the postcondition follows the provider's "Usage with Postcondition" example
-# (hashicorp/terraform-provider-http, docs/data-sources/http.md).
 data "http" "workstation_ip" {
   url = "https://checkip.amazonaws.com"
 
@@ -53,13 +39,8 @@ data "http" "workstation_ip" {
 locals {
   workstation_ip = trimspace(data.http.workstation_ip.response_body)
 
-  # The five control plane log types, by their API names (EKS user guide, control-plane-logs).
   control_plane_log_types = ["api", "audit", "authenticator", "controllerManager", "scheduler"]
 }
-
-# ---------------------------------------------------------------------------------------------
-# Control plane log group
-# ---------------------------------------------------------------------------------------------
 
 # Created before the cluster under the name EKS writes to (`/aws/eks/<cluster>/cluster`, EKS user
 # guide, control-plane-logs), so EKS never creates an untracked group with unlimited retention,
@@ -76,19 +57,11 @@ resource "aws_cloudwatch_log_group" "control_plane" {
   retention_in_days = 1
 }
 
-# ---------------------------------------------------------------------------------------------
-# KMS keys: eks-secrets and node-storage
-# ---------------------------------------------------------------------------------------------
-
-# Two per-session keys, each created per session and scheduled for deletion at teardown with the
-# shortest window, 7 days (ADR 0013). #62 showed that the orphan check can tell a pending key
-# apart. They are separate so that the grants Auto Mode and EC2 need for the nodes' volumes never
-# land on the key that protects the cluster's Secrets.
+# Two keys, so that the grants Auto Mode and EC2 need for the nodes' volumes never land on the key
+# that protects the cluster's Secrets.
 #
-# Both policies open with the same statement: the account may administer the key through IAM, so
-# the provisioner (and the owner's SSO admin when the provisioner is broken) can manage, tag and
-# delete it. The actions are listed, rather than the usual `kms:*` or `Create*`, so that no IAM
-# policy can grant using the key: `Create*` would include kms:CreateGrant.
+# The administration statement lists its actions, rather than the usual `kms:*` or `Create*`, so
+# that no IAM policy can grant using the key: `Create*` would include kms:CreateGrant.
 locals {
   kms_account_administers_through_iam = {
     Sid       = "AccountAdministersThroughIam"
@@ -117,10 +90,8 @@ locals {
   }
 }
 
-# eks-secrets: the key EKS envelope-encrypts all Kubernetes API data with (KMS v2; EKS user guide,
-# envelope-encryption). Besides the administration statement, its policy holds one statement: the
-# provisioner, which calls CreateCluster, may describe the key and create the grant EKS uses it
-# through: "make sure that the kms:DescribeKey and kms:CreateGrant actions are permitted on the
+# The provisioner, which calls CreateCluster, may describe the eks-secrets key and create the grant
+# EKS uses it through: "make sure that the kms:DescribeKey and kms:CreateGrant actions are permitted on the
 # policy for the principal that calls the create-cluster API" (EKS user guide, enable-kms). The
 # same page says `kms:GrantIsForAWSResource` is not supported for CreateCluster, so the grant is
 # not narrowed by it. Neither EKS nor the cluster role needs a statement of its own: the cluster
@@ -145,10 +116,9 @@ resource "aws_kms_key" "eks_secrets" {
   })
 }
 
-# node-storage: the key the NodeClass encrypts every node's root and data volumes with (node-pools
-# unit, ADR 0003). Auto Mode launches the instances under the cluster role, so the policy is the
-# one the EKS user guide gives for that, verbatim but for the principal (auto-kms, "Step 1:
-# Configure the key policy", December 2026):
+# Auto Mode launches the instances under the cluster role, so the node-storage policy is the one
+# the EKS user guide gives for that, verbatim but for the principal (auto-kms, "Step 1: Configure
+# the key policy", December 2026):
 # - the cluster role may use the key for encryption, so it can launch encrypted volumes;
 # - the cluster role may create, list and revoke grants, but only for an AWS resource
 #   (`kms:GrantIsForAWSResource`), which is how EBS and EC2 come to decrypt the volume of a
@@ -188,17 +158,10 @@ resource "aws_kms_key" "node_storage" {
   })
 }
 
-# ---------------------------------------------------------------------------------------------
-# IAM roles, on the per-session path
-# ---------------------------------------------------------------------------------------------
-
-# The cluster role and its five managed policies: Auto Mode runs compute, block storage, load
-# balancing and networking under this role. The set is the EKS user guide's (auto-cluster-iam-role,
-# "Amazon EKS Auto Mode cluster IAM role", checked December 2026), which names
-# `AmazonEKSBlockStoragePolicyV2`. Increment 2 first attached the first-generation
-# `AmazonEKSBlockStoragePolicy`, following the provider's Auto Mode example, which the guide's list
-# no longer names. The V2 attachment has not been applied to a live cluster yet; the first session
-# that does so is its test.
+# The set is the EKS user guide's (auto-cluster-iam-role, "Amazon EKS Auto Mode cluster IAM role",
+# checked December 2026), which names `AmazonEKSBlockStoragePolicyV2`. The provider's Auto Mode
+# example still attaches the first-generation `AmazonEKSBlockStoragePolicy`, which the guide's
+# list no longer names.
 resource "aws_iam_role" "cluster" {
   name = "k8sht-eks-cluster"
   path = var.session_iam_path
@@ -290,9 +253,8 @@ resource "aws_iam_role_policy" "cluster_tags_auto_mode_resources" {
   })
 }
 
-# The node role holds exactly the minimal worker node policy and ECR pull-only, the two the
-# provider's Auto Mode example attaches, and nothing else (CIS-EKSAM-1.1.0 5.1.3). EKS gives it an
-# access entry with AmazonEKSAutoNodePolicy itself (EKS user guide, access-policy-permissions).
+# EKS gives the node role an access entry with AmazonEKSAutoNodePolicy itself (EKS user guide,
+# access-policy-permissions).
 resource "aws_iam_role" "node" {
   name = "k8sht-eks-node"
   path = var.session_iam_path
@@ -317,19 +279,14 @@ resource "aws_iam_role_policy_attachment" "node" {
   policy_arn = "arn:aws:iam::aws:policy/${each.key}"
 }
 
-# ---------------------------------------------------------------------------------------------
-# The cluster
-# ---------------------------------------------------------------------------------------------
-
 # The public endpoint is on, limited to the workstation's /32: a private-only endpoint
 # (CIS-EKSAM-1.1.0 5.4.2) is an exception without a VPN or Direct Connect (ADR 0004).
 #trivy:ignore:AWS-0040
 resource "aws_eks_cluster" "session" {
   name = var.cluster_name
 
-  # The newest version in EKS standard support (`aws eks describe-cluster-versions`, December
-  # 2026: 1.37, standard support until 2027-12-01), and STANDARD support, so the cluster is never
-  # silently billed for extended support. A bump is a deliberate change here.
+  # STANDARD support, so the cluster is never silently billed for extended support: 1.37 has
+  # standard support until 2027-12-01.
   version = "1.37"
   upgrade_policy {
     support_type = "STANDARD"
@@ -337,17 +294,14 @@ resource "aws_eks_cluster" "session" {
 
   role_arn = aws_iam_role.cluster.arn
 
-  # Access entries are the only way in (CIS-EKSAM-1.1.0 4.1.7, 5.5.1). The creator gets no implicit
-  # admin: the provisioner's entry is declared below instead (ADR 0002).
   access_config {
     authentication_mode                         = "API"
     bootstrap_cluster_creator_admin_permissions = false
   }
 
   # Auto Mode: compute, block storage and load balancing must be enabled together, and the
-  # self-managed add-ons off (provider docs). Of the built-in pools only `system` runs; workloads
-  # get the platform's own NodeClass and NodePools (ADR 0003, node-pools unit). Load balancing
-  # stays enabled although ADR 0004 creates no AWS load balancer, because the API requires it.
+  # self-managed add-ons off (provider docs). Load balancing stays enabled although ADR 0004
+  # creates no AWS load balancer, because the API requires it.
   bootstrap_self_managed_addons = false
   compute_config {
     enabled       = true
@@ -402,13 +356,7 @@ resource "aws_eks_cluster" "session" {
   ]
 }
 
-# ---------------------------------------------------------------------------------------------
-# Access entries
-# ---------------------------------------------------------------------------------------------
-
-# The provisioner is the only principal with an EKS access policy, AmazonEKSClusterAdminPolicy at
-# cluster scope (CIS-EKSAM-1.1.0 4.1.1, ADR 0002): it bootstraps Flux before any RBAC exists and is
-# the break-glass path. Policy ARN from the EKS user guide, access-policy-permissions.
+# Policy ARN from the EKS user guide, access-policy-permissions.
 resource "aws_eks_access_entry" "provisioner" {
   cluster_name  = aws_eks_cluster.session.name
   principal_arn = data.aws_iam_role.provisioner.arn
@@ -425,9 +373,7 @@ resource "aws_eks_access_policy_association" "provisioner_cluster_admin" {
   }
 }
 
-# Each Identity Center group's Kubernetes group (ADR 0002). The keys are the identity unit's group
-# names, which are also its permission set names; the values are what RBAC binds to in increment 3.
-# Until then, these entries authenticate but grant nothing.
+# The keys are the identity unit's group names, which are also its permission set names.
 locals {
   kubernetes_group_of_group = {
     "k8sht-platform-engineer"    = "k8sht:platform-engineer"
@@ -464,10 +410,8 @@ data "aws_iam_roles" "persona" {
   }
 }
 
-# One STANDARD entry per persona role, with exactly one Kubernetes group and no access policy, so
-# every right the persona gets comes from RBAC (ADR 0002, CIS-EKSAM-1.1.0 4.1.1 and 5.5.1). The
-# username is left unset: EKS then uses the assumed-role ARN with `{{SessionName}}`, which for an
-# Identity Center role is the user's name, so the audit log names the person (ADR 0014). EKS
+# The username is left unset: EKS then uses the assumed-role ARN with `{{SessionName}}`, which for
+# an Identity Center role is the user's name, so the audit log names the person (ADR 0014). EKS
 # accepts the role's path in the principal ARN and drops it from that username (EKS user guide,
 # creating-access-entries).
 resource "aws_eks_access_entry" "persona" {

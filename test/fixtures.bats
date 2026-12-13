@@ -1,8 +1,4 @@
 #!/usr/bin/env bats
-# The recordings under test/fixtures/ (how to add one: test/fixtures/README.md). A recording is a
-# tool's real response, redacted, so it must hold placeholders only. These tests hold every file
-# there to the rules of committed evidence, whatever the tests that replay it do.
-# With no recording yet (before the first live run that is captured), they pass over nothing.
 
 bats_require_minimum_version 1.5.0
 
@@ -29,7 +25,6 @@ recordings() { find "$FIXTURES" -type f -name '*.json' | sort; }
 }
 
 @test "every recording passes the evidence check's placeholder rule" {
-  # check:evidence reads <root>/evidence, so the fixtures stand in for it in a scratch root.
   local root="$BATS_TEST_TMPDIR/root"
   mkdir -p "$root"
   cp -R "$FIXTURES" "$root/evidence"

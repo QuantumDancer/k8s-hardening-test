@@ -1,8 +1,3 @@
-# The session's VPC (ADR 0004): two AZs, the minimum EKS accepts, each with a public and a private
-# subnet. Nodes live only in the private subnets, without public IPs; egress goes through one NAT
-# gateway plus the free S3 gateway endpoint. Flow logs record all traffic for the session and are
-# destroyed with it.
-#
 # Controls: OWASP-K8S-2025 K10 (the VPC flow logs), CIS-EKSAM-1.1.0 5.4.3 (the private subnets the NodeClass pins every node to)
 
 terraform {
@@ -21,9 +16,8 @@ data "aws_caller_identity" "current" {}
 locals {
   region = data.aws_region.current.region
 
-  # AZ a and b of the cluster Region. Private subnets are /18s: with the VPC CNI under Auto Mode
-  # every pod takes a VPC address, so the nodes' subnets get the bulk of the /16. Public subnets
-  # hold only the NAT gateway and get a /24 each.
+  # Private subnets are /18s: with the VPC CNI under Auto Mode every pod takes a VPC address, so the
+  # nodes' subnets get the bulk of the /16.
   azs = {
     a = { private = cidrsubnet("10.0.0.0/16", 2, 0), public = cidrsubnet("10.0.0.0/16", 8, 128) }
     b = { private = cidrsubnet("10.0.0.0/16", 2, 1), public = cidrsubnet("10.0.0.0/16", 8, 129) }
@@ -40,10 +34,6 @@ resource "aws_vpc" "session" {
 
   tags = { Name = "k8sht-session" }
 }
-
-# ---------------------------------------------------------------------------------------------
-# Public side: the internet gateway and the NAT gateway's subnets
-# ---------------------------------------------------------------------------------------------
 
 resource "aws_internet_gateway" "session" {
   vpc_id = aws_vpc.session.id
@@ -97,14 +87,8 @@ resource "aws_nat_gateway" "session" {
   depends_on = [aws_internet_gateway.session]
 }
 
-# ---------------------------------------------------------------------------------------------
-# Private side: where the cluster and every node live
-# ---------------------------------------------------------------------------------------------
-
 # `kubernetes.io/role/internal-elb` is the tag EKS Auto Mode documents for private subnets (EKS
-# user guide, automode/tag-subnets-auto.adoc). The NodeClass (node-pools unit) selects these
-# subnets by ID, which is what keeps every node private, and turns public IPs off itself.
-# `map_public_ip_on_launch` stays at its default, false.
+# user guide, automode/tag-subnets-auto.adoc).
 resource "aws_subnet" "private" {
   for_each = local.azs
 
@@ -118,8 +102,6 @@ resource "aws_subnet" "private" {
   }
 }
 
-# One route table per private subnet, both through the one NAT gateway, so moving to a NAT gateway
-# per AZ changes only the route.
 resource "aws_route_table" "private" {
   for_each = local.azs
 
@@ -142,7 +124,6 @@ resource "aws_route_table_association" "private" {
   route_table_id = aws_route_table.private[each.key].id
 }
 
-# Free, and it keeps S3 traffic (ECR image layers among it) off the NAT gateway's per-GB charge.
 resource "aws_vpc_endpoint" "s3" {
   vpc_id            = aws_vpc.session.id
   service_name      = "com.amazonaws.${local.region}.s3"
@@ -151,11 +132,6 @@ resource "aws_vpc_endpoint" "s3" {
   tags              = { Name = "k8sht-session-s3" }
 }
 
-# ---------------------------------------------------------------------------------------------
-# Flow logs
-# ---------------------------------------------------------------------------------------------
-
-# One day is enough for a session that is torn down the same day; the group goes with the unit.
 # The name sits under the per-session prefix the orphan check lists log groups by.
 #
 # No customer-managed key: one would be another per-session key for a log that lives a day.
@@ -174,8 +150,7 @@ resource "aws_cloudwatch_log_group" "flow_logs" {
 # live stop showed flow-log delivery recreating the group 8 seconds after the destroy deleted it,
 # untagged and without retention, and the orphan check rightly reported it. The guide does not say
 # whether delivery into an existing group needs the permission.
-# TODO: confirm at the next live start that the flow log's delivery status is SUCCESS and records
-# arrive; if they do not, put the permission back and delete the flow log before the group instead.
+# TODO(#133): confirm live that delivery status is SUCCESS and records arrive without it.
 resource "aws_iam_role" "flow_logs" {
   name = "k8sht-vpc-flow-logs"
   path = var.session_iam_path

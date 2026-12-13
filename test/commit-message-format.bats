@@ -1,7 +1,4 @@
 #!/usr/bin/env bats
-# The commit-msg hook's format rules, driven by a real `git commit` in a throwaway repository, as
-# in confidentiality-hooks.bats. Only the format is under test here, so the values file holds one
-# fake value that no message below contains.
 
 setup() {
   local hooks_dir
@@ -16,13 +13,11 @@ setup() {
   echo "test-domain=example.test" >confidential-values
 }
 
-# Commits nothing with the message in the file $1, so each test reads as the message it checks.
 commit_with_message() {
   run git commit --quiet --allow-empty --file "$1"
   echo "$output"
 }
 
-# Body prose longer than the 72-character limit.
 LONG_PROSE="The pre-commit hook scans each staged file on its own, so a block names the file."
 
 @test "a well-formed message passes: subject, blank line, wrapped body, trailer" {
@@ -87,7 +82,6 @@ EOF
 }
 
 @test "comment lines from the editor template are not checked" {
-  # The editor writes the subject above Git's template, whose comment lines run past 72.
   GIT_EDITOR="sed -i '1i docs: add notes'" run git commit --quiet --allow-empty --verbose
   echo "$output"
   ((status == 0))

@@ -32,7 +32,6 @@ spec:
       securityContext:
         privileged: true
 ---
-# Only the init container is privileged.
 apiVersion: v1
 kind: Pod
 metadata:

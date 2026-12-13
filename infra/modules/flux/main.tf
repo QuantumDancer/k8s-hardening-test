@@ -1,12 +1,5 @@
-# Flux, installed into the session's cluster by Flux Operator's bootstrap module, which hands
-# everything it installs to Flux once Flux runs (ADR 0007): the Flux Operator's Helm release and the
-# `FluxInstance` are taken over by the `flux` Kustomization (clusters/sandbox/flux.yaml), after
-# which the bootstrap leaves them alone. So this unit's bootstrap matters once per session. The
-# `FluxInstance` syncs
-# `clusters/sandbox/` from the branch's signed platform artifact in the public GHCR package,
-# anonymously and after verifying its cosign signature, so no registry or Git credential exists in
-# state, in the cluster or on the workstation. This unit is only ever applied, never
-# destroyed: stop.sh removes it from state, because the cluster it lives in is about to be deleted.
+# This unit is only ever applied, never destroyed: stop.sh removes it from state, because the
+# cluster it lives in is about to be deleted.
 #
 # Vendor formats were checked against the module's v0.10.0 sources
 # (controlplaneio-fluxcd/terraform-kubernetes-flux-operator-bootstrap: variables.tf, versions.tf,
@@ -31,9 +24,8 @@ terraform {
   }
 }
 
-# Both providers reach the cluster through the provisioner profile, as the `node-pools` unit and
-# kubectl do (docs/session.md). The bootstrap module does not need the API at plan time, so this
-# unit plans before the cluster exists.
+# The bootstrap module does not need the API at plan time, so this unit plans before the cluster
+# exists.
 provider "kubernetes" {
   host                   = var.endpoint
   cluster_ca_certificate = base64decode(var.certificate_authority_data)
@@ -58,34 +50,25 @@ provider "helm" {
 
 locals {
   # Flux syncs the branch's platform artifact from GHCR, not Git: source-controller cannot read
-  # this repository's SHA-256 object format (ADR 0007). The variable takes the branch name, and the
-  # module, not the manifest, turns it into the artifact's tag (the branch with `/` as `-`; the
-  # same derivation as in .github/workflows/publish.yml, scripts/session-lib.sh and this unit's
-  # terragrunt.hcl, so change them together) and into the subject the artifact's cosign signature
-  # must carry. The artifact URL is likewise written in publish.yml (`ARTIFACT_REPOSITORY`),
-  # scripts/session-lib.sh and the unit's terragrunt.hcl.
+  # this repository's SHA-256 object format (ADR 0007). The artifact's tag (the branch with `/` as
+  # `-`) is derived the same way in .github/workflows/publish.yml, scripts/session-lib.sh and this
+  # unit's terragrunt.hcl, and the artifact URL is written in all three too (`ARTIFACT_REPOSITORY`
+  # in publish.yml): change them together.
   #
   # `flux_artifact_url` only aliases the variable: test/flux-sync.bats reads the module and the
   # manifest alike by stripping `local.`, so every value the sync block names must be a `local.`.
   flux_artifact_url = var.artifact_url
   flux_sync_tag     = replace(var.sync_ref, "/", "-")
 
-  # The certificate subject of the publish workflow run on exactly the synced branch, as an
-  # anchored regexp (Go RE2) with the dots escaped; the branch keeps its `/`. Fulcio's SAN for a
-  # GitHub Actions run is `job_workflow_ref`, `<owner>/<repo>/<workflow path>@<ref>`, prefixed with
-  # the server URL (sigstore/fulcio docs/oid-info.md and docs.github.com OIDC reference). The
-  # owner's casing here is as GitHub displays it; that the certificate carries the same casing is
-  # not yet verified, the first `cosign verify` of a published artifact (#95's live step) confirms
-  # it. Only `.` needs escaping: the `sync_ref` validation in variables.tf keeps every other regexp metacharacter out.
+  # Fulcio's SAN for a GitHub Actions run is `job_workflow_ref`,
+  # `<owner>/<repo>/<workflow path>@<ref>`, prefixed with the server URL (sigstore/fulcio
+  # docs/oid-info.md and docs.github.com OIDC reference). Only `.` needs escaping: the `sync_ref` validation in variables.tf keeps every other
+  # regexp metacharacter out.
   # The dots are escaped as the class `[.]`, not `\.`: the value also travels through the
   # bootstrap Job's runtime-info ConfigMap, which writes it into a double-quoted YAML scalar, where
   # `\.` is an invalid escape that failed the first live bootstrap (#107).
   flux_verify_subject = "^https://github[.]com/${replace(var.repository, ".", "[.]")}/[.]github/workflows/publish[.]yml@refs/heads/${replace(var.sync_ref, ".", "[.]")}$"
 
-  # The PSA and classification labels of `flux-system` (the latter satisfy
-  # platform/policies/require-namespace-classification.yaml once Kyverno runs, OWASP-K8S-2025
-  # K07). The module writes them at creation (`common_metadata`) and the FluxInstance's
-  # `commonMetadata` keeps them once Flux owns the namespace.
   flux_system_labels = {
     "pod-security.kubernetes.io/enforce"         = "restricted"
     "pod-security.kubernetes.io/enforce-version" = "latest"
@@ -93,8 +76,6 @@ locals {
     "k8s-hardening-test/owner"                   = "platform-engineering"
   }
 
-  # The toleration of the `platform` pool's taint (infra/modules/node-pools), for the Operator's
-  # chart values and the bootstrap Job. The controllers' copy is in the patch text below.
   platform_toleration = {
     key      = "k8s-hardening-test/pool"
     operator = "Equal"
@@ -102,13 +83,11 @@ locals {
     effect   = "NoSchedule"
   }
 
-  # No `pullSecret`: the package is public and the sync is anonymous. `distribution.registry` is
-  # Flux's own image registry. The distribution manifests ship inside the Flux Operator, so no
-  # `artifact` is set and nothing else is pulled. The `verify` patch is Flux Operator's documented
-  # way to add cosign keyless verification to the generated `OCIRepository` (v0.64.1
+  # The distribution manifests ship inside the Flux Operator, so no `artifact` is set and nothing
+  # else is pulled. The `verify` patch is Flux Operator's documented way to add cosign keyless
+  # verification to the generated `OCIRepository` (v0.64.1
   # docs/guides/instance/instance-customization.md); a patch target must not name a namespace.
-  # Keep this and clusters/sandbox/flux/fluxinstance.yaml in step: test/flux-sync.bats compares them
-  # (the sync block and the patch; `commonMetadata` is the same labels as `flux_system_labels`).
+  # Keep this and clusters/sandbox/flux/fluxinstance.yaml in step: test/flux-sync.bats compares them.
   flux_instance = {
     apiVersion = "fluxcd.controlplane.io/v1"
     kind       = "FluxInstance"
@@ -120,8 +99,7 @@ locals {
       }
       # Flux's default policies include an `allow-egress` that lets every Flux pod reach anywhere,
       # which under additive NetworkPolicy semantics would cancel the egress limits of
-      # network-policy.tf. Off, with that file and the `flux-system` rules of later components
-      # in their place (ADR 0011). Same value in clusters/sandbox/flux/fluxinstance.yaml.
+      # network-policy.tf. Same value in clusters/sandbox/flux/fluxinstance.yaml.
       cluster = {
         networkPolicy = false
       }
@@ -147,9 +125,6 @@ locals {
           EOT
           target = { kind = "OCIRepository", name = "flux-system" }
           }, {
-          # Flux's controllers on the tainted `platform` pool (ADR 0003; the taint and label are
-          # in infra/modules/node-pools). Increment 3 left them unplaced, so they landed on the
-          # Spot `product` pool: an oversight, fixed here and in the manifest in Git.
           patch  = <<-EOT
             - op: add
               path: /spec/template/spec/nodeSelector
@@ -170,16 +145,14 @@ locals {
   }
 }
 
-# The namespace of the module's bootstrap Job, owned here instead of by the module
-# (`create_bootstrap_namespace = false`) so that it can carry a PSA label the module's
-# `common_metadata` would also put on `flux-system`. It is `baseline`, not `restricted`: the Job's
-# pod fails `restricted` (allowPrivilegeEscalation, capabilities, runAsNonRoot, seccompProfile) and
-# the module v0.10.0 has no securityContext input for it. The namespace is on the PSA level
-# allowlist (platform/policies/require-namespace-psa-level.yaml), and the Kyverno pod policy for
-# 4.2.5 excludes it (platform/policies/require-no-privilege-escalation.yaml). The name is the
-# module's `bootstrap_namespace` default. The classification labels are what
-# platform/policies/require-namespace-classification.yaml asks for. Controls: OWASP-K8S-2025 K01,
-# OWASP-K8S-2025 K07
+# Owned here instead of by the module (`create_bootstrap_namespace = false`) so that it can carry a
+# PSA label the module's `common_metadata` would also put on `flux-system`. It is `baseline`, not
+# `restricted`: the Job's pod fails `restricted` (allowPrivilegeEscalation, capabilities,
+# runAsNonRoot, seccompProfile) and the module v0.10.0 has no securityContext input for it. The
+# namespace is on the PSA level allowlist (platform/policies/require-namespace-psa-level.yaml), and
+# the Kyverno pod policy for 4.2.5 excludes it (platform/policies/require-no-privilege-escalation.yaml).
+#
+# Controls: OWASP-K8S-2025 K01, OWASP-K8S-2025 K07
 resource "kubernetes_namespace_v1" "bootstrap" {
   metadata {
     name = "flux-operator-bootstrap"
@@ -196,25 +169,19 @@ module "flux_operator_bootstrap" {
   source  = "controlplaneio-fluxcd/flux-operator-bootstrap/kubernetes"
   version = "0.10.0"
 
-  # Bumping this re-runs the bootstrap Job without any input changing. Inputs that do change
-  # (the ref, the Flux or chart version) re-run it by themselves.
   revision = 1
 
   # The module's `timeout` (v0.10.0 variables.tf, default 10m) is shared by the Helm release and the
   # wait for the FluxInstance to be Ready, so a bootstrap that can never finish (source-controller
   # unable to pull the artifact) ends here instead of after 10 minutes. 4 minutes: the bootstrap
-  # measured 1m18s on 2026-12-12 (#107; the Job 76 s), on a cluster whose Auto Mode nodes it had to
-  # wait for, so it includes a cold node launch. About three times that leaves room for a slow image
-  # pull or node launch; a bootstrap past it is stuck, not slow. The session watchdog
-  # (scripts/session-watch.sh) reports a failing source after 2 minutes anyway.
+  # measured 1m18s (#107), including a cold Auto Mode node launch, so about three times that; a
+  # bootstrap past it is stuck, not slow.
   timeout = "4m"
 
   # The bootstrap namespace is this unit's own (above), so the module's `common_metadata` reaches
-  # only `flux-system`, which it creates for the FluxInstance. A server-side dry-run of
-  # `pod-security.kubernetes.io/enforce=restricted` on `flux-system` passed with no warnings (#90).
-  # The same labels are in the FluxInstance's `commonMetadata`, so they hold once Flux adopts the
-  # namespace and the bootstrap stops writing it (the module's README, "Common metadata on created
-  # namespaces").
+  # only `flux-system`. The same labels are in the FluxInstance's `commonMetadata`, so they hold
+  # once Flux adopts the namespace and the bootstrap stops writing it (the module's README,
+  # "Common metadata on created namespaces").
   create_bootstrap_namespace = false
   common_metadata = {
     labels = local.flux_system_labels
@@ -243,9 +210,8 @@ module "flux_operator_bootstrap" {
     #
     # Redo it when the version is bumped. Controls: OWASP-K8S-2025 K04
     #
-    # The Operator runs on the `platform` pool (ADR 0003), as the HelmRelease that takes the
-    # release over says too (clusters/sandbox/flux/helmrelease.yaml: keep the two in step, or the
-    # takeover moves the pod). Increment 3 placed neither: an oversight.
+    # Keep the Operator's placement in step with the HelmRelease that takes the release over
+    # (clusters/sandbox/flux/helmrelease.yaml), or the takeover moves the pod.
     operator_chart = {
       version = var.operator_chart_version
       values_yaml = yamlencode({
@@ -255,10 +221,7 @@ module "flux_operator_bootstrap" {
     }
   }
 
-  # The bootstrap Job's pod, which the Job itself runs before any Flux exists. Both settings are
-  # needed: the toleration lets it onto the tainted `platform` pool, and the affinity (which
-  # replaces the module's default `kubernetes.io/os=linux`, so that is repeated) keeps it off the
-  # `product` pool.
+  # The affinity replaces the module's default `kubernetes.io/os=linux`, so that is repeated.
   job = {
     tolerations = [local.platform_toleration]
     affinity = {
@@ -275,10 +238,6 @@ module "flux_operator_bootstrap" {
     }
   }
 
-  # The values the platform's layers and the `flux` Kustomization substitute through
-  # `postBuild.substituteFrom` (ADR 0007): the cluster name and Region, and what the `FluxInstance`
-  # manifest in Git needs to match the one the bootstrap applied (flux_*).
-  #
   # Why `runtime_info` and not a ConfigMap of this unit's own: the bootstrap Job writes the
   # ConfigMap before it applies the `FluxInstance` (v0.10.0 README, "Runtime Info and Variable
   # Substitution"), so every layer finds it on its first reconcile. A ConfigMap this unit wrote
@@ -287,7 +246,7 @@ module "flux_operator_bootstrap" {
   # `flux-system` to exist beforehand, but the module creates that namespace; making it this unit's
   # too would take over a namespace the module labels and the FluxInstance later adopts, for the
   # sake of one name. The price is the fixed name
-  # `flux-runtime-info`, which the layers' `substituteFrom` now use.
+  # `flux-runtime-info`, which the layers' `substituteFrom` use.
   #
   # The Job also runs `flux envsubst --strict` over `instance_yaml`, so a `${name}` in it would be
   # substituted at bootstrap; it has none (its `$` are regexp anchors), and test/flux-sync.bats
@@ -302,18 +261,13 @@ module "flux_operator_bootstrap" {
         flux_sync_tag       = local.flux_sync_tag
         flux_sync_path      = var.sync_path
         flux_verify_subject = local.flux_verify_subject
-        # The API server's addresses for the layers' NetworkPolicy peers: the two private-subnet
-        # CIDRs (the control-plane ENIs) and the `kubernetes` Service's ClusterIP as a /32
-        # (platform/kyverno/networkpolicy.yaml). One value for every layer, so each addresses the
-        # API server the same way without a CIDR in Git (ADR 0011). Plain values, not a list: the
-        # bootstrap Job writes each into a double-quoted YAML scalar (`printf '  %s: "%s"'`) and
-        # exports it through `sh -c "export k=v"` (the module's bootstrap.sh), so a value with a
-        # quote, a backslash or a space breaks the bootstrap, as the JSON and flow-sequence forms
-        # did on the first live starts (#110). test/runtime-info.bats holds check:platform's
-        # placeholders to that path. The upstream code: `scripts/bootstrap.sh` of the registry
-        # module (v0.10.0, the `version` above), sections "Runtime info ConfigMap" and "Substitute runtime
-        # info variables"; after a plan, a copy sits in the unit's `.terragrunt-cache/*/*/.terraform/
-        # modules/flux_operator_bootstrap/`.
+        # Plain values, not a list: the bootstrap Job writes each into a double-quoted YAML scalar
+        # (`printf '  %s: "%s"'`) and exports it through `sh -c "export k=v"` (the module's
+        # bootstrap.sh), so a value with a quote, a backslash or a space breaks the bootstrap, as
+        # the JSON and flow-sequence forms did on the first live starts (#110).
+        # test/runtime-info.bats holds check:platform's placeholders to that path. The upstream
+        # code: `scripts/bootstrap.sh` of the registry module (v0.10.0), sections "Runtime info
+        # ConfigMap" and "Substitute runtime info variables".
         api_server_cidr_a       = var.api_server_cidrs[0]
         api_server_cidr_b       = var.api_server_cidrs[1]
         kubernetes_service_cidr = "${cidrhost(var.service_ipv4_cidr, 1)}/32"

@@ -1,7 +1,7 @@
 # Coding standards
 
 Judgement rules for review. The mechanical ones are checks, not rules: `mise run check` runs them
-(shellcheck, zizmor, gitleaks, the control cross-check, the evidence check, the bats tests), and
+(shellcheck, zizmor, gitleaks, the control cross-check, the evidence check, the comment ratchet, the bats tests), and
 the Git hooks enforce confidential values and the commit message format. Flag a violation of a
 mechanical rule as a missing check, not as a style finding.
 
@@ -19,7 +19,18 @@ matrix; only review can tell that a file implements a control without citing it.
 A pattern, schema or example of a vendor format (an AWS ID, ARN or URL shape, an API field, a
 config key) is checked against the vendor's documentation or source, never written from memory.
 Name the source in a comment or the commit body. A wrong pattern in a guardrail fails quietly: a
-scanner that misses a real start URL looks the same as one that catches it.
+scanner that misses a real start URL looks the same as one that catches it. A source comment is a
+legitimate reason to raise a file's comment baseline (ADR 0017); say so in the commit.
+
+## A comment earns its place
+
+`check:comments` holds each file's prose comments to `.comment-baseline` (ADR 0017). A comment
+belongs only if, without it, a capable reader would probably undo the decision or hit the same
+problem again: a failure seen live, surprising tool behaviour, an external constraint,
+security-relevant reasoning, or one of the citations the rules above require. Rationale for
+standard settings, history that `git blame` carries, banners and descriptions of what the code does
+are findings. Deferred work is an issue first, and the code carries at most `TODO(#NNN): ...`.
+Raising a baseline is a hand edit; review judges the new comment against this test.
 
 ## A stub replays a recording once a live run has produced one
 

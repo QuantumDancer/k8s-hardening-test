@@ -1,5 +1,3 @@
-# `flux-operator-bootstrap` is allowlisted at `baseline` only: `privileged` fails (sibling:
-# test/policies/require-namespace-psa-level-bootstrap).
 apiVersion: cli.kyverno.io/v1alpha1
 kind: Test
 metadata:

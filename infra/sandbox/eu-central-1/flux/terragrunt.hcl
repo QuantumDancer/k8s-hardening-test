@@ -1,14 +1,5 @@
-# Flux Operator and the `FluxInstance` that syncs `clusters/sandbox/` into the `cluster` unit's
-# cluster (ADR 0007), whose `flux-runtime-info` ConfigMap the platform's layers substitute.
-#
-# The sync is the signed platform artifact of the branch named by K8SHT_FLUX_REF, `main` when
-# unset, so a session can run the branch it is changing (the artifact must have been published for
-# it, docs/session.md). Changing it re-applies this unit (start.sh or an apply), which updates the
-# `FluxInstance` until Flux has adopted it; scripts/session-status.sh prints both the variable's
-# value and the tag the running `FluxInstance` reports. The default is also in scripts/session-lib.sh
-# (`session_flux_default_ref`); change both together.
-#
-# stop.sh removes this unit from state instead of destroying it (ADR 0007).
+# The default ref is also in scripts/session-lib.sh (`session_flux_default_ref`); change both
+# together.
 #
 # Controls: OWASP-K8S-2025 K04, CIS-EKSAM-1.1.0 4.3.2, OWASP-K8S-2025 K07 (the bootstrap network policies)
 
@@ -36,8 +27,6 @@ dependency "cluster" {
   mock_outputs_allowed_terraform_commands = ["init", "validate", "destroy", "state"]
 }
 
-# The private subnets' CIDRs, for the API server rules (ADR 0011). The cluster unit's outputs
-# carry the subnets' IDs only.
 dependency "network" {
   config_path = "../network"
 

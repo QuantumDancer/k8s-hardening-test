@@ -1,6 +1,3 @@
-# Pods must not use the node's network namespace (CIS-EKSAM-1.1.0 4.2.4; pattern: see
-# disallow-node-exposing-services.yaml, and disallow-host-pid.yaml for why each 4.2.x control is
-# its own policy and why it matches Pods only).
 apiVersion: policies.kyverno.io/v1
 kind: ValidatingPolicy
 metadata:

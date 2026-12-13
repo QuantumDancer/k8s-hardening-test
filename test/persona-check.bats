@@ -1,10 +1,4 @@
 #!/usr/bin/env bats
-# scripts/persona-check.sh, the body of `mise run persona-check <persona>` (issue #79), run as the
-# owner runs it from the repo root, with its prompts answered by Enter. `aws` and `kubectl` are
-# stubs on PATH, so nothing signs in or reaches a cluster. Each test builds a throwaway repo with a
-# fake confidential-values file, as evidence.bats does, because the wizard redacts through the file
-# the Git hooks read.
-#
 # Recorded, from the wizard's redacted output of the live run of 2026-12-12 (#107), under
 # test/fixtures/: `kubectl auth whoami`, `get secrets` and the refused rollout restart (kubectl/),
 # `eks list-clusters` and the `AccessDenied` of `s3 ls` (aws/). They are the platform engineer's;
@@ -15,10 +9,6 @@
 # shapes of the AWS CLI command reference and of kubectl. The wizard printed them as the stubs do,
 # but the live run's output for them went unrecorded as raw text: only the redacted transcript
 # exists, and the transcript has no record of the sign-in and kubeconfig calls.
-#
-# The kubeconfig is a JSON file the stubs share (`$KUBECONFIG_JSON`): `kubectl config view --raw -o
-# json` prints it, and `aws eks update-kubeconfig` edits it the way the real CLI does, so a test can
-# see whether the provisioner's `k8sht` context and user survived.
 
 bats_require_minimum_version 1.5.0
 
@@ -27,7 +17,6 @@ SCAN="$BATS_TEST_DIRNAME/../scripts/confidentiality-scan.sh"
 # Spelled in pieces so that this file passes the confidentiality hooks (confidentiality-hooks.bats).
 ACCOUNT="1111""2222""3333"
 PERSONA=k8sht-storefront-lead
-# Enough Enter presses for every pause; EOF would do as well.
 ENTERS=$'\n\n\n\n\n\n\n\n\n\n'
 
 setup() {
@@ -37,7 +26,6 @@ setup() {
   git init --quiet "$REPO"
   cd "$REPO" || exit
 
-  # The provisioner's context and user, as start.sh writes them.
   export KUBECONFIG_JSON="$BATS_TEST_TMPDIR/kubeconfig.json"
   cat >"$KUBECONFIG_JSON" <<JSON
 {"current-context": "k8sht", "contexts": [{"name": "k8sht", "context": {"cluster": "arn:aws:eks:eu-central-1:$ACCOUNT:cluster/k8sht", "user": "k8sht"}}],
@@ -51,7 +39,6 @@ JSON
   PATH="$BATS_TEST_TMPDIR/bin:$PATH"
   unset K8SHT_PERSONA_PROFILE STUB_NO_PROFILE STUB_ROLE STUB_CLOBBER STUB_S3_OK STUB_PODS_OK \
     STUB_GROUP STUB_SECRETS_OK STUB_RESTART_OPEN STUB_AUDIT_EMPTY STUB_AUDIT_FROM STUB_AUDIT_OTHER_USER STUB_CAN_I_PATCH
-  # The audit query's polling, without the waits.
   export K8SHT_AUDIT_INTERVAL=0 K8SHT_AUDIT_ATTEMPTS=3
 
   cat >"$BATS_TEST_TMPDIR/bin/aws" <<'STUB'
@@ -111,7 +98,6 @@ echo "kubectl $*" >>"$CALLS"
 case "$*" in
   "config view --raw -o json") cat "$KUBECONFIG_JSON" ;;
   "config current-context")
-    # Fails when none is set, as the real one does.
     jq -e -r '.["current-context"] // empty | select(. != "")' "$KUBECONFIG_JSON" || { echo "error: current-context is not set" >&2; exit 1; } ;;
   "config use-context "*)
     jq --arg n "$3" '.["current-context"] = $n' "$KUBECONFIG_JSON" >"$KUBECONFIG_JSON.new" && mv "$KUBECONFIG_JSON.new" "$KUBECONFIG_JSON"
@@ -119,7 +105,6 @@ case "$*" in
   "config unset current-context")
     jq 'del(.["current-context"])' "$KUBECONFIG_JSON" >"$KUBECONFIG_JSON.new" && mv "$KUBECONFIG_JSON.new" "$KUBECONFIG_JSON" ;;
   "config delete-context "*)
-    # A copy of what the persona's checks saw, for the test that the entries were its own.
     cp "$KUBECONFIG_JSON" "$KUBECONFIG_JSON.before-removal"
     jq --arg n "${3}" '.contexts |= map(select(.name != $n))' "$KUBECONFIG_JSON" >"$KUBECONFIG_JSON.new" \
       && mv "$KUBECONFIG_JSON.new" "$KUBECONFIG_JSON"
@@ -158,9 +143,6 @@ case "$*" in
   *) echo "kubectl stub: unexpected call: $*" >&2; exit 99 ;;
 esac
 STUB
-  # replay <recording>: a recording of the platform engineer's run, with its placeholders given the
-  # test's values and the persona the test runs as. The recording says what the tools print; the
-  # test says who is asking.
   cat >"$BATS_TEST_TMPDIR/bin/replay" <<'STUB'
 #!/usr/bin/env bash
 role=${STUB_ROLE:-k8sht-storefront-lead} group=${STUB_GROUP:-k8sht:storefront:lead}
@@ -173,8 +155,6 @@ STUB
   # Spelled in pieces, as ACCOUNT is, so that this file passes the confidentiality hooks.
   export FAKE_ACCESS_KEY="ASIA""EXAMPLEEXAMPLE12" FAKE_ROLE_ID="AROA""EXAMPLEEXAMPLE123"
 }
-
-# ── Arguments ────────────────────────────────────────────────────────────────────────────────
 
 @test "an unknown persona is refused with the valid names, before any call" {
   run "$CHECK" k8sht-nobody <<<"$ENTERS"
@@ -189,8 +169,6 @@ STUB
   [ "$status" -eq 2 ]
   [ ! -s "$CALLS" ]
 }
-
-# ── Stages ───────────────────────────────────────────────────────────────────────────────────
 
 @test "signs in with --no-browser as the persona's test-user profile and says to use a private window" {
   run "$CHECK" "$PERSONA" <<<"$ENTERS"
@@ -234,7 +212,6 @@ STUB
     <(jq -S '.contexts[] | select(.name == "k8sht")' "$KUBECONFIG_JSON")
   diff <(jq -S '.users[] | select(.name == "k8sht")' "$BATS_TEST_TMPDIR/kubeconfig.before.json") \
     <(jq -S '.users[] | select(.name == "k8sht")' "$KUBECONFIG_JSON")
-  # `config` calls (view, removal, the current context) take no --context: they work on the file.
   grep -E "^kubectl" "$CALLS" | grep -vE "config (view|delete-|current-context|use-context|unset)" >"$BATS_TEST_TMPDIR/kubectl-calls"
   run ! grep -qv -- "--context $PERSONA " "$BATS_TEST_TMPDIR/kubectl-calls"
 }
@@ -287,8 +264,6 @@ STUB
   [[ "$output" == *"MISMATCH"* ]]
 }
 
-# ── Output ───────────────────────────────────────────────────────────────────────────────────
-
 @test "prints the transcript redacted, and it passes the confidentiality scan" {
   run "$CHECK" "$PERSONA" <<<"$ENTERS"
   [ "$status" -eq 0 ]
@@ -335,9 +310,6 @@ STUB
   [[ "$output" != *"Username"* ]]
 }
 
-# ── Per persona, increment 3's RBAC (platform/access/bindings.yaml) ──────────────────────────
-
-# pe_run and its sibling run the wizard as the platform engineering or the IT security persona.
 pe_run() { STUB_ROLE=k8sht-platform-engineer STUB_GROUP=k8sht:platform-engineer run "$CHECK" k8sht-platform-engineer <<<"$ENTERS"; }
 it_run() { STUB_ROLE=k8sht-it-security STUB_GROUP=k8sht:it-security run "$CHECK" k8sht-it-security <<<"$ENTERS"; }
 
@@ -400,8 +372,6 @@ it_run() { STUB_ROLE=k8sht-it-security STUB_GROUP=k8sht:it-security run "$CHECK"
   [[ "$output" == *"MISMATCH"* ]]
 }
 
-# A finished Logs Insights query is a snapshot: asking for its results again never shows an event
-# that reached the log later, so each attempt starts a query of its own.
 @test "platform engineering: each audit attempt starts a new query, so a late event is found" {
   STUB_AUDIT_FROM=3 pe_run
   [ "$status" -eq 0 ]

@@ -1,5 +1,3 @@
-# The `mesh` layer's manifests (clusters/sandbox/mesh.yaml): the mesh-wide objects, which need the
-# CRDs and the control plane that `platform-services` installs.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:

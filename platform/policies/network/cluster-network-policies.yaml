@@ -1,8 +1,6 @@
-# The platform's Admin-tier `ClusterNetworkPolicy`s that Flux applies (ADR 0011, as amended in
-# increment 4). Teams cannot write the kind, and a namespaced policy cannot undo the tier. The
-# bootstrap-critical ones (DNS, Flux's egress) come from OpenTofu before Flux starts
+# The bootstrap-critical policies (DNS, Flux's egress) come from OpenTofu before Flux starts
 # (infra/modules/flux/network-policy.tf, priorities 10 and 20); these three follow at 30, 40 and
-# 100, the `Pass` last. Lower numbers are evaluated first.
+# 100, the `Pass` last.
 #
 # The agent orders Admin rules by priority alone, whatever the action: the closing gate's
 # experiment (evidence/network-policy/admin-rule-ordering.json) let an `Accept` at priority 5
@@ -12,13 +10,9 @@
 # `Accept` matches an address (the agent's link-local address) and the `Deny` matches
 # namespaces, so no traffic matches both, and the result would be the same under either order.
 #
-# Shapes checked against the EKS user guide (awsdocs/amazon-eks-user-guide, December 2026):
-# `ClusterNetworkPolicy` `networking.k8s.aws/v1alpha1` with `tier: Admin`, `priority`,
-# `subject.namespaces` (a label selector, so `matchLabels` and `matchExpressions` with `NotIn`),
-# and rules with `action` `Accept`, `Deny` or `Pass`, `to` or `from` peers of `namespaces`,
-# `networks` (egress only) or `domainNames` (egress only), and `ports[].portNumber`
-# (automode/auto-configure-networking.adoc; agents/agents-network-policies.adoc). A `Pass` hands
-# the traffic to the namespaced policies and skips the remaining Admin rules.
+# Shapes checked against the EKS user guide (awsdocs/amazon-eks-user-guide, December 2026;
+# automode/auto-configure-networking.adoc, agents/agents-network-policies.adoc). A `Pass` hands the
+# traffic to the namespaced policies and skips the remaining Admin rules.
 #
 # Controls: CIS-EKSAM-1.1.0 4.3.2, OWASP-K8S-2025 K07, OWASP-K8S-2025 K08
 ---
@@ -27,8 +21,7 @@
 # that opted in with `k8s-hardening-test/pod-identity: enabled`. The opt-in is a label of its
 # own, not implied by the namespace's type, so granting a team AWS credentials is a deliberate
 # act. Without the label, the `DefaultDeny` NodeClass leaves no way to the agent, and a pod has
-# no AWS identity at all (OWASP-K8S-2025 K08). No namespace carries the label yet; increment 6 sets
-# it when a team gets an association.
+# no AWS identity at all (OWASP-K8S-2025 K08).
 apiVersion: networking.k8s.aws/v1alpha1
 kind: ClusterNetworkPolicy
 metadata:
@@ -50,11 +43,10 @@ spec:
             protocol: TCP
             port: 80
 ---
-# Teams to the platform: no pod of a team namespace reaches a pod of any namespace whose type is
-# not `team`. `NotIn` also matches a namespace without the label, so `kube-system`, which the
-# classification policy leaves alone, counts as platform here, as the glossary says. One team
-# reaching another is the namespaced policies' business: both namespaces are team namespaces, so
-# this rule does not match, and `platform-default-deny` denies it until both sides open it.
+# `NotIn` also matches a namespace without the label, so `kube-system`, which the classification
+# policy leaves alone, counts as platform here, as the glossary says. One team reaching another is
+# the namespaced policies' business: both namespaces are team namespaces, so this rule does not
+# match, and `platform-default-deny` denies it until both sides open it.
 apiVersion: networking.k8s.aws/v1alpha1
 kind: ClusterNetworkPolicy
 metadata:
@@ -76,11 +68,9 @@ spec:
                 operator: NotIn
                 values: [team]
 ---
-# Everything else goes to the namespaced policies, which is where teams decide their own traffic
-# within the tenancy contract. Traffic no Admin rule names reaches them anyway; the rule says so
-# in the object, and it ends the Admin tier explicitly, last by priority. Egress covers every
-# namespace and every address; ingress takes namespaces only, as the kind does not accept
-# addresses there.
+# The final `Pass` hands everything else to the namespaced policies, where teams decide their own
+# traffic. Traffic no Admin rule names reaches them anyway; the rule says so in the object. Ingress
+# takes namespaces only, as the kind does not accept addresses there.
 apiVersion: networking.k8s.aws/v1alpha1
 kind: ClusterNetworkPolicy
 metadata:

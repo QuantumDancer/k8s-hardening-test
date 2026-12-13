@@ -1,10 +1,8 @@
-# A team's ApplicationNetworkPolicy is not named `platform-...` (OWASP-K8S-2025 K07; ADR 0011,
-# "Team policies"; scope and match conditions: see disallow-anp-ipblock). Flux writes the
-# platform's `NetworkPolicy`s into each team namespace under that prefix (`platform-default-deny`,
-# `platform-mesh-probes`). The policy agent keys both kinds by namespace and name, so an
-# ApplicationNetworkPolicy and a NetworkPolicy of the same name in one namespace corrupt each
-# other's rules, and both are admitted without error (EKS Auto Mode user guide). Reserving the
-# prefix keeps a team from shadowing a platform default.
+# Flux writes the platform's `NetworkPolicy`s into each team namespace under the `platform-`
+# prefix (`platform-default-deny`, `platform-mesh-probes`). The policy agent keys both kinds by
+# namespace and name, so an ApplicationNetworkPolicy and a NetworkPolicy of the same name in one
+# namespace corrupt each other's rules, and both are admitted without error (EKS Auto Mode user
+# guide). Reserving the prefix keeps a team from shadowing a platform default.
 apiVersion: policies.kyverno.io/v1
 kind: ValidatingPolicy
 metadata:

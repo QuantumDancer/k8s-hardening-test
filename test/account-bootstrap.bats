@@ -1,9 +1,4 @@
 #!/usr/bin/env bats
-# The `account-bootstrap` task, run as `mise run account-bootstrap` runs it. `terragrunt` is a stub
-# on PATH that records its arguments and working directory, so no unit is planned or applied.
-# Tests assert what the task asks Terragrunt for: which command, without prompts, over which units.
-# The units' dependency order is Terragrunt's job and is proven by the closing gate, not here.
-
 bats_require_minimum_version 1.5.0
 
 SCRIPT="$BATS_TEST_DIRNAME/../mise-tasks/account-bootstrap"
@@ -21,7 +16,6 @@ STUB
   PATH="$BATS_TEST_TMPDIR/bin:$PATH"
 }
 
-# The one recorded call, as "<working dir>|<arguments>".
 call() { cat "$TERRAGRUNT_CALLS"; }
 
 @test "applies every unit of the run, non-interactively, in one Terragrunt run" {

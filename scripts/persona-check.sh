@@ -94,7 +94,6 @@ declare -A persona_kubernetes_group=(
 
 run_wizard() {
 
-# The repo's redaction step, for the output the owner pastes (ADR 0010).
 script_dir=$(dirname "${BASH_SOURCE[0]}")
 # shellcheck source=scripts/evidence-lib.sh
 source "$script_dir/evidence-lib.sh"
@@ -106,8 +105,6 @@ if [[ -z "$persona" || -z "${persona_kubernetes_group[$persona]:-}" ]]; then
   echo "Unknown persona \"$persona\". Usage: mise run persona-check <persona>, one of: $(printf '%s\n' "${!persona_kubernetes_group[@]}" | sort | paste -sd' ')" >&2
   exit 2
 fi
-# The profile defaults to the persona's test user's name, `<group>-test`: the users are created
-# under that name (docs/account-bootstrap.md, step 8) and step 11 names their profiles after them.
 profile=${K8SHT_PERSONA_PROFILE:-$persona-test}
 
 # What the checks print goes here unredacted, and only the redacted copy reaches the screen.
@@ -115,10 +112,6 @@ transcript=$(mktemp)
 trap 'rm -f "$transcript"' EXIT
 mismatches=0
 
-# run_check <label> <ok|fail> <expected text> <command...>
-#
-# Runs one check the persona's expectations name, records command and output in the transcript, and
-# says only whether it matched: succeeded (or failed) with the expected text in its output.
 run_check() {
   local label=$1 expect=$2 text=$3 output status=0 succeeded wanted
   shift 3
@@ -135,8 +128,6 @@ run_check() {
   fi
 }
 
-# The provisioner's kubeconfig context and user, as one comparable string: empty when there is no
-# `k8sht` context. Compared before and after the persona's kubeconfig write.
 provisioner_kubeconfig() {
   kubectl config view --raw -o json | jq -cS --arg name "$session_cluster" '
     [.contexts[]? | select(.name == $name)] as $contexts
@@ -147,7 +138,6 @@ TOTAL_STAGES=4
 
 banner "Persona check: $persona"
 
-# ── 1. The profile ──────────────────────────────────────────────────────────
 stage "The AWS profile"
 say "This signs in as the test user of $persona and checks what it may do."
 if ! aws configure get sso_session --profile "$profile" >/dev/null 2>&1; then
@@ -157,7 +147,6 @@ fi
 note "Profile $profile found."
 pause
 
-# ── 2. The sign-in ──────────────────────────────────────────────────────────
 stage "Sign in as the persona"
 step "Open a private browser window first; the sign-in URL goes in it."
 step "A browser signed in as the administrator would reuse that session, and the token would be the administrator's."
@@ -176,7 +165,6 @@ fi
 note "Signed in as the role of $persona."
 pause
 
-# ── 3. The persona's own kubeconfig context and user ────────────────────────
 stage "Write the persona's kubeconfig context"
 say "The context and user are both named $persona."
 # --user-alias "Defaults to match cluster ARN" (AWS CLI v2 command reference, eks update-kubeconfig,
@@ -196,24 +184,15 @@ fi
 note "The $session_cluster context and user are as they were."
 pause
 
-# ── 4. The checks ───────────────────────────────────────────────────────────
-# Expectations per persona, following the access layer's bindings (platform/access/bindings.yaml,
-# ADR 0002). Every permission set allows only eks:DescribeCluster and eks:ListClusters
-# (docs/account-bootstrap.md, step 11), so the AWS-side checks are the same for every persona; the
-# Kubernetes side is whatever RBAC binds to the persona's group. The team leads and developers have
-# no bindings until increment 6, so for them everything but `whoami` stays Forbidden.
 stage "Check what the persona may do"
 group=${persona_kubernetes_group[$persona]}
 # shellcheck disable=SC2329 # run through run_check
 kubectl_persona() { kubectl --context "$persona" "$@"; }
-# The elevated identity, as user and as group (platform/access/bindings.yaml).
 # shellcheck disable=SC2329 # run through run_check
 kubectl_elevated() { kubectl_persona --as platform-elevated --as-group platform-elevated "$@"; }
 
 run_check "kubectl auth whoami names the Kubernetes group $group" ok "$group" kubectl_persona auth whoami
 
-# `k8sht:read-no-secrets`: everything readable except Secrets, nothing writable. Bound to the
-# platform engineers and IT security alike, so one function serves both branches below.
 check_read_no_secrets() {
   run_check "kubectl get pods is allowed: read-no-secrets" ok "" kubectl_persona get pods --all-namespaces
   run_check "kubectl get secrets is Forbidden: read-no-secrets leaves Secrets out" fail "Forbidden" \
@@ -304,17 +283,13 @@ run_check "aws s3 ls is AccessDenied" fail "AccessDenied" aws s3 ls --profile "$
 note "Removing the persona's kubeconfig context and user."
 kubectl config delete-context "$persona" >/dev/null
 kubectl config delete-user "$persona" >/dev/null
-# Back to the context that was current, or none, as stop.sh leaves it: which cluster the owner wants
-# next is not this script's call.
 if [[ -n "$previous_context" && "$previous_context" != "$persona" ]]; then
   kubectl config use-context "$previous_context" >/dev/null
 else
   kubectl config unset current-context >/dev/null
 fi
 
-# ── The output to paste ─────────────────────────────────────────────────────
-# Redacted by the same step as the evidence files; when it fails, nothing is printed, so that no
-# raw output is pasted by mistake.
+# When redaction fails, nothing is printed, so that no raw output is pasted by mistake.
 printf '\n  %sRedacted output, ready to paste into an issue:%s\n\n' "$BOLD" "$RESET"
 if ! "$evidence_redact" "$evidence_values_file" <"$transcript"; then
   echo "persona-check: redaction failed, so no output is shown." >&2

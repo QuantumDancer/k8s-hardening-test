@@ -1,10 +1,5 @@
-# Layer `access` (GLOSSARY.md, ADR 0007): human RBAC. It depends on nothing, so people can reach
-# the cluster even when Kyverno is broken; RBAC objects are not pods and give Kyverno nothing to
-# judge. start.sh waits for this layer to be Ready.
-#
-# Every layer reads `flux-runtime-info` (written by the `flux` unit's bootstrap) for the
-# account-specific values its manifests substitute; `wait: true` makes the layer Ready only once
-# what it applied is healthy.
+# Layer `access` (ADR 0007): human RBAC. It depends on nothing, so people can reach the cluster
+# even when Kyverno is broken; RBAC objects are not pods and give Kyverno nothing to judge.
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:

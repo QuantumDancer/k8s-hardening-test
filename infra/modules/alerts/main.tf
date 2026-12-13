@@ -1,10 +1,4 @@
-# One SNS topic with one email subscription per Region. EventBridge rules (the provisioner alert
-# of ADR 0014, and later audit alarms) publish to the topic in their own Region, so delivery needs
-# no cross-Region forwarding and no extra IAM role. us-east-1 exists because a call to the global
-# STS endpoint is logged there.
-#
-# Every resource sets `region` (AWS provider v6, guides/enhanced-region-support) instead of using a
-# second provider alias.
+# us-east-1 has a topic because a call to the global STS endpoint is logged there.
 #
 # Controls: OWASP-K8S-2025 K10 (the topics deliver the provisioner alert)
 
@@ -18,8 +12,6 @@ terraform {
   }
 }
 
-# The two alert Regions, defined only here: the provider's own Region (the cluster Region, set in
-# root.hcl) and us-east-1. The provisioner unit takes its rule Regions from this unit's outputs.
 data "aws_region" "current" {}
 
 locals {
@@ -61,7 +53,6 @@ resource "aws_sns_topic_policy" "alerts" {
   })
 }
 
-# The subscription stays PendingConfirmation until the owner clicks the link in the email.
 resource "aws_sns_topic_subscription" "email" {
   for_each = local.regions
 

@@ -1,14 +1,8 @@
 #!/usr/bin/env bats
-# scripts/integrate.sh (`mise run integrate`): brings a ticket branch onto the integration branch
-# (fast-forward only), checks it and pushes only after a passing check. The seam is the command, run
-# inside a throwaway repository with a bare remote; INTEGRATE_CHECK stands in for `mise run check`.
-
 bats_require_minimum_version 1.5.0
 
 INTEGRATE="$BATS_TEST_DIRNAME/../scripts/integrate.sh"
 
-# `integration` is checked out in the working repository, `ticket` is one commit ahead of it, and
-# the bare remote has `integration` at the starting point.
 setup() {
   export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
   export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.test GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.test

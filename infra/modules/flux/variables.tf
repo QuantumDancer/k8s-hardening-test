@@ -27,9 +27,6 @@ variable "api_server_cidrs" {
   description = "The CIDRs of the cluster's private subnets, where EKS puts the control-plane network interfaces (ADR 0011). The API server is reached, and calls the Kyverno webhook, from addresses in them."
   type        = list(string)
 
-  # Exactly two, one per Availability Zone as the network unit builds them: the layers' policies
-  # name `api_server_cidr_a` and `api_server_cidr_b` one by one, because `flux-runtime-info` cannot
-  # carry a list (main.tf, `managed_resources`).
   validation {
     condition     = length(var.api_server_cidrs) == 2
     error_message = "api_server_cidrs must hold exactly the two private-subnet CIDRs; the platform's NetworkPolicies name two (api_server_cidr_a, api_server_cidr_b)."
@@ -55,12 +52,10 @@ variable "sync_ref" {
   description = "The branch whose platform artifact Flux syncs (K8SHT_FLUX_REF, default main), without a refs/heads/ prefix."
   type        = string
 
-  # The artifact's tag is the branch with `/` as `-` (the same derivation as in
-  # .github/workflows/publish.yml, scripts/session-lib.sh and the `flux` unit's terragrunt.hcl and
-  # main.tf; change them together). The OCI distribution spec (v1.1.1, "Pulling manifests") allows
-  # a tag matching `[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}`: at most 128 characters, not starting with
-  # `.` or `-`; publish.yml checks the same rule. A branch that does not fit fails here, before an
-  # apply, not as a missing artifact in a session.
+  # The OCI distribution spec (v1.1.1, "Pulling manifests") allows a tag matching
+  # `[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}`: at most 128 characters, not starting with `.` or `-`;
+  # publish.yml checks the same rule. A branch that does not fit fails here, before an apply, not
+  # as a missing artifact in a session.
   validation {
     condition     = !startswith(var.sync_ref, "refs/") && can(regex("^[a-zA-Z0-9_][a-zA-Z0-9._-]{0,127}$", replace(var.sync_ref, "/", "-")))
     error_message = "sync_ref is a branch name such as main or inc3/84-flux-bootstrap, without refs/heads/, and with `/` replaced by `-` it must be a valid OCI tag, because that is the artifact's tag: at most 128 characters of letters, digits, `.`, `_` and `-`, not starting with `.` or `-`."

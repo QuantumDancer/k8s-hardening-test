@@ -10,7 +10,6 @@ spec:
       securityContext:
         allowPrivilegeEscalation: false
 ---
-# Unset: the Kubernetes default is true, so this violates.
 apiVersion: v1
 kind: Pod
 metadata:
@@ -33,7 +32,6 @@ spec:
       securityContext:
         allowPrivilegeEscalation: true
 ---
-# A securityContext without the field.
 apiVersion: v1
 kind: Pod
 metadata:
@@ -46,7 +44,6 @@ spec:
       securityContext:
         runAsNonRoot: true
 ---
-# The main container complies, the init container does not.
 apiVersion: v1
 kind: Pod
 metadata:
@@ -75,7 +72,6 @@ spec:
         - name: web
           image: registry.k8s.io/pause:3.10.1
 ---
-# The kube-bench evidence Job as scripts/evidence.sh builds it: no exemption from this policy.
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -92,8 +88,6 @@ spec:
           securityContext:
             allowPrivilegeEscalation: false
 ---
-# A pod like the upstream bootstrap Job's (the `flux` unit): the field unset, in the bootstrap
-# namespace, which the policy excludes by name.
 apiVersion: v1
 kind: Pod
 metadata:

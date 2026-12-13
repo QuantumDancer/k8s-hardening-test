@@ -1,20 +1,8 @@
-# Every Namespace declares its Pod Security Admission level, and it is `restricted` unless the
-# namespace is on the allowlist below (OWASP-K8S-2025 K01; pattern: see disallow-node-exposing-services.yaml).
 # EKS has no cluster-wide PSA default, so an unlabelled namespace silently runs `privileged`.
 #
-# - `permittedLevels` is the allowlist: platform namespaces and the highest level each may enforce.
-#   Everything else is capped at `restricted`. Today it holds the kube-bench evidence namespace
-#   (`mise run evidence`), whose Job needs hostPID and host mounts, and the network evidence
-#   namespace, whose node-debug pod is privileged (exceptions/netpol-node-debug.yaml), both at
-#   `privileged`, the mesh
-#   namespace `istio-system` at `privileged` (istio-cni and ztunnel add NET_ADMIN, SYS_ADMIN and
-#   NET_RAW and mount hostPath volumes, which `baseline` forbids; platform/platform-services/istio),
-#   and the bootstrap namespace `flux-operator-bootstrap` at `baseline`: the upstream bootstrap module's
-#   Job pod is not `restricted`-compliant (allowPrivilegeEscalation, capabilities, runAsNonRoot,
-#   seccompProfile) and the module has no securityContext input for it. The `flux` unit
-#   (infra/modules/flux) owns that namespace and its label. `kyverno` and `flux-system` need no
-#   entry: both are excluded below and labelled `restricted` (a server-side dry-run of the label
-#   on `flux-system` passed with no warnings, and Kyverno's pods are admitted under it; #90).
+# - `flux-operator-bootstrap` is allowlisted at `baseline`: the upstream bootstrap module's Job pod
+#   is not `restricted`-compliant (allowPrivilegeEscalation, capabilities, runAsNonRoot,
+#   seccompProfile) and the module has no securityContext input for it.
 # - `enforce-version` must be `latest`, so that PSA tightens exactly when the pinned Kubernetes
 #   version moves (ADR 0003) and not when someone remembers to bump a label. A missing label is
 #   rejected too, although PSA falls back to `latest` without one: that fallback is the API
@@ -29,7 +17,6 @@
 #   chart's default resource filters also hide `kube-public` and `kube-node-lease` from admission
 #   (ADR 0005); Flux labels them `restricted` (namespaces/namespace-labels.yaml) and background scans
 #   still report them. Read from source, not tried on a cluster.
-# - PSA itself enforces the level on pods. This policy only makes sure a level was chosen.
 apiVersion: policies.kyverno.io/v1
 kind: ValidatingPolicy
 metadata:

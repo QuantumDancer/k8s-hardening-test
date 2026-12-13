@@ -1,7 +1,3 @@
-# Fixtures of the PolicyException platform/policies/exceptions/netpol-node-debug.yaml against the
-# five 4.2.x policies it names: it excuses the node-debug pod in the evidence namespace (`skip`),
-# and nothing else (`fail`, with each policy's message). Layout: see
-# test/policies/kube-bench-host-pid-exception.
 apiVersion: cli.kyverno.io/v1alpha1
 kind: Test
 metadata:

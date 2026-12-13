@@ -1,19 +1,15 @@
-# Kyverno's own network policies (ADR 0011, as amended in increment 4). The NodeClass sets
-# `DefaultDeny`, so without them no pod in this namespace receives or sends anything, and the
-# fail-closed webhook would reject every write in the cluster.
+# The NodeClass sets `DefaultDeny`, so without these no pod in this namespace receives or sends
+# anything, and the fail-closed webhook would reject every write in the cluster (ADR 0011).
 #
-# The API server's addresses come from `flux-runtime-info` (the `flux` unit): `api_server_cidr_a`
-# and `api_server_cidr_b`, the cluster's two private-subnet CIDRs, where EKS puts the control-plane
-# network interfaces and from which the API server calls the webhook, and `kubernetes_service_cidr`,
-# the `kubernetes` Service's ClusterIP as a /32, which in-cluster clients dial and the policy agent
-# judges before translation. One plain value each, not a list: the bootstrap Job passes every
-# runtime-info value through `sh -c "export k=v"` and a double-quoted YAML scalar, which no
-# structured value survives (#110).
+# `kubernetes_service_cidr` is the `kubernetes` Service's ClusterIP as a /32, which in-cluster
+# clients dial and the policy agent judges before translation. Each runtime-info value is one
+# plain value, not a list: the bootstrap Job passes every one through `sh -c "export k=v"` and a
+# double-quoted YAML scalar, which no structured value survives (#110).
 #
-# Both are applied in the same reconcile as the HelmRelease, before any Kyverno pod starts, and
-# carry `prune: disabled`: while `stop.sh` removes this layer, the webhook must stay reachable
-# until the chart's pre-delete hook has removed its configurations, and the hook Job needs the
-# API server too. The namespace's deletion takes both away afterwards, so nothing is orphaned.
+# Both policies carry `prune: disabled`: while `stop.sh` removes this layer, the webhook must stay
+# reachable until the chart's pre-delete hook has removed its configurations, and the hook Job
+# needs the API server too. The namespace's deletion takes both away afterwards, so nothing is
+# orphaned.
 #
 # What the CIDRs admit is wider than the API server: pod addresses live in the same subnets, so any
 # pod whose own policy lets it send to Kyverno on 9443 is admitted too. What keeps team pods out
@@ -21,9 +17,6 @@
 #
 # Controls: CIS-EKSAM-1.1.0 4.3.2, OWASP-K8S-2025 K07
 ---
-# The webhook: the admission controller's port 9443 (`admissionController.webhookServer.port`, chart
-# 3.10.0), from the API server. The selector is the chart's pod labels for release `kyverno`, as
-# the topology spread constraint in helmrelease.yaml uses.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -51,9 +44,7 @@ spec:
         - protocol: TCP
           port: 9443
 ---
-# Every pod in the namespace, the admission and reports controllers and the chart's hook Jobs
-# alike, reaches the API server on TCP 443: admission, reports and policy loading all go through
-# it. DNS is the Admin rule from the `flux` unit.
+# DNS is the Admin rule from the `flux` unit, so it is not listed here.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

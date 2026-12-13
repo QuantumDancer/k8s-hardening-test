@@ -1,12 +1,8 @@
 tmp/
-# The confidential values file (see confidential-values.example). Never commit it.
 /confidential-values
-# Claude Code's per-machine files; settings.json and hooks/ are shared and tracked.
 /.claude/settings.local.json
 /.claude/worktrees/
 /.claude/.cc-writes/
-# OpenTofu and Terragrunt working files. State lives outside the repo (ADR 0001), and
-# *.auto.tfvars hold values such as the alert address. The provider lock file is tracked (K04).
 .terragrunt-cache/
 .terraform/
 *.auto.tfvars

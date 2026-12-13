@@ -1,15 +1,10 @@
 #!/usr/bin/env bats
-# The confidentiality hooks in .githooks/, driven exactly as Git drives them: each test makes a
-# throwaway repository whose hooks path points at this checkout's hooks, writes a fixture values
-# file, and runs a real `git commit`. Tests assert only the commit's outcome and the message that
-# names the problem, never how the scanner found it.
 
 # Fixture values. They are fake, and the account IDs and start URLs are spelled in pieces so that
 # this file passes its own hooks: the generic patterns would otherwise block committing it.
 FAKE_ACCOUNT_ID="1111""2222""3333"
 FAKE_DOMAIN="example.test"
 FAKE_IP="192.0.2.10"
-# Values not in the values file, which only the generic patterns can catch.
 UNLISTED_ACCOUNT_ID="5555""6666""7777"
 START_URL="https://d-0000000000.awsapps"".com/start"
 DUAL_STACK_START_URL="https://ssoins-0000000000000000.portal.eu-central-1.app"".aws"
@@ -18,8 +13,6 @@ setup() {
   local hooks_dir
   hooks_dir="$(cd "$BATS_TEST_DIRNAME/../.githooks" && pwd)"
 
-  # Shield the throwaway repository from the developer's own Git configuration (signing, global
-  # hooks, templates), so a test sees only the hooks under test.
   export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 
   git init --quiet --initial-branch=main "$BATS_TEST_TMPDIR/repo"
@@ -35,14 +28,11 @@ workstation-ip=$FAKE_IP
 EOF
 }
 
-# Writes $2 to the file $1 and stages it.
 stage() {
   printf '%s\n' "$2" >"$1"
   git add "$1"
 }
 
-# Asserts that the last `run git commit` was blocked, that its message contains each argument, and
-# that it repeats none of the fixture values, so the terminal does not repeat the leak.
 assert_blocked_naming() {
   echo "$output"
   ((status != 0))
@@ -92,7 +82,6 @@ Sign in at https://<identity-center-id>.awsapps.com/start, then open grafana.<te
 }
 
 @test "a placeholder passes even when a short value occurs inside it" {
-  # A value as short as a word of a placeholder's key, such as an account named after its role.
   echo "account-name=sandbox" >>confidential-values
   stage notes.md "Admin role: arn:aws:iam::<sandbox-account-id>:role/admin."
 
@@ -110,8 +99,6 @@ Sign in at https://<identity-center-id>.awsapps.com/start, then open grafana.<te
 
   assert_blocked_naming "notes.md" "<account-name>"
 }
-
-# The generic patterns catch values the owner never listed, such as the management account's ID.
 
 @test "an ARN carrying an account ID blocks, though the values file lacks it" {
   stage policy.json "{\"Principal\": \"arn:aws:iam::$UNLISTED_ACCOUNT_ID:role/OrganizationAccountAccessRole\"}"
@@ -138,10 +125,6 @@ Sign in at https://<identity-center-id>.awsapps.com/start, then open grafana.<te
 
   assert_blocked_naming "before.json" "after.md" "12-digit number next to \"account\""
 }
-
-# A test needs fake account IDs, and a fake one written whole trips the generic patterns like a
-# real one. Three implementers in increment 2 each found the repo's way around that only after
-# being blocked, so the block names it, where a test fixture is the likely cause.
 
 @test "a pattern block in a test file names the spelled-in-pieces fixture form" {
   mkdir test
@@ -170,8 +153,6 @@ Sign in at https://<identity-center-id>.awsapps.com/start, then open grafana.<te
   assert_blocked_naming "test/stub.bats" "<test-domain>"
   [[ "$output" != *"in pieces"* ]]
 }
-
-# A fresh clone has no values file. The hooks then fail closed rather than pass unchecked.
 
 @test "a missing values file blocks every commit" {
   rm confidential-values
@@ -224,17 +205,12 @@ Sign in at https://<identity-center-id>.awsapps.com/start, then open grafana.<te
   git commit --quiet --no-verify --message "docs: add notes"
   stage notes.md "Grafana answers on grafana.<test-domain>."
 
-  # The editor writes the subject above the template, as a person would.
   GIT_EDITOR="sed -i '1i docs: redact the test domain'" run git commit --quiet --verbose
 
   echo "$output"
   ((status == 0))
 }
 
-# Agent worktrees are linked worktrees of the owner's clone. The untracked values file exists only
-# in the main worktree, and the hooks there must still find it.
-
-# Moves into a linked worktree of the test repository, which has no values file of its own.
 enter_linked_worktree() {
   git commit --quiet --allow-empty --message "chore: start the history"
   git worktree add --quiet "$BATS_TEST_TMPDIR/linked"

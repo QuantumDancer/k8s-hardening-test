@@ -1,7 +1,3 @@
-# The platform's NodeClass and its `platform` and `product` NodePools (ADR 0003), applied to the
-# `cluster` unit's cluster through the Kubernetes API, and the ConfigMap that switches on Auto
-# Mode's network policy controller.
-#
 # Controls: CIS-EKSAM-1.1.0 5.4.3, CIS-EKSAM-1.1.0 4.3.1, CIS-EKSAM-1.1.0 4.3.2, OWASP-K8S-2025 K07
 
 include "root" {
@@ -13,9 +9,8 @@ terraform {
   source = "${get_repo_root()}/infra/modules/node-pools"
 }
 
-# The mock lets `validate` run before the cluster exists, and `destroy` succeed when it is already
-# gone (stop.sh with nothing to destroy). Not `plan`: `kubernetes_manifest` reads the real API at
-# plan time, so a plan against a mock endpoint could only fail.
+# Not `plan`: `kubernetes_manifest` reads the real API at plan time, so a plan against a mock
+# endpoint could only fail.
 dependency "cluster" {
   config_path = "../cluster"
 

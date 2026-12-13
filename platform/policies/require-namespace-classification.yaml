@@ -1,18 +1,12 @@
-# Every Namespace says whether it is a team namespace or a platform namespace, and who owns it
-# (OWASP-K8S-2025 K07; ADR 0011, glossary: Team namespace, Platform namespace). The platform's
-# network rules tell the two kinds apart by these labels, so a namespace without them would fall
-# on the wrong side of the team-to-platform boundary without anyone choosing it.
+# The platform's network rules tell team and platform namespaces apart by these labels, so a
+# namespace without them would fall on the wrong side of the team-to-platform boundary without
+# anyone choosing it.
 #
-# - `k8s-hardening-test/namespace-type` is `platform` or `team`;
-#   `k8s-hardening-test/owner` is `platform-engineering`, `storefront` or `payments`.
-# - `owners` is the allowlist of owners, each with the type it implies: a product team owns team
-#   namespaces and platform engineering owns every other. A new product team is one more entry
-#   here (the tenancy contract, ADR 0006, creates its namespaces). The second validation judges
-#   the pair, and only when the owner is known, so an unknown owner is reported once, by the first.
+# - `owners` is the allowlist of owners, each with the type it implies. The second validation
+#   judges the pair, and only when the owner is known, so an unknown owner is reported once, by the
+#   first.
 # - `kube-system` is excluded, as it is from require-namespace-psa-level: AWS manages what runs in
-#   it, and the platform's rules count an unlabelled namespace as a platform namespace. The
-#   namespaceSelector matches the Namespace object's own `kubernetes.io/metadata.name` label,
-#   which the API server sets before admission (see require-namespace-psa-level.yaml). Unlike
+#   it, and the platform's rules count an unlabelled namespace as a platform namespace. Unlike
 #   that policy, `flux-system` and `kyverno` are judged: both carry the labels.
 # - Namespaces made before Kyverno runs (`flux-system`, `flux-operator-bootstrap`) get their
 #   labels from OpenTofu, and EKS's own from namespaces/namespace-labels.yaml, so that they

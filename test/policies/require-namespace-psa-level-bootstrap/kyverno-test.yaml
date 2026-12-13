@@ -1,8 +1,5 @@
-# The `flux-operator-bootstrap` entry of the PSA level allowlist in
-# platform/policies/require-namespace-psa-level.yaml: `baseline` passes. Its own directory, and a
-# sibling for `privileged`, because a fixture is selected by name and the namespace appears at two
-# levels (layout: see test/policies/disallow-node-exposing-services; the other namespaces are in
-# test/policies/require-namespace-psa-level).
+# Its own directory, and a sibling for `privileged`, because a fixture is selected by name and the
+# namespace appears at two levels.
 apiVersion: cli.kyverno.io/v1alpha1
 kind: Test
 metadata:

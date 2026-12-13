@@ -62,7 +62,6 @@ spec:
         - ipBlock:
             cidr: 10.0.0.0/16
 ---
-# A platform namespace is not judged: a platform component's own ANP may use a CIDR.
 apiVersion: networking.k8s.aws/v1alpha1
 kind: ApplicationNetworkPolicy
 metadata:
@@ -76,8 +75,6 @@ spec:
         - ipBlock:
             cidr: 10.0.0.0/16
 ---
-# The platform's own NetworkPolicys use CIDRs on purpose (the Kyverno webhook's ingress): another kind,
-# so never judged, even in a team namespace.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

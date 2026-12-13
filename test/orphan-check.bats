@@ -1,17 +1,6 @@
 #!/usr/bin/env bats
-# scripts/orphan-check.sh, run as stop.sh and the owner run it. `aws` is a stub on PATH that serves
-# canned API responses from the test's directory, so no AWS account is read.
-#
-# The canned layout, one file per API answer, in the shapes the AWS docs give:
-#   tagging/<region>/<tag key>.json  GetResources for that one key filter (ResourceTagMappingList)
-#   iam-roles.json                   ListRoles (Roles[].Arn), already filtered by path, as IAM does
-#   logs/<region>.json               every log group of the Region; the stub applies the name prefix
-#   kms/<key id>                     the KeyState DescribeKey reports for the key
-#   ec2/<resource id>                the state an EC2 Describe call reports for the resource
-# A missing file is an empty answer, so an empty directory is an empty account. A missing KMS file
-# is a key DescribeKey cannot find; a missing EC2 file is a resource the Describe call, filtered by
-# its ID, no longer lists. The EC2 response shapes and the singular `--filter` of DescribeNatGateways
-# and DescribeFlowLogs follow botocore's EC2 service model (2016-11-15).
+# The EC2 response shapes and the singular `--filter` of DescribeNatGateways and DescribeFlowLogs
+# follow botocore's EC2 service model (2016-11-15).
 #
 # Stub, not recorded: every answer below is hand-written from the docs and botocore. Increment 2's
 # live runs returned real ones, but only trimmed fragments were committed, no raw response. Capture
@@ -20,9 +9,6 @@
 # -flow-logs, -subnets, -vpcs, -volumes, -security-groups, -spot-instance-requests and
 # -fleets (with a deleted-state fleet and the not-found error), iam list-roles, logs
 # describe-log-groups and kms describe-key (with the not-found error).
-#
-# With STUB_TAGGING_LAG set, each tagging file is served once and then gone, as a resource the
-# tagging API still lists for a while after its deletion.
 
 bats_require_minimum_version 1.5.0
 
@@ -32,14 +18,12 @@ ACCOUNT="fake-account"
 setup() {
   export CANNED="$BATS_TEST_TMPDIR/canned"
   mkdir -p "$CANNED/tagging/eu-central-1" "$CANNED/tagging/us-east-1" "$CANNED/logs" "$CANNED/kms" "$CANNED/ec2"
-  # Retries happen at once in tests.
   export K8SHT_ORPHAN_CHECK_WAIT_SECONDS=0
   unset STUB_TAGGING_LAG
 
   mkdir -p "$BATS_TEST_TMPDIR/bin"
   cat >"$BATS_TEST_TMPDIR/bin/aws" <<'STUB'
 #!/usr/bin/env bash
-# Picks the value after a flag from the arguments.
 arg() {
   local flag=$1
   shift
@@ -56,7 +40,6 @@ case "$1 $2" in
     key=${key%%,*}
     file="$CANNED/tagging/$region/$key.json"
     if [[ -e "$file" ]]; then
-      # A filter with values keeps the resources whose tag has one of them (GetResources).
       if [[ "$filter" == *,Values=* ]]; then
         jq --arg key "$key" --arg values "${filter#*,Values=}" \
           '.ResourceTagMappingList |= map(select(any(.Tags[]; .Key == $key and (.Value | IN($values | split(",")[])))))' \
@@ -88,8 +71,7 @@ case "$1 $2" in
     ;;
   "ec2 describe-fleets")
     # DescribeFleets has no ID filter: it takes the ID in --fleet-ids, and answers an ID it does
-    # not know with an error (checked live on 2026-12-06). ec2/<fleet id> holds the state,
-    # <fleet id>.instances its instance IDs, <fleet id>.type its type (instant when absent).
+    # not know with an error (checked live on 2026-12-06).
     id=$(arg --fleet-ids "$@")
     if [[ ! -e "$CANNED/ec2/$id" ]]; then
       echo "An error occurred (InvalidFleetId.NotFound) when calling the DescribeFleets operation" >&2
@@ -137,8 +119,6 @@ STUB
   PATH="$BATS_TEST_TMPDIR/bin:$PATH"
 }
 
-# Usage: tagged <region> <filter key> <ARN> [<tag key>=<value>]...
-# Adds a resource to the canned GetResources answer for that Region and key filter.
 tagged() {
   local region=$1 filter=$2 arn=$3
   shift 3
@@ -152,7 +132,6 @@ tagged() {
   mv "$file.new" "$file"
 }
 
-# Usage: log_group <region> <name>
 log_group() {
   local file="$CANNED/logs/$1.json"
   local arn="arn:aws:logs:$1:$ACCOUNT:log-group:$2"
@@ -209,7 +188,6 @@ log_group() {
   tagged eu-central-1 aws:eks:cluster-name "$security_group" aws:eks:cluster-name=k8sht
   echo in-use >"$CANNED/ec2/vol-0a1b2c3d"
   echo present >"$CANNED/ec2/sg-0a1b2c3d"
-  # Another cluster's volume is not ours.
   local other_volume="arn:aws:ec2:eu-central-1:$ACCOUNT:volume/vol-0e0e0e0e"
   tagged eu-central-1 eks:eks-cluster-name "$other_volume" eks:eks-cluster-name=karpenter-blueprints
   echo in-use >"$CANNED/ec2/vol-0e0e0e0e"
@@ -233,9 +211,7 @@ log_group() {
   log_group eu-central-1 /k8sht-session/vpc-flow-logs
   log_group eu-central-1 /aws/eks/k8sht/cluster
   log_group eu-central-1 /aws/lambda/unrelated
-  # Another cluster's control plane log group, as a live sandbox holds from before the project.
   log_group eu-central-1 /aws/eks/karpenter-blueprints/cluster
-  # Tagged as well: listed by both searches, reported once.
   tagged eu-central-1 project "arn:aws:logs:eu-central-1:$ACCOUNT:log-group:/k8sht-session/vpc-flow-logs" \
     project=k8s-hardening-test unit=sandbox/eu-central-1/network
   run "$CHECK"
@@ -318,7 +294,6 @@ log_group() {
   echo "i-000000000000000b1 i-000000000000000b2" >"$CANNED/ec2/fleet-0000000b.instances"
   echo running >"$CANNED/ec2/i-000000000000000b2"
   echo deleted >"$CANNED/ec2/fleet-0000000d"
-  # A fleet of another type keeps requesting capacity while active, with or without instances.
   echo active >"$CANNED/ec2/fleet-0000000e"
   echo maintain >"$CANNED/ec2/fleet-0000000e.type"
   run "$CHECK"

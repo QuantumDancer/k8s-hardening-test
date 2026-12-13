@@ -1,5 +1,5 @@
-# The second policy exemption: the evidence run reads the network policy agent's `DENY` lines from
-# the probe's node with AWS's documented `kubectl debug node --profile=sysadmin` (EKS user guide,
+# The evidence run reads the network policy agent's `DENY` lines from the probe's node with AWS's
+# documented `kubectl debug node --profile=sysadmin` (EKS user guide,
 # automode/create-node-class.adoc, "Network policy event logs"; scripts/netpol-node-log.sh).
 #
 # What that profile creates, from kubectl's source (kubernetes/kubectl, pkg/cmd/debug/profiles.go
@@ -14,12 +14,11 @@
 # (require-namespace-psa-level.yaml). The exemption therefore excuses these five policies and no
 # other; the pod meets the rest unchanged.
 #
-# Scoped like kube-bench-host-pid.yaml, which explains the pattern: `request.namespace` is the
-# throwaway evidence namespace, and the pod is the one `kubectl debug` names itself,
-# `node-debugger-<node>-<suffix>`. A pod of another name in that namespace, or the same name in
-# another namespace, is refused. The name is client-chosen, so as with kube-bench the guarantee also
-# rests on who may create pods in that namespace: the provisioner alone. An exemption is honoured
-# only in the `kyverno` namespace (platform/kyverno/helmrelease.yaml), where teams cannot write.
+# Scoped like kube-bench-host-pid.yaml: `request.namespace` is the throwaway evidence namespace,
+# and the pod is the one `kubectl debug` names itself, `node-debugger-<node>-<suffix>`. A pod of
+# another name in that namespace, or the same name in another namespace, is refused. The name is
+# client-chosen, so as with kube-bench the guarantee also rests on who may create pods in that
+# namespace: the provisioner alone.
 #
 # Only a Pod is matched, not a controller: `kubectl debug` creates a bare Pod.
 #

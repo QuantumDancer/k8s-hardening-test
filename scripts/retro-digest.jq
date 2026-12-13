@@ -1,9 +1,3 @@
-# Condense a Claude Code session log into one line per event, for a retrospective: user prompts,
-# tool calls abbreviated, tool errors flagged.
-#
-#   jq -r -f scripts/retro-digest.jq ~/.claude/projects/<project>/<session>.jsonl
-#   jq -r -f scripts/retro-digest.jq ~/.claude/projects/<project>/<session>/subagents/*.jsonl
-#
 # The main log of an orchestrating session runs to megabytes, and most of its user turns are text
 # the harness injects: skill bodies, system reminders, task notifications and subagent hand-backs.
 # Those collapse to one short line each (a hand-back keeps its opening, where the outcome is), so
@@ -11,7 +5,6 @@
 def trunc(n): if length > n then .[0:n] + "…" else . end;
 def oneline: gsub("\n"; " ⏎ ");
 
-# A user turn's text, classified by what injected it.
 def user_line:
   if startswith("Base directory for this skill") then empty
   elif test("^\\s*<system-reminder>") then empty

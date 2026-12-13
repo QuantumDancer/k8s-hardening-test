@@ -1,16 +1,12 @@
-# Istio's four charts, pulled as OCI artifacts from Istio's own registry (ADR 0007), at 1.32.1. The
-# charts live at `ghcr.io/istio/release/charts/<chart>` (Istio's charts README, `manifests/charts`);
-# the older `gcr.io/istio-release/charts` stops at 1.30.9 and holds no 1.31 or 1.32 release (checked
-# by `helm show chart` and a tag listing, 2026-12-12). `ghcr.io` is already on the egress list of
-# Flux's OpenTofu policy (infra/modules/flux/network-policy.tf), so no further Flux policy is
-# needed for this registry.
+# The charts live at `ghcr.io/istio/release/charts/<chart>` (Istio's charts README,
+# `manifests/charts`); the older `gcr.io/istio-release/charts` stops at 1.30.9 and holds no 1.31 or
+# 1.32 release (checked by `helm show chart` and a tag listing, 2026-12-12).
 #
-# Pinned by tag and by digest: the digest wins, so a re-pushed tag installs nothing. There is no
-# `verify` block, on purpose: none of the four charts is signed. No cosign signature or attestation
-# is attached to any digest below (`cosign verify` with any identity: "no signatures found"; no
-# referrer and no `sha256-*.sig` tag, checked 2026-12-12). This is the "unsigned, pinned by digest" outcome that ADR 0012 records, and `OWASP-K8S-2025 K04`
-# partial in the coverage matrix: the production alternative is mirroring the charts into a
-# registry we sign, as for Kyverno.
+# There is no `verify` block, on purpose: none of the four charts is signed (`cosign verify` with
+# any identity: "no signatures found"; no referrer and no `sha256-*.sig` tag, checked 2026-12-12).
+# ADR 0012 records the "unsigned, pinned by digest" outcome, and `OWASP-K8S-2025 K04` is partial
+# in the coverage matrix: the production alternative is mirroring the charts into a registry we
+# sign, as for Kyverno.
 #
 # The four versions move together (the mesh's components are tested only as a set): Renovate groups
 # them (renovate.json5) and each tag bump needs its digest, taken from `helm pull` output.
