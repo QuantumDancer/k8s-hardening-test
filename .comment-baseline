@@ -55,7 +55,7 @@
 15 platform/ingress/flux-web/helmrelease.yaml
 6 platform/ingress/flux-web/networkpolicy.yaml
 3 platform/ingress/flux-web/ocirepository.yaml
-13 platform/ingress/flux-web/rbac.yaml
+14 platform/ingress/flux-web/rbac.yaml
 3 platform/ingress/gateway/certificates.yaml
 8 platform/ingress/gateway/gateway.yaml
 6 platform/ingress/gateway/networkpolicy.yaml

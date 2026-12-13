@@ -195,7 +195,7 @@ FLUX_WEB_RELEASE='select(.kind == "HelmRelease" and .metadata.name == "flux-web"
   reader=$(flux_web_yq "select(.kind == \"ClusterRoleBinding\" and (.subjects | any_c(.kind == \"Group\" and .name == \"$group\"))) | .roleRef.name")
   [[ -n "$reader" ]]
   [[ "$(flux_web_yq -o json -I 0 "select(.kind == \"ClusterRole\" and .metadata.name == \"$reader\") | .rules")" == \
-    '[{"apiGroups":["fluxcd.controlplane.io","source.toolkit.fluxcd.io","source.extensions.fluxcd.io","kustomize.toolkit.fluxcd.io","helm.toolkit.fluxcd.io","notification.toolkit.fluxcd.io","image.toolkit.fluxcd.io"],"resources":["*"],"verbs":["get","list","watch"]}]' ]]
+    '[{"apiGroups":["fluxcd.controlplane.io","source.toolkit.fluxcd.io","kustomize.toolkit.fluxcd.io","helm.toolkit.fluxcd.io","notification.toolkit.fluxcd.io"],"resources":["*"],"verbs":["get","list","watch"]}]' ]]
   [[ "$(flux_web_yq "select(.kind == \"RoleBinding\" or .kind == \"ClusterRoleBinding\") | .subjects[] | select(.kind != \"ServiceAccount\") | .name")" == "$group" ]]
 }
 
@@ -206,6 +206,11 @@ FLUX_WEB_RELEASE='select(.kind == "HelmRelease" and .metadata.name == "flux-web"
   [[ "$(flux_web_yq -o json -I 0 "select(.kind == \"ClusterRoleBinding\" and .roleRef.name == \"$reader\") | [.subjects[] | .kind + \"/\" + (.namespace // \"\") + \"/\" + .name] | sort")" == \
     "[\"Group//$group\",\"ServiceAccount/flux-web/$(flux_web_yq "$FLUX_WEB_RELEASE | .spec.values.fullnameOverride")\"]" ]]
   [[ "$(grep -c -E '^ +- fluxcd\.controlplane\.io$' platform/ingress/flux-web/rbac.yaml)" -eq 1 ]]
+}
+
+@test "the server's own cluster-wide reads are list and watch only, as the audit log showed" {
+  [[ "$(flux_web_yq -o json -I 0 'select(.kind == "ClusterRole" and .metadata.name == "k8sht:flux-web-server") | [.rules[] | select(.verbs[0] != "impersonate")]')" == \
+    '[{"apiGroups":["apiextensions.k8s.io"],"resources":["customresourcedefinitions"],"verbs":["list","watch"]},{"apiGroups":[""],"resources":["namespaces","nodes","pods"],"verbs":["list","watch"]},{"apiGroups":["batch"],"resources":["jobs"],"verbs":["list","watch"]}]' ]]
 }
 
 @test "the post-renderer deletes the chart's view role and its binding, which let the server impersonate anyone" {
