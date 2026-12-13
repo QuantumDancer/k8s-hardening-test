@@ -1,0 +1,402 @@
+{
+  "apiVersion": "v1",
+  "items": [
+    {
+      "apiVersion": "v1",
+      "kind": "Namespace",
+      "metadata": {
+        "creationTimestamp": "2026-12-13T15:12:36Z",
+        "labels": {
+          "k8s-hardening-test/namespace-type": "platform",
+          "k8s-hardening-test/owner": "platform-engineering",
+          "kubernetes.io/metadata.name": "cert-manager",
+          "kustomize.toolkit.fluxcd.io/name": "platform-services",
+          "kustomize.toolkit.fluxcd.io/namespace": "flux-system",
+          "pod-security.kubernetes.io/enforce": "restricted",
+          "pod-security.kubernetes.io/enforce-version": "latest"
+        },
+        "name": "cert-manager",
+        "resourceVersion": "4546",
+        "uid": "a5b6d3e9-3962-423d-bd6e-ebc68e7ef0bf"
+      },
+      "spec": {
+        "finalizers": [
+          "kubernetes"
+        ]
+      },
+      "status": {
+        "phase": "Active"
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Namespace",
+      "metadata": {
+        "creationTimestamp": "2026-12-13T15:08:41Z",
+        "labels": {
+          "istio.io/dataplane-mode": "ambient",
+          "k8s-hardening-test/namespace-type": "platform",
+          "k8s-hardening-test/owner": "platform-engineering",
+          "kubernetes.io/metadata.name": "cloudflared",
+          "pod-security.kubernetes.io/enforce": "restricted",
+          "pod-security.kubernetes.io/enforce-version": "latest"
+        },
+        "name": "cloudflared",
+        "resourceVersion": "1506",
+        "uid": "eafe0a5b-6f5f-4b87-8035-c4301380e4c9"
+      },
+      "spec": {
+        "finalizers": [
+          "kubernetes"
+        ]
+      },
+      "status": {
+        "phase": "Active"
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Namespace",
+      "metadata": {
+        "annotations": {
+          "kustomize.toolkit.fluxcd.io/prune": "disabled"
+        },
+        "creationTimestamp": "2026-12-13T15:04:22Z",
+        "labels": {
+          "k8s-hardening-test/namespace-type": "platform",
+          "k8s-hardening-test/owner": "platform-engineering",
+          "kubernetes.io/metadata.name": "default",
+          "kustomize.toolkit.fluxcd.io/name": "policies",
+          "kustomize.toolkit.fluxcd.io/namespace": "flux-system",
+          "pod-security.kubernetes.io/enforce": "restricted",
+          "pod-security.kubernetes.io/enforce-version": "latest"
+        },
+        "name": "default",
+        "resourceVersion": "3966",
+        "uid": "d6d25901-1e17-48ef-aefc-4bb33480eda3"
+      },
+      "spec": {
+        "finalizers": [
+          "kubernetes"
+        ]
+      },
+      "status": {
+        "phase": "Active"
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Namespace",
+      "metadata": {
+        "creationTimestamp": "2026-12-13T15:08:41Z",
+        "labels": {
+          "k8s-hardening-test/namespace-type": "platform",
+          "k8s-hardening-test/owner": "platform-engineering",
+          "kubernetes.io/metadata.name": "flux-operator-bootstrap",
+          "pod-security.kubernetes.io/enforce": "baseline",
+          "pod-security.kubernetes.io/enforce-version": "latest"
+        },
+        "name": "flux-operator-bootstrap",
+        "resourceVersion": "1507",
+        "uid": "d143cda9-392b-4e55-9834-c8406094e873"
+      },
+      "spec": {
+        "finalizers": [
+          "kubernetes"
+        ]
+      },
+      "status": {
+        "phase": "Active"
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Namespace",
+      "metadata": {
+        "annotations": {
+          "fluxcd.controlplane.io/prune": "disabled",
+          "kustomize.toolkit.fluxcd.io/prune": "Disabled",
+          "kustomize.toolkit.fluxcd.io/ssa": "Ignore"
+        },
+        "creationTimestamp": "2026-12-13T15:09:15Z",
+        "labels": {
+          "app.kubernetes.io/instance": "flux-system",
+          "app.kubernetes.io/managed-by": "flux-operator",
+          "app.kubernetes.io/part-of": "flux",
+          "app.kubernetes.io/version": "v2.10.1",
+          "fluxcd.controlplane.io/name": "flux",
+          "fluxcd.controlplane.io/namespace": "flux-system",
+          "k8s-hardening-test/namespace-type": "platform",
+          "k8s-hardening-test/owner": "platform-engineering",
+          "kubernetes.io/metadata.name": "flux-system",
+          "pod-security.kubernetes.io/enforce": "restricted",
+          "pod-security.kubernetes.io/enforce-version": "latest",
+          "pod-security.kubernetes.io/warn": "restricted",
+          "pod-security.kubernetes.io/warn-version": "latest"
+        },
+        "name": "flux-system",
+        "resourceVersion": "2054",
+        "uid": "9792bc09-a173-482f-a220-e2bca8b69d14"
+      },
+      "spec": {
+        "finalizers": [
+          "kubernetes"
+        ]
+      },
+      "status": {
+        "phase": "Active"
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Namespace",
+      "metadata": {
+        "creationTimestamp": "2026-12-13T15:52:07Z",
+        "labels": {
+          "istio.io/dataplane-mode": "ambient",
+          "k8s-hardening-test/namespace-type": "platform",
+          "k8s-hardening-test/owner": "platform-engineering",
+          "kubernetes.io/metadata.name": "flux-web",
+          "kustomize.toolkit.fluxcd.io/name": "ingress",
+          "kustomize.toolkit.fluxcd.io/namespace": "flux-system",
+          "pod-security.kubernetes.io/enforce": "restricted",
+          "pod-security.kubernetes.io/enforce-version": "latest"
+        },
+        "name": "flux-web",
+        "resourceVersion": "27941",
+        "uid": "fafce833-ec8c-4d48-9eb8-b669a48e430c"
+      },
+      "spec": {
+        "finalizers": [
+          "kubernetes"
+        ]
+      },
+      "status": {
+        "phase": "Active"
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Namespace",
+      "metadata": {
+        "creationTimestamp": "2026-12-13T15:52:07Z",
+        "labels": {
+          "istio.io/dataplane-mode": "ambient",
+          "k8s-hardening-test/namespace-type": "platform",
+          "k8s-hardening-test/owner": "platform-engineering",
+          "kubernetes.io/metadata.name": "gateway",
+          "kustomize.toolkit.fluxcd.io/name": "ingress",
+          "kustomize.toolkit.fluxcd.io/namespace": "flux-system",
+          "pod-security.kubernetes.io/enforce": "restricted",
+          "pod-security.kubernetes.io/enforce-version": "latest"
+        },
+        "name": "gateway",
+        "resourceVersion": "27946",
+        "uid": "d7d1f9fa-2d26-4029-95fd-024a911829d4"
+      },
+      "spec": {
+        "finalizers": [
+          "kubernetes"
+        ]
+      },
+      "status": {
+        "phase": "Active"
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Namespace",
+      "metadata": {
+        "creationTimestamp": "2026-12-13T15:12:36Z",
+        "labels": {
+          "k8s-hardening-test/namespace-type": "platform",
+          "k8s-hardening-test/owner": "platform-engineering",
+          "kubernetes.io/metadata.name": "istio-system",
+          "kustomize.toolkit.fluxcd.io/name": "platform-services",
+          "kustomize.toolkit.fluxcd.io/namespace": "flux-system",
+          "pod-security.kubernetes.io/enforce": "privileged",
+          "pod-security.kubernetes.io/enforce-version": "latest"
+        },
+        "name": "istio-system",
+        "resourceVersion": "4551",
+        "uid": "8f2ecddf-f87a-4fcc-8a79-a48de970b60a"
+      },
+      "spec": {
+        "finalizers": [
+          "kubernetes"
+        ]
+      },
+      "status": {
+        "phase": "Active"
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Namespace",
+      "metadata": {
+        "annotations": {
+          "kustomize.toolkit.fluxcd.io/prune": "disabled"
+        },
+        "creationTimestamp": "2026-12-13T15:04:22Z",
+        "labels": {
+          "k8s-hardening-test/namespace-type": "platform",
+          "k8s-hardening-test/owner": "platform-engineering",
+          "kubernetes.io/metadata.name": "kube-node-lease",
+          "kustomize.toolkit.fluxcd.io/name": "policies",
+          "kustomize.toolkit.fluxcd.io/namespace": "flux-system",
+          "pod-security.kubernetes.io/enforce": "restricted",
+          "pod-security.kubernetes.io/enforce-version": "latest"
+        },
+        "name": "kube-node-lease",
+        "resourceVersion": "3967",
+        "uid": "ddd8761d-d825-4eca-80f8-5a5dfb1de649"
+      },
+      "spec": {
+        "finalizers": [
+          "kubernetes"
+        ]
+      },
+      "status": {
+        "phase": "Active"
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Namespace",
+      "metadata": {
+        "annotations": {
+          "kustomize.toolkit.fluxcd.io/prune": "disabled"
+        },
+        "creationTimestamp": "2026-12-13T15:04:22Z",
+        "labels": {
+          "k8s-hardening-test/namespace-type": "platform",
+          "k8s-hardening-test/owner": "platform-engineering",
+          "kubernetes.io/metadata.name": "kube-public",
+          "kustomize.toolkit.fluxcd.io/name": "policies",
+          "kustomize.toolkit.fluxcd.io/namespace": "flux-system",
+          "pod-security.kubernetes.io/enforce": "restricted",
+          "pod-security.kubernetes.io/enforce-version": "latest"
+        },
+        "name": "kube-public",
+        "resourceVersion": "3968",
+        "uid": "85e47237-71d4-4f83-8d16-b0bdff1bef82"
+      },
+      "spec": {
+        "finalizers": [
+          "kubernetes"
+        ]
+      },
+      "status": {
+        "phase": "Active"
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Namespace",
+      "metadata": {
+        "creationTimestamp": "2026-12-13T15:04:22Z",
+        "labels": {
+          "kubernetes.io/metadata.name": "kube-system"
+        },
+        "name": "kube-system",
+        "resourceVersion": "5",
+        "uid": "ccc6f2ca-c7fe-4b25-98e8-c313c619e17a"
+      },
+      "spec": {
+        "finalizers": [
+          "kubernetes"
+        ]
+      },
+      "status": {
+        "phase": "Active"
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Namespace",
+      "metadata": {
+        "creationTimestamp": "2026-12-13T15:10:00Z",
+        "labels": {
+          "k8s-hardening-test/namespace-type": "platform",
+          "k8s-hardening-test/owner": "platform-engineering",
+          "kubernetes.io/metadata.name": "kyverno",
+          "kustomize.toolkit.fluxcd.io/name": "kyverno",
+          "kustomize.toolkit.fluxcd.io/namespace": "flux-system",
+          "pod-security.kubernetes.io/enforce": "restricted",
+          "pod-security.kubernetes.io/enforce-version": "latest"
+        },
+        "name": "kyverno",
+        "resourceVersion": "2433",
+        "uid": "b212bcf4-29e4-4a24-9ced-b764ca840d48"
+      },
+      "spec": {
+        "finalizers": [
+          "kubernetes"
+        ]
+      },
+      "status": {
+        "phase": "Active"
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Namespace",
+      "metadata": {
+        "creationTimestamp": "2026-12-13T15:52:06Z",
+        "labels": {
+          "istio.io/dataplane-mode": "ambient",
+          "k8s-hardening-test/namespace-type": "team",
+          "k8s-hardening-test/owner": "payments",
+          "kubernetes.io/metadata.name": "payments",
+          "kustomize.toolkit.fluxcd.io/name": "tenants",
+          "kustomize.toolkit.fluxcd.io/namespace": "flux-system",
+          "pod-security.kubernetes.io/enforce": "restricted",
+          "pod-security.kubernetes.io/enforce-version": "latest"
+        },
+        "name": "payments",
+        "resourceVersion": "27907",
+        "uid": "7c2c335b-243c-42d0-b33f-be7792096fab"
+      },
+      "spec": {
+        "finalizers": [
+          "kubernetes"
+        ]
+      },
+      "status": {
+        "phase": "Active"
+      }
+    },
+    {
+      "apiVersion": "v1",
+      "kind": "Namespace",
+      "metadata": {
+        "creationTimestamp": "2026-12-13T15:52:06Z",
+        "labels": {
+          "istio.io/dataplane-mode": "ambient",
+          "k8s-hardening-test/namespace-type": "team",
+          "k8s-hardening-test/owner": "storefront",
+          "kubernetes.io/metadata.name": "storefront",
+          "kustomize.toolkit.fluxcd.io/name": "tenants",
+          "kustomize.toolkit.fluxcd.io/namespace": "flux-system",
+          "pod-security.kubernetes.io/enforce": "restricted",
+          "pod-security.kubernetes.io/enforce-version": "latest"
+        },
+        "name": "storefront",
+        "resourceVersion": "27912",
+        "uid": "201ec0b2-a421-4109-8b50-690436f003ef"
+      },
+      "spec": {
+        "finalizers": [
+          "kubernetes"
+        ]
+      },
+      "status": {
+        "phase": "Active"
+      }
+    }
+  ],
+  "kind": "List",
+  "metadata": {
+    "resourceVersion": ""
+  }
+}

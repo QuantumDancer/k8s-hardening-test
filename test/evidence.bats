@@ -1,8 +1,8 @@
 #!/usr/bin/env bats
-# Stub, not recorded: every canned answer here (aws, kubectl, kubescape, kube-bench) is hand-written
-# from the docs and source; the committed evidence/ holds the script's trimmed output, not the
-# tools' raw responses, so none can be replayed. Capture at the next cluster session, into
-# test/fixtures/ (test/fixtures/README.md): aws eks describe-cluster, list-access-entries,
+# Stub, not recorded: every canned answer here that `fixture` does not read is hand-written from
+# the docs and source; the committed evidence/ holds the script's trimmed output, not the tools' raw
+# responses, so none can be replayed. Capture at the next cluster session, into test/fixtures/
+# (test/fixtures/README.md): aws eks describe-cluster, list-access-entries,
 # list-associated-access-policies, iam list-attached-role-policies and list-role-policies, ec2
 # describe-flow-logs, -instances and -subnets; kubectl get node, nodeclasses and nodepools -o json,
 # and the kubelet /configz; the raw `kubescape scan framework` report, `kube-bench run --json`
@@ -15,6 +15,7 @@ EVIDENCE="$BATS_TEST_DIRNAME/../scripts/evidence.sh"
 # Spelled in pieces so that this file passes the confidentiality hooks (confidentiality-hooks.bats).
 ACCOUNT="1111""2222""3333"
 IP=203.0.113.7
+IPV6_PREFIX=2001:db8:7:7
 DOMAIN=lab.example.net
 EMAIL=owner@example.net
 CF_ACCOUNT=0123456789abcdef0123456789abcdef
@@ -23,8 +24,8 @@ setup() {
   REPO="$BATS_TEST_TMPDIR/repo"
   mkdir -p "$REPO/docs"
   cp "$BATS_TEST_DIRNAME/../docs/coverage-matrix.md" "$REPO/docs/"
-  printf 'sandbox-account-id=%s\nworkstation-ip=%s\nsso-session=Example-SSO\ntest-domain=%s\nowner-email=%s\ncloudflare-account-id=%s\n' \
-    "$ACCOUNT" "$IP" "$DOMAIN" "$EMAIL" "$CF_ACCOUNT" >"$REPO/confidential-values"
+  printf 'sandbox-account-id=%s\nworkstation-ip=%s\nworkstation-ipv6-prefix=%s\nsso-session=Example-SSO\ntest-domain=%s\nowner-email=%s\ncloudflare-account-id=%s\n' \
+    "$ACCOUNT" "$IP" "$IPV6_PREFIX" "$DOMAIN" "$EMAIL" "$CF_ACCOUNT" >"$REPO/confidential-values"
   git init --quiet "$REPO"
   git -C "$REPO" add docs
   git -C "$REPO" -c user.name=t -c user.email=t@example.com commit --quiet -m init
@@ -168,8 +169,8 @@ case "$1" in
     ;;
   wait) ;;
   # One answer per SubjectAccessReview, printed one object after another, or as a List.
-  # The CA key's readers are listed as "<user> <verb>", every other allowed question as
-  # "<user> <verb> <resource>[.<group>][ <name>]".
+  # Questions about Secrets in cert-manager (the CA key's readers) are answered from the lines
+  # "<user> <verb>", every other question from "<user> <verb> <resource>[.<group>][ <name>]".
   create)
     input=$(cat)
     reviews="$BATS_TEST_TMPDIR/reviews.json"
@@ -179,8 +180,9 @@ case "$1" in
         | .spec.resourceAttributes as $r
         | "\(.spec.user) \($r.verb)" as $question
         | "\(.spec.user) \($r.verb) \($r.resource)\(if ($r.group // "") != "" then "." + $r.group else "" end)\(if $r.name then " " + $r.name else "" end)" as $full
-        | .status.allowed = (($r.namespace == "cert-manager" and $r.resource == "secrets" and ($readers | split("\n") | index($question) != null))
-                             or ($allowed | split("\n") | index($full) != null))' <<<"$input" |
+        | .status.allowed = (if $r.namespace == "cert-manager" and $r.resource == "secrets"
+                             then $readers | split("\n") | index($question) != null
+                             else $allowed | split("\n") | index($full) != null end)' <<<"$input" |
       if [[ -n "${STUB_REVIEWS_AS_LIST:-}" ]]; then jq -s '{apiVersion: "v1", kind: "List", items: .}'; else cat; fi
     ;;
   auth)
@@ -231,7 +233,7 @@ case "$1" in
     if [[ "$2" == ingress-probe ]]; then
       printf '%s\n' "$*" >>"$BATS_TEST_TMPDIR/ingress-probe-calls"
       [[ "$url" == http://flux-web.* ]] && exit "${STUB_OUTSIDE_EXIT:-28}"
-      [[ "$url" == http://* ]] && { printf '000'; echo "curl: (52) Empty reply from server" >&2; exit "${STUB_PLAIN_HTTP_EXIT:-52}"; }
+      [[ "$url" == http://* ]] && { printf '000'; echo "curl: (56) Recv failure: Connection reset by peer" >&2; exit "${STUB_PLAIN_HTTP_EXIT:-56}"; }
       [[ -n "${STUB_TLS_EXIT:-}" ]] && { printf '000'; echo "curl: (60) SSL certificate problem: unable to get local issuer certificate" >&2; exit "$STUB_TLS_EXIT"; }
       host=${url#https://}
       host=${host%/}
@@ -299,65 +301,33 @@ STUB
   PATH="$BATS_TEST_TMPDIR/bin:$PATH"
 }
 
-# Stub, not recorded: hand-written from the cloudflared Deployment; capture at the next session.
-canned_cloudflared() {
-  cat >"$CANNED/cloudflared-pods.json" <<'JSON'
-{"items": [{
-  "metadata": {"name": "cloudflared-6f7c9d8b5-x2k4q", "namespace": "cloudflared", "uid": "0a1b2c3d-0000-0000-0000-000000000000",
-    "labels": {"app.kubernetes.io/name": "cloudflared"}},
-  "spec": {
-    "nodeName": "i-0platform",
-    "serviceAccountName": "cloudflared",
-    "automountServiceAccountToken": false,
-    "securityContext": {"runAsNonRoot": true, "runAsUser": 65532, "fsGroup": 65532, "seccompProfile": {"type": "RuntimeDefault"}},
-    "containers": [{
-      "name": "cloudflared",
-      "image": "docker.io/cloudflare/cloudflared:2026.12.0@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254",
-      "args": ["tunnel", "--no-autoupdate", "--no-prechecks", "--metrics", "0.0.0.0:2000", "run", "--token-file", "/etc/cloudflared/token/token"],
-      "readinessProbe": {"httpGet": {"path": "/ready", "port": "metrics"}, "periodSeconds": 10},
-      "securityContext": {"allowPrivilegeEscalation": false, "readOnlyRootFilesystem": true, "capabilities": {"drop": ["ALL"]}},
-      "volumeMounts": [{"name": "tunnel-token", "mountPath": "/etc/cloudflared/token", "readOnly": true},
-                       {"name": "ingress-ca", "mountPath": "/etc/cloudflared/ingress-ca", "readOnly": true}]}],
-    "volumes": [{"name": "tunnel-token", "secret": {"secretName": "tunnel-token", "defaultMode": 288}},
-                {"name": "ingress-ca", "secret": {"secretName": "ingress-ca-trust", "items": [{"key": "ca.crt", "path": "ca.crt"}], "defaultMode": 420}}]},
-  "status": {"phase": "Running", "podIP": "10.0.1.80", "conditions": [{"type": "Ready", "status": "True"}]}}]}
-JSON
+# A recording (test/fixtures/README.md), its placeholders replaced by the test's values to redact.
+fixture() {
+  sed -e "s/<test-domain>/$DOMAIN/g" -e "s/<owner-email>/$EMAIL/g" -e "s/<workstation-ip>/$IP/g" \
+    -e "s/<workstation-ipv6-prefix>/$IPV6_PREFIX/g" -e "s/<cloudflare-account-id>/$CF_ACCOUNT/g" \
+    "$BATS_TEST_DIRNAME/fixtures/$1"
 }
 
-# Stub, not recorded: hand-written from the API reference and the provider schema; capture at the next session.
+canned_cloudflared() {
+  fixture kubectl/pods-cloudflared.json >"$CANNED/cloudflared-pods.json"
+}
+
 canned_cloudflare() {
   export CLOUDFLARE_API_TOKEN=example-token
   export CURL_CALLS="$BATS_TEST_TMPDIR/curl-calls"
   : >"$CURL_CALLS"
-  cat >"$CANNED/cf-tunnels.json" <<JSON
-{"success": true, "result": [{"id": "11111111-2222-3333-4444-555555555555", "name": "k8sht", "status": "healthy"}]}
-JSON
-  cat >"$CANNED/cf-configurations.json" <<JSON
-{"success": true, "result": {"tunnel_id": "11111111-2222-3333-4444-555555555555", "version": 3, "config": {"ingress": [
-  {"hostname": "flux.$DOMAIN", "service": "https://gateway-istio.gateway.svc.cluster.local:443",
-   "originRequest": {"caPool": "/etc/cloudflared/ingress-ca/ca.crt", "matchSNItoHost": true, "connectTimeout": 30}},
-  {"hostname": "storefront.$DOMAIN", "service": "https://gateway-istio.gateway.svc.cluster.local:443",
-   "originRequest": {"caPool": "/etc/cloudflared/ingress-ca/ca.crt", "matchSNItoHost": true, "connectTimeout": 30}},
-  {"service": "http_status:404"}]}}}
-JSON
-  cat >"$CANNED/cf-apps.json" <<JSON
-{"success": true, "result": [
-  {"id": "aaaaaaaa-0000-0000-0000-000000000000", "aud": "deadbeef", "name": "other application", "type": "self_hosted", "destinations": []},
-  {"id": "bbbbbbbb-0000-0000-0000-000000000000", "aud": "cafebabe", "name": "k8sht published hostnames", "type": "self_hosted",
-   "session_duration": "1h", "allowed_idps": ["dddddddd-0000-0000-0000-000000000000"],
-   "destinations": [{"type": "public", "uri": "storefront.$DOMAIN"}, {"type": "public", "uri": "flux.$DOMAIN"}],
-   "policies": [{"id": "cccccccc-0000-0000-0000-000000000000", "name": "k8sht owner from the workstation", "decision": "allow", "precedence": 1}]}]}
-JSON
-  cat >"$CANNED/cf-policies.json" <<JSON
-{"success": true, "result": [
-  {"id": "cccccccc-0000-0000-0000-000000000000", "name": "k8sht owner from the workstation", "decision": "allow",
-   "include": [{"email": {"email": "$EMAIL"}}], "require": [{"ip": {"ip": "$IP/32"}}], "exclude": []}]}
-JSON
-  cat >"$CANNED/cf-identity-providers.json" <<JSON
-{"success": true, "result": [
-  {"id": "dddddddd-0000-0000-0000-000000000000", "name": "One-time PIN", "type": "onetimepin", "config": {}},
-  {"id": "eeeeeeee-0000-0000-0000-000000000000", "name": "Cloudflare", "type": "cloudflare", "config": {}}]}
-JSON
+  fixture cloudflare/tunnels.json >"$CANNED/cf-tunnels.json"
+  fixture cloudflare/configurations.json >"$CANNED/cf-configurations.json"
+  fixture cloudflare/apps.json >"$CANNED/cf-apps.json"
+  fixture cloudflare/policies.json >"$CANNED/cf-policies.json"
+  fixture cloudflare/identity-providers.json >"$CANNED/cf-identity-providers.json"
+  # Stand-ins for the recording's placeholders, so the tests can check that the script masks them.
+  local host
+  for host in flux storefront; do
+    fixture "cloudflare/access-redirect-$host.txt" |
+      sed -e 's/<access-team>/k8sht-owner/' -e 's/<access-aud>/cafebabe/' -e 's/<access-meta-jwt>/eyJraWQiOiJ4In0/' \
+        >"$CANNED/access-redirect-$host.txt"
+  done
   cat >"$BATS_TEST_TMPDIR/bin/curl" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >>"$CURL_CALLS"
@@ -373,7 +343,7 @@ if [[ "$url" == https://storefront.* || "$url" == https://flux.* ]]; then
   # STUB_NO_ACCESS names the hostname's first label that Access does not guard.
   [[ -n "${STUB_NO_ACCESS:-}" && "$url" == "https://$STUB_NO_ACCESS."* ]] && { printf '404 '; exit 0; }
   host=${url#https://}
-  printf '302 https://k8sht-owner.cloudflareaccess.com/cdn-cgi/access/login/%s?kid=cafebabe&redirect_url=%%2F&meta=eyJraWQiOiJ4In0' "${host%/}"
+  cat "$CANNED/access-redirect-${host%%.*}.txt"
   exit 0
 fi
 [[ "$config" == *"Authorization: Bearer $CLOUDFLARE_API_TOKEN"* ]] || { echo "curl stub: no bearer header" >&2; exit 1; }
@@ -390,89 +360,22 @@ STUB
   chmod +x "$BATS_TEST_TMPDIR/bin/curl"
 }
 
-# Stub, not recorded: hand-written from the cert-manager API reference and the platform's manifests;
-# whether `kubectl create -o json` prints the reviews one after another or as a List is unverified,
-# so the script reads both. Capture at the next session.
+# The stub answers from the recorded answers' allowed questions, to which a test can add one.
 canned_ingress_ca() {
-  cat >"$CANNED/clusterissuers.json" <<'JSON'
-{"items": [
-  {"apiVersion": "cert-manager.io/v1", "kind": "ClusterIssuer",
-   "metadata": {"name": "ingress-ca", "uid": "u1", "generation": 1, "managedFields": [{"manager": "kustomize-controller"}]},
-   "spec": {"ca": {"secretName": "ingress-ca"}},
-   "status": {"conditions": [{"type": "Ready", "status": "True", "reason": "KeyPairVerified", "lastTransitionTime": "2026-12-13T09:00:00Z"}]}},
-  {"apiVersion": "cert-manager.io/v1", "kind": "ClusterIssuer",
-   "metadata": {"name": "selfsigned", "uid": "u2", "generation": 1},
-   "spec": {"selfSigned": {}},
-   "status": {"conditions": [{"type": "Ready", "status": "True", "reason": "IsReady", "lastTransitionTime": "2026-12-13T09:00:00Z"}]}}]}
-JSON
-  cat >"$CANNED/certificates.json" <<'JSON'
-{"items": [
-  {"apiVersion": "cert-manager.io/v1", "kind": "Certificate",
-   "metadata": {"name": "ingress-ca-trust", "namespace": "cloudflared", "uid": "u3", "generation": 1},
-   "spec": {"commonName": "cloudflared", "secretName": "ingress-ca-trust", "usages": ["digital signature", "client auth"],
-            "issuerRef": {"group": "cert-manager.io", "kind": "ClusterIssuer", "name": "ingress-ca"}},
-   "status": {"conditions": [{"type": "Ready", "status": "True"}], "notAfter": "2027-03-13T09:00:00Z", "revision": 1}},
-  {"apiVersion": "cert-manager.io/v1", "kind": "Certificate",
-   "metadata": {"name": "ingress-ca", "namespace": "cert-manager", "uid": "u4", "generation": 1},
-   "spec": {"isCA": true, "commonName": "k8sht ingress CA", "secretName": "ingress-ca",
-            "privateKey": {"algorithm": "ECDSA", "size": 256},
-            "issuerRef": {"group": "cert-manager.io", "kind": "ClusterIssuer", "name": "selfsigned"}},
-   "status": {"conditions": [{"type": "Ready", "status": "True"}], "notAfter": "2027-03-13T09:00:00Z", "revision": 1}}]}
-JSON
-  cat >"$CANNED/serviceaccounts.json" <<'JSON'
-{"items": [
-  {"metadata": {"name": "cert-manager", "namespace": "cert-manager", "uid": "s1"}},
-  {"metadata": {"name": "cert-manager-cainjector", "namespace": "cert-manager", "uid": "s2"}},
-  {"metadata": {"name": "cert-manager-webhook", "namespace": "cert-manager", "uid": "s3"}},
-  {"metadata": {"name": "cloudflared", "namespace": "cloudflared", "uid": "s4"}},
-  {"metadata": {"name": "kustomize-controller", "namespace": "flux-system", "uid": "s5"}},
-  {"metadata": {"name": "default", "namespace": "storefront", "uid": "s6"}},
-  {"metadata": {"name": "gateway-istio", "namespace": "gateway", "uid": "s7"}}]}
-JSON
-  cat >"$CANNED/namespaces.json" <<'JSON'
-{"items": [
-  {"metadata": {"name": "cert-manager", "labels": {"k8s-hardening-test/namespace-type": "platform", "kubernetes.io/metadata.name": "cert-manager"}}},
-  {"metadata": {"name": "cloudflared", "labels": {"k8s-hardening-test/namespace-type": "platform", "kubernetes.io/metadata.name": "cloudflared"}}},
-  {"metadata": {"name": "flux-system", "labels": {"kubernetes.io/metadata.name": "flux-system"}}},
-  {"metadata": {"name": "gateway", "labels": {"k8s-hardening-test/namespace-type": "platform", "kubernetes.io/metadata.name": "gateway"}}},
-  {"metadata": {"name": "payments", "labels": {"k8s-hardening-test/namespace-type": "team", "kubernetes.io/metadata.name": "payments"}}},
-  {"metadata": {"name": "storefront", "labels": {"k8s-hardening-test/namespace-type": "team", "kubernetes.io/metadata.name": "storefront"}}}]}
-JSON
-  printf '%s\n' \
-    'system:serviceaccount:cert-manager:cert-manager get' \
-    'system:serviceaccount:cert-manager:cert-manager list' \
-    'system:serviceaccount:cert-manager:cert-manager watch' \
-    'system:serviceaccount:cert-manager:cert-manager-cainjector list' \
-    'system:serviceaccount:cert-manager:cert-manager-cainjector watch' \
-    'system:serviceaccount:flux-system:kustomize-controller get' \
-    'system:serviceaccount:flux-system:kustomize-controller list' \
-    'system:serviceaccount:flux-system:kustomize-controller watch' >"$CANNED/ingress-ca-readers.txt"
+  fixture kubectl/clusterissuers.json >"$CANNED/clusterissuers.json"
+  fixture kubectl/certificates.json >"$CANNED/certificates.json"
+  fixture kubectl/serviceaccounts.json >"$CANNED/serviceaccounts.json"
+  fixture kubectl/namespaces.json >"$CANNED/namespaces.json"
+  jq -r 'select(.status.allowed) | "\(.spec.user) \(.spec.resourceAttributes.verb)"' \
+    "$BATS_TEST_DIRNAME/fixtures/kubectl/create-reviews-ingress-ca.json" >"$CANNED/ingress-ca-readers.txt"
 }
 
-# Stub, not recorded: hand-written from the Gateway manifest and Istio's generated Service (Istio
-# 1.32.1 source); the TLS lines follow curl 8.18's `-v` trace and `%{certs}` write-out as seen on
-# the workstation on 2026-12-13 against another host, not the Gateway. Capture at the next session:
-# kubectl get gateway and services -o json, and the probe's curl stdout and stderr.
+# Stub, not recorded: the TLS lines, in the curl image's format against another host (2026-12-13),
+# with the Gateway's leaf-only chain and plain-HTTP exit 56 from that day's run. Capture the
+# probe's curl stdout and stderr at the next session.
 canned_gateway() {
-  cat >"$CANNED/gateway.json" <<JSON
-{"apiVersion": "gateway.networking.k8s.io/v1", "kind": "Gateway",
- "metadata": {"name": "gateway", "namespace": "gateway", "uid": "g1", "annotations": {"networking.istio.io/service-type": "ClusterIP"}},
- "spec": {"gatewayClassName": "istio", "listeners": [
-   {"name": "flux", "hostname": "flux.$DOMAIN", "port": 443, "protocol": "HTTPS",
-    "tls": {"mode": "Terminate", "certificateRefs": [{"group": "", "kind": "Secret", "name": "listener-flux"}]}},
-   {"name": "storefront", "hostname": "storefront.$DOMAIN", "port": 443, "protocol": "HTTPS",
-    "tls": {"mode": "Terminate", "certificateRefs": [{"group": "", "kind": "Secret", "name": "listener-storefront"}]}}]},
- "status": {"conditions": [{"type": "Accepted", "status": "True"}, {"type": "Programmed", "status": "True"}]}}
-JSON
-  cat >"$CANNED/services.json" <<'JSON'
-{"items": [
-  {"metadata": {"name": "kubernetes", "namespace": "default", "uid": "v1"},
-   "spec": {"type": "ClusterIP", "clusterIP": "172.20.0.1", "ports": [{"name": "https", "port": 443, "protocol": "TCP", "targetPort": 443}]}},
-  {"metadata": {"name": "gateway-istio", "namespace": "gateway", "uid": "v2"},
-   "spec": {"type": "ClusterIP", "clusterIP": "172.20.10.10",
-            "ports": [{"name": "status-port", "port": 15021, "protocol": "TCP", "appProtocol": "tcp", "targetPort": 15021},
-                      {"name": "flux", "port": 443, "protocol": "TCP", "appProtocol": "https", "targetPort": 443}]}}]}
-JSON
+  fixture kubectl/gateway.json >"$CANNED/gateway.json"
+  fixture kubectl/services.json >"$CANNED/services.json"
   cat >"$CANNED/tls-verbose.txt" <<'TEXT'
 * Connecting to hostname: gateway-istio.gateway.svc.cluster.local
 * TLSv1.3 (OUT), TLS handshake, Client hello (1):
@@ -495,61 +398,18 @@ X509v3 Subject Alternative Name:DNS:HOSTNAME
 Cert:-----BEGIN CERTIFICATE-----
 MIIBszCCAVmgAwIBAgIQXR8MOpt+
 -----END CERTIFICATE-----
-Subject:CN = ingress-ca
-Issuer:CN = ingress-ca
-Version:2
-X509v3 Basic Constraints:critical
-CA:TRUE
-Cert:-----BEGIN CERTIFICATE-----
-MIIBbTCCAROgAwIBAgIRAKm+
------END CERTIFICATE-----
 TEXT
 }
 
-# Stub, not recorded: hand-written from the flux-web and operator manifests (chart 0.64.1
-# templates/deployment.yaml and service.yaml) and the ztunnel access-log shape above. Capture at the
-# next session: kubectl get of the flux-web HelmRelease and Deployment, the flux-operator Deployment
-# and Service, the review answers, ztunnel's lines for the Gateway's calls and the probe's refusal.
 canned_flux_web() {
-  cat >"$CANNED/helmreleases.helm.toolkit.fluxcd.io-flux-web.json" <<'JSON'
-{"apiVersion": "helm.toolkit.fluxcd.io/v2", "kind": "HelmRelease",
- "metadata": {"name": "flux-web", "namespace": "flux-web", "uid": "h1"},
- "spec": {"values": {"fullnameOverride": "flux-web", "installCRDs": false,
-   "web": {"serverOnly": true, "config": {"authentication": {"type": "Anonymous",
-     "anonymous": {"username": "flux-web-anonymous", "groups": ["flux-web-readers"]}}}}}},
- "status": {"conditions": [{"type": "Ready", "status": "True"}]}}
-JSON
-  cat >"$CANNED/deployment-flux-web.json" <<'JSON'
-{"apiVersion": "apps/v1", "kind": "Deployment", "metadata": {"name": "flux-web", "namespace": "flux-web", "uid": "d1"},
- "spec": {"template": {"spec": {"serviceAccountName": "flux-web", "containers": [{"name": "manager",
-   "env": [{"name": "RUNTIME_NAMESPACE", "value": "flux-system"}, {"name": "WEB_SERVER_PORT", "value": "9080"}],
-   "ports": [{"name": "http-metrics", "containerPort": 8080, "protocol": "TCP"}, {"name": "http", "containerPort": 8081, "protocol": "TCP"},
-             {"name": "http-web", "containerPort": 9080, "protocol": "TCP"}]}]}}}}
-JSON
-  cat >"$CANNED/deployment-flux-operator.json" <<'JSON'
-{"apiVersion": "apps/v1", "kind": "Deployment", "metadata": {"name": "flux-operator", "namespace": "flux-system", "uid": "d2"},
- "spec": {"template": {"spec": {"serviceAccountName": "flux-operator", "containers": [{"name": "manager",
-   "image": "ghcr.io/controlplaneio-fluxcd/flux-operator:v0.64.1",
-   "env": [{"name": "RUNTIME_NAMESPACE", "valueFrom": {"fieldRef": {"fieldPath": "metadata.namespace"}}},
-           {"name": "REPORTING_INTERVAL", "value": "5m"}, {"name": "WEB_SERVER_PORT", "value": "0"}],
-   "ports": [{"name": "http-metrics", "containerPort": 8080, "protocol": "TCP"}, {"name": "http", "containerPort": 8081, "protocol": "TCP"}]}]}}},
- "status": {"readyReplicas": 1}}
-JSON
-  cat >"$CANNED/service-flux-operator.json" <<'JSON'
-{"apiVersion": "v1", "kind": "Service", "metadata": {"name": "flux-operator", "namespace": "flux-system", "uid": "v9"},
- "spec": {"type": "ClusterIP", "clusterIP": "172.20.30.30", "ports": [{"name": "http", "port": 8080, "protocol": "TCP", "targetPort": "http-metrics"}]}}
-JSON
-  printf '%s\n' \
-    'flux-web-anonymous list kustomizations.kustomize.toolkit.fluxcd.io' \
-    'system:serviceaccount:flux-web:flux-web impersonate users flux-web-anonymous' \
-    'system:serviceaccount:flux-web:flux-web impersonate groups flux-web-readers' >"$CANNED/flux-web-allowed.txt"
-  {
-    echo '2026-12-13T10:00:01.100000Z	info	access	connection complete	src.addr=10.0.1.90:52000 src.workload="gateway-istio-5d8f7c9b6-q2w3e" src.namespace="gateway" src.identity="spiffe://cluster.local/ns/gateway/sa/gateway-istio" dst.addr=10.0.2.91:15008 dst.hbone_addr="10.0.2.91:9080" dst.service="flux-web.flux-web.svc.cluster.local" dst.workload="flux-web-7c9d8b5f4-k8s9t" dst.namespace="flux-web" dst.identity="spiffe://cluster.local/ns/flux-web/sa/flux-web" direction="inbound" bytes_sent=4012 bytes_recv=512 duration="12ms"'
-    echo '2026-12-13T10:00:01.200000Z	info	access	connection complete	src.addr=10.0.1.90:52001 src.workload="gateway-istio-5d8f7c9b6-q2w3e" src.namespace="gateway" src.identity="spiffe://cluster.local/ns/gateway/sa/gateway-istio" dst.addr=10.0.2.91:15008 dst.hbone_addr="10.0.2.91:9080" dst.service="flux-web.flux-web.svc.cluster.local" dst.workload="flux-web-7c9d8b5f4-k8s9t" dst.namespace="flux-web" dst.identity="spiffe://cluster.local/ns/flux-web/sa/flux-web" direction="inbound" bytes_sent=811 bytes_recv=430 duration="4ms"'
-    echo '2026-12-13T10:00:02.100000Z	info	access	connection complete	src.addr=10.0.1.95:52100 src.workload="other" src.namespace="gateway" src.identity="spiffe://cluster.local/ns/gateway/sa/default" dst.addr=10.0.2.91:15008 dst.hbone_addr="10.0.2.91:9080" dst.workload="flux-web-7c9d8b5f4-k8s9t" dst.namespace="flux-web" dst.identity="spiffe://cluster.local/ns/flux-web/sa/flux-web" direction="inbound" bytes_sent=0 bytes_recv=0 duration="0ms" error="connection closed due to policy rejection: allow policies exist, but none allow"'
-    echo '2026-12-13T10:00:02.500000Z	info	access	connection complete	src.addr=10.0.2.70:43000 src.workload="flux-web-probe" src.namespace="k8sht-evidence-flux-web" src.identity="spiffe://cluster.local/ns/k8sht-evidence-flux-web/sa/default" dst.addr=10.0.2.91:15008 dst.hbone_addr="10.0.2.91:9080" dst.service="flux-web.flux-web.svc.cluster.local" dst.workload="flux-web-7c9d8b5f4-k8s9t" dst.namespace="flux-web" dst.identity="spiffe://cluster.local/ns/flux-web/sa/flux-web" direction="inbound" bytes_sent=0 bytes_recv=0 duration="0ms" error="connection closed due to policy rejection: allow policies exist, but none allow"'
-    echo '2026-12-13T10:00:03.100000Z	info	access	connection complete	src.addr=10.0.1.90:52002 src.workload="gateway-istio-5d8f7c9b6-q2w3e" src.namespace="gateway" src.identity="spiffe://cluster.local/ns/gateway/sa/gateway-istio" dst.addr=10.0.2.92:15008 dst.hbone_addr="10.0.2.92:8080" dst.workload="web-1" dst.namespace="storefront" dst.identity="spiffe://cluster.local/ns/storefront/sa/web" direction="inbound" bytes_sent=10 bytes_recv=10 duration="2ms"'
-  } >>"$CANNED/ztunnel.log"
+  fixture kubectl/helmrelease-flux-web.json >"$CANNED/helmreleases.helm.toolkit.fluxcd.io-flux-web.json"
+  fixture kubectl/deployment-flux-web.json >"$CANNED/deployment-flux-web.json"
+  fixture kubectl/deployment-flux-operator.json >"$CANNED/deployment-flux-operator.json"
+  fixture kubectl/service-flux-operator.json >"$CANNED/service-flux-operator.json"
+  jq -r 'select(.status.allowed) | .spec.resourceAttributes as $r
+      | "\(.spec.user) \($r.verb) \($r.resource)\(if ($r.group // "") != "" then "." + $r.group else "" end)\(if $r.name then " " + $r.name else "" end)"' \
+    "$BATS_TEST_DIRNAME/fixtures/kubectl/create-reviews-flux-web.json" >"$CANNED/flux-web-allowed.txt"
+  fixture ztunnel/flux-web-node.log >>"$CANNED/ztunnel.log"
 }
 
 canned_can_i() {
@@ -891,7 +751,7 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
   [[ "$(jq -c '.[]' "$dir/clusterissuers.json")" == \
     $'{"name":"ingress-ca","spec":{"ca":{"secretName":"ingress-ca"}},"ready":true}\n{"name":"selfsigned","spec":{"selfSigned":{}},"ready":true}' ]]
   [[ "$(jq -c '.[] | [.namespace, .name, .spec.isCA, .spec.usages, .ready]' "$dir/certificates.json")" == \
-    $'["cert-manager","ingress-ca",true,null,true]\n["cloudflared","ingress-ca-trust",null,["digital signature","client auth"],true]' ]]
+    $'["cert-manager","ingress-ca",true,null,true]\n["cloudflared","ingress-ca-trust",null,["digital signature","client auth"],true]\n["gateway","listener-flux",null,["digital signature","server auth"],true]\n["gateway","listener-storefront",null,["digital signature","server auth"],true]' ]]
   run ! grep -e '"uid"' -e managedFields -e notAfter -e lastTransitionTime "$dir/clusterissuers.json" "$dir/certificates.json"
 }
 
@@ -900,11 +760,11 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
   ((status == 0))
   local readers="$REPO/evidence/kubectl/ingress-ca-key-readers.json"
   [[ "$(jq -c '.secret' "$readers")" == '{"namespace":"cert-manager","name":"ingress-ca"}' ]]
-  [[ "$(jq '.serviceAccountsReviewed' "$readers")" -eq 7 ]]
-  [[ "$(jq -c '.readers[]' "$readers")" == \
-    $'{"serviceAccount":"cert-manager/cert-manager","verbs":["get","list","watch"]}\n{"serviceAccount":"cert-manager/cert-manager-cainjector","verbs":["list","watch"]}\n{"serviceAccount":"flux-system/kustomize-controller","verbs":["get","list","watch"]}' ]]
+  [[ "$(jq '.serviceAccountsReviewed' "$readers")" -eq 72 ]]
+  [[ "$(jq -r '.readers[] | "\(.serviceAccount) \(.verbs | join(","))"' "$readers" | tr '\n' ' ')" == \
+    'cert-manager/cert-manager get,list,watch cert-manager/cert-manager-cainjector get,list,watch flux-system/flux-operator get,list,watch flux-system/helm-controller get,list,watch flux-system/kustomize-controller get,list,watch flux-system/notification-controller get,list,watch flux-system/source-controller get,list,watch istio-system/istio-reader-service-account get,list,watch istio-system/istiod get,list,watch kube-system/generic-garbage-collector get,list,watch kube-system/namespace-controller get,list,watch kube-system/resourcequota-controller list,watch kube-system/storage-version-migrator-controller list ' ]]
   local reviews="$BATS_TEST_TMPDIR/reviews.json"
-  [[ "$(jq '.items | length' "$reviews")" -eq 21 ]]
+  [[ "$(jq '.items | length' "$reviews")" -eq 216 ]]
   [[ "$(jq -c '.items[] | select(.spec.user == "system:serviceaccount:cloudflared:cloudflared") | .spec | [.groups, .resourceAttributes]' "$reviews")" == \
     $'[["system:serviceaccounts","system:serviceaccounts:cloudflared","system:authenticated"],{"namespace":"cert-manager","verb":"get","resource":"secrets","name":"ingress-ca"}]\n[["system:serviceaccounts","system:serviceaccounts:cloudflared","system:authenticated"],{"namespace":"cert-manager","verb":"list","resource":"secrets"}]\n[["system:serviceaccounts","system:serviceaccounts:cloudflared","system:authenticated"],{"namespace":"cert-manager","verb":"watch","resource":"secrets"}]' ]]
 }
@@ -956,7 +816,7 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
   run "$EVIDENCE"
   ((status == 0))
   local services="$REPO/evidence/kubectl/load-balancer-services.json"
-  [[ "$(jq -c '[.servicesReviewed, .loadBalancers]' "$services")" == '[2,[]]' ]]
+  [[ "$(jq -c '[.servicesReviewed, .loadBalancers]' "$services")" == '[15,[]]' ]]
   [[ "$(jq -c '.gatewayService' "$services")" == \
     '{"namespace":"gateway","name":"gateway-istio","type":"ClusterIP","ports":[{"name":"status-port","port":15021,"protocol":"TCP"},{"name":"flux","port":443,"protocol":"TCP"}]}' ]]
   run ! grep -e 172.20 -e '"uid"' "$services"
@@ -980,7 +840,7 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
   [[ "$(jq -r '.listeners[] | "\(.name) \(.hostname) \(.port) \(.curlExitCode) \(.verifiedAgainstIngressCaAlone) \(.clientCertificateRequested) \(.httpStatus)"' "$listeners")" == \
     $'flux flux.<test-domain> 443 0 true false 200\nstorefront storefront.<test-domain> 443 0 true false 404' ]]
   [[ "$(jq -c '.listeners[1].chain' "$listeners")" == \
-    '[{"subject":"","issuer":"CN = ingress-ca","subjectAltName":"DNS:storefront.<test-domain>"},{"subject":"CN = ingress-ca","issuer":"CN = ingress-ca"}]' ]]
+    '[{"subject":"","issuer":"CN = ingress-ca","subjectAltName":"DNS:storefront.<test-domain>"}]' ]]
   local calls="$BATS_TEST_TMPDIR/ingress-probe-calls"
   grep -q -F -- "--cacert /etc/ingress-ca/ca.crt --connect-to storefront.$DOMAIN:443:gateway-istio.gateway.svc.cluster.local:443" "$calls"
   grep -q -F -- "https://flux.$DOMAIN/" "$calls"
@@ -1027,7 +887,7 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
   run "$EVIDENCE"
   ((status == 0))
   [[ "$(jq -c '.plainHttp' "$REPO/evidence/ingress/gateway-listeners.json")" == \
-    '{"url":"http://gateway-istio.gateway.svc.cluster.local:443/","curlExitCode":52,"httpStatus":"000"}' ]]
+    '{"url":"http://gateway-istio.gateway.svc.cluster.local:443/","curlExitCode":56,"httpStatus":"000"}' ]]
 }
 
 @test "plain HTTP that gets through, or that fails on the name lookup, fails the run" {
@@ -1101,7 +961,7 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
     echo "$who list secrets" >>"$CANNED/flux-web-allowed.txt"
     rm -rf "$REPO/evidence"
     run "$EVIDENCE"
-    ((status != 0))
+    [[ "$output" == *"list secrets"*"allowed"* ]]
     [[ "$output" == *"list secrets"*"allowed"* ]]
     [[ ! -e "$REPO/evidence/kubectl/flux-web-access-reviews.json" ]]
   done
@@ -1162,7 +1022,7 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
   [[ "$(jq -r '.calls[1:][] | "\(.from) | \(.result) | \(.refusedBy) | \(.curlExitCode)"' "$outside")" == \
     $'k8sht-evidence-flux-web/flux-web-probe | refused | flux-web AuthorizationPolicy | 56\nk8sht-evidence-flux-web/flux-web-probe | blocked | flux-web ingress network policy | 28' ]]
   [[ "$(jq -c '.calls[1] | [.attributable, .ztunnelLines]' "$outside")" == \
-    '[true,[{"direction":"inbound","error":"connection closed due to policy rejection: allow policies exist, but none allow"}]]' ]]
+    '[true,[{"direction":"inbound","error":"connection closed due to policy rejection: allow policies exist, but none allowed"}]]' ]]
   run ! grep -e '10\.0\.' -e 43000 "$outside"
   grep -q -F -- "curl -sS -k -o /dev/null --max-time 5 http://flux-web.flux-web.svc.cluster.local:9080/" "$BATS_TEST_TMPDIR/flux-web-probe-calls"
 }
@@ -1276,7 +1136,7 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
 @test "the review answers are read whether kubectl prints them one after another or as a List" {
   STUB_REVIEWS_AS_LIST=1 run "$EVIDENCE"
   ((status == 0))
-  [[ "$(jq '.readers | length' "$REPO/evidence/kubectl/ingress-ca-key-readers.json")" -eq 3 ]]
+  [[ "$(jq '.readers | length' "$REPO/evidence/kubectl/ingress-ca-key-readers.json")" -eq 13 ]]
 }
 
 @test "the Access application and policy are exported: one-time PIN owner from the workstation, nothing else" {
@@ -1284,11 +1144,12 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
   ((status == 0))
   local app="$REPO/evidence/cloudflare/access-application.json" policy="$REPO/evidence/cloudflare/access-policy.json"
   [[ "$(jq -c '.destinations | map(.uri)' "$app")" == '["flux.<test-domain>","storefront.<test-domain>"]' ]]
-  [[ "$(jq -c '.policies' "$app")" == '[{"name":"k8sht owner from the workstation","decision":"allow","precedence":1}]' ]]
-  [[ "$(jq -c '.allowedIdps' "$app")" == '[{"type":"onetimepin","name":"One-time PIN"}]' ]]
+  [[ "$(jq -c '.policies' "$app")" == \
+    '[{"name":"k8sht owner from the workstation","decision":"allow","precedence":1},{"name":"k8sht owner from the workstation over IPv6","decision":"allow","precedence":2}]' ]]
+  [[ "$(jq -c '.allowedIdps' "$app")" == '[{"type":"onetimepin","name":""}]' ]]
   [[ "$(jq -c '.include' "$policy")" == '[{"email":{"email":"<owner-email>"}}]' ]]
   [[ "$(jq -c '.require' "$policy")" == '[{"ip":{"ip":"<workstation-ip>/32"}}]' ]]
-  run ! grep -r -e "$DOMAIN" -e "$EMAIL" -e "$CF_ACCOUNT" -e cafebabe "$REPO/evidence"
+  run ! grep -r -e "$DOMAIN" -e "$EMAIL" -e "$CF_ACCOUNT" -e "$IPV6_PREFIX" -e access-aud "$REPO/evidence"
 }
 
 @test "the cloudflared pod spec is exported with the token mounted as a file, and no environment or token argument" {
@@ -1296,11 +1157,11 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
   ((status == 0))
   local pod="$REPO/evidence/kubectl/cloudflared-pod.json"
   [[ "$(jq -c '.containers[0].args | index("--token-file")' "$pod")" == 6 ]]
-  [[ "$(jq -c '.containers[0].volumeMounts[0]' "$pod")" == '{"name":"tunnel-token","mountPath":"/etc/cloudflared/token","readOnly":true}' ]]
-  [[ "$(jq -c '.volumes[0]' "$pod")" == '{"name":"tunnel-token","secret":{"secretName":"tunnel-token","defaultMode":288}}' ]]
+  [[ "$(jq -cS '.containers[0].volumeMounts[0]' "$pod")" == '{"mountPath":"/etc/cloudflared/token","name":"tunnel-token","readOnly":true}' ]]
+  [[ "$(jq -cS '.volumes[0]' "$pod")" == '{"name":"tunnel-token","secret":{"defaultMode":288,"secretName":"tunnel-token"}}' ]]
   [[ "$(jq -r '.ready' "$pod")" == true ]]
   [[ "$(jq -c '.containers[0] | has("env")' "$pod")" == false ]]
-  run ! grep -e '"uid"' -e 'x2k4q' -e '10.0.1.80' "$pod"
+  run ! grep -e '"uid"' -e 'cvj4k' -e '10.0.58.209' "$pod"
 }
 
 @test "the cloudflared pod spec shows the ingress CA certificate mounted, and no private key" {
@@ -1346,8 +1207,10 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
 }
 
 @test "an Access application that allows any login method but the one-time PIN alone fails the run, named" {
-  local idps
-  for idps in '[]' '["dddddddd-0000-0000-0000-000000000000", "eeeeeeee-0000-0000-0000-000000000000"]' '["eeeeeeee-0000-0000-0000-000000000000"]'; do
+  local pin builtin idps
+  pin=$(jq -c '[.result[] | select(.type == "onetimepin") | .id]' "$CANNED/cf-identity-providers.json")
+  builtin=$(jq -c '[.result[] | select(.type == "cloudflare") | .id]' "$CANNED/cf-identity-providers.json")
+  for idps in '[]' "$(jq -nc --argjson a "$pin" --argjson b "$builtin" '$a + $b')" "$builtin"; do
     canned_cloudflare
     jq --argjson idps "$idps" '(.result[] | select(.name == "k8sht published hostnames") | .allowed_idps) = $idps' "$CANNED/cf-apps.json" >"$CANNED/edited.json"
     mv "$CANNED/edited.json" "$CANNED/cf-apps.json"

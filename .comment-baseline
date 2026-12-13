@@ -121,7 +121,7 @@
 2 test/access-rbac.bats
 2 test/confidentiality-hooks.bats
 3 test/control-cross-check.bats
-65 test/evidence.bats
+62 test/evidence.bats
 3 test/fixtures.bats
 9 test/flux-sync.bats
 2 test/gh-text-scan.bats

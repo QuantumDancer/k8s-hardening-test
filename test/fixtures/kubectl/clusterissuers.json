@@ -1,0 +1,70 @@
+{
+  "apiVersion": "v1",
+  "items": [
+    {
+      "apiVersion": "cert-manager.io/v1",
+      "kind": "ClusterIssuer",
+      "metadata": {
+        "creationTimestamp": "2026-12-13T15:52:08Z",
+        "generation": 1,
+        "labels": {
+          "kustomize.toolkit.fluxcd.io/name": "ingress",
+          "kustomize.toolkit.fluxcd.io/namespace": "flux-system"
+        },
+        "name": "ingress-ca",
+        "resourceVersion": "28096",
+        "uid": "610f7bdf-a7ac-4b21-8284-9accec16e81b"
+      },
+      "spec": {
+        "ca": {
+          "secretName": "ingress-ca"
+        }
+      },
+      "status": {
+        "conditions": [
+          {
+            "lastTransitionTime": "2026-12-13T15:52:08Z",
+            "message": "Signing CA verified",
+            "observedGeneration": 1,
+            "reason": "KeyPairVerified",
+            "status": "True",
+            "type": "Ready"
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "cert-manager.io/v1",
+      "kind": "ClusterIssuer",
+      "metadata": {
+        "creationTimestamp": "2026-12-13T15:52:08Z",
+        "generation": 1,
+        "labels": {
+          "kustomize.toolkit.fluxcd.io/name": "ingress",
+          "kustomize.toolkit.fluxcd.io/namespace": "flux-system"
+        },
+        "name": "selfsigned",
+        "resourceVersion": "28019",
+        "uid": "0292fbdd-7e04-48a5-9239-450ea3f71a80"
+      },
+      "spec": {
+        "selfSigned": {}
+      },
+      "status": {
+        "conditions": [
+          {
+            "lastTransitionTime": "2026-12-13T15:52:08Z",
+            "observedGeneration": 1,
+            "reason": "IsReady",
+            "status": "True",
+            "type": "Ready"
+          }
+        ]
+      }
+    }
+  ],
+  "kind": "List",
+  "metadata": {
+    "resourceVersion": ""
+  }
+}
