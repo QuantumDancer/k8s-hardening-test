@@ -43,7 +43,7 @@ aws_provisioner() {
   aws "$@" --profile "$session_provisioner_profile" --region "$session_region" --output json
 }
 
-# Controls: CIS-EKSAM-1.1.0 5.4.1, CIS-EKSAM-1.1.0 5.3.1, CIS-EKS-2.1.0 2.1.1
+# Controls: CIS-EKSAM-1.1.0 5.4.1, CIS-EKSAM-1.1.0 5.3.1, CIS-EKS-2.1.0 2.1.1, CIS-EKSAM-1.1.0 4.1.7, CIS-EKSAM-1.1.0 5.5.1
 cluster_json=$(aws_provisioner eks describe-cluster --name "$cluster")
 jq '.cluster | {
       name,
