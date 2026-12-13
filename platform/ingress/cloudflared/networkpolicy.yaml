@@ -1,6 +1,8 @@
-# The edge hosts are what cloudflared resolves after an SRV lookup of
-# `_v2-origintunneld._tcp.argotunnel.com` (a DNS query, not a destination); the node's DNS proxy
-# learns their addresses from that lookup. TCP 7844 is http2, UDP 7844 is QUIC, tried first.
+# cloudflared resolves the edge hosts after an SRV lookup of `_v2-origintunneld._tcp.argotunnel.com`
+# (a DNS query, not a destination), from which the node's DNS proxy learns their addresses. Hosts,
+# SRV name and port: Cloudflare's "Tunnel with firewall" and cloudflared's edge discovery,
+# https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/configure-tunnels/tunnel-with-firewall/
+# https://github.com/cloudflare/cloudflared/blob/2026.12.0/edgediscovery/allregions/discovery.go
 #
 # Controls: CIS-EKSAM-1.1.0 4.3.2, OWASP-K8S-2025 K07
 apiVersion: networking.k8s.aws/v1alpha1
@@ -26,8 +28,8 @@ spec:
           port: 7844
 ---
 # The Gateway's pod is not in the mesh, so cloudflared reaches it on the HTTPS listener port
-# itself, not on 15008 (ADR 0018). Envoy binds the listener port in the pod, so 443 is the pod's
-# port too. The label is the one Istio puts on the pods it generates for a Gateway.
+# itself, not on 15008 (ADR 0018); Envoy binds that port in the pod. The pod label is Istio's
+# (source in platform/ingress/gateway/networkpolicy.yaml).
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

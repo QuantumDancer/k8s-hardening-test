@@ -46,7 +46,7 @@ variable "tunnel_name" {
 }
 
 variable "gateway_service_url" {
-  description = "The in-cluster Service of the shared Gateway that every route ends in, on its HTTPS listener port (ADR 0018). Istio names it `<Gateway name>-istio`."
+  description = "The in-cluster Service of the shared Gateway that every route ends in, on its HTTPS listener port (ADR 0018). Istio names it `<Gateway name>-istio` (`GetDefaultName` in Istio 1.32.1 pilot/pkg/config/kube/gatewaycommon)."
   type        = string
   default     = "https://gateway-istio.gateway.svc.cluster.local:443"
 

@@ -1,6 +1,7 @@
 # Replaces the chart's own policy (`web.networkPolicy.create: false`), which admitted every
 # namespace on 9080. The Gateway reaches the UI as HBONE on 15008, so the UI port never shows here
-# (ADR 0011); the AuthorizationPolicy checks the port and the caller's identity.
+# (ADR 0011); the AuthorizationPolicy checks the port and the caller's identity. The Gateway's pod
+# label is Istio's (kube-gateway.yaml, linked in platform/ingress/gateway/networkpolicy.yaml).
 #
 # Controls: CIS-EKSAM-1.1.0 4.3.2, OWASP-K8S-2025 K06, OWASP-K8S-2025 K07
 apiVersion: networking.k8s.io/v1

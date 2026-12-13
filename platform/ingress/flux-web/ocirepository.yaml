@@ -1,4 +1,4 @@
-# The operator's chart at the operator's version, so that the UI and the operator never disagree
+# The Flux Operator's chart at its own version, so that the UI and the Flux Operator never disagree
 # about Flux's API; verified as in clusters/sandbox/flux/ocirepository.yaml.
 #
 # Controls: OWASP-K8S-2025 K04

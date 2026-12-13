@@ -1,5 +1,5 @@
 # Takes over the Helm release `flux-operator` that the `flux` unit's bootstrap installed (same
-# name and namespace, so helm-controller upgrades it in place). Once the operator's Deployment
+# name and namespace, so helm-controller upgrades it in place). Once the Flux Operator's Deployment
 # carries helm-controller's ownership label, the bootstrap stops touching it (flux-operator-bootstrap
 # v0.10.0 README, "Flux ownership and hand-off").
 apiVersion: helm.toolkit.fluxcd.io/v2
@@ -15,7 +15,7 @@ spec:
     name: flux-operator
   # Same values as the bootstrap installed (`operator_chart.values_yaml`, infra/modules/flux):
   # keep the two in step, or the takeover moves the pod. The UI runs apart, in `flux-web`
-  # (ADR 0004), not inside the cluster-admin operator.
+  # (ADR 0004), not inside the cluster-admin Flux Operator.
   values:
     web:
       enabled: false

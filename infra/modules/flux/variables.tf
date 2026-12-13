@@ -38,7 +38,7 @@ variable "service_ipv4_cidr" {
   type        = string
 }
 
-variable "account_id" {
+variable "cloudflare_account_id" {
   description = "The Cloudflare account ID (the `cloudflare-account-id` confidential value), by which the tunnel's token is read."
   type        = string
   sensitive   = true

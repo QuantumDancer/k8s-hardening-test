@@ -190,7 +190,7 @@ resource "kubernetes_namespace_v1" "cloudflared" {
 
 # The token is in this unit's state alone (ADR 0013), which stop.sh drops; no other unit outputs it.
 data "cloudflare_zero_trust_tunnel_cloudflared_token" "session" {
-  account_id = var.account_id
+  account_id = var.cloudflare_account_id
   tunnel_id  = var.tunnel_id
 }
 
@@ -254,7 +254,7 @@ module "flux_operator_bootstrap" {
     #
     # Redo it when the version is bumped. Controls: OWASP-K8S-2025 K04
     #
-    # Keep the Operator's values in step with the HelmRelease that takes the release over
+    # Keep the Flux Operator's values in step with the HelmRelease that takes the release over
     # (clusters/sandbox/flux/helmrelease.yaml), or the takeover moves the pod.
     operator_chart = {
       version = var.operator_chart_version

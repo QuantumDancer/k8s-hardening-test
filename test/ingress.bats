@@ -170,7 +170,7 @@ FLUX_WEB_RELEASE='select(.kind == "HelmRelease" and .metadata.name == "flux-web"
     '["flux-web",{"pod-security.kubernetes.io/enforce":"restricted","pod-security.kubernetes.io/enforce-version":"latest","k8s-hardening-test/namespace-type":"platform","k8s-hardening-test/owner":"platform-engineering","istio.io/dataplane-mode":"ambient"}]' ]]
 }
 
-@test "the UI comes from the operator's own chart, at the version the flux unit installs, verified the same way" {
+@test "the UI comes from the Flux Operator's own chart, at the version the flux unit installs, verified the same way" {
   local chart
   chart=$(flux_web_yq "$FLUX_WEB_RELEASE | .spec.chartRef.name")
   [[ "$(flux_web_yq "$FLUX_WEB_RELEASE | .spec.chartRef.kind")" == OCIRepository ]]
@@ -192,11 +192,20 @@ FLUX_WEB_RELEASE='select(.kind == "HelmRelease" and .metadata.name == "flux-web"
   [[ "$(jq -r '.type' <<<"$auth")" == Anonymous ]]
   [[ -n "$(jq -r '.anonymous.username // ""' <<<"$auth")" ]]
   group=$(jq -r '.anonymous.groups | if length == 1 then .[0] else error("one group expected") end' <<<"$auth")
-  reader=$(flux_web_yq "select(.kind == \"ClusterRoleBinding\" and (.subjects | length) == 1 and .subjects[0].kind == \"Group\" and .subjects[0].name == \"$group\") | .roleRef.name")
+  reader=$(flux_web_yq "select(.kind == \"ClusterRoleBinding\" and (.subjects | any_c(.kind == \"Group\" and .name == \"$group\"))) | .roleRef.name")
   [[ -n "$reader" ]]
   [[ "$(flux_web_yq -o json -I 0 "select(.kind == \"ClusterRole\" and .metadata.name == \"$reader\") | .rules")" == \
     '[{"apiGroups":["fluxcd.controlplane.io","source.toolkit.fluxcd.io","source.extensions.fluxcd.io","kustomize.toolkit.fluxcd.io","helm.toolkit.fluxcd.io","notification.toolkit.fluxcd.io","image.toolkit.fluxcd.io"],"resources":["*"],"verbs":["get","list","watch"]}]' ]]
   [[ "$(flux_web_yq "select(.kind == \"RoleBinding\" or .kind == \"ClusterRoleBinding\") | .subjects[] | select(.kind != \"ServiceAccount\") | .name")" == "$group" ]]
+}
+
+@test "Flux's API groups are listed once: the server's account reads them through the UI's reader role" {
+  local group reader
+  group=$(flux_web_yq "$FLUX_WEB_RELEASE | .spec.values.web.config.authentication.anonymous.groups[0]")
+  reader=$(flux_web_yq "select(.kind == \"ClusterRoleBinding\" and (.subjects | any_c(.kind == \"Group\" and .name == \"$group\"))) | .roleRef.name")
+  [[ "$(flux_web_yq -o json -I 0 "select(.kind == \"ClusterRoleBinding\" and .roleRef.name == \"$reader\") | [.subjects[] | .kind + \"/\" + (.namespace // \"\") + \"/\" + .name] | sort")" == \
+    "[\"Group//$group\",\"ServiceAccount/flux-web/$(flux_web_yq "$FLUX_WEB_RELEASE | .spec.values.fullnameOverride")\"]" ]]
+  [[ "$(grep -c -E '^ +- fluxcd\.controlplane\.io$' platform/ingress/flux-web/rbac.yaml)" -eq 1 ]]
 }
 
 @test "the post-renderer deletes the chart's view role and its binding, which let the server impersonate anyone" {
@@ -272,7 +281,7 @@ FLUX_WEB_RELEASE='select(.kind == "HelmRelease" and .metadata.name == "flux-web"
     '[{"pods":{"matchLabels":{"app.kubernetes.io/instance":"flux-web"}},"egress":[{"to":[{"ipBlock":{"cidr":"${api_server_cidr_a}"}},{"ipBlock":{"cidr":"${api_server_cidr_b}"}},{"ipBlock":{"cidr":"${kubernetes_service_cidr}"}}],"ports":[{"protocol":"TCP","port":443}]}]}]' ]]
 }
 
-@test "the operator serves no UI, in the bootstrap's chart values and in the release that takes it over" {
+@test "the Flux Operator serves no UI, in the bootstrap's chart values and in the release that takes it over" {
   [[ "$(yq '.spec.values.web.enabled' clusters/sandbox/flux/helmrelease.yaml)" == false ]]
   grep -qE '^ +web += \{ enabled = false \}$' infra/modules/flux/main.tf
 }

@@ -1,6 +1,3 @@
-# The Service and its UI port 9080 are the chart's (`fullnameOverride` and `ports.web`,
-# helmrelease.yaml).
-#
 # Controls: OWASP-K8S-2025 K06
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute

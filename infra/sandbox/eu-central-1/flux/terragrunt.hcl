@@ -62,8 +62,8 @@ inputs = {
   api_server_cidrs           = dependency.network.outputs.private_subnet_cidrs
   tunnel_id                  = dependency.tunnel.outputs.tunnel_id
 
-  account_id  = run_cmd("--terragrunt-quiet", "${get_repo_root()}/scripts/confidential-value.sh", "cloudflare-account-id")
-  test_domain = run_cmd("--terragrunt-quiet", "${get_repo_root()}/scripts/confidential-value.sh", "test-domain")
+  cloudflare_account_id = run_cmd("--terragrunt-quiet", "${get_repo_root()}/scripts/confidential-value.sh", "cloudflare-account-id")
+  test_domain           = run_cmd("--terragrunt-quiet", "${get_repo_root()}/scripts/confidential-value.sh", "test-domain")
 
   region      = include.root.locals.region
   aws_profile = include.root.locals.profile

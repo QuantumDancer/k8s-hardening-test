@@ -1,5 +1,3 @@
-# Layer `ingress` (ADR 0004, ADR 0018): what takes traffic in from outside. Its pods are enrolled
-# in ambient mode, so it waits for `mesh`; `tenants` does not wait for it.
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
