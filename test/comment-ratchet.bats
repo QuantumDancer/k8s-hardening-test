@@ -94,6 +94,13 @@ setup() {
   [[ "$output" == *"scripts/b.sh: 1 prose comment lines, baseline 0"* ]]
 }
 
+@test "prose that mentions a directive or an issue marker still counts" {
+  printf '# a bare shellcheck run misses this\n# trivy: see the ignore below\n# why, and Controls: none\n# see %s(#92) for the rest\n' "TO""DO" >"$ROOT/scripts/b.sh"
+  run "$CHECK" "$ROOT"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"scripts/b.sh: 4 prose comment lines, baseline 0"* ]]
+}
+
 @test "a heredoc operator inside quotes or never terminated does not hide comments" {
   printf "awk '/patch <<-EOT/ { n++ }' f\n# one\necho x <<EOF\n# two\n" >"$ROOT/scripts/b.sh"
   run "$CHECK" "$ROOT"

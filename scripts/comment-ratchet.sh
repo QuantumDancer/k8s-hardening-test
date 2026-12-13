@@ -13,7 +13,9 @@ root=${1:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}
 baseline="$root/.comment-baseline"
 
 marker='T[O]DO|F[I]XME|X[X]X'
-exempt="Controls:|shellcheck |trivy:|^#MISE|^#USAGE|Stub, not recorded:|($marker)[(]#[0-9]+[)]"
+lead='^[ \t]*(#|//)[ \t]*'
+exempt="${lead}Controls:|^[ \t]*#[ \t]*shellcheck [a-z]+=|^[ \t]*#[ \t]*trivy:ignore:|^#(MISE|USAGE)"
+exempt+="|${lead}Stub, not recorded:|${lead}($marker)[(]#[0-9]+[)]"
 
 count_prose() {
   awk -v exempt="$exempt" '
