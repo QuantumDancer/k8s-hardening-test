@@ -321,7 +321,6 @@ canned_cloudflare() {
   fixture cloudflare/tunnels.json >"$CANNED/cf-tunnels.json"
   fixture cloudflare/configurations.json >"$CANNED/cf-configurations.json"
   fixture cloudflare/apps.json >"$CANNED/cf-apps.json"
-  fixture cloudflare/policies.json >"$CANNED/cf-policies.json"
   fixture cloudflare/identity-providers.json >"$CANNED/cf-identity-providers.json"
   # Stand-ins for the recording's placeholders, so the tests can check that the script masks them.
   local host
@@ -354,7 +353,6 @@ case "$url" in
   */cfd_tunnel\?name=k8sht\&is_deleted=false) cat "$CANNED/cf-tunnels.json" ;;
   */cfd_tunnel/*/configurations) cat "$CANNED/cf-configurations.json" ;;
   */access/apps) cat "$CANNED/cf-apps.json" ;;
-  */access/policies) cat "$CANNED/cf-policies.json" ;;
   */access/identity_providers) cat "$CANNED/cf-identity-providers.json" ;;
   *) echo "curl stub: unexpected call: $url" >&2; exit 1 ;;
 esac

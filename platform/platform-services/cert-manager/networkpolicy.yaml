@@ -2,7 +2,7 @@
 # cert-manager resource. DNS is the Admin rule from the `flux` unit; the kubelet's probes need no
 # rule while the namespace is not meshed. The `SelfSigned` and `CA` issuers call nothing outside
 # the cluster, so the API server is the only egress (an ACME or Vault issuer would need more).
-# The CIDRs are as in platform/kyverno/networkpolicy.yaml, which says what they admit.
+# CIDRs as in platform/kyverno/networkpolicy.yaml. The last document, in flux-system, is quay.io.
 #
 # Controls: CIS-EKSAM-1.1.0 4.3.2, OWASP-K8S-2025 K07
 ---

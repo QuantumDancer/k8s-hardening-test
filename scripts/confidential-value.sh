@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Fails closed: a missing file, a missing key or an empty value is an error that names the key,
-# never a value, so the account guard cannot silently compare against nothing. Only this script's
-# own errors are value-free: OpenTofu's diagnostic for a failed account guard shows the compared
-# IDs.
+# Fails closed unless `--optional`: a missing file, a missing key or an empty value is an error that
+# names the key, never a value, so the account guard cannot silently compare against nothing. Only
+# this script's own errors are value-free: OpenTofu's diagnostic for a failed account guard shows
+# the compared IDs.
 # `--optional` (for a value not every workstation has): an absent or empty key prints nothing.
 set -euo pipefail
 

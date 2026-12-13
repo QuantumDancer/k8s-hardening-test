@@ -292,6 +292,7 @@ FLUX_WEB_RELEASE='select(.kind == "HelmRelease" and .metadata.name == "flux-web"
 }
 
 @test "every Access policy admits only the owner's email from a workstation address" {
+  local policies
   policies=$(grep -cE '^resource "cloudflare_zero_trust_access_policy"' infra/modules/tunnel/main.tf)
   ((policies == 2))
   [[ "$(grep -cE '^  include = \[\{ email = \{ email = var\.owner_email \} \}\]$' infra/modules/tunnel/main.tf)" == "$policies" ]]

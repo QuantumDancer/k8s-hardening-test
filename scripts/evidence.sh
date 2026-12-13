@@ -849,10 +849,9 @@ operator_without_ui=$(jq -n --argjson deployment "$operator_deployment_json" --a
 evidence_write kubectl/flux-operator-without-ui.json <<<"$operator_without_ui"
 
 # The token goes to curl through a config file, never on its command line, and no tunnel,
-# application, policy or identity provider ID is kept. Endpoints are from the Cloudflare API
-# reference (cfd_tunnel, cfd_tunnel/{id}/configurations, access/apps, access/policies,
-# access/identity_providers); the response shapes are the provider's schema (v5.30.0), unverified
-# live.
+# application, policy or identity provider ID is kept. The endpoints called are cfd_tunnel,
+# cfd_tunnel/{id}/configurations, access/apps (which embeds the application's policies) and
+# access/identity_providers; test/fixtures/cloudflare/ holds their recorded responses.
 #
 # Controls: OWASP-K8S-2025 K06
 cloudflare_account_id=$("$script_dir/confidential-value.sh" cloudflare-account-id)
@@ -878,21 +877,21 @@ jq '{ingress: [.result.config.ingress[]
 
 apps_json=$(cloudflare_get access/apps)
 identity_providers_json=$(cloudflare_get access/identity_providers)
-access_application=$(jq --arg name "$tunnel_name published hostnames" --argjson providers "$identity_providers_json" "$jq_defs"'
-    [.result[] | select(.name == $name)] | exactly_one("Access application named \($name)")
-    | (.allowed_idps // []) as $ids
+access_app=$(jq --arg name "$tunnel_name published hostnames" "$jq_defs"'
+    [.result[] | select(.name == $name)] | exactly_one("Access application named \($name)")' <<<"$apps_json")
+access_application=$(jq --argjson providers "$identity_providers_json" '
+    (.allowed_idps // []) as $ids
     | {name, type, destinations: ([.destinations[]? | {type, uri}] | sort_by(.uri)), session_duration,
        allowedIdps: [$providers.result[] | select(.id as $id | $ids | index($id)) | {type, name}],
        policies: [.policies[]? | {name, decision, precedence}]}
     | if ($ids | length) == 1 and (.allowedIdps | map(.type)) == ["onetimepin"] then . else
         error("the Access application allows other login methods than the one-time PIN alone (\(.allowedIdps | map(.type)) for \($ids | length) allowed IDs; none means all of the account'\''s)") end' \
-  <<<"$apps_json")
+  <<<"$access_app")
 evidence_write cloudflare/access-application.json <<<"$access_application"
-access_policies=$(jq --arg app "$tunnel_name published hostnames" --arg required "$tunnel_name owner from the workstation" "$jq_defs"'
-    [.result[] | select(.name == $app)] | exactly_one("Access application named \($app)")
-    | [.policies[]? | {name, decision, precedence, include, require, exclude}] | sort_by(.precedence)
+access_policies=$(jq --arg required "$tunnel_name owner from the workstation" '
+    [.policies[]? | {name, decision, precedence, include, require, exclude}] | sort_by(.precedence)
     | if any(.[]; .name == $required) then . else error("the Access application does not reference the policy named \($required)") end' \
-  <<<"$apps_json")
+  <<<"$access_app")
 evidence_write cloudflare/access-policies.json <<<"$access_policies"
 
 # Controls: OWASP-K8S-2025 K06, CIS-EKSAM-1.1.0 5.4.4
@@ -987,14 +986,16 @@ delete_ingress_probe
 ingress_probe_started=
 
 flux_web_probe_started=1
+# shellcheck disable=SC2016
+flux_web_defs='
+  def flux_web_pods: {matchLabels: {"app.kubernetes.io/instance": "flux-web"}};
+  def mesh_port: [{protocol: "TCP", port: 15008}];'
 {
   jq -n --argjson classification "$classification_labels" --arg namespace "$flux_web_probe_namespace" '{
     apiVersion: "v1", kind: "Namespace",
     metadata: {name: $namespace, labels: ({"pod-security.kubernetes.io/enforce": "restricted", "pod-security.kubernetes.io/enforce-version": "latest"}
       + $classification + {"istio.io/dataplane-mode": "ambient"})}}'
-  jq -n --arg namespace "$flux_web_probe_namespace" '
-    def flux_web_pods: {matchLabels: {"app.kubernetes.io/instance": "flux-web"}};
-    def mesh_port: [{protocol: "TCP", port: 15008}];
+  jq -n --arg namespace "$flux_web_probe_namespace" "$flux_web_defs"'
     {apiVersion: "networking.k8s.io/v1", kind: "NetworkPolicy", metadata: {name: "flux-web-probe-egress", namespace: $namespace},
      spec: {podSelector: {}, policyTypes: ["Egress"],
             egress: [{to: [{namespaceSelector: {matchLabels: {"kubernetes.io/metadata.name": "flux-web"}}, podSelector: flux_web_pods}], ports: mesh_port}]}}'
@@ -1003,7 +1004,7 @@ flux_web_probe_started=1
 kubectl_session wait --for=condition=Ready "pod/$flux_web_probe_pod" -n "$flux_web_probe_namespace" --timeout=10m
 require_redirected "$flux_web_probe_namespace" "$flux_web_probe_pod" "its calls would not reach flux-web as HBONE"
 
-dropped_exit=$outside_exit
+dropped_exit=
 for ((attempt = 1; attempt <= 12; attempt++)); do
   dropped_exit=$(session_curl_exit "$flux_web_probe_pod" "$flux_web_probe_namespace" "$flux_web_url")
   [[ "$dropped_exit" == "$network_drop_exit" ]] && break
@@ -1014,12 +1015,12 @@ if [[ "$dropped_exit" != "$network_drop_exit" ]]; then
   exit 1
 fi
 
-jq -n --arg namespace "$flux_web_probe_namespace" --arg allowance "$flux_web_probe_allowance" '
-    {apiVersion: "networking.k8s.io/v1", kind: "NetworkPolicy", metadata: {name: $allowance, namespace: "flux-web"},
-     spec: {podSelector: {matchLabels: {"app.kubernetes.io/instance": "flux-web"}}, policyTypes: ["Ingress"],
-            ingress: [{from: [{namespaceSelector: {matchLabels: {"kubernetes.io/metadata.name": $namespace}}}],
-                       ports: [{protocol: "TCP", port: 15008}]}]}}' |
-  jq -s '{apiVersion: "v1", kind: "List", items: .}' | kubectl_session apply -f -
+jq -n --arg namespace "$flux_web_probe_namespace" --arg allowance "$flux_web_probe_allowance" "$flux_web_defs"'
+    {apiVersion: "v1", kind: "List", items: [
+      {apiVersion: "networking.k8s.io/v1", kind: "NetworkPolicy", metadata: {name: $allowance, namespace: "flux-web"},
+       spec: {podSelector: flux_web_pods, policyTypes: ["Ingress"],
+              ingress: [{from: [{namespaceSelector: {matchLabels: {"kubernetes.io/metadata.name": $namespace}}}], ports: mesh_port}]}}]}' |
+  kubectl_session apply -f -
 admitted_exit=$network_drop_exit
 for ((attempt = 1; attempt <= 12; attempt++)); do
   admitted_exit=$(session_curl_exit "$flux_web_probe_pod" "$flux_web_probe_namespace" "$flux_web_url")
