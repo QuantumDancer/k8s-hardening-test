@@ -311,6 +311,7 @@ cleanup_files+=("$kubescape_report")
 # The IAM calls cost about eight minutes per scan (2026-12-06), yet only C-0222 and C-0223 read
 # that data (regolibrary v2.0.39 rule metadata); the cheap cluster-describe controls are why
 # AWS_PROFILE stays.
+# TODO(#130): try `--exclude-controls C-0222,C-0223` to skip the IAM download.
 AWS_PROFILE=$session_provisioner_profile AWS_REGION=$session_region \
   kubescape scan framework cis-eks-t1.8.0 --kube-context "$session_cluster" --keep-local \
   --exclude-namespaces "$probe_namespace_name" \

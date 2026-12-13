@@ -63,6 +63,7 @@ resource "aws_iam_role" "provisioner" {
 
 # An exception (ADR 0002, "A least-privilege provisioner policy"). Production alternative: a
 # least-privilege policy, ideally with a permissions boundary.
+# TODO(#135): replace AdministratorAccess with a policy read from the units' CloudTrail calls.
 resource "aws_iam_role_policy_attachment" "administrator_access" {
   role       = aws_iam_role.provisioner.name
   policy_arn = "arn:aws:iam::aws:policy/AdministratorAccess"

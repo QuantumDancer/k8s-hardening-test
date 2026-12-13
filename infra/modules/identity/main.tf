@@ -120,6 +120,7 @@ resource "aws_ssoadmin_permission_set" "persona" {
 
 # Moving these two keeps the sets, and with them their roles' suffixes, instead of destroying and
 # recreating a set of the same name, which could race.
+# TODO(#131): drop these blocks once every bootstrap state has been applied past them.
 moved {
   from = aws_ssoadmin_permission_set.persona["platform-engineer"]
   to   = aws_ssoadmin_permission_set.persona["k8sht-platform-engineer"]
@@ -143,6 +144,7 @@ moved {
 # Every persona gets the same two actions: enough for `aws eks update-kubeconfig`, nothing more.
 # ListClusters has no resource type (Service Authorization Reference, Amazon EKS actions), so the
 # resource is `*`; the set is assigned to the sandbox only, so `*` never reaches another account.
+# TODO(#132): IT security's read access to the audit log group.
 resource "aws_ssoadmin_permission_set_inline_policy" "persona" {
   for_each = local.persona_of_group
 

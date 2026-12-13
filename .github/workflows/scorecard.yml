@@ -27,3 +27,4 @@ jobs:
           results_file: results.sarif
           results_format: sarif
           publish_results: true
+      # TODO(#128): upload results.sarif to code scanning, as ADR 0008 names.

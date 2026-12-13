@@ -150,6 +150,7 @@ resource "aws_cloudwatch_log_group" "flow_logs" {
 # live stop showed flow-log delivery recreating the group 8 seconds after the destroy deleted it,
 # untagged and without retention, and the orphan check rightly reported it. The guide does not say
 # whether delivery into an existing group needs the permission.
+# TODO(#133): confirm live that delivery status is SUCCESS and records arrive without it.
 resource "aws_iam_role" "flow_logs" {
   name = "k8sht-vpc-flow-logs"
   path = var.session_iam_path
