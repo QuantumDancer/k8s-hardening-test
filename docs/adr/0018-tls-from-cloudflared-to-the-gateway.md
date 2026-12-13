@@ -75,7 +75,11 @@ The chosen path:
   of the key's Secret. `mise run evidence` lists every reader and fails if a service account on the
   ingress path (`cloudflared`, `gateway`, `flux-web`) or in a team namespace can read it. A Kyverno
   policy admits certificates from the CA's issuer only in the `gateway` and `cloudflared`
-  namespaces, so no team can get one signed for a published hostname.
+  namespaces, so no team can get one signed for a published hostname. Like every Kyverno policy of
+  the platform, it does not judge `kube-system`, `flux-system` and `kyverno`, so that Flux can
+  always repair Kyverno (ADR 0005). That carve-out adds no signer: whoever can create a
+  `Certificate` there (Flux, an elevated platform engineer, the provisioner) can already read the
+  CA's key, and with it sign anything.
 - **cert-manager stays out of the mesh.** The API server calls its webhook and cannot speak mesh
   mTLS, as for Kyverno (ADR 0011).
 - **The production alternative** is AWS Private CA or the company's PKI behind a cert-manager

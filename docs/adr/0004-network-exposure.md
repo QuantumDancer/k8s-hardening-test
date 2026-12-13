@@ -52,9 +52,9 @@ As amended in increment 5 (#34), the platform publishes too, and the tunnel is w
 
 - **The Flux Web UI is published at `flux.<test-domain>`**, read-only and anonymous, with
   Cloudflare Access as its only authentication. It runs standalone (the flux-operator chart in
-  server-only mode) in its own mesh-enrolled platform namespace, not inside the operator in
-  `flux-system`, which is outside the mesh and bound to cluster-admin; the operator's built-in UI
-  is switched off. The anonymous identity is bound to a role that reads Flux's API groups only: no
+  server-only mode) in its own mesh-enrolled platform namespace, not inside the Flux Operator in
+  `flux-system`, which is outside the mesh and bound to cluster-admin; the Flux Operator's built-in
+  UI is switched off. The anonymous identity is bound to a role that reads Flux's API groups only: no
   `Secret`s, no `ConfigMap`s, no actions. The UI server's own service account does not keep the
   chart's role, which read every resource and could impersonate any user or group, so
   `system:masters` too; no chart value turns that role off, so a Flux post-renderer deletes it. The
@@ -69,7 +69,15 @@ As amended in increment 5 (#34), the platform publishes too, and the tunnel is w
   identity model beside Identity Center.
 - **Hostnames are listed, not wildcarded.** The test domain also serves other purposes, so the
   DNS records, tunnel routes and Access destinations are created per published hostname from an
-  explicit list, and the Gateway has one listener per hostname.
+  explicit list, and the Gateway has one listener per hostname. Publishing one more hostname
+  therefore touches four files, which have to change together:
+  1. the `hostnames` list of the `tunnel` unit (`infra/modules/tunnel/variables.tf`);
+  2. a listener on the Gateway (`platform/ingress/gateway/gateway.yaml`);
+  3. that listener's certificate (`platform/ingress/gateway/certificates.yaml`);
+  4. the Gateway's egress to the namespace on 15008 (`platform/ingress/gateway/networkpolicy.yaml`).
+
+  The published namespace then opens its own ingress from the Gateway and its
+  `AuthorizationPolicy`, and `test/ingress.bats` counts the listeners.
 - **The Cloudflare resources live in their own unit**, destroyed after the cluster, so the tunnel
   has no live connections when it is deleted. The `flux` unit is dropped from state at teardown
   (ADR 0007) and cannot own anything outside the cluster. Only OpenTofu creates Cloudflare
