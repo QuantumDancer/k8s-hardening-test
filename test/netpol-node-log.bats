@@ -7,6 +7,10 @@
 
 bats_require_minimum_version 1.5.0
 
+# Serial: the cpu payload, run locally here, writes the fixed /tmp/processes, so two cpu tests at once
+# read each other's process lists.
+export BATS_NO_PARALLELIZE_WITHIN_FILE=true
+
 setup() {
   cd "$BATS_TEST_DIRNAME/.." || exit
   HOST_DIR="$BATS_TEST_TMPDIR/host"

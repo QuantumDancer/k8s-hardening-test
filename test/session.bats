@@ -6,6 +6,10 @@
 
 bats_require_minimum_version 1.5.0
 
+# Serial: `bats --jobs` runs a test as a background job, which starts with SIGINT ignored, and bash
+# cannot trap a signal ignored on entry, so the Terragrunt stub would never see the watcher's SIGINT.
+export BATS_NO_PARALLELIZE_WITHIN_FILE=true
+
 START="$BATS_TEST_DIRNAME/../scripts/start.sh"
 STOP="$BATS_TEST_DIRNAME/../scripts/stop.sh"
 STATUS="$BATS_TEST_DIRNAME/../scripts/session-status.sh"
@@ -79,7 +83,12 @@ case "$1 $2" in
     echo '{"Account":"fake-account"}'
     exit 0
     ;;
-  "eks update-kubeconfig") printf '%s\n' "$*" >>"$AWS_CALLS" && exit 0 ;;
+  # Only writes to the owner's kubeconfig count: the watchdog's into its own `--kubeconfig` come
+  # whenever its first look beats the stubbed run, which a loaded machine makes common.
+  "eks update-kubeconfig")
+    [[ " $* " == *" --kubeconfig "* ]] || printf '%s\n' "$*" >>"$AWS_CALLS"
+    exit 0
+    ;;
   "resourcegroupstaggingapi get-resources")
     if [[ -n "${STUB_LEFTOVER:-}" ]]; then
       jq -n --arg arn "$STUB_LEFTOVER" '{ResourceTagMappingList: [{ResourceARN: $arn, Tags: []}]}'
