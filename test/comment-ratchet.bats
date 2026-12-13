@@ -72,6 +72,20 @@ setup() {
   [ "$status" -eq 0 ]
 }
 
+@test "a marker in an HCL block comment fails" {
+  printf 'locals {\n  x = 1 /* %s: tidy */\n}\n' "TO""DO" >"$ROOT/scripts/main.tf"
+  git -C "$ROOT" add scripts/main.tf
+  run "$CHECK" "$ROOT"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"scripts/main.tf:2: deferred-work marker"* ]]
+}
+
+@test "a marker after a comment character inside a word or URL passes" {
+  printf 'url="https://example.test/%s"\nanchor="#%s-list"\n' "TO""DO" "TO""DO" >"$ROOT/scripts/b.sh"
+  run "$CHECK" "$ROOT"
+  [ "$status" -eq 0 ]
+}
+
 @test "a renamed file keeps its baseline, before and after it is committed" {
   git -C "$ROOT" -c user.name=t -c user.email=t@example.test commit --quiet -m init
   git -C "$ROOT" mv scripts/a.sh scripts/renamed.sh

@@ -7,7 +7,11 @@ description: Triage code comments in this repo and shrink the comment ratchet. U
 
 Comments in this repo are frozen by a ratchet: `scripts/comment-ratchet.sh` (`mise run check:comments`)
 fails when a file has more prose comment lines than `.comment-baseline` allows, or fewer without the
-baseline being lowered, and whenever a TODO, FIXME or XXX does not cite an issue as `TODO(#NNN)`.
+baseline being lowered. It also fails on a TODO, FIXME or XXX that does not cite an issue as
+`TODO(#NNN)`, but only inside a `#`, `//` or `/* */` comment that starts a line or follows
+whitespace, and only in the files it scans: shell, bats, OpenTofu/HCL, YAML, TOML, JSON5, jq and
+dotfiles. It skips Markdown, JSON, lock files, `test/fixtures/`, `evidence/` and the vendored
+Gateway API install, so a TODO in those is not caught.
 This skill shrinks the baseline without breaking the repo's own rules.
 
 Scope: the path given as the argument, else every file listed in `.comment-baseline`.

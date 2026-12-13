@@ -66,7 +66,7 @@ while IFS= read -r -d '' file; do
 
   while IFS=: read -r line _; do
     fail "$file:$line: deferred-work marker without an issue; file one and write it as <marker>(#<issue>)"
-  done < <(grep -nP "(#|//).*\\b($marker)\\b(?!\\(#[0-9]+\\))" "$root/$file" || true)
+  done < <(grep -nP "(^|\\s)(#|//|/\\*).*\\b($marker)\\b(?!\\(#[0-9]+\\))" "$root/$file" || true)
 done < <(git -C "$root" ls-files -z)
 
 for file in "${!current[@]}"; do
