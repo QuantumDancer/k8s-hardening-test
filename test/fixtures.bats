@@ -27,7 +27,7 @@ recordings() { find "$FIXTURES" -type f -name '*.json' | sort; }
 @test "every recording passes the evidence check's placeholder rule" {
   local root="$BATS_TEST_TMPDIR/root"
   mkdir -p "$root"
-  cp -r "$FIXTURES" "$root/evidence"
+  cp -R "$FIXTURES" "$root/evidence"
   run "$BATS_TEST_DIRNAME/../scripts/evidence-check.sh" "$root"
   ((status == 0))
 }

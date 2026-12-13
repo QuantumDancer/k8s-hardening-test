@@ -40,7 +40,7 @@
 8 mise-tasks/check/iac
 16 mise-tasks/check/platform
 3 mise-tasks/check/policies
-2 mise-tasks/check/shell
+4 mise-tasks/check/shell
 5 mise-tasks/check/workflows
 2 mise-tasks/setup
 11 mise.toml
@@ -97,7 +97,7 @@
 36 scripts/session-watch.sh
 18 scripts/start.sh
 13 scripts/state-passphrase.sh
-58 scripts/stop.sh
+61 scripts/stop.sh
 2 .shellcheckrc
 2 test/access-rbac.bats
 2 test/confidentiality-hooks.bats

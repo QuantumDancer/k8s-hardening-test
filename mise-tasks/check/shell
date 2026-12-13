@@ -2,11 +2,13 @@
 #MISE description="Run shellcheck on every shell script, hook and file task"
 set -euo pipefail
 
+# The shebang reaches grep through process substitution rather than a pipe, so `grep -q`
+# exiting early cannot fail the check under `pipefail` (shellcheck SC2337).
 files=()
 while IFS= read -r -d '' file; do
   [[ -f "$file" && ! -L "$file" ]] || continue
   if [[ "$file" == *.sh || "$file" == *.bats ]] ||
-    head -n 1 "$file" | grep -Eq '^#!.*\b((ba|da|k|z)?sh|bats)\b'; then
+    grep -Eq '^#!.*\b((ba|da|k|z)?sh|bats)\b' < <(head -n 1 "$file"); then
     files+=("$file")
   fi
 done < <(git ls-files -z --cached --others --exclude-standard)
