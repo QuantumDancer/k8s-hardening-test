@@ -4,7 +4,7 @@
 useDefault = true
 
 # Reviewed false positive: the `secret-tool store --label=... project k8s-hardening-test purpose
-# tofu-state` command line, in the passphrase script, the runbook and an earlier research note.
+# tofu-state` (and `cloudflare-api-token`) command line, in the passphrase script, the runbook and an earlier research note.
 # `generic-api-key` reads `tofu-state` next to `secret-tool` as a key and value. No secret is in
 # the line: the passphrase is typed at the prompt that `secret-tool store` opens and is in no file.
 #
@@ -17,8 +17,9 @@ useDefault = true
 id = "generic-api-key"
 
   [[rules.allowlists]]
-  description = "secret-tool store command naming the tofu-state keyring entry"
+  description = "secret-tool store command naming the tofu-state or Cloudflare API token keyring entry"
   regexTarget = "line"
   regexes = [
     '''^\s*(#\s*)?secret-tool store --label='k8s-hardening-test state' project k8s-hardening-test purpose tofu-state\s*$''',
+    '''^\s*(#\s*)?secret-tool store --label='k8s-hardening-test cloudflare' project k8s-hardening-test purpose cloudflare-api-token\s*$''',
   ]

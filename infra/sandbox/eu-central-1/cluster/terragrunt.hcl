@@ -18,6 +18,13 @@ dependency "network" {
   mock_outputs_allowed_terraform_commands = ["init", "validate", "plan", "destroy"]
 }
 
+# Ordering only, and this way round: Terragrunt destroys a unit before the units it depends on, so
+# the tunnel goes after the cluster and `cloudflared`. It also applies first, so a hostname clash
+# fails before anything billable exists.
+dependencies {
+  paths = ["../tunnel"]
+}
+
 inputs = {
   cluster_name       = include.root.locals.cluster_name
   session_iam_path   = include.root.locals.session_iam_path

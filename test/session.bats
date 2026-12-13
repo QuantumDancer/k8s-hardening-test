@@ -24,6 +24,8 @@ setup() {
   echo '{"Version":1}' >"$CACHE"
 
   unset K8SHT_START_EXPECTED_MINUTES K8SHT_STOP_EXPECTED_MINUTES K8SHT_PROVISIONER_SESSION
+  # Stub, not recorded: a placeholder; the scripts only test that the variable is set.
+  export CLOUDFLARE_API_TOKEN=example-token
 
   mkdir -p "$BATS_TEST_TMPDIR/bin"
   export TERRAGRUNT_CALLS="$BATS_TEST_TMPDIR/terragrunt-calls"
@@ -289,6 +291,23 @@ assert_refused() {
 @test "a sandbox profile without an sso_session is refused" {
   STUB_SSO_SESSION="" run "$START"
   assert_refused
+}
+
+@test "start and stop refuse without a Cloudflare API token, naming where to get it, and change nothing" {
+  unset CLOUDFLARE_API_TOKEN
+  run "$START"
+  ((status != 0))
+  [[ "$output" == *"Nothing was changed"* && "$output" == *"secret-tool lookup project k8s-hardening-test purpose cloudflare-api-token"* ]]
+  [[ ! -s "$TERRAGRUNT_CALLS" && -e "$CACHE" ]]
+  run "$STOP"
+  ((status != 0))
+  [[ "$output" == *"Nothing was changed"* ]]
+  [[ ! -s "$TERRAGRUNT_CALLS" && -e "$CACHE" ]]
+}
+
+@test "the Cloudflare token is never printed by a refusal or a run" {
+  run "$START"
+  [[ "$output" != *"example-token"* ]]
 }
 
 @test "start clears the credential cache and names the session start" {

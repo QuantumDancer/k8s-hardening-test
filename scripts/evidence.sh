@@ -17,6 +17,7 @@ source "$script_dir/evidence-lib.sh"
 # shellcheck source=scripts/session-lib.sh
 source "$script_dir/session-lib.sh"
 repo_root=$(dirname "$evidence_root")
+session_cloudflare_guard evidence.sh
 
 cleanup_files=()
 probe_started=
@@ -674,6 +675,42 @@ segmentation_started=
 
 delete_probe_namespace
 probe_started=
+
+# The token goes to curl through a config file, never on its command line, and no tunnel,
+# application or policy ID is kept. Endpoints are from the Cloudflare API reference (cfd_tunnel,
+# cfd_tunnel/{id}/configurations, access/apps, access/policies); the response shapes are the
+# provider's schema (v5.30.0), unverified live.
+#
+# Controls: OWASP-K8S-2025 K06
+cloudflare_account_id=$("$script_dir/confidential-value.sh" cloudflare-account-id)
+cloudflare_get() {
+  local answer
+  if ! answer=$(curl -sS --fail-with-body --max-time 30 --config <(printf 'header = "Authorization: Bearer %s"\n' "$CLOUDFLARE_API_TOKEN") \
+    "https://api.cloudflare.com/client/v4/accounts/$cloudflare_account_id/$1"); then
+    echo "evidence.sh: the Cloudflare API call for ${1%%\?*} failed: $answer" >&2
+    return 1
+  fi
+  printf '%s\n' "$answer"
+}
+tunnel_name=$session_cluster
+tunnels_json=$(cloudflare_get "cfd_tunnel?name=$tunnel_name&is_deleted=false")
+tunnel_id=$(jq -er --arg name "$tunnel_name" '.result | if length == 1 then .[0].id else error("expected one tunnel named \($name), found \(length)") end' <<<"$tunnels_json")
+routes_json=$(cloudflare_get "cfd_tunnel/$tunnel_id/configurations")
+jq '{ingress: [.result.config.ingress[] | {hostname, service}]}' <<<"$routes_json" |
+  evidence_write cloudflare/tunnel-routes.json
+
+apps_json=$(cloudflare_get access/apps)
+policies_json=$(cloudflare_get access/policies)
+jq --arg name "$tunnel_name published hostnames" '
+    [.result[] | select(.name == $name)
+      | {name, type, destinations: ([.destinations[]? | {type, uri}] | sort_by(.uri)), session_duration,
+         policies: [.policies[]? | {name, decision, precedence}]}]
+    | if length == 1 then .[0] else error("expected one Access application named \($name), found \(length)") end' \
+  <<<"$apps_json" | evidence_write cloudflare/access-application.json
+jq --arg name "$tunnel_name owner from the workstation" '
+    [.result[] | select(.name == $name) | {name, decision, include, require, exclude}]
+    | if length == 1 then .[0] else error("expected one Access policy named \($name), found \(length)") end' \
+  <<<"$policies_json" | evidence_write cloudflare/access-policy.json
 
 # The commit is HEAD when the evidence is collected, taken to be the one the cluster was built from:
 # start.sh and any apply run from the same tree. `aws --version` prints

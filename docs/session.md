@@ -72,6 +72,20 @@ scripts/start.sh   # builds every unit under infra/sandbox/eu-central-1/
 scripts/stop.sh    # destroys them again
 ```
 
+Both, and `mise run evidence`, also need the Cloudflare API token of the `tunnel` unit in the
+environment, as `CLOUDFLARE_API_TOKEN`, and refuse without it before changing anything:
+
+```sh
+export CLOUDFLARE_API_TOKEN=$(secret-tool lookup project k8s-hardening-test purpose cloudflare-api-token)
+```
+
+How the token is made, its scope and where it is kept: `docs/account-bootstrap.md`, step 2. The
+`tunnel` unit applies before the cluster, so a missing token, a token without the scope, or a
+hostname that clashes with an existing DNS record fails the start before anything billable exists.
+It is destroyed after the cluster, so the tunnel has no live connection left when it is deleted.
+Nothing is left at Cloudflare after a stop; the orphan check does not look there, since only
+OpenTofu creates those resources.
+
 Both first check that the `k8sht-sandbox` SSO token outlasts the run: 20 minutes for a start (the
 measured 13 with margin) and 12 for a stop (the measured 9 to 10: about a minute to prune the Flux
 layers, 2.5 to drain the nodes and 5 to destroy), overridable with
@@ -301,7 +315,9 @@ them. Then it deletes both namespaces, also when the run fails. If a run is kill
 them yourself with
 `kubectl --context k8sht delete namespace k8sht-evidence-probe k8sht-evidence-kube-bench`. Every file is
 redacted with the values in `confidential-values` first; a run whose output still holds a
-confidential value fails and writes nothing for that file. Review the diff, then commit it. A
+confidential value fails and writes nothing for that file. It also reads the tunnel's routing rules
+and the Access application and policy back from the Cloudflare API (`evidence/cloudflare/`), with
+`CLOUDFLARE_API_TOKEN`, and fails when either is missing at Cloudflare. Review the diff, then commit it. A
 failed run may leave a mix of new and old files: run it again, or `git restore evidence`.
 
 ## 6. Publish a work branch's platform artifact

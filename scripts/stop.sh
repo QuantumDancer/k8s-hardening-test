@@ -6,6 +6,7 @@ script_dir=$(dirname "${BASH_SOURCE[0]}")
 source "$script_dir/session-lib.sh"
 
 session_guard stop.sh "${K8SHT_STOP_EXPECTED_MINUTES:-$session_stop_expected_minutes}"
+session_cloudflare_guard stop.sh
 session_begin stop
 
 status=0

@@ -112,6 +112,17 @@ session_guard() {
   fi
 }
 
+# A stop that found the token missing would destroy the cluster and only then fail at the tunnel.
+session_cloudflare_guard() {
+  local script=$1
+  if [[ -z "${CLOUDFLARE_API_TOKEN:-}" ]]; then
+    echo "$script: Nothing was changed. CLOUDFLARE_API_TOKEN is not set. Export it from the keyring with:" \
+      "export CLOUDFLARE_API_TOKEN=\$(secret-tool lookup project k8s-hardening-test purpose cloudflare-api-token)" \
+      "(docs/account-bootstrap.md, step 2)." >&2
+    return 1
+  fi
+}
+
 # The cache is cleared so that the run makes its own assumption, named after it in the alert email
 # (ADR 0014), with a full hour of credentials ahead.
 session_begin() {

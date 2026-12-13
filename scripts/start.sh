@@ -11,6 +11,7 @@ script_dir=$(dirname "${BASH_SOURCE[0]}")
 source "$script_dir/session-lib.sh"
 
 session_guard start.sh "${K8SHT_START_EXPECTED_MINUTES:-$session_start_expected_minutes}"
+session_cloudflare_guard start.sh
 session_artifact_guard start.sh
 session_begin start
 

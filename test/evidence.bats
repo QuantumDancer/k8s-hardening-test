@@ -15,13 +15,16 @@ EVIDENCE="$BATS_TEST_DIRNAME/../scripts/evidence.sh"
 # Spelled in pieces so that this file passes the confidentiality hooks (confidentiality-hooks.bats).
 ACCOUNT="1111""2222""3333"
 IP=203.0.113.7
+DOMAIN=lab.example.net
+EMAIL=owner@example.net
+CF_ACCOUNT=0123456789abcdef0123456789abcdef
 
 setup() {
   REPO="$BATS_TEST_TMPDIR/repo"
   mkdir -p "$REPO/docs"
   cp "$BATS_TEST_DIRNAME/../docs/coverage-matrix.md" "$REPO/docs/"
-  printf 'sandbox-account-id=%s\nworkstation-ip=%s\nsso-session=Example-SSO\n' "$ACCOUNT" "$IP" \
-    >"$REPO/confidential-values"
+  printf 'sandbox-account-id=%s\nworkstation-ip=%s\nsso-session=Example-SSO\ntest-domain=%s\nowner-email=%s\ncloudflare-account-id=%s\n' \
+    "$ACCOUNT" "$IP" "$DOMAIN" "$EMAIL" "$CF_ACCOUNT" >"$REPO/confidential-values"
   git init --quiet "$REPO"
   git -C "$REPO" add docs
   git -C "$REPO" -c user.name=t -c user.email=t@example.com commit --quiet -m init
@@ -136,6 +139,7 @@ STUB
   canned_policy_reports
   canned_rejection
   canned_network_policy
+  canned_cloudflare
   export K8SHT_EVIDENCE_POLL_INTERVAL=0
   cat >"$BATS_TEST_TMPDIR/bin/kubectl" <<'STUB'
 #!/usr/bin/env bash
@@ -241,6 +245,56 @@ esac
 STUB
   chmod +x "$BATS_TEST_TMPDIR/bin/kubectl"
   PATH="$BATS_TEST_TMPDIR/bin:$PATH"
+}
+
+# Stub, not recorded: hand-written from the API reference and the provider schema; capture at the next session.
+canned_cloudflare() {
+  export CLOUDFLARE_API_TOKEN=example-token
+  export CURL_CALLS="$BATS_TEST_TMPDIR/curl-calls"
+  : >"$CURL_CALLS"
+  cat >"$CANNED/cf-tunnels.json" <<JSON
+{"success": true, "result": [{"id": "11111111-2222-3333-4444-555555555555", "name": "k8sht", "status": "healthy"}]}
+JSON
+  cat >"$CANNED/cf-configurations.json" <<JSON
+{"success": true, "result": {"tunnel_id": "11111111-2222-3333-4444-555555555555", "version": 3, "config": {"ingress": [
+  {"hostname": "flux.$DOMAIN", "service": "http://gateway-istio.gateway.svc.cluster.local:80", "originRequest": {}},
+  {"hostname": "storefront.$DOMAIN", "service": "http://gateway-istio.gateway.svc.cluster.local:80", "originRequest": {}},
+  {"service": "http_status:404"}]}}}
+JSON
+  cat >"$CANNED/cf-apps.json" <<JSON
+{"success": true, "result": [
+  {"id": "aaaaaaaa-0000-0000-0000-000000000000", "aud": "deadbeef", "name": "other application", "type": "self_hosted", "destinations": []},
+  {"id": "bbbbbbbb-0000-0000-0000-000000000000", "aud": "cafebabe", "name": "k8sht published hostnames", "type": "self_hosted",
+   "session_duration": "1h",
+   "destinations": [{"type": "public", "uri": "storefront.$DOMAIN"}, {"type": "public", "uri": "flux.$DOMAIN"}],
+   "policies": [{"id": "cccccccc-0000-0000-0000-000000000000", "name": "k8sht owner from the workstation", "decision": "allow", "precedence": 1}]}]}
+JSON
+  cat >"$CANNED/cf-policies.json" <<JSON
+{"success": true, "result": [
+  {"id": "cccccccc-0000-0000-0000-000000000000", "name": "k8sht owner from the workstation", "decision": "allow",
+   "include": [{"email": {"email": "$EMAIL"}}], "require": [{"ip": {"ip": "$IP/32"}}], "exclude": []}]}
+JSON
+  cat >"$BATS_TEST_TMPDIR/bin/curl" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$CURL_CALLS"
+[[ "$*" != *"$CLOUDFLARE_API_TOKEN"* ]] || { echo "curl stub: the token is on the command line" >&2; exit 1; }
+config=
+while (($#)); do
+  [[ "$1" == --config ]] && config=$(cat "$2")
+  url=$1
+  shift
+done
+[[ "$config" == *"Authorization: Bearer $CLOUDFLARE_API_TOKEN"* ]] || { echo "curl stub: no bearer header" >&2; exit 1; }
+[[ -n "${STUB_FAIL:-}" && "curl" == "$STUB_FAIL" ]] && { echo '{"success":false,"errors":[{"code":10000,"message":"Authentication error"}]}'; exit 22; }
+case "$url" in
+  */cfd_tunnel\?name=k8sht\&is_deleted=false) cat "$CANNED/cf-tunnels.json" ;;
+  */cfd_tunnel/*/configurations) cat "$CANNED/cf-configurations.json" ;;
+  */access/apps) cat "$CANNED/cf-apps.json" ;;
+  */access/policies) cat "$CANNED/cf-policies.json" ;;
+  *) echo "curl stub: unexpected call: $url" >&2; exit 1 ;;
+esac
+STUB
+  chmod +x "$BATS_TEST_TMPDIR/bin/curl"
 }
 
 canned_can_i() {
@@ -551,6 +605,54 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
   run ! grep -r -e "$ACCOUNT" -e "$IP" "$REPO/evidence"
   "$BATS_TEST_DIRNAME/../scripts/confidentiality-scan.sh" "$REPO/confidential-values" evidence \
     < <(cat "$REPO"/evidence/*/* "$REPO/evidence/manifest.json")
+}
+
+@test "the tunnel's routing rules are exported with the hostnames redacted, the catch-all last, and no IDs" {
+  run "$EVIDENCE"
+  ((status == 0))
+  local routes="$REPO/evidence/cloudflare/tunnel-routes.json"
+  [[ "$(jq -c '.ingress | map(.hostname)' "$routes")" == '["flux.<test-domain>","storefront.<test-domain>",null]' ]]
+  [[ "$(jq -r '.ingress[-1].service' "$routes")" == http_status:404 ]]
+  run ! grep -rE '[0-9a-f]{8}-[0-9a-f]{4}-' "$REPO/evidence/cloudflare"
+}
+
+@test "the Access application and policy are exported: one-time PIN owner from the workstation, nothing else" {
+  run "$EVIDENCE"
+  ((status == 0))
+  local app="$REPO/evidence/cloudflare/access-application.json" policy="$REPO/evidence/cloudflare/access-policy.json"
+  [[ "$(jq -c '.destinations | map(.uri)' "$app")" == '["flux.<test-domain>","storefront.<test-domain>"]' ]]
+  [[ "$(jq -c '.policies' "$app")" == '[{"name":"k8sht owner from the workstation","decision":"allow","precedence":1}]' ]]
+  [[ "$(jq -c '.include' "$policy")" == '[{"email":{"email":"<owner-email>"}}]' ]]
+  [[ "$(jq -c '.require' "$policy")" == '[{"ip":{"ip":"<workstation-ip>/32"}}]' ]]
+  run ! grep -r -e "$DOMAIN" -e "$EMAIL" -e "$CF_ACCOUNT" -e cafebabe "$REPO/evidence"
+}
+
+@test "the Cloudflare API token reaches curl through a config file and is never in the evidence" {
+  run "$EVIDENCE"
+  ((status == 0))
+  [[ -s "$CURL_CALLS" ]]
+  run ! grep -r "example-token" "$CURL_CALLS" "$REPO/evidence"
+}
+
+@test "a failed Cloudflare call fails the run and says so" {
+  STUB_FAIL=curl run "$EVIDENCE"
+  ((status != 0))
+  [[ "$output" == *"Authentication error"* && "$output" == *"collection failed"* ]]
+}
+
+@test "a missing Cloudflare API token is refused before anything is written" {
+  unset CLOUDFLARE_API_TOKEN
+  run "$EVIDENCE"
+  ((status != 0))
+  [[ "$output" == *"CLOUDFLARE_API_TOKEN"* ]]
+  [[ -z "$(files)" ]]
+}
+
+@test "an Access application missing from the account fails the run instead of writing an empty file" {
+  echo '{"success": true, "result": []}' >"$CANNED/cf-apps.json"
+  run "$EVIDENCE"
+  ((status != 0))
+  [[ "$output" == *"expected one Access application"* ]]
 }
 
 @test "the cluster export holds the endpoint configuration, encryptionConfig and logging" {
