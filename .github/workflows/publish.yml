@@ -113,7 +113,7 @@ jobs:
       # Push under the commit tag, sign that digest, and only then move the branch tag to it, so
       # the tag a cluster follows never points at an unsigned digest.
       #
-      # TODO(#92): old sha-<commit> tags and their signatures are never pruned.
+      # TODO(#127): old sha-<commit> tags and their signatures are never pruned.
       - name: Push, sign and tag the platform artifact
         env:
           BRANCH_TAG: ${{ steps.names.outputs.branch-tag }}
