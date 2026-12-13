@@ -75,7 +75,14 @@ fi
 
 session_artifact_read
 case $artifact_state in
-  current | stale) echo "Platform artifact $artifact_branch: $artifact_commit ($artifact_state)" ;;
+  current)
+    if [[ "$artifact_commit" == "$origin_commit" ]]; then
+      echo "Platform artifact $artifact_branch: $artifact_commit (current)"
+    else
+      echo "Platform artifact $artifact_branch: $artifact_commit (current: clusters/ and platform/ unchanged since)"
+    fi
+    ;;
+  stale) echo "Platform artifact $artifact_branch: $artifact_commit (stale)" ;;
   missing) echo "Platform artifact $artifact_branch: missing; publish it with: $artifact_dispatch" ;;
   *) echo "Platform artifact $artifact_branch: unknown (the read failed; the package may not exist or may still be private)" ;;
 esac

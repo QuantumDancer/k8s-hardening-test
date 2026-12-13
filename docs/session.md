@@ -176,9 +176,11 @@ revision of the branch's tag (the branch name with `/` replaced by `-`) in the p
 with `flux list artifacts`, and the branch's head with `git ls-remote` over the repository's public HTTPS URL. Both reads are
 anonymous: no GitHub credential and no GitHub API call.
 
-- **Refuses**, changing nothing, when the tag is missing, when it was built from a commit other
-  than the head on `origin`, when the branch is not on `origin`, or when GitHub cannot be reached to
-  read the head. It names the fix:
+- **Refuses**, changing nothing, when the tag is missing, when it was built from a commit whose
+  `clusters/` or `platform/` differ from the head on `origin` (the only paths the artifact holds;
+  both commits must be in the local clone to compare, or it refuses), when the branch is not on
+  `origin`, or when GitHub cannot be reached to read the head. A head that changed only `infra/`,
+  `evidence/`, docs or tests needs no republish. It names the fix:
   `gh workflow run publish.yml --ref <branch>`. GHCR answers a package that does not exist and one
   that is still private alike (denied), so the read then fails with a message covering both; a new
   package starts private, so make it public by hand after the first publish.

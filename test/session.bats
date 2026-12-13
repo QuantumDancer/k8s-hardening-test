@@ -173,7 +173,7 @@ STUB
   # exist, and exits 1 for a package GHCR denies (missing or still private).
   export STUB_ORIGIN_COMMIT_DEFAULT=aaaa1111
   unset STUB_ORIGIN_COMMIT STUB_ARTIFACT_COMMIT STUB_FLUX_EXIT STUB_ARTIFACT_MISSING STUB_LOCAL_COMMIT \
-    STUB_LS_REMOTE_EXIT STUB_IS_ANCESTOR_EXIT
+    STUB_LS_REMOTE_EXIT STUB_IS_ANCESTOR_EXIT STUB_DIFF_EXIT
   export FLUX_CALLS="$BATS_TEST_TMPDIR/flux-calls"
   export GIT_CALLS="$BATS_TEST_TMPDIR/git-calls"
   : >"$FLUX_CALLS"
@@ -211,6 +211,9 @@ case "$*" in
   *"merge-base --is-ancestor "*)
     [[ "${*: -2:1}" != "${*: -1}" ]] || exit 0
     exit "${STUB_IS_ANCESTOR_EXIT:-1}"
+    ;;
+  *"diff --quiet "*" -- clusters platform")
+    exit "${STUB_DIFF_EXIT:-1}"
     ;;
 esac
 exit 1
@@ -804,6 +807,20 @@ assert_artifact_refused() {
   grep -q 'inc3-96-guard\$|' "$FLUX_CALLS"
 }
 
+@test "start proceeds on an older artifact when the head changed nothing in clusters/ or platform/" {
+  STUB_ARTIFACT_COMMIT=bbbb2222 STUB_DIFF_EXIT=0 run --separate-stderr "$START"
+  echo "$output $stderr"
+  ((status == 0))
+  grep -q '^-C .* diff --quiet bbbb2222 aaaa1111 -- clusters platform$' "$GIT_CALLS"
+  [[ -s "$TERRAGRUNT_CALLS" ]]
+}
+
+@test "start refuses an older artifact when its commit is not in the local clone" {
+  STUB_ARTIFACT_COMMIT=bbbb2222 STUB_DIFF_EXIT=128 run --separate-stderr "$START"
+  echo "$stderr"
+  assert_artifact_refused main "$status" "$stderr"
+}
+
 @test "start refuses when GHCR denies the read, saying the package may still be private" {
   STUB_FLUX_EXIT=1 run --separate-stderr "$START"
   echo "$stderr"
@@ -890,6 +907,10 @@ assert_artifact_refused() {
   run "$STATUS"
   ((status == 0))
   [[ "$output" == *"Platform artifact main: aaaa1111"* && "$output" == *"current"* ]]
+  STUB_ARTIFACT_COMMIT=bbbb2222 STUB_DIFF_EXIT=0 run "$STATUS"
+  ((status == 0))
+  [[ "$output" == *"Platform artifact main: bbbb2222 (current: clusters/ and platform/ unchanged since)"* ]]
+  [[ "$output" != *"start.sh would refuse"* ]]
   STUB_ARTIFACT_MISSING=1 run "$STATUS"
   ((status == 0))
   [[ "$output" == *"Platform artifact main: missing"* ]]

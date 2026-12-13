@@ -111,7 +111,8 @@ jobs:
         run: cosign login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<<"$GITHUB_TOKEN"
 
       # Push under the commit tag, sign that digest, and only then move the branch tag to it, so
-      # the tag a cluster follows never points at an unsigned digest.
+      # the tag a cluster follows never points at an unsigned digest. scripts/session-lib.sh
+      # compares the `--add-ignore-paths` paths to skip a republish; change them together.
       #
       # TODO(#127): old sha-<commit> tags and their signatures are never pruned.
       - name: Push, sign and tag the platform artifact
