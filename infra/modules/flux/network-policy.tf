@@ -1,3 +1,13 @@
+# Vendor formats were checked against the EKS user guide (awsdocs/amazon-eks-user-guide, December
+# 2026): automode/auto-configure-networking.adoc for the `ClusterNetworkPolicy` shape (Admin tier,
+# `subject.namespaces`, `egress[].to[]` with `networks`, `ports[].portNumber`, DNS rule),
+# agents/agents-network-policies.adoc for `domainNames` in an Admin egress rule and agents/
+# agents-networking.adoc for "cluster-scoped ingress rules accept only namespaces and pods, not
+# CIDRs, although cluster-scoped egress rules do accept networks", automode/auto-net-pol.adoc for
+# the DNS address (the `.10` of the Service CIDR: Auto Mode runs CoreDNS on every node and creates
+# no `kube-dns` Service), and Flux's documented default policies (fluxcd/website,
+# flux-e2e.md) for what `cluster.networkPolicy` would otherwise add.
+#
 # Why both policies are `Accept` and select addresses or namespaces by name: the platform's Admin
 # `Deny` (team namespaces to platform namespaces) and these `Accept`s never match the same
 # traffic, so the result would not depend on the order. The agent evaluates by priority alone,

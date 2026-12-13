@@ -1,3 +1,8 @@
+# Vendor formats were checked against terraform-provider-aws v6.75.0
+# (website/docs/r/eks_cluster.html.markdown: the Auto Mode example, its cluster and node role
+# policies, and the arguments below) and the EKS user guide (control-plane-logs, envelope-encryption,
+# enable-kms, access-policy-permissions).
+#
 # Controls: OWASP-K8S-2025 K02, OWASP-K8S-2025 K06 (the endpoint restriction), OWASP-K8S-2025 K10 (the control plane logs), CIS-EKSAM-1.1.0 4.1.1, CIS-EKSAM-1.1.0 4.1.7, CIS-EKSAM-1.1.0 5.1.3, CIS-EKSAM-1.1.0 5.3.1, CIS-EKSAM-1.1.0 5.4.1, CIS-EKSAM-1.1.0 5.5.1, CIS-EKS-2.1.0 2.1.1
 
 terraform {

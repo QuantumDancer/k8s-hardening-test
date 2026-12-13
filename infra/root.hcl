@@ -1,3 +1,9 @@
+# Vendor formats were checked against Terragrunt v1.2.3 (docs/src/data/hcl: generate, get_env,
+# path_relative_to_include, read_terragrunt_config) and OpenTofu v1.11.6
+# (website/docs/language/state/encryption.mdx, settings/backends/local.mdx). The encryption
+# block's key chain was also run through init, apply, re-plan and destroy on the pinned OpenTofu
+# v1.13.10, with a local backend.
+
 locals {
   account = read_terragrunt_config(find_in_parent_folders("account.hcl"))
 

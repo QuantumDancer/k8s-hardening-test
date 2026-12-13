@@ -1,6 +1,13 @@
 # This unit is only ever applied, never destroyed: stop.sh removes it from state, because the
 # cluster it lives in is about to be deleted.
 #
+# Vendor formats were checked against the module's v0.10.0 sources
+# (controlplaneio-fluxcd/terraform-kubernetes-flux-operator-bootstrap: variables.tf, versions.tf,
+# README.md, scripts/bootstrap.sh), Flux Operator v0.64.1 (api/v1/fluxinstance_types.go and
+# config/samples/fluxcd_v1_fluxinstance.yaml for the `FluxInstance` fields) and the Helm provider
+# (hashicorp/terraform-provider-helm, docs/index.md, for the `kubernetes.exec` object syntax of
+# provider v3). The chart and the Flux release were confirmed to exist in GHCR and on GitHub.
+#
 # Controls: OWASP-K8S-2025 K04, CIS-EKSAM-1.1.0 4.3.2, OWASP-K8S-2025 K07 (network-policy.tf)
 
 terraform {

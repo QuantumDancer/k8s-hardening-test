@@ -1,3 +1,9 @@
+# Vendor formats were checked against the EKS user guide (awsdocs/amazon-eks-user-guide, December
+# 2026: automode/create-node-class.adoc for the NodeClass fields, automode/create-node-pool.adoc
+# for the NodePool fields and the `eks.amazonaws.com/` labels, automode/auto-kms.adoc for
+# `ephemeralStorage.kmsKeyID`) and hashicorp/terraform-provider-kubernetes (docs/index.md for the
+# exec authentication, docs/resources/manifest.md for `kubernetes_manifest`).
+#
 # Controls: CIS-EKSAM-1.1.0 5.4.3, CIS-EKSAM-1.1.0 4.3.1, CIS-EKSAM-1.1.0 4.3.2, OWASP-K8S-2025 K07
 
 terraform {
