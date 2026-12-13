@@ -2,4 +2,4 @@
 #MISE description="Run every bats test"
 set -euo pipefail
 
-exec bats --recursive test
+exec bats --recursive --jobs "$(nproc)" --parallel-binary-name rush test

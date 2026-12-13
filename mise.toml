@@ -5,6 +5,7 @@ gitleaks = "8.30.1"
 shellcheck = "0.12.0"
 jq = "1.8.2"
 bats = "1.14.0"
+rush = "0.11.1"
 trivy = "0.77.0"
 # OpenTofu 1.13.x needs Terragrunt 1.2.0 or later (docs.terragrunt.com/api/v1/compatibility/opentofu).
 opentofu = "1.13.11"

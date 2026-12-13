@@ -128,7 +128,7 @@
 4 test/gitleaks-allowlist.bats
 4 test/ingress.bats
 4 test/mesh-check.bats
-5 test/netpol-node-log.bats
+7 test/netpol-node-log.bats
 8 test/network-policy.bats
 12 test/orphan-check.bats
 13 test/persona-check.bats
@@ -143,6 +143,6 @@
 9 test/provisioner-credentials.bats
 4 test/redact.bats
 18 test/runtime-info.bats
-16 test/session.bats
+18 test/session.bats
 18 test/session-watch.bats
 4 test/state-passphrase.bats
