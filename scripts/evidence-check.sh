@@ -13,6 +13,7 @@ fail() {
 
 [[ -d "$root/evidence" ]] || exit 0
 
+# Backstop for redact.sh: in increment 2 a too-broad redaction rule corrupted committed evidence.
 while IFS= read -r hit; do
   file=${hit%%:*}
   rest=${hit#*:}

@@ -11,7 +11,7 @@
 4 confidential-values.example
 9 .githooks/commit-msg
 7 .githooks/pre-commit
-33 .github/workflows/publish.yml
+34 .github/workflows/publish.yml
 2 .github/workflows/scorecard.yml
 4 .gitleaksignore
 11 .gitleaks.toml
@@ -81,7 +81,7 @@
 23 scripts/confidentiality-scan.sh
 6 scripts/confidential-value.sh
 19 scripts/control-cross-check.sh
-4 scripts/evidence-check.sh
+5 scripts/evidence-check.sh
 7 scripts/evidence-lib.sh
 143 scripts/evidence.sh
 6 scripts/integrate.sh

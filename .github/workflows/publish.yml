@@ -50,6 +50,7 @@ jobs:
       ARTIFACT_REPOSITORY: ghcr.io/quantumdancer/k8s-hardening-test-manifests
     defaults:
       run:
+        # Explicit, for `-o pipefail`: the `flux push … | jq` pipeline must fail with flux.
         shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
