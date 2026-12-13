@@ -88,7 +88,7 @@ for file in "${!current[@]}"; do
   n=${current[$file]}
   max=${allowed[$file]:-0}
   if ((n > max && (seeded || !update))); then
-    fail "$file: $n prose comment lines, baseline $max; comments are banned, delete it or record the decision in an ADR"
+    fail "$file: $n prose comment lines, baseline $max; a comment must pass the keep test of ADR 0017: delete it, or raise the baseline by hand and say why in the commit"
     ((update)) && current["$file"]=$max
   elif ((n < max && !update)); then
     fail "$file: $n prose comment lines, baseline $max; run \`mise run comments:update\` to lock the reduction in"
