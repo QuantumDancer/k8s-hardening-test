@@ -1,0 +1,43 @@
+{
+  "gateway": "gateway/gateway",
+  "programmed": true,
+  "listeners": [
+    {
+      "name": "flux",
+      "hostname": "flux.<test-domain>",
+      "port": 443,
+      "curlExitCode": 0,
+      "verifiedAgainstIngressCaAlone": true,
+      "clientCertificateRequested": false,
+      "httpStatus": 200,
+      "chain": [
+        {
+          "subject": "",
+          "issuer": "CN = ingress-ca",
+          "subjectAltName": "DNS:flux.<test-domain>"
+        }
+      ]
+    },
+    {
+      "name": "storefront",
+      "hostname": "storefront.<test-domain>",
+      "port": 443,
+      "curlExitCode": 0,
+      "verifiedAgainstIngressCaAlone": true,
+      "clientCertificateRequested": false,
+      "httpStatus": 404,
+      "chain": [
+        {
+          "subject": "",
+          "issuer": "CN = ingress-ca",
+          "subjectAltName": "DNS:storefront.<test-domain>"
+        }
+      ]
+    }
+  ],
+  "plainHttp": {
+    "url": "http://gateway-istio.gateway.svc.cluster.local:443/",
+    "curlExitCode": 56,
+    "httpStatus": "000"
+  }
+}

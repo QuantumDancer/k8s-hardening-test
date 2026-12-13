@@ -1,0 +1,42 @@
+[
+  {
+    "name": "k8sht owner from the workstation",
+    "decision": "allow",
+    "precedence": 1,
+    "include": [
+      {
+        "email": {
+          "email": "<owner-email>"
+        }
+      }
+    ],
+    "require": [
+      {
+        "ip": {
+          "ip": "<workstation-ip>/32"
+        }
+      }
+    ],
+    "exclude": []
+  },
+  {
+    "name": "k8sht owner from the workstation over IPv6",
+    "decision": "allow",
+    "precedence": 2,
+    "include": [
+      {
+        "email": {
+          "email": "<owner-email>"
+        }
+      }
+    ],
+    "require": [
+      {
+        "ip": {
+          "ip": "<workstation-ipv6-prefix>::/64"
+        }
+      }
+    ],
+    "exclude": []
+  }
+]

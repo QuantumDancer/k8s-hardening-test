@@ -1,5 +1,28 @@
 [
   {
+    "case": "a Certificate from the ingress-ca issuer in a team namespace",
+    "request": {
+      "apiVersion": "cert-manager.io/v1",
+      "kind": "Certificate",
+      "metadata": {
+        "name": "storefront-listener",
+        "namespace": "storefront"
+      },
+      "spec": {
+        "secretName": "storefront-listener",
+        "dnsNames": [
+          "storefront.example.com"
+        ],
+        "issuerRef": {
+          "group": "cert-manager.io",
+          "kind": "ClusterIssuer",
+          "name": "ingress-ca"
+        }
+      }
+    },
+    "message": "Error from server: error when creating \"STDIN\": admission webhook \"vpol.validate.kyverno.svc-fail-a80457fe\" denied the request: Policy restrict-ingress-ca-issuer failed: OWASP-K8S-2025 K07: Certificate storefront-listener in namespace storefront asks the ingress-ca ClusterIssuer for a certificate, which cloudflared would trust as a Gateway listener; only the gateway and cloudflared namespaces may use that issuer. Fix: use another issuer, or ask platform engineering for a listener on the shared Gateway."
+  },
+  {
     "case": "a Deployment in default",
     "request": {
       "apiVersion": "apps/v1",

@@ -2,7 +2,7 @@
   "framework": {
     "name": "cis-eks-t1.8.0",
     "version": "",
-    "complianceScore": 42.19
+    "complianceScore": 42.48
   },
   "controls": [
     {
@@ -37,7 +37,7 @@
       "resourceCounters": {
         "passed": 0,
         "failed": 0,
-        "skipped": 11
+        "skipped": 17
       },
       "failedResources": []
     },
@@ -179,7 +179,7 @@
       "status": "failed",
       "info": null,
       "resourceCounters": {
-        "passed": 92,
+        "passed": 105,
         "failed": 6,
         "skipped": 0
       },
@@ -198,11 +198,18 @@
       "status": "failed",
       "info": null,
       "resourceCounters": {
-        "passed": 94,
-        "failed": 27,
+        "passed": 105,
+        "failed": 34,
         "skipped": 0
       },
       "failedResources": [
+        "/cert-manager/ServiceAccount/cert-manager-cainjector/rbac.authorization.k8s.io/v1//ClusterRole/cert-manager-cainjector/rbac.authorization.k8s.io/v1//ClusterRoleBinding/cert-manager-cainjector",
+        "/cert-manager/ServiceAccount/cert-manager-webhook/rbac.authorization.k8s.io/v1/cert-manager/Role/cert-manager-webhook:dynamic-serving/rbac.authorization.k8s.io/v1/cert-manager/RoleBinding/cert-manager-webhook:dynamic-serving",
+        "/cert-manager/ServiceAccount/cert-manager/rbac.authorization.k8s.io/v1//ClusterRole/cert-manager-controller-certificates/rbac.authorization.k8s.io/v1//ClusterRoleBinding/cert-manager-controller-certificates",
+        "/cert-manager/ServiceAccount/cert-manager/rbac.authorization.k8s.io/v1//ClusterRole/cert-manager-controller-challenges/rbac.authorization.k8s.io/v1//ClusterRoleBinding/cert-manager-controller-challenges",
+        "/cert-manager/ServiceAccount/cert-manager/rbac.authorization.k8s.io/v1//ClusterRole/cert-manager-controller-clusterissuers/rbac.authorization.k8s.io/v1//ClusterRoleBinding/cert-manager-controller-clusterissuers",
+        "/cert-manager/ServiceAccount/cert-manager/rbac.authorization.k8s.io/v1//ClusterRole/cert-manager-controller-issuers/rbac.authorization.k8s.io/v1//ClusterRoleBinding/cert-manager-controller-issuers",
+        "/cert-manager/ServiceAccount/cert-manager/rbac.authorization.k8s.io/v1//ClusterRole/cert-manager-controller-orders/rbac.authorization.k8s.io/v1//ClusterRoleBinding/cert-manager-controller-orders",
         "/flux-system/ServiceAccount/flux-operator/rbac.authorization.k8s.io/v1//ClusterRole/cluster-admin/rbac.authorization.k8s.io/v1//ClusterRoleBinding/flux-operator",
         "/flux-system/ServiceAccount/helm-controller/rbac.authorization.k8s.io/v1//ClusterRole/cluster-admin/rbac.authorization.k8s.io/v1//ClusterRoleBinding/cluster-reconciler-flux-system",
         "/flux-system/ServiceAccount/helm-controller/rbac.authorization.k8s.io/v1//ClusterRole/crd-controller-flux-system/rbac.authorization.k8s.io/v1//ClusterRoleBinding/crd-controller-flux-system",
@@ -238,7 +245,7 @@
       "status": "failed",
       "info": null,
       "resourceCounters": {
-        "passed": 115,
+        "passed": 133,
         "failed": 6,
         "skipped": 0
       },
@@ -257,11 +264,12 @@
       "status": "failed",
       "info": null,
       "resourceCounters": {
-        "passed": 109,
-        "failed": 12,
+        "passed": 126,
+        "failed": 13,
         "skipped": 0
       },
       "failedResources": [
+        "/cert-manager/ServiceAccount/cert-manager/rbac.authorization.k8s.io/v1//ClusterRole/cert-manager-controller-challenges/rbac.authorization.k8s.io/v1//ClusterRoleBinding/cert-manager-controller-challenges",
         "/flux-system/ServiceAccount/flux-operator/rbac.authorization.k8s.io/v1//ClusterRole/cluster-admin/rbac.authorization.k8s.io/v1//ClusterRoleBinding/flux-operator",
         "/flux-system/ServiceAccount/helm-controller/rbac.authorization.k8s.io/v1//ClusterRole/cluster-admin/rbac.authorization.k8s.io/v1//ClusterRoleBinding/cluster-reconciler-flux-system",
         "/flux-system/ServiceAccount/kustomize-controller/rbac.authorization.k8s.io/v1//ClusterRole/cluster-admin/rbac.authorization.k8s.io/v1//ClusterRoleBinding/cluster-reconciler-flux-system",
@@ -282,8 +290,8 @@
       "status": "failed",
       "info": null,
       "resourceCounters": {
-        "passed": 4,
-        "failed": 16,
+        "passed": 8,
+        "failed": 20,
         "skipped": 0
       },
       "failedResources": [
@@ -293,9 +301,13 @@
         "/v1//Namespace/kube-public",
         "/v1//Namespace/payments",
         "/v1//Namespace/storefront",
+        "/v1/cert-manager/ServiceAccount/default",
+        "/v1/cloudflared/ServiceAccount/default",
         "/v1/default/ServiceAccount/default",
         "/v1/flux-operator-bootstrap/ServiceAccount/default",
         "/v1/flux-system/ServiceAccount/default",
+        "/v1/flux-web/ServiceAccount/default",
+        "/v1/gateway/ServiceAccount/default",
         "/v1/istio-system/ServiceAccount/default",
         "/v1/kube-node-lease/ServiceAccount/default",
         "/v1/kube-public/ServiceAccount/default",
@@ -311,16 +323,21 @@
       "status": "failed",
       "info": null,
       "resourceCounters": {
-        "passed": 62,
-        "failed": 11,
+        "passed": 73,
+        "failed": 16,
         "skipped": 0
       },
       "failedResources": [
+        "apps/v1/cert-manager/Deployment/cert-manager",
+        "apps/v1/cert-manager/Deployment/cert-manager-cainjector",
+        "apps/v1/cert-manager/Deployment/cert-manager-webhook",
         "apps/v1/flux-system/Deployment/flux-operator",
         "apps/v1/flux-system/Deployment/helm-controller",
         "apps/v1/flux-system/Deployment/kustomize-controller",
         "apps/v1/flux-system/Deployment/notification-controller",
         "apps/v1/flux-system/Deployment/source-controller",
+        "apps/v1/flux-web/Deployment/flux-web",
+        "apps/v1/gateway/Deployment/gateway-istio",
         "apps/v1/istio-system/DaemonSet/istio-cni-node",
         "apps/v1/istio-system/DaemonSet/ztunnel",
         "apps/v1/istio-system/Deployment/istiod",
@@ -335,14 +352,15 @@
       "status": "failed",
       "info": null,
       "resourceCounters": {
-        "passed": 113,
-        "failed": 8,
+        "passed": 130,
+        "failed": 9,
         "skipped": 0
       },
       "failedResources": [
         "/flux-system/ServiceAccount/flux-operator/rbac.authorization.k8s.io/v1//ClusterRole/cluster-admin/rbac.authorization.k8s.io/v1//ClusterRoleBinding/flux-operator",
         "/flux-system/ServiceAccount/helm-controller/rbac.authorization.k8s.io/v1//ClusterRole/cluster-admin/rbac.authorization.k8s.io/v1//ClusterRoleBinding/cluster-reconciler-flux-system",
         "/flux-system/ServiceAccount/kustomize-controller/rbac.authorization.k8s.io/v1//ClusterRole/cluster-admin/rbac.authorization.k8s.io/v1//ClusterRoleBinding/cluster-reconciler-flux-system",
+        "/flux-web/ServiceAccount/flux-web/rbac.authorization.k8s.io/v1//ClusterRole/k8sht:flux-web-server/rbac.authorization.k8s.io/v1//ClusterRoleBinding/k8sht:flux-web-server",
         "/kube-system/ServiceAccount/clusterrole-aggregation-controller/rbac.authorization.k8s.io/v1//ClusterRole/system:controller:clusterrole-aggregation-controller/rbac.authorization.k8s.io/v1//ClusterRoleBinding/system:controller:clusterrole-aggregation-controller",
         "rbac.authorization.k8s.io//Group/k8sht:platform-engineer/rbac.authorization.k8s.io/v1//ClusterRole/k8sht:platform-elevate/rbac.authorization.k8s.io/v1//ClusterRoleBinding/k8sht:platform-engineer-elevate",
         "rbac.authorization.k8s.io//Group/platform-elevated/rbac.authorization.k8s.io/v1//ClusterRole/cluster-admin/rbac.authorization.k8s.io/v1//ClusterRoleBinding/k8sht:platform-elevated-cluster-admin",
@@ -444,13 +462,14 @@
       "status": "failed",
       "info": null,
       "resourceCounters": {
-        "passed": 5,
-        "failed": 5,
+        "passed": 8,
+        "failed": 6,
         "skipped": 0
       },
       "failedResources": [
         "/v1//Namespace/default",
         "/v1//Namespace/flux-operator-bootstrap",
+        "/v1//Namespace/flux-system",
         "/v1//Namespace/kube-node-lease",
         "/v1//Namespace/kube-public",
         "/v1//Namespace/kube-system"
@@ -462,7 +481,7 @@
       "status": "passed",
       "info": null,
       "resourceCounters": {
-        "passed": 11,
+        "passed": 17,
         "failed": 0,
         "skipped": 0
       },
@@ -475,13 +494,17 @@
       "info": null,
       "resourceCounters": {
         "passed": 0,
-        "failed": 10,
+        "failed": 14,
         "skipped": 0
       },
       "failedResources": [
+        "/v1//Namespace/cert-manager",
+        "/v1//Namespace/cloudflared",
         "/v1//Namespace/default",
         "/v1//Namespace/flux-operator-bootstrap",
         "/v1//Namespace/flux-system",
+        "/v1//Namespace/flux-web",
+        "/v1//Namespace/gateway",
         "/v1//Namespace/istio-system",
         "/v1//Namespace/kube-node-lease",
         "/v1//Namespace/kube-public",
@@ -497,7 +520,7 @@
       "status": "failed",
       "info": null,
       "resourceCounters": {
-        "passed": 223,
+        "passed": 289,
         "failed": 5,
         "skipped": 0
       },
@@ -553,14 +576,18 @@
       "status": "failed",
       "info": null,
       "resourceCounters": {
-        "passed": 109,
-        "failed": 10,
+        "passed": 126,
+        "failed": 14,
         "skipped": 0
       },
       "failedResources": [
+        "/v1/cert-manager/ServiceAccount/default",
+        "/v1/cloudflared/ServiceAccount/default",
         "/v1/default/ServiceAccount/default",
         "/v1/flux-operator-bootstrap/ServiceAccount/default",
         "/v1/flux-system/ServiceAccount/default",
+        "/v1/flux-web/ServiceAccount/default",
+        "/v1/gateway/ServiceAccount/default",
         "/v1/istio-system/ServiceAccount/default",
         "/v1/kube-node-lease/ServiceAccount/default",
         "/v1/kube-public/ServiceAccount/default",
@@ -639,11 +666,16 @@
       "info": null,
       "resourceCounters": {
         "passed": 0,
-        "failed": 19,
+        "failed": 24,
         "skipped": 0
       },
       "failedResources": [
+        "rbac.authorization.k8s.io/v1/cert-manager/Role/cert-manager-cainjector:leaderelection",
+        "rbac.authorization.k8s.io/v1/cert-manager/Role/cert-manager-webhook:dynamic-serving",
+        "rbac.authorization.k8s.io/v1/cert-manager/Role/cert-manager:leaderelection",
+        "rbac.authorization.k8s.io/v1/flux-system/Role/k8sht:flux-web-server",
         "rbac.authorization.k8s.io/v1/istio-system/Role/istiod",
+        "rbac.authorization.k8s.io/v1/kube-node-lease/Role/k8sht:flux-web-server",
         "rbac.authorization.k8s.io/v1/kube-public/Role/system:controller:bootstrap-signer",
         "rbac.authorization.k8s.io/v1/kube-system/Role/eks-vpc-resource-controller-role",
         "rbac.authorization.k8s.io/v1/kube-system/Role/eks:addon-manager",
@@ -671,15 +703,21 @@
       "info": null,
       "resourceCounters": {
         "passed": 0,
-        "failed": 11,
+        "failed": 17,
         "skipped": 0
       },
       "failedResources": [
+        "apps/v1/cert-manager/Deployment/cert-manager",
+        "apps/v1/cert-manager/Deployment/cert-manager-cainjector",
+        "apps/v1/cert-manager/Deployment/cert-manager-webhook",
+        "apps/v1/cloudflared/Deployment/cloudflared",
         "apps/v1/flux-system/Deployment/flux-operator",
         "apps/v1/flux-system/Deployment/helm-controller",
         "apps/v1/flux-system/Deployment/kustomize-controller",
         "apps/v1/flux-system/Deployment/notification-controller",
         "apps/v1/flux-system/Deployment/source-controller",
+        "apps/v1/flux-web/Deployment/flux-web",
+        "apps/v1/gateway/Deployment/gateway-istio",
         "apps/v1/istio-system/DaemonSet/istio-cni-node",
         "apps/v1/istio-system/DaemonSet/ztunnel",
         "apps/v1/istio-system/Deployment/istiod",
@@ -718,7 +756,7 @@
       "status": "failed",
       "info": null,
       "resourceCounters": {
-        "passed": 113,
+        "passed": 131,
         "failed": 8,
         "skipped": 0
       },
@@ -739,7 +777,7 @@
       "status": "failed",
       "info": null,
       "resourceCounters": {
-        "passed": 113,
+        "passed": 131,
         "failed": 8,
         "skipped": 0
       },
@@ -760,11 +798,12 @@
       "status": "failed",
       "info": null,
       "resourceCounters": {
-        "passed": 111,
-        "failed": 10,
+        "passed": 128,
+        "failed": 11,
         "skipped": 0
       },
       "failedResources": [
+        "/cert-manager/ServiceAccount/cert-manager-cainjector/rbac.authorization.k8s.io/v1//ClusterRole/cert-manager-cainjector/rbac.authorization.k8s.io/v1//ClusterRoleBinding/cert-manager-cainjector",
         "/flux-system/ServiceAccount/flux-operator/rbac.authorization.k8s.io/v1//ClusterRole/cluster-admin/rbac.authorization.k8s.io/v1//ClusterRoleBinding/flux-operator",
         "/flux-system/ServiceAccount/helm-controller/rbac.authorization.k8s.io/v1//ClusterRole/cluster-admin/rbac.authorization.k8s.io/v1//ClusterRoleBinding/cluster-reconciler-flux-system",
         "/flux-system/ServiceAccount/kustomize-controller/rbac.authorization.k8s.io/v1//ClusterRole/cluster-admin/rbac.authorization.k8s.io/v1//ClusterRoleBinding/cluster-reconciler-flux-system",
@@ -783,7 +822,7 @@
       "status": "failed",
       "info": null,
       "resourceCounters": {
-        "passed": 114,
+        "passed": 132,
         "failed": 7,
         "skipped": 0
       },

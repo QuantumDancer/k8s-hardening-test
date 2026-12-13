@@ -1,0 +1,12 @@
+[
+  {
+    "hostname": "flux.<test-domain>",
+    "httpStatus": 302,
+    "redirectsTo": "https://<access-team>.cloudflareaccess.com/cdn-cgi/access/login/flux.<test-domain>"
+  },
+  {
+    "hostname": "storefront.<test-domain>",
+    "httpStatus": 302,
+    "redirectsTo": "https://<access-team>.cloudflareaccess.com/cdn-cgi/access/login/storefront.<test-domain>"
+  }
+]

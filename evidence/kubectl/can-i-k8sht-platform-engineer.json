@@ -230,6 +230,36 @@
     ]
   },
   {
+    "resources": "certificaterequests.cert-manager.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "certificates.cert-manager.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "challenges.acme.cert-manager.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
     "resources": "cleanuppolicies.kyverno.io",
     "nonResourceURLs": [],
     "resourceNames": [],
@@ -620,6 +650,16 @@
     ]
   },
   {
+    "resources": "issuers.cert-manager.io",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
     "resources": "jobs.batch",
     "nonResourceURLs": [],
     "resourceNames": [],
@@ -761,6 +801,16 @@
   },
   {
     "resources": "nodes",
+    "nonResourceURLs": [],
+    "resourceNames": [],
+    "verbs": [
+      "get",
+      "list",
+      "watch"
+    ]
+  },
+  {
+    "resources": "orders.acme.cert-manager.io",
     "nonResourceURLs": [],
     "resourceNames": [],
     "verbs": [

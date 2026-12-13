@@ -1,0 +1,10 @@
+{
+  "hostname": "storefront.<test-domain>",
+  "fromOutside": {
+    "httpStatus": 302,
+    "redirectsTo": "https://<access-team>.cloudflareaccess.com/cdn-cgi/access/login/storefront.<test-domain>"
+  },
+  "fromInsideTheMesh": {
+    "httpStatus": 404
+  }
+}

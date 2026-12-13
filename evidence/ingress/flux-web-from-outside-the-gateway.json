@@ -1,0 +1,33 @@
+{
+  "url": "http://flux-web.flux-web.svc.cluster.local:9080/",
+  "calls": [
+    {
+      "call": "a call from cloudflared's position",
+      "from": "cloudflared/ingress-probe",
+      "curlExitCode": 28,
+      "result": "blocked",
+      "refusedBy": "network policy"
+    },
+    {
+      "call": "a call from a pod whose egress allows flux-web, with flux-web's ingress opened to it",
+      "from": "k8sht-evidence-flux-web/flux-web-probe",
+      "curlExitCode": 56,
+      "result": "refused",
+      "refusedBy": "flux-web AuthorizationPolicy",
+      "attributable": true,
+      "ztunnelLines": [
+        {
+          "direction": "inbound",
+          "error": "connection closed due to policy rejection: allow policies exist, but none allowed"
+        }
+      ]
+    },
+    {
+      "call": "a call from a pod whose egress allows flux-web",
+      "from": "k8sht-evidence-flux-web/flux-web-probe",
+      "curlExitCode": 28,
+      "result": "blocked",
+      "refusedBy": "flux-web ingress network policy"
+    }
+  ]
+}

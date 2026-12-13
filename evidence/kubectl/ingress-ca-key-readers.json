@@ -1,0 +1,117 @@
+{
+  "secret": {
+    "namespace": "cert-manager",
+    "name": "ingress-ca"
+  },
+  "serviceAccountsReviewed": 72,
+  "mustNotRead": [
+    "cloudflared",
+    "flux-web",
+    "gateway",
+    "payments",
+    "storefront"
+  ],
+  "readers": [
+    {
+      "serviceAccount": "cert-manager/cert-manager",
+      "verbs": [
+        "get",
+        "list",
+        "watch"
+      ]
+    },
+    {
+      "serviceAccount": "cert-manager/cert-manager-cainjector",
+      "verbs": [
+        "get",
+        "list",
+        "watch"
+      ]
+    },
+    {
+      "serviceAccount": "flux-system/flux-operator",
+      "verbs": [
+        "get",
+        "list",
+        "watch"
+      ]
+    },
+    {
+      "serviceAccount": "flux-system/helm-controller",
+      "verbs": [
+        "get",
+        "list",
+        "watch"
+      ]
+    },
+    {
+      "serviceAccount": "flux-system/kustomize-controller",
+      "verbs": [
+        "get",
+        "list",
+        "watch"
+      ]
+    },
+    {
+      "serviceAccount": "flux-system/notification-controller",
+      "verbs": [
+        "get",
+        "list",
+        "watch"
+      ]
+    },
+    {
+      "serviceAccount": "flux-system/source-controller",
+      "verbs": [
+        "get",
+        "list",
+        "watch"
+      ]
+    },
+    {
+      "serviceAccount": "istio-system/istio-reader-service-account",
+      "verbs": [
+        "get",
+        "list",
+        "watch"
+      ]
+    },
+    {
+      "serviceAccount": "istio-system/istiod",
+      "verbs": [
+        "get",
+        "list",
+        "watch"
+      ]
+    },
+    {
+      "serviceAccount": "kube-system/generic-garbage-collector",
+      "verbs": [
+        "get",
+        "list",
+        "watch"
+      ]
+    },
+    {
+      "serviceAccount": "kube-system/namespace-controller",
+      "verbs": [
+        "get",
+        "list",
+        "watch"
+      ]
+    },
+    {
+      "serviceAccount": "kube-system/resourcequota-controller",
+      "verbs": [
+        "list",
+        "watch"
+      ]
+    },
+    {
+      "serviceAccount": "kube-system/storage-version-migrator-controller",
+      "verbs": [
+        "list"
+      ]
+    }
+  ]
+}

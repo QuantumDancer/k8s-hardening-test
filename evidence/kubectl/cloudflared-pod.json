@@ -1,0 +1,84 @@
+{
+  "ready": true,
+  "serviceAccountName": "cloudflared",
+  "automountServiceAccountToken": false,
+  "securityContext": {
+    "fsGroup": 65532,
+    "runAsGroup": 65532,
+    "runAsNonRoot": true,
+    "runAsUser": 65532,
+    "seccompProfile": {
+      "type": "RuntimeDefault"
+    }
+  },
+  "containers": [
+    {
+      "name": "cloudflared",
+      "image": "docker.io/cloudflare/cloudflared:2026.12.0@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254",
+      "args": [
+        "tunnel",
+        "--no-autoupdate",
+        "--no-prechecks",
+        "--metrics",
+        "0.0.0.0:2000",
+        "run",
+        "--token-file",
+        "/etc/cloudflared/token/token"
+      ],
+      "readinessProbe": {
+        "failureThreshold": 3,
+        "httpGet": {
+          "path": "/ready",
+          "port": "metrics",
+          "scheme": "HTTP"
+        },
+        "periodSeconds": 10,
+        "successThreshold": 1,
+        "timeoutSeconds": 1
+      },
+      "securityContext": {
+        "allowPrivilegeEscalation": false,
+        "capabilities": {
+          "drop": [
+            "ALL"
+          ]
+        },
+        "readOnlyRootFilesystem": true
+      },
+      "volumeMounts": [
+        {
+          "mountPath": "/etc/cloudflared/token",
+          "name": "tunnel-token",
+          "readOnly": true
+        },
+        {
+          "mountPath": "/etc/cloudflared/ingress-ca",
+          "name": "ingress-ca",
+          "readOnly": true
+        }
+      ]
+    }
+  ],
+  "volumes": [
+    {
+      "name": "tunnel-token",
+      "secret": {
+        "defaultMode": 288,
+        "secretName": "tunnel-token"
+      }
+    },
+    {
+      "name": "ingress-ca",
+      "secret": {
+        "defaultMode": 420,
+        "items": [
+          {
+            "key": "ca.crt",
+            "path": "ca.crt"
+          }
+        ],
+        "secretName": "ingress-ca-trust"
+      }
+    }
+  ]
+}

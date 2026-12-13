@@ -1,0 +1,21 @@
+{
+  "servicesReviewed": 15,
+  "loadBalancers": [],
+  "gatewayService": {
+    "namespace": "gateway",
+    "name": "gateway-istio",
+    "type": "ClusterIP",
+    "ports": [
+      {
+        "name": "status-port",
+        "port": 15021,
+        "protocol": "TCP"
+      },
+      {
+        "name": "flux",
+        "port": 443,
+        "protocol": "TCP"
+      }
+    ]
+  }
+}
