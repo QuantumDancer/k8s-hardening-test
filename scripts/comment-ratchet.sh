@@ -38,6 +38,23 @@ if [[ -f "$baseline" ]]; then
   done <"$baseline"
 fi
 
+# A renamed file keeps its old allowance. Renames are read against the commit that last wrote the
+# baseline, so one committed before --update still counts, and against the index, for a baseline
+# not yet committed.
+declare -A renamed_from=()
+rename_diffs() {
+  local base
+  base=$(git -C "$root" log -1 --format=%H -- .comment-baseline 2>/dev/null || true)
+  [[ -n "$base" ]] && git -C "$root" diff --find-renames --name-status "$base"
+  git -C "$root" diff --cached --find-renames --name-status
+}
+while IFS=$'\t' read -r status old new; do
+  [[ "$status" == R* && -n "${allowed[$old]:-}" && -z "${allowed[$new]:-}" ]] || continue
+  allowed["$new"]=${allowed[$old]}
+  unset 'allowed[$old]'
+  renamed_from["$new"]=$old
+done < <(rename_diffs || true)
+
 while IFS= read -r -d '' file; do
   case "$file" in
   *.md | *.json | *.lock.hcl | mise.lock | .comment-baseline | test/fixtures/* | evidence/* | \
@@ -67,6 +84,11 @@ for file in "${!allowed[@]}"; do
     fail "$file: baseline ${allowed[$file]}, now 0 or untracked; run \`mise run comments:update\`"
   fi
 done
+if ((!update)); then
+  for file in "${!renamed_from[@]}"; do
+    fail "$file: renamed from ${renamed_from[$file]}; run \`mise run comments:update\` to move its baseline"
+  done
+fi
 
 if ((update)); then
   for file in "${!current[@]}"; do

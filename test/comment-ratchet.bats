@@ -72,6 +72,22 @@ setup() {
   [ "$status" -eq 0 ]
 }
 
+@test "a renamed file keeps its baseline, before and after it is committed" {
+  git -C "$ROOT" -c user.name=t -c user.email=t@example.test commit --quiet -m init
+  git -C "$ROOT" mv scripts/a.sh scripts/renamed.sh
+  run "$CHECK" "$ROOT"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"scripts/renamed.sh: renamed from scripts/a.sh"* ]]
+  [[ "$output" != *"baseline 0"* ]]
+  git -C "$ROOT" -c user.name=t -c user.email=t@example.test commit --quiet -m rename
+  run "$CHECK" --update "$ROOT"
+  [ "$status" -eq 0 ]
+  run cat "$ROOT/.comment-baseline"
+  [ "$output" = "2 scripts/renamed.sh" ]
+  run "$CHECK" "$ROOT"
+  [ "$status" -eq 0 ]
+}
+
 @test "update never raises a count" {
   printf '# one\n# two\n# three\n# four\n' >"$ROOT/scripts/a.sh"
   run "$CHECK" --update "$ROOT"

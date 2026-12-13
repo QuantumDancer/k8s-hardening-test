@@ -77,7 +77,7 @@
 14 platform/tenants/storefront.yaml
 8 renovate.json5
 26 scripts/apply-github-settings.sh
-3 scripts/comment-ratchet.sh
+6 scripts/comment-ratchet.sh
 23 scripts/confidentiality-scan.sh
 6 scripts/confidential-value.sh
 19 scripts/control-cross-check.sh
