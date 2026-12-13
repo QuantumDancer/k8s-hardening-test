@@ -101,3 +101,31 @@ setup() {
   [[ "$(grep -A3 '^  dependsOn:' clusters/sandbox/tenants.yaml | grep -- '- name:')" == '    - name: mesh' ]]
   [[ "$(grep -A3 '^  dependsOn:' clusters/sandbox/mesh.yaml | grep -- '- name:')" == '    - name: platform-services' ]]
 }
+
+@test "every registry a Flux source pulls from is in an egress rule for flux-system" {
+  # Increment 5's first live start stuck on quay.io. Redirect hosts (cdn01.quay.io) stay live-only;
+  # only `oci://` sources are read, as the platform has no HTTPS source.
+  allowed=$(
+    awk '/^  flux_egress_hosts = \[$/ { in_list = 1; next } in_list && /^  \]$/ { exit } in_list' infra/modules/flux/network-policy.tf | tr -d ' ",'
+    find platform clusters -name '*.yaml' -exec awk '
+      function flush() { if (in_flux) for (i = 1; i <= n; i++) print hosts[i]; in_flux = 0; n = 0; list_indent = -1 }
+      FNR == 1 || /^---/ { flush() }
+      /^  namespace: flux-system$/ { in_flux = 1 }
+      /domainNames:$/ { match($0, /^ */); list_indent = RLENGTH; next }
+      list_indent >= 0 {
+        match($0, /^ */)
+        if (RLENGTH <= list_indent) list_indent = -1
+        else if ($0 ~ /^ *- /) { host = $0; sub(/^ *- */, "", host); gsub(/"/, "", host); hosts[++n] = host }
+      }
+      END { flush() }' {} +
+  )
+  [[ "$allowed" == *ghcr.io* ]]
+  registries=$(grep -rhoE '^  url: oci://[^/]+' platform clusters | sed 's|.*oci://||' | sort -u)
+  [[ -n "$registries" ]]
+  for registry in $registries; do
+    grep -qxF "$registry" <<<"$allowed" || {
+      echo "no egress rule for flux-system allows $registry" >&2
+      return 1
+    }
+  done
+}

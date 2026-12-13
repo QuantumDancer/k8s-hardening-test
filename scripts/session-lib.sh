@@ -186,7 +186,10 @@ session_artifact_read() {
     return 0
   fi
   artifact_commit=${rev##*:}
-  if [[ "$artifact_commit" == "$origin_commit" ]]; then
+  # The artifact holds only clusters/ and platform/ (publish.yml), so a head that changed neither
+  # needs no republish. `git diff` exits 128 when a commit is not in the local clone: stale.
+  if [[ "$artifact_commit" == "$origin_commit" ]] ||
+    git -C "$session_artifact_repo_root" diff --quiet "$artifact_commit" "$origin_commit" -- clusters platform 2>/dev/null; then
     artifact_state=current
   else
     artifact_state=stale

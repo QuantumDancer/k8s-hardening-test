@@ -11,7 +11,7 @@
 4 confidential-values.example
 9 .githooks/commit-msg
 7 .githooks/pre-commit
-34 .github/workflows/publish.yml
+35 .github/workflows/publish.yml
 2 .github/workflows/scorecard.yml
 4 .gitleaksignore
 11 .gitleaks.toml
@@ -111,7 +111,7 @@
 23 scripts/provisioner-credentials.sh
 22 scripts/redact.sh
 7 scripts/retro-digest.jq
-91 scripts/session-lib.sh
+93 scripts/session-lib.sh
 10 scripts/session-status.sh
 36 scripts/session-watch.sh
 18 scripts/start.sh
@@ -129,7 +129,7 @@
 4 test/ingress.bats
 4 test/mesh-check.bats
 7 test/netpol-node-log.bats
-8 test/network-policy.bats
+10 test/network-policy.bats
 12 test/orphan-check.bats
 13 test/persona-check.bats
 3 test/policies/disallow-anp-ipblock/kyverno-test.yaml
