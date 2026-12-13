@@ -86,6 +86,21 @@ setup() {
   [ "$status" -eq 0 ]
 }
 
+@test "comment-like lines inside a heredoc body do not count" {
+  # shellcheck disable=SC2016
+  printf 'cat >stub <<"STUB"\n#!/usr/bin/env bash\n# stub prose\nSTUB\ncat <<-EOT\n\t# more\n\tEOT\nx=%s\n# real\n' '$(cat <<<"$y")' >"$ROOT/scripts/b.sh"
+  run "$CHECK" "$ROOT"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"scripts/b.sh: 1 prose comment lines, baseline 0"* ]]
+}
+
+@test "a heredoc operator inside quotes or never terminated does not hide comments" {
+  printf "awk '/patch <<-EOT/ { n++ }' f\n# one\necho x <<EOF\n# two\n" >"$ROOT/scripts/b.sh"
+  run "$CHECK" "$ROOT"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"scripts/b.sh: 2 prose comment lines, baseline 0"* ]]
+}
+
 @test "a renamed file keeps its baseline, before and after it is committed" {
   git -C "$ROOT" -c user.name=t -c user.email=t@example.test commit --quiet -m init
   git -C "$ROOT" mv scripts/a.sh scripts/renamed.sh

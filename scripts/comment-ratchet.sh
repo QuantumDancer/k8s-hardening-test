@@ -17,9 +17,22 @@ exempt="Controls:|shellcheck |trivy:|^#MISE|^#USAGE|Stub, not recorded:|($marker
 
 count_prose() {
   awk -v exempt="$exempt" '
-    FNR == 1 && /^#!/ { next }
-    /^[ \t]*(#|\/\/)/ && $0 !~ exempt { n++ }
-    END { print n + 0 }
+    function prose() { return $0 ~ /^[ \t]*(#|\/\/)/ && $0 !~ /^[ \t]*#!/ && $0 !~ exempt }
+    term != "" {
+      if ($0 ~ "^[ \t]*" term "[ \t]*$") { term = ""; pending = 0 }
+      else if (prose()) pending++
+      next
+    }
+    prose() { n++; next }
+    match($0, /<<-?[ \t]*["\047]?[A-Za-z_][A-Za-z0-9_]*/) && substr($0, RSTART - 1, 1) != "<" {
+      word = substr($0, RSTART, RLENGTH)
+      before = substr($0, 1, RSTART - 1)
+      if (gsub(/\047/, "", before) % 2 == 0) {
+        term = word
+        sub(/^<<-?[ \t]*["\047]?/, "", term)
+      }
+    }
+    END { print n + pending + 0 }
   ' "$1"
 }
 
