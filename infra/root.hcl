@@ -94,7 +94,7 @@ generate "provider" {
   HCL
 }
 
-# `--terragrunt-quiet` keeps the ID out of Terragrunt's own output
+# The account guard (ADR 0016). `--terragrunt-quiet` keeps the ID out of Terragrunt's own output
 # (run_cmd docs: "Doesn't print the output. The function still returns it."), but a failed
 # postcondition still prints both IDs: redact before pasting.
 generate "account_guard" {
