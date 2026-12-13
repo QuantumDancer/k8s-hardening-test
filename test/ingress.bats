@@ -285,3 +285,12 @@ FLUX_WEB_RELEASE='select(.kind == "HelmRelease" and .metadata.name == "flux-web"
   [[ "$(yq '.spec.values.web.enabled' clusters/sandbox/flux/helmrelease.yaml)" == false ]]
   grep -qE '^ +web += \{ enabled = false \}$' infra/modules/flux/main.tf
 }
+
+@test "every Access policy admits only the owner's email from a workstation address" {
+  policies=$(grep -cE '^resource "cloudflare_zero_trust_access_policy"' infra/modules/tunnel/main.tf)
+  ((policies == 2))
+  [[ "$(grep -cE '^  include = \[\{ email = \{ email = var\.owner_email \} \}\]$' infra/modules/tunnel/main.tf)" == "$policies" ]]
+  grep -qE '^  require = \[\{ ip = \{ ip = "\$\{var\.workstation_ip\}/32" \} \}\]$' infra/modules/tunnel/main.tf
+  grep -qE '^  require = \[\{ ip = \{ ip = "\$\{var\.workstation_ipv6_prefix\}::/64" \} \}\]$' infra/modules/tunnel/main.tf
+  run ! grep -E 'decision += "(bypass|non_identity)"' infra/modules/tunnel/main.tf
+}

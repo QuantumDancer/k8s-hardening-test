@@ -28,6 +28,18 @@ variable "workstation_ip" {
   sensitive   = true
 }
 
+variable "workstation_ipv6_prefix" {
+  description = "The first four hextets of the workstation's IPv6 /64 (the optional `workstation-ipv6-prefix` confidential value), or empty. Stored without `::/64` so that the confidentiality scan, which matches literally, also catches any full address in the prefix."
+  type        = string
+  default     = ""
+  sensitive   = true
+
+  validation {
+    condition     = var.workstation_ipv6_prefix == "" || can(regex("^([0-9a-fA-F]{1,4}:){3}[0-9a-fA-F]{1,4}$", var.workstation_ipv6_prefix))
+    error_message = "<workstation-ipv6-prefix> must be the first four hextets of the /64, such as 2001:db8:1:2, without `::/64`."
+  }
+}
+
 variable "hostnames" {
   description = "The published hostnames, as labels under the test domain. An explicit list, not a wildcard (ADR 0004)."
   type        = list(string)

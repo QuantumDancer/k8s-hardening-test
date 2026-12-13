@@ -338,6 +338,12 @@ before `stop.sh`, from the workstation:
 2. Enter the owner's email, then the PIN that Access mails to it.
 3. The Flux UI opens: every Flux layer listed with its reconciliation status, all Ready.
 
+An Access 403 after the PIN means the policy did not match the address the browser came from.
+Access shows that address on the page. Over IPv6 it must lie in the /64 of
+`<workstation-ipv6-prefix>`, the address's first four hextets, which the `tunnel` unit reads from
+`confidential-values`. A home connection's prefix can change, so update the value and re-run
+`scripts/start.sh` to apply it.
+
 Record the result in the closing gate's issue in words ("logged in with the one-time PIN, every
 layer Ready"), without the test domain, the email or a screenshot that shows either. A login page
 that offers another method than the PIN, or a UI that shows no layers, fails the gate.

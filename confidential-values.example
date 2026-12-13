@@ -14,5 +14,6 @@ sso-profile=
 sso-session=
 test-domain=
 workstation-ip=
+workstation-ipv6-prefix=
 cloudflare-account-id=
 cloudflare-zone-id=

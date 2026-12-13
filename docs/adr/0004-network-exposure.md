@@ -16,7 +16,8 @@ edge.
 Nothing in AWS accepts inbound traffic from the internet. Published applications are reached
 only through a Cloudflare Tunnel on the owner's test domain: `cloudflared` makes outbound
 connections to Cloudflare's edge, which terminates visitor TLS and enforces a Cloudflare Access
-policy (one-time PIN to the owner's email, and the workstation IP). The tunnel forwards to one
+policy (one-time PIN to the owner's email, and the workstation's IPv4 address or, when it has
+one, its IPv6 /64, since a dual-stack browser reaches Access over IPv6). The tunnel forwards to one
 platform-owned Gateway API gateway, Istio's own implementation (ADR 0011), where product teams attach `HTTPRoute`s for their own hostnames
 only; they may not create `LoadBalancer` Services, Ingresses or Gateways. `cloudflared` is a plain
 Deployment that Flux reconciles; OpenTofu creates the tunnel, its routing rules, the DNS record and

@@ -42,3 +42,23 @@ setup() {
   run "$SCRIPT" sandbox-account-id
   ((status != 0))
 }
+
+@test "--optional prints nothing and succeeds when the key is absent or empty" {
+  printf 'other=zzz\nworkstation-ipv6-prefix=\n' >"$main/confidential-values"
+  run "$SCRIPT" --optional workstation-ipv6-prefix
+  ((status == 0))
+  [[ -z "$output" ]]
+  run "$SCRIPT" --optional absent-key
+  ((status == 0))
+  [[ -z "$output" ]]
+}
+
+@test "--optional still prints a value that is there, and still fails when the file is missing" {
+  printf 'workstation-ipv6-prefix=fake-prefix\n' >"$main/confidential-values"
+  run "$SCRIPT" --optional workstation-ipv6-prefix
+  ((status == 0))
+  [[ "$output" == "fake-prefix" ]]
+  rm "$main/confidential-values"
+  run "$SCRIPT" --optional workstation-ipv6-prefix
+  ((status != 0))
+}

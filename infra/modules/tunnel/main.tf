@@ -77,6 +77,20 @@ resource "cloudflare_zero_trust_access_policy" "owner" {
   require = [{ ip = { ip = "${var.workstation_ip}/32" } }]
 }
 
+# `require` rules are ANDed, so "IPv4 address or IPv6 prefix" takes a second policy (policies are
+# ORed). A /64, as privacy addresses rotate inside it. Unlike the IPv4 address, no lookup checks the
+# prefix: a stale one fails closed, as an Access 403.
+resource "cloudflare_zero_trust_access_policy" "owner_ipv6" {
+  count = nonsensitive(var.workstation_ipv6_prefix == "") ? 0 : 1
+
+  account_id = var.account_id
+  name       = "${var.tunnel_name} owner from the workstation over IPv6"
+  decision   = "allow"
+
+  include = [{ email = { email = var.owner_email } }]
+  require = [{ ip = { ip = "${var.workstation_ipv6_prefix}::/64" } }]
+}
+
 resource "cloudflare_zero_trust_access_application" "published" {
   account_id = var.account_id
   name       = "${var.tunnel_name} published hostnames"
@@ -86,10 +100,10 @@ resource "cloudflare_zero_trust_access_application" "published" {
     type = "public"
     uri  = fqdn
   }]
-  policies = [{
-    id         = cloudflare_zero_trust_access_policy.owner.id
-    precedence = 1
-  }]
+  policies = concat(
+    [{ id = cloudflare_zero_trust_access_policy.owner.id, precedence = 1 }],
+    [for policy in cloudflare_zero_trust_access_policy.owner_ipv6 : { id = policy.id, precedence = 2 }],
+  )
   allowed_idps     = [local.one_time_pin_idp]
   session_duration = "1h"
 

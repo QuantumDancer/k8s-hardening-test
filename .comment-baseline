@@ -26,7 +26,7 @@
 48 infra/modules/node-pools/main.tf
 18 infra/modules/provisioner/alert.tf
 25 infra/modules/provisioner/main.tf
-11 infra/modules/tunnel/main.tf
+14 infra/modules/tunnel/main.tf
 23 infra/root.hcl
 2 infra/sandbox/account.hcl
 5 infra/sandbox/eu-central-1/cluster/terragrunt.hcl
@@ -98,7 +98,7 @@
 26 scripts/apply-github-settings.sh
 6 scripts/comment-ratchet.sh
 23 scripts/confidentiality-scan.sh
-6 scripts/confidential-value.sh
+7 scripts/confidential-value.sh
 19 scripts/control-cross-check.sh
 5 scripts/evidence-check.sh
 7 scripts/evidence-lib.sh

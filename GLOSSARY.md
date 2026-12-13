@@ -135,8 +135,8 @@ _Avoid_: bootstrap (unqualified), `_global`, base infra
 
 **Workstation**:
 The single machine outside AWS from which the blueprint is provisioned and administered; its egress
-IP is the only source allowed to reach the cluster's public API endpoint and the published
-applications.
+IPv4 address is the only source allowed to reach the cluster's public API endpoint, and that address
+or its IPv6 /64 the only sources Access admits to the published applications.
 _Avoid_: laptop, client, bastion
 
 **Publishing**:
@@ -187,7 +187,7 @@ _Avoid_: monitor, supervisor, health check
 ## Confidentiality
 
 **Confidential value**:
-An account-specific value (account ID, test domain, workstation IP, SSO names) that is not a
+An account-specific value (account ID, test domain, workstation IP and IPv6 prefix, SSO names) that is not a
 credential but must not appear in the public repo or its issues; replaced by a named placeholder
 such as `<sandbox-account-id>`. Distinct from a secret, which grants access.
 _Avoid_: secret, sensitive data, PII
