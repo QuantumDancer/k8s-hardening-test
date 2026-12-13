@@ -42,11 +42,18 @@ resource "cloudflare_zero_trust_tunnel_cloudflared_config" "session" {
   account_id = var.account_id
   tunnel_id  = cloudflare_zero_trust_tunnel_cloudflared.session.id
 
+  # `match_sn_ito_host` sends the public hostname as SNI, so Istio picks that hostname's listener and
+  # cloudflared verifies the certificate by that name (ADR 0018). The provider spells the API's
+  # `matchSNItoHost` this way (v5.30.0 schema).
   config = {
     ingress = concat(
       [for host, fqdn in local.fqdns : {
         hostname = fqdn
         service  = var.gateway_service_url
+        origin_request = {
+          ca_pool           = var.gateway_ca_pool
+          match_sn_ito_host = true
+        }
       }],
       [{ service = "http_status:404" }],
     )

@@ -1,0 +1,53 @@
+# The chart's own values, but for scheduling and one change: its leader-election Role and
+# RoleBinding default to `kube-system`, and stay in this namespace instead. The chart has no global
+# toleration value, so each component carries its own (v1.21.3 values).
+#
+# Controls: OWASP-K8S-2025 K07
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: cert-manager
+  namespace: cert-manager
+spec:
+  interval: 1h
+  timeout: 10m
+  chartRef:
+    kind: OCIRepository
+    name: cert-manager
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  values:
+    crds:
+      enabled: true
+    global:
+      leaderElection:
+        namespace: cert-manager
+      nodeSelector:
+        karpenter.sh/nodepool: platform
+    tolerations:
+      - key: k8s-hardening-test/pool
+        operator: Equal
+        value: platform
+        effect: NoSchedule
+    webhook:
+      tolerations:
+        - key: k8s-hardening-test/pool
+          operator: Equal
+          value: platform
+          effect: NoSchedule
+    cainjector:
+      tolerations:
+        - key: k8s-hardening-test/pool
+          operator: Equal
+          value: platform
+          effect: NoSchedule
+    startupapicheck:
+      tolerations:
+        - key: k8s-hardening-test/pool
+          operator: Equal
+          value: platform
+          effect: NoSchedule

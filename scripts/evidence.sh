@@ -691,6 +691,47 @@ kubectl_session get pods -n cloudflared -l app.kubernetes.io/name=cloudflared -o
          volumes: .spec.volumes}' |
   evidence_write kubectl/cloudflared-pod.json
 
+# Controls: CIS-EKSAM-1.1.0 4.1.2
+issuers_json=$(kubectl_session get clusterissuers.cert-manager.io -o json)
+jq '[.items[] | {name: .metadata.name, spec, ready: (any(.status.conditions[]?; .type == "Ready" and .status == "True"))}]
+    | sort_by(.name)' <<<"$issuers_json" | evidence_write kubectl/clusterissuers.json
+certificates_json=$(kubectl_session get certificates.cert-manager.io --all-namespaces -o json)
+jq '[.items[] | {namespace: .metadata.namespace, name: .metadata.name, spec,
+                 ready: (any(.status.conditions[]?; .type == "Ready" and .status == "True"))}]
+    | sort_by(.namespace, .name)' <<<"$certificates_json" | evidence_write kubectl/certificates.json
+
+# Who can read the ingress CA's key: per service account and read verb, the question `kubectl auth
+# can-i --as=system:serviceaccount:...` asks, as a SubjectAccessReview with the groups a service
+# account token carries; all in one `kubectl create`, as each kubectl call fetches its own token. A
+# ClusterIssuer's Secret is in cert-manager's namespace (cert-manager docs, "Cluster Resource
+# Namespace"), and a review set in which cert-manager's controller cannot read it is wrong.
+#
+# Controls: CIS-EKSAM-1.1.0 4.1.2
+ingress_ca_namespace=cert-manager
+ingress_ca_secret=$(jq -er '.items[] | select(.metadata.name == "ingress-ca") | .spec.ca.secretName' <<<"$issuers_json") || {
+  echo "evidence.sh: the CA ClusterIssuer ingress-ca, or its spec.ca.secretName, is missing; its key's readers were not reviewed." >&2
+  exit 1
+}
+service_accounts_json=$(kubectl_session get serviceaccounts --all-namespaces -o json)
+reviews=$(jq --arg namespace "$ingress_ca_namespace" --arg secret "$ingress_ca_secret" '{apiVersion: "v1", kind: "List", items: [
+    .items[] | .metadata as $account | ("get", "list", "watch") as $verb | {
+      apiVersion: "authorization.k8s.io/v1", kind: "SubjectAccessReview",
+      spec: {
+        user: "system:serviceaccount:\($account.namespace):\($account.name)",
+        groups: ["system:serviceaccounts", "system:serviceaccounts:\($account.namespace)", "system:authenticated"],
+        resourceAttributes: ({namespace: $namespace, verb: $verb, resource: "secrets"} + if $verb == "get" then {name: $secret} else {} end)
+      }}]}' <<<"$service_accounts_json")
+answers=$(kubectl_session create -f - -o json <<<"$reviews")
+key_readers=$(jq -s --arg namespace "$ingress_ca_namespace" --arg secret "$ingress_ca_secret" \
+  --argjson reviewed "$(jq '.items | length' <<<"$service_accounts_json")" '
+    [.[] | if .kind == "List" then .items[] else . end | select(.status.allowed == true)
+      | {serviceAccount: (.spec.user | ltrimstr("system:serviceaccount:") | sub(":"; "/")), verb: .spec.resourceAttributes.verb}]
+    | group_by(.serviceAccount) | map({serviceAccount: .[0].serviceAccount, verbs: (map(.verb) | sort)})
+    | if any(.serviceAccount == "cert-manager/cert-manager") then . else
+        error("cert-manager/cert-manager is not among the readers of \($namespace)/\($secret), so the reviews did not ask the right question") end
+    | {secret: {namespace: $namespace, name: $secret}, serviceAccountsReviewed: $reviewed, readers: .}' <<<"$answers")
+evidence_write kubectl/ingress-ca-key-readers.json <<<"$key_readers"
+
 # The token goes to curl through a config file, never on its command line, and no tunnel,
 # application or policy ID is kept. Endpoints are from the Cloudflare API reference (cfd_tunnel,
 # cfd_tunnel/{id}/configurations, access/apps, access/policies); the response shapes are the
@@ -712,7 +753,10 @@ tunnels_json=$(cloudflare_get "cfd_tunnel?name=$tunnel_name&is_deleted=false")
 tunnel_id=$(jq -er --arg name "$tunnel_name" '.result | if length == 1 then .[0].id else error("expected one tunnel named \($name), found \(length)") end' <<<"$tunnels_json")
 jq '.result[0] | {status}' <<<"$tunnels_json" | evidence_write cloudflare/tunnel-status.json
 routes_json=$(cloudflare_get "cfd_tunnel/$tunnel_id/configurations")
-jq '{ingress: [.result.config.ingress[] | {hostname, service}]}' <<<"$routes_json" |
+jq '{ingress: [.result.config.ingress[]
+      | {hostname, service, originRequest: ((.originRequest // {}) | {caPool, matchSNItoHost, noTLSVerify, originServerName}
+                                            | with_entries(select(.value != null)))}
+      | with_entries(select(.value != null and .value != {}))]}' <<<"$routes_json" |
   evidence_write cloudflare/tunnel-routes.json
 
 apps_json=$(cloudflare_get access/apps)

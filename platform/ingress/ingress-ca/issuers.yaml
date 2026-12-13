@@ -1,0 +1,35 @@
+# The ingress CA (ADR 0018). A `ClusterIssuer` reads its Secret from cert-manager's own namespace
+# (cert-manager docs, "Cluster Resource Namespace"), so the CA `Certificate` must stay there.
+#
+# Controls: OWASP-K8S-2025 K07
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: selfsigned
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: ingress-ca
+  namespace: cert-manager
+spec:
+  isCA: true
+  commonName: ingress-ca
+  secretName: ingress-ca
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: selfsigned
+---
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: ingress-ca
+spec:
+  ca:
+    secretName: ingress-ca

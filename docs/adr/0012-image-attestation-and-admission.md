@@ -82,6 +82,12 @@ no signature: `cosign verify` finds none on any digest, and no referrer or `.sig
 are `OWASP-K8S-2025 K04` partial with the same production alternative. (Istio's older registry,
 `gcr.io/istio-release/charts`, stops at 1.30.9.)
 
+The cert-manager chart (v1.21.3, `quay.io/jetstack/charts`, ADR 0018) is signed, but with a cosign
+key and SHA-512 digests, and source-controller verifies key signatures with SHA-256 only. Its
+[OCIRepository](../../platform/platform-services/cert-manager/ocirepository.yaml) is therefore pinned
+by tag and digest without `verify`, after a manual `cosign verify` of the digest, and is
+`OWASP-K8S-2025 K04` partial until Flux or cert-manager closes the gap (#138).
+
 The Flux Operator chart's signature sits beside it, so Flux verifies it with `verify`. The
 bootstrap installs the first copy with `helm upgrade --install`, which cannot verify; that copy is
 checked with `cosign verify` when the version is pinned, and the `flux` Kustomization

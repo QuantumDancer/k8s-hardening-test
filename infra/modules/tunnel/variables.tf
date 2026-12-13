@@ -46,7 +46,18 @@ variable "tunnel_name" {
 }
 
 variable "gateway_service_url" {
-  description = "The in-cluster Service of the shared Gateway that every route ends in. Istio names it `<Gateway name>-istio`."
+  description = "The in-cluster Service of the shared Gateway that every route ends in, on its HTTPS listener port (ADR 0018). Istio names it `<Gateway name>-istio`."
   type        = string
-  default     = "http://gateway-istio.gateway.svc.cluster.local:80"
+  default     = "https://gateway-istio.gateway.svc.cluster.local:443"
+
+  validation {
+    condition     = startswith(var.gateway_service_url, "https://")
+    error_message = "gateway_service_url must be https://: the hop from cloudflared to the Gateway is TLS (ADR 0018)."
+  }
+}
+
+variable "gateway_ca_pool" {
+  description = "The ingress CA's certificate as a path inside the cloudflared pod, against which cloudflared verifies each Gateway listener. The Deployment mounts it from its Certificate's `ca.crt` (platform/ingress/cloudflared)."
+  type        = string
+  default     = "/etc/cloudflared/ingress-ca/ca.crt"
 }

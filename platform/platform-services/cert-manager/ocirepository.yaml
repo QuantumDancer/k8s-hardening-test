@@ -1,0 +1,24 @@
+# There is no `verify` block, on purpose: cert-manager signs the chart with a cosign key and SHA-512
+# digests, and Flux's source-controller checks key signatures with SHA-256 only, so the check would
+# always fail. The tag and digest pin is what Flux enforces, `OWASP-K8S-2025 K04` partial (ADR 0012,
+# ADR 0018). The pinned digest passed this check when it was pinned; redo it with each bump, taking
+# the digest from `helm pull` output:
+#
+#   cosign verify --key https://cert-manager.io/public-keys/cert-manager-pubkey-2021-09-20.pem \
+#     --signature-digest-algorithm sha512 --insecure-ignore-tlog \
+#     quay.io/jetstack/charts/cert-manager@<digest>
+#
+# TODO(#138): a `verify` block, once Flux checks SHA-512 key signatures or the chart is signed keyless.
+#
+# Controls: OWASP-K8S-2025 K04
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: OCIRepository
+metadata:
+  name: cert-manager
+  namespace: cert-manager
+spec:
+  interval: 1h
+  url: oci://quay.io/jetstack/charts/cert-manager
+  ref:
+    tag: v1.21.3
+    digest: sha256:e482675aec32862d323a9218293ff7de81192337998615e4378c56498473f240

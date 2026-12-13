@@ -1,0 +1,52 @@
+# Under `DefaultDeny` the webhook, which fails closed, would otherwise reject every write of a
+# cert-manager resource. DNS is the Admin rule from the `flux` unit; the kubelet's probes need no
+# rule while the namespace is not meshed. The `SelfSigned` and `CA` issuers call nothing outside
+# the cluster, so the API server is the only egress (an ACME or Vault issuer would need more).
+# The CIDRs are as in platform/kyverno/networkpolicy.yaml, which says what they admit.
+#
+# Controls: CIS-EKSAM-1.1.0 4.3.2, OWASP-K8S-2025 K07
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: cert-manager-webhook-ingress
+  namespace: cert-manager
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/component: webhook
+      app.kubernetes.io/instance: cert-manager
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - ipBlock:
+            cidr: ${api_server_cidr_a}
+        - ipBlock:
+            cidr: ${api_server_cidr_b}
+        - ipBlock:
+            cidr: ${kubernetes_service_cidr}
+      ports:
+        - protocol: TCP
+          port: 10250
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: cert-manager-api-server-egress
+  namespace: cert-manager
+spec:
+  podSelector: {}
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - ipBlock:
+            cidr: ${api_server_cidr_a}
+        - ipBlock:
+            cidr: ${api_server_cidr_b}
+        - ipBlock:
+            cidr: ${kubernetes_service_cidr}
+      ports:
+        - protocol: TCP
+          port: 443

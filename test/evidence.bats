@@ -141,6 +141,7 @@ STUB
   canned_network_policy
   canned_cloudflare
   canned_cloudflared
+  canned_ingress_ca
   export K8SHT_EVIDENCE_POLL_INTERVAL=0
   cat >"$BATS_TEST_TMPDIR/bin/kubectl" <<'STUB'
 #!/usr/bin/env bash
@@ -164,6 +165,15 @@ case "$1" in
     done
     ;;
   wait) ;;
+  # One answer per SubjectAccessReview, printed one object after another, or as a List.
+  create)
+    input=$(cat)
+    printf '%s\n' "$input" >"$BATS_TEST_TMPDIR/reviews.json"
+    jq -c --rawfile readers "$CANNED/ingress-ca-readers.txt" '.items[]
+        | "\(.spec.user) \(.spec.resourceAttributes.verb)" as $question
+        | .status.allowed = ($readers | split("\n") | index($question) != null)' <<<"$input" |
+      if [[ -n "${STUB_REVIEWS_AS_LIST:-}" ]]; then jq -s '{apiVersion: "v1", kind: "List", items: .}'; else cat; fi
+    ;;
   auth)
     for arg in "$@"; do [[ "$arg" == --as-group=* ]] && group=${arg#--as-group=}; done
     canned="$CANNED/can-i-${group//:/-}.txt"
@@ -185,6 +195,9 @@ case "$1" in
           echo '{"items": [{"metadata": {"name": "kyverno-admission-controller-7d9f"}, "status": {"podIP": "10.0.3.70"}}]}'
         fi ;;
       clusternetworkpolicies.networking.k8s.aws) cat "$CANNED/clusternetworkpolicies.json" ;;
+      clusterissuers.cert-manager.io) cat "$CANNED/clusterissuers.json" ;;
+      certificates.cert-manager.io) cat "$CANNED/certificates.json" ;;
+      serviceaccounts) cat "$CANNED/serviceaccounts.json" ;;
       node) cat "$CANNED/node-$3.json" ;;
       --raw) [[ "$3" == /api/v1/nodes/i-0product/proxy/configz ]] && cat "$CANNED/configz.json" ;;
       *) echo "kubectl stub: unexpected get: $*" >&2; exit 1 ;;
@@ -268,8 +281,10 @@ canned_cloudflared() {
       "args": ["tunnel", "--no-autoupdate", "--no-prechecks", "--metrics", "0.0.0.0:2000", "run", "--token-file", "/etc/cloudflared/token/token"],
       "readinessProbe": {"httpGet": {"path": "/ready", "port": "metrics"}, "periodSeconds": 10},
       "securityContext": {"allowPrivilegeEscalation": false, "readOnlyRootFilesystem": true, "capabilities": {"drop": ["ALL"]}},
-      "volumeMounts": [{"name": "tunnel-token", "mountPath": "/etc/cloudflared/token", "readOnly": true}]}],
-    "volumes": [{"name": "tunnel-token", "secret": {"secretName": "tunnel-token", "defaultMode": 288}}]},
+      "volumeMounts": [{"name": "tunnel-token", "mountPath": "/etc/cloudflared/token", "readOnly": true},
+                       {"name": "ingress-ca", "mountPath": "/etc/cloudflared/ingress-ca", "readOnly": true}]}],
+    "volumes": [{"name": "tunnel-token", "secret": {"secretName": "tunnel-token", "defaultMode": 288}},
+                {"name": "ingress-ca", "secret": {"secretName": "ingress-ca-trust", "items": [{"key": "ca.crt", "path": "ca.crt"}], "defaultMode": 420}}]},
   "status": {"phase": "Running", "podIP": "10.0.1.80", "conditions": [{"type": "Ready", "status": "True"}]}}]}
 JSON
 }
@@ -284,8 +299,10 @@ canned_cloudflare() {
 JSON
   cat >"$CANNED/cf-configurations.json" <<JSON
 {"success": true, "result": {"tunnel_id": "11111111-2222-3333-4444-555555555555", "version": 3, "config": {"ingress": [
-  {"hostname": "flux.$DOMAIN", "service": "http://gateway-istio.gateway.svc.cluster.local:80", "originRequest": {}},
-  {"hostname": "storefront.$DOMAIN", "service": "http://gateway-istio.gateway.svc.cluster.local:80", "originRequest": {}},
+  {"hostname": "flux.$DOMAIN", "service": "https://gateway-istio.gateway.svc.cluster.local:443",
+   "originRequest": {"caPool": "/etc/cloudflared/ingress-ca/ca.crt", "matchSNItoHost": true, "connectTimeout": 30}},
+  {"hostname": "storefront.$DOMAIN", "service": "https://gateway-istio.gateway.svc.cluster.local:443",
+   "originRequest": {"caPool": "/etc/cloudflared/ingress-ca/ca.crt", "matchSNItoHost": true, "connectTimeout": 30}},
   {"service": "http_status:404"}]}}}
 JSON
   cat >"$CANNED/cf-apps.json" <<JSON
@@ -322,6 +339,55 @@ case "$url" in
 esac
 STUB
   chmod +x "$BATS_TEST_TMPDIR/bin/curl"
+}
+
+# Stub, not recorded: hand-written from the cert-manager API reference and the platform's manifests;
+# whether `kubectl create -o json` prints the reviews one after another or as a List is unverified,
+# so the script reads both. Capture at the next session.
+canned_ingress_ca() {
+  cat >"$CANNED/clusterissuers.json" <<'JSON'
+{"items": [
+  {"apiVersion": "cert-manager.io/v1", "kind": "ClusterIssuer",
+   "metadata": {"name": "ingress-ca", "uid": "u1", "generation": 1, "managedFields": [{"manager": "kustomize-controller"}]},
+   "spec": {"ca": {"secretName": "ingress-ca"}},
+   "status": {"conditions": [{"type": "Ready", "status": "True", "reason": "KeyPairVerified", "lastTransitionTime": "2026-12-13T09:00:00Z"}]}},
+  {"apiVersion": "cert-manager.io/v1", "kind": "ClusterIssuer",
+   "metadata": {"name": "selfsigned", "uid": "u2", "generation": 1},
+   "spec": {"selfSigned": {}},
+   "status": {"conditions": [{"type": "Ready", "status": "True", "reason": "IsReady", "lastTransitionTime": "2026-12-13T09:00:00Z"}]}}]}
+JSON
+  cat >"$CANNED/certificates.json" <<'JSON'
+{"items": [
+  {"apiVersion": "cert-manager.io/v1", "kind": "Certificate",
+   "metadata": {"name": "ingress-ca-trust", "namespace": "cloudflared", "uid": "u3", "generation": 1},
+   "spec": {"commonName": "cloudflared", "secretName": "ingress-ca-trust", "usages": ["digital signature", "client auth"],
+            "issuerRef": {"group": "cert-manager.io", "kind": "ClusterIssuer", "name": "ingress-ca"}},
+   "status": {"conditions": [{"type": "Ready", "status": "True"}], "notAfter": "2027-03-13T09:00:00Z", "revision": 1}},
+  {"apiVersion": "cert-manager.io/v1", "kind": "Certificate",
+   "metadata": {"name": "ingress-ca", "namespace": "cert-manager", "uid": "u4", "generation": 1},
+   "spec": {"isCA": true, "commonName": "k8sht ingress CA", "secretName": "ingress-ca",
+            "privateKey": {"algorithm": "ECDSA", "size": 256},
+            "issuerRef": {"group": "cert-manager.io", "kind": "ClusterIssuer", "name": "selfsigned"}},
+   "status": {"conditions": [{"type": "Ready", "status": "True"}], "notAfter": "2027-03-13T09:00:00Z", "revision": 1}}]}
+JSON
+  cat >"$CANNED/serviceaccounts.json" <<'JSON'
+{"items": [
+  {"metadata": {"name": "cert-manager", "namespace": "cert-manager", "uid": "s1"}},
+  {"metadata": {"name": "cert-manager-cainjector", "namespace": "cert-manager", "uid": "s2"}},
+  {"metadata": {"name": "cert-manager-webhook", "namespace": "cert-manager", "uid": "s3"}},
+  {"metadata": {"name": "cloudflared", "namespace": "cloudflared", "uid": "s4"}},
+  {"metadata": {"name": "kustomize-controller", "namespace": "flux-system", "uid": "s5"}},
+  {"metadata": {"name": "default", "namespace": "storefront", "uid": "s6"}}]}
+JSON
+  printf '%s\n' \
+    'system:serviceaccount:cert-manager:cert-manager get' \
+    'system:serviceaccount:cert-manager:cert-manager list' \
+    'system:serviceaccount:cert-manager:cert-manager watch' \
+    'system:serviceaccount:cert-manager:cert-manager-cainjector list' \
+    'system:serviceaccount:cert-manager:cert-manager-cainjector watch' \
+    'system:serviceaccount:flux-system:kustomize-controller get' \
+    'system:serviceaccount:flux-system:kustomize-controller list' \
+    'system:serviceaccount:flux-system:kustomize-controller watch' >"$CANNED/ingress-ca-readers.txt"
 }
 
 canned_can_i() {
@@ -643,6 +709,70 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
   run ! grep -rE '[0-9a-f]{8}-[0-9a-f]{4}-' "$REPO/evidence/cloudflare"
 }
 
+@test "each published route goes to the Gateway over https, verified against the mounted ingress CA by the public hostname" {
+  run "$EVIDENCE"
+  ((status == 0))
+  local routes="$REPO/evidence/cloudflare/tunnel-routes.json"
+  [[ "$(jq -c '.ingress[0]' "$routes")" == \
+    '{"hostname":"flux.<test-domain>","service":"https://gateway-istio.gateway.svc.cluster.local:443","originRequest":{"caPool":"/etc/cloudflared/ingress-ca/ca.crt","matchSNItoHost":true}}' ]]
+  [[ "$(jq -c '.ingress[-1]' "$routes")" == '{"service":"http_status:404"}' ]]
+}
+
+@test "the cert-manager issuers and certificates are exported with their specs and readiness, without metadata or status noise" {
+  run "$EVIDENCE"
+  ((status == 0))
+  local dir="$REPO/evidence/kubectl"
+  [[ "$(jq -c '.[]' "$dir/clusterissuers.json")" == \
+    $'{"name":"ingress-ca","spec":{"ca":{"secretName":"ingress-ca"}},"ready":true}\n{"name":"selfsigned","spec":{"selfSigned":{}},"ready":true}' ]]
+  [[ "$(jq -c '.[] | [.namespace, .name, .spec.isCA, .spec.usages, .ready]' "$dir/certificates.json")" == \
+    $'["cert-manager","ingress-ca",true,null,true]\n["cloudflared","ingress-ca-trust",null,["digital signature","client auth"],true]' ]]
+  run ! grep -e '"uid"' -e managedFields -e notAfter -e lastTransitionTime "$dir/clusterissuers.json" "$dir/certificates.json"
+}
+
+@test "every service account is reviewed for reading the ingress CA's key, and only the allowed ones are exported" {
+  run "$EVIDENCE"
+  ((status == 0))
+  local readers="$REPO/evidence/kubectl/ingress-ca-key-readers.json"
+  [[ "$(jq -c '.secret' "$readers")" == '{"namespace":"cert-manager","name":"ingress-ca"}' ]]
+  [[ "$(jq '.serviceAccountsReviewed' "$readers")" -eq 6 ]]
+  [[ "$(jq -c '.readers[]' "$readers")" == \
+    $'{"serviceAccount":"cert-manager/cert-manager","verbs":["get","list","watch"]}\n{"serviceAccount":"cert-manager/cert-manager-cainjector","verbs":["list","watch"]}\n{"serviceAccount":"flux-system/kustomize-controller","verbs":["get","list","watch"]}' ]]
+  local reviews="$BATS_TEST_TMPDIR/reviews.json"
+  [[ "$(jq '.items | length' "$reviews")" -eq 18 ]]
+  [[ "$(jq -c '.items[] | select(.spec.user == "system:serviceaccount:cloudflared:cloudflared") | .spec | [.groups, .resourceAttributes]' "$reviews")" == \
+    $'[["system:serviceaccounts","system:serviceaccounts:cloudflared","system:authenticated"],{"namespace":"cert-manager","verb":"get","resource":"secrets","name":"ingress-ca"}]\n[["system:serviceaccounts","system:serviceaccounts:cloudflared","system:authenticated"],{"namespace":"cert-manager","verb":"list","resource":"secrets"}]\n[["system:serviceaccounts","system:serviceaccounts:cloudflared","system:authenticated"],{"namespace":"cert-manager","verb":"watch","resource":"secrets"}]' ]]
+}
+
+@test "the key readers are reviewed for the Secret the CA ClusterIssuer names, not a fixed name" {
+  jq '(.items[] | select(.metadata.name == "ingress-ca") | .spec.ca.secretName) = "ingress-ca-key"' "$CANNED/clusterissuers.json" >"$CANNED/edited.json"
+  mv "$CANNED/edited.json" "$CANNED/clusterissuers.json"
+  run "$EVIDENCE"
+  ((status == 0))
+  [[ "$(jq -c '.secret' "$REPO/evidence/kubectl/ingress-ca-key-readers.json")" == '{"namespace":"cert-manager","name":"ingress-ca-key"}' ]]
+}
+
+@test "a missing CA ClusterIssuer fails the run instead of reviewing a guessed Secret" {
+  echo '{"items": []}' >"$CANNED/clusterissuers.json"
+  run "$EVIDENCE"
+  ((status != 0))
+  [[ "$output" == *"ingress-ca"* ]]
+  [[ ! -e "$REPO/evidence/kubectl/ingress-ca-key-readers.json" ]]
+}
+
+@test "reviews in which cert-manager's controller cannot read the key fail the run: they did not ask the right question" {
+  : >"$CANNED/ingress-ca-readers.txt"
+  run "$EVIDENCE"
+  ((status != 0))
+  [[ "$output" == *"cert-manager/cert-manager"* ]]
+  [[ ! -e "$REPO/evidence/kubectl/ingress-ca-key-readers.json" ]]
+}
+
+@test "the review answers are read whether kubectl prints them one after another or as a List" {
+  STUB_REVIEWS_AS_LIST=1 run "$EVIDENCE"
+  ((status == 0))
+  [[ "$(jq '.readers | length' "$REPO/evidence/kubectl/ingress-ca-key-readers.json")" -eq 3 ]]
+}
+
 @test "the Access application and policy are exported: one-time PIN owner from the workstation, nothing else" {
   run "$EVIDENCE"
   ((status == 0))
@@ -659,11 +789,19 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
   ((status == 0))
   local pod="$REPO/evidence/kubectl/cloudflared-pod.json"
   [[ "$(jq -c '.containers[0].args | index("--token-file")' "$pod")" == 6 ]]
-  [[ "$(jq -c '.containers[0].volumeMounts' "$pod")" == '[{"name":"tunnel-token","mountPath":"/etc/cloudflared/token","readOnly":true}]' ]]
-  [[ "$(jq -c '.volumes' "$pod")" == '[{"name":"tunnel-token","secret":{"secretName":"tunnel-token","defaultMode":288}}]' ]]
+  [[ "$(jq -c '.containers[0].volumeMounts[0]' "$pod")" == '{"name":"tunnel-token","mountPath":"/etc/cloudflared/token","readOnly":true}' ]]
+  [[ "$(jq -c '.volumes[0]' "$pod")" == '{"name":"tunnel-token","secret":{"secretName":"tunnel-token","defaultMode":288}}' ]]
   [[ "$(jq -r '.ready' "$pod")" == true ]]
   [[ "$(jq -c '.containers[0] | has("env")' "$pod")" == false ]]
   run ! grep -e '"uid"' -e 'x2k4q' -e '10.0.1.80' "$pod"
+}
+
+@test "the cloudflared pod spec shows the ingress CA certificate mounted, and no private key" {
+  run "$EVIDENCE"
+  ((status == 0))
+  local pod="$REPO/evidence/kubectl/cloudflared-pod.json"
+  [[ "$(jq -c '.volumes[] | select(.name == "ingress-ca") | .secret | [.secretName, .items]' "$pod")" == \
+    '["ingress-ca-trust",[{"key":"ca.crt","path":"ca.crt"}]]' ]]
 }
 
 @test "an absent cloudflared pod fails the run instead of writing an empty file" {

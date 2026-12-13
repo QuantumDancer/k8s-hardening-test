@@ -1,9 +1,6 @@
 # The edge hosts are what cloudflared resolves after an SRV lookup of
 # `_v2-origintunneld._tcp.argotunnel.com` (a DNS query, not a destination); the node's DNS proxy
 # learns their addresses from that lookup. TCP 7844 is http2, UDP 7844 is QUIC, tried first.
-# Egress to the Gateway is not here yet.
-#
-# TODO(#124): egress to the Gateway on its HTTPS listener port, with the Gateway itself.
 #
 # Controls: CIS-EKSAM-1.1.0 4.3.2, OWASP-K8S-2025 K07
 apiVersion: networking.k8s.aws/v1alpha1
@@ -27,6 +24,32 @@ spec:
           port: 7844
         - protocol: UDP
           port: 7844
+---
+# The Gateway's pod is not in the mesh, so cloudflared reaches it on the HTTPS listener port
+# itself, not on 15008 (ADR 0018). Envoy binds the listener port in the pod, so 443 is the pod's
+# port too. The label is the one Istio puts on the pods it generates for a Gateway.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: cloudflared-gateway
+  namespace: cloudflared
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: cloudflared
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: gateway
+          podSelector:
+            matchLabels:
+              gateway.networking.k8s.io/gateway-name: gateway
+      ports:
+        - protocol: TCP
+          port: 443
 ---
 # The kubelet's probes arrive from 169.254.7.127 in an ambient namespace, as in the team namespaces.
 apiVersion: networking.k8s.io/v1
