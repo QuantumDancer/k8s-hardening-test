@@ -95,6 +95,15 @@ Istio ambient runs from the upstream Helm charts through Flux, with no platform 
   against an Admin deny. Team pods cannot use `hostNetwork`, and the kubelet requires
   authentication.
 - **Partial:** the new-node race described above.
+- **Partial:** FQDN rules hold an address only briefly. The policy agent admits a `domainNames`
+  address for about 30 seconds after the pod's own lookup, then drops new connections to it until
+  the pod looks it up again (TCP and UDP alike; probes under 30 s were accepted, over 30 s denied,
+  increment 5's closing gate, #126). A lookup answered before the agent's DNS proxy attaches to a
+  new pod teaches it nothing. A client that caches addresses and redials later is cut off:
+  `cloudflared`'s first pod could not reach the edge for five minutes. So `cloudflared` names
+  Cloudflare's published edge addresses by `ipBlock` instead; clients that resolve before each
+  connection, such as Flux's controllers, keep FQDN rules. Production alternative: an egress proxy
+  that allowlists by name.
 - **AWS-managed:** IMDS. Auto Mode fixes the hop limit at 1, so pods cannot reach it.
 - **Evidence.** `mise run evidence` (ADR 0010) starts a probe pod in a team namespace. The probe
   tries a cross-team call, IMDS, a platform namespace and a non-allowlisted FQDN, and records each
