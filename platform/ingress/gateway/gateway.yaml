@@ -3,7 +3,7 @@
 # - No `spec.tls.frontend`: cloudflared cannot present a client certificate (cloudflared#860), so
 #   the listeners must not ask for one; network policy decides who connects.
 #
-# Controls: OWASP-K8S-2025 K06, OWASP-K8S-2025 K07
+# Controls: OWASP-K8S-2025 K06, OWASP-K8S-2025 K07, CIS-EKSAM-1.1.0 5.4.4
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
 metadata:

@@ -857,7 +857,7 @@ jq --arg name "$tunnel_name owner from the workstation" '
     | if length == 1 then .[0] else error("expected one Access policy named \($name), found \(length)") end' \
   <<<"$policies_json" | evidence_write cloudflare/access-policy.json
 
-# Controls: OWASP-K8S-2025 K06
+# Controls: OWASP-K8S-2025 K06, CIS-EKSAM-1.1.0 5.4.4
 services_json=$(kubectl_session get services --all-namespaces -o json)
 load_balancers=$(jq '[.items[] | select(.spec.type == "LoadBalancer") | "\(.metadata.namespace)/\(.metadata.name)"] as $balancers
     | if $balancers == [] then . else
