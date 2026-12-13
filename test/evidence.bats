@@ -245,6 +245,8 @@ case "$1" in
     fi
     if [[ "$2" == flux-web-probe ]]; then
       printf '%s\n' "$*" >>"$BATS_TEST_TMPDIR/flux-web-probe-calls"
+      if [[ -e "$KSTATE/NetworkPolicy-evidence-probe-ingress.json" ]]; then echo allowed; else echo not-allowed; fi \
+        >>"$BATS_TEST_TMPDIR/flux-web-probe-states"
       if [[ -e "$KSTATE/NetworkPolicy-evidence-probe-ingress.json" && -z "${STUB_FLUX_WEB_ALLOW_BROKEN:-}" ]]; then
         exit "${STUB_FLUX_WEB_MESH_EXIT:-56}"
       fi
@@ -1015,12 +1017,13 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
     '{"call":"a call from cloudflared'"'"'s position","from":"cloudflared/ingress-probe","curlExitCode":28,"result":"blocked","refusedBy":"network policy"}' ]]
 }
 
-@test "flux-web's own policies refuse a pod whose egress allows it: the AuthorizationPolicy while flux-web admits the pod, the ingress policy once it does not" {
+@test "flux-web's own policies refuse a pod whose egress allows it: the AuthorizationPolicy while flux-web admits the pod, the ingress policy while it does not" {
   run "$EVIDENCE"
   ((status == 0))
   local outside="$REPO/evidence/ingress/flux-web-from-outside-the-gateway.json"
   [[ "$(jq -r '.calls[1:][] | "\(.from) | \(.result) | \(.refusedBy) | \(.curlExitCode)"' "$outside")" == \
     $'k8sht-evidence-flux-web/flux-web-probe | refused | flux-web AuthorizationPolicy | 56\nk8sht-evidence-flux-web/flux-web-probe | blocked | flux-web ingress network policy | 28' ]]
+  [[ "$(uniq "$BATS_TEST_TMPDIR/flux-web-probe-states" | paste -sd' ')" == 'not-allowed allowed' ]]
   [[ "$(jq -c '.calls[1] | [.attributable, .ztunnelLines]' "$outside")" == \
     '[true,[{"direction":"inbound","error":"connection closed due to policy rejection: allow policies exist, but none allowed"}]]' ]]
   run ! grep -e '10\.0\.' -e 43000 "$outside"
@@ -1055,18 +1058,19 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
   [[ -z "$(ls "$KSTATE")" ]]
 }
 
-@test "a temporary allowance that never lets the probe reach flux-web fails the run instead of recording a wrong refusal" {
+@test "a temporary allowance that never gets the probe past the network layer fails the run instead of recording a wrong refusal" {
   STUB_FLUX_WEB_ALLOW_BROKEN=1 run "$EVIDENCE"
   ((status != 0))
-  [[ "$output" == *"never let the probe reach flux-web"* ]]
+  [[ "$output" == *"never got the probe past the network layer"* ]]
   [[ ! -e "$REPO/evidence/ingress/flux-web-from-outside-the-gateway.json" ]]
   [[ -z "$(ls "$KSTATE")" ]]
 }
 
-@test "a flux-web ingress policy that does not drop the probe once the allowance is gone fails the run" {
+@test "a flux-web ingress policy that does not drop the probe before the allowance is applied fails the run" {
   STUB_FLUX_WEB_DROP_EXIT=56 run "$EVIDENCE"
   ((status != 0))
   [[ "$output" == *"flux-web's ingress network policy did not drop"*"curl exit 56"* ]]
+  run ! grep -qx allowed "$BATS_TEST_TMPDIR/flux-web-probe-states"
   [[ ! -e "$REPO/evidence/ingress/flux-web-from-outside-the-gateway.json" ]]
   [[ -z "$(ls "$KSTATE")" ]]
 }
@@ -1139,16 +1143,19 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
   [[ "$(jq '.readers | length' "$REPO/evidence/kubectl/ingress-ca-key-readers.json")" -eq 13 ]]
 }
 
-@test "the Access application and policy are exported: one-time PIN owner from the workstation, nothing else" {
+@test "the Access application and its policies are exported: one-time PIN owner from the workstation over IPv4 and IPv6, nothing else" {
   run "$EVIDENCE"
   ((status == 0))
-  local app="$REPO/evidence/cloudflare/access-application.json" policy="$REPO/evidence/cloudflare/access-policy.json"
+  local app="$REPO/evidence/cloudflare/access-application.json" policies="$REPO/evidence/cloudflare/access-policies.json"
   [[ "$(jq -c '.destinations | map(.uri)' "$app")" == '["flux.<test-domain>","storefront.<test-domain>"]' ]]
   [[ "$(jq -c '.policies' "$app")" == \
     '[{"name":"k8sht owner from the workstation","decision":"allow","precedence":1},{"name":"k8sht owner from the workstation over IPv6","decision":"allow","precedence":2}]' ]]
   [[ "$(jq -c '.allowedIdps' "$app")" == '[{"type":"onetimepin","name":""}]' ]]
-  [[ "$(jq -c '.include' "$policy")" == '[{"email":{"email":"<owner-email>"}}]' ]]
-  [[ "$(jq -c '.require' "$policy")" == '[{"ip":{"ip":"<workstation-ip>/32"}}]' ]]
+  [[ "$(jq -c 'map(.name)' "$policies")" == '["k8sht owner from the workstation","k8sht owner from the workstation over IPv6"]' ]]
+  [[ "$(jq -c '.[0] | keys' "$policies")" == '["decision","exclude","include","name","precedence","require"]' ]]
+  [[ "$(jq -c 'map(.include)' "$policies")" == '[[{"email":{"email":"<owner-email>"}}],[{"email":{"email":"<owner-email>"}}]]' ]]
+  [[ "$(jq -c '.[0].require' "$policies")" == '[{"ip":{"ip":"<workstation-ip>/32"}}]' ]]
+  [[ "$(jq -c '.[1].require' "$policies")" == '[{"ip":{"ip":"<workstation-ipv6-prefix>::/64"}}]' ]]
   run ! grep -r -e "$DOMAIN" -e "$EMAIL" -e "$CF_ACCOUNT" -e "$IPV6_PREFIX" -e access-aud "$REPO/evidence"
 }
 
@@ -1818,4 +1825,19 @@ TEXT
   STUB_FAIL="kubectl exec" run "$EVIDENCE"
   ((status != 0))
   [[ -z "$(ls "$KSTATE")" ]]
+}
+
+@test "an Access application without the IPv4 owner policy fails the run, and one without the IPv6 policy is exported with the IPv4 one alone" {
+  jq '(.result[].policies) |= map(select(.name != "k8sht owner from the workstation over IPv6"))' "$CANNED/cf-apps.json" >"$CANNED/edited.json"
+  cp "$CANNED/cf-apps.json" "$CANNED/cf-apps-full.json"
+  mv "$CANNED/edited.json" "$CANNED/cf-apps.json"
+  run "$EVIDENCE"
+  ((status == 0))
+  [[ "$(jq -c 'map(.name)' "$REPO/evidence/cloudflare/access-policies.json")" == '["k8sht owner from the workstation"]' ]]
+  jq '(.result[].policies) |= map(select(.name != "k8sht owner from the workstation"))' "$CANNED/cf-apps-full.json" >"$CANNED/cf-apps.json"
+  rm -rf "$REPO/evidence"
+  run "$EVIDENCE"
+  ((status != 0))
+  [[ "$output" == *"k8sht owner from the workstation"* ]]
+  [[ ! -e "$REPO/evidence/cloudflare/access-policies.json" ]]
 }

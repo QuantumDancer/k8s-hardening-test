@@ -877,7 +877,6 @@ jq '{ingress: [.result.config.ingress[]
   evidence_write cloudflare/tunnel-routes.json
 
 apps_json=$(cloudflare_get access/apps)
-policies_json=$(cloudflare_get access/policies)
 identity_providers_json=$(cloudflare_get access/identity_providers)
 access_application=$(jq --arg name "$tunnel_name published hostnames" --argjson providers "$identity_providers_json" "$jq_defs"'
     [.result[] | select(.name == $name)] | exactly_one("Access application named \($name)")
@@ -889,11 +888,12 @@ access_application=$(jq --arg name "$tunnel_name published hostnames" --argjson 
         error("the Access application allows other login methods than the one-time PIN alone (\(.allowedIdps | map(.type)) for \($ids | length) allowed IDs; none means all of the account'\''s)") end' \
   <<<"$apps_json")
 evidence_write cloudflare/access-application.json <<<"$access_application"
-access_policy=$(jq --arg name "$tunnel_name owner from the workstation" "$jq_defs"'
-    [.result[] | select(.name == $name) | {name, decision, include, require, exclude}]
-    | exactly_one("Access policy named \($name)")' \
-  <<<"$policies_json")
-evidence_write cloudflare/access-policy.json <<<"$access_policy"
+access_policies=$(jq --arg app "$tunnel_name published hostnames" --arg required "$tunnel_name owner from the workstation" "$jq_defs"'
+    [.result[] | select(.name == $app)] | exactly_one("Access application named \($app)")
+    | [.policies[]? | {name, decision, precedence, include, require, exclude}] | sort_by(.precedence)
+    | if any(.[]; .name == $required) then . else error("the Access application does not reference the policy named \($required)") end' \
+  <<<"$apps_json")
+evidence_write cloudflare/access-policies.json <<<"$access_policies"
 
 # Controls: OWASP-K8S-2025 K06, CIS-EKSAM-1.1.0 5.4.4
 services_json=$(kubectl_session get services --all-namespaces -o json)
@@ -972,9 +972,9 @@ evidence_write ingress/gateway-listeners.json <<<"$listeners_json"
 
 # The UI must be unreachable except through the Gateway. From cloudflared's position (a compromised
 # internet-facing pod) its own egress policy drops the call, so a second meshed probe sits in a
-# namespace whose egress allows flux-web's mesh port: with flux-web's ingress opened to it, the
-# AuthorizationPolicy must refuse the call; without, the ingress policy must drop it (curl's 28).
-# A policy change takes a moment to reach the node, so both phases poll.
+# namespace whose egress allows flux-web's mesh port: the ingress policy must drop its call (curl's 28),
+# then, with ingress opened to it, the AuthorizationPolicy must refuse it. The drop comes first: ztunnel
+# reuses one HBONE connection per peer and a NetworkPolicy only judges new ones. Both phases poll.
 #
 # Controls: OWASP-K8S-2025 K06, OWASP-K8S-2025 K07
 flux_web_url=http://flux-web.flux-web.svc.cluster.local:9080/
@@ -992,20 +992,34 @@ flux_web_probe_started=1
     apiVersion: "v1", kind: "Namespace",
     metadata: {name: $namespace, labels: ({"pod-security.kubernetes.io/enforce": "restricted", "pod-security.kubernetes.io/enforce-version": "latest"}
       + $classification + {"istio.io/dataplane-mode": "ambient"})}}'
-  jq -n --arg namespace "$flux_web_probe_namespace" --arg allowance "$flux_web_probe_allowance" '
+  jq -n --arg namespace "$flux_web_probe_namespace" '
     def flux_web_pods: {matchLabels: {"app.kubernetes.io/instance": "flux-web"}};
     def mesh_port: [{protocol: "TCP", port: 15008}];
     {apiVersion: "networking.k8s.io/v1", kind: "NetworkPolicy", metadata: {name: "flux-web-probe-egress", namespace: $namespace},
      spec: {podSelector: {}, policyTypes: ["Egress"],
-            egress: [{to: [{namespaceSelector: {matchLabels: {"kubernetes.io/metadata.name": "flux-web"}}, podSelector: flux_web_pods}], ports: mesh_port}]}},
-    {apiVersion: "networking.k8s.io/v1", kind: "NetworkPolicy", metadata: {name: $allowance, namespace: "flux-web"},
-     spec: {podSelector: flux_web_pods, policyTypes: ["Ingress"],
-            ingress: [{from: [{namespaceSelector: {matchLabels: {"kubernetes.io/metadata.name": $namespace}}}], ports: mesh_port}]}}'
+            egress: [{to: [{namespaceSelector: {matchLabels: {"kubernetes.io/metadata.name": "flux-web"}}, podSelector: flux_web_pods}], ports: mesh_port}]}}'
   session_restricted_pod "$flux_web_probe_pod" "$flux_web_probe_namespace" "$session_curl_image" 100 '["sleep", "3600"]'
 } | jq -s '{apiVersion: "v1", kind: "List", items: .}' | kubectl_session apply -f -
 kubectl_session wait --for=condition=Ready "pod/$flux_web_probe_pod" -n "$flux_web_probe_namespace" --timeout=10m
 require_redirected "$flux_web_probe_namespace" "$flux_web_probe_pod" "its calls would not reach flux-web as HBONE"
 
+dropped_exit=$outside_exit
+for ((attempt = 1; attempt <= 12; attempt++)); do
+  dropped_exit=$(session_curl_exit "$flux_web_probe_pod" "$flux_web_probe_namespace" "$flux_web_url")
+  [[ "$dropped_exit" == "$network_drop_exit" ]] && break
+  sleep "$poll_interval"
+done
+if [[ "$dropped_exit" != "$network_drop_exit" ]]; then
+  echo "evidence.sh: without an allowance, flux-web's ingress network policy did not drop the probe's call (curl exit $dropped_exit after every poll, not $network_drop_exit); nothing was written for it." >&2
+  exit 1
+fi
+
+jq -n --arg namespace "$flux_web_probe_namespace" --arg allowance "$flux_web_probe_allowance" '
+    {apiVersion: "networking.k8s.io/v1", kind: "NetworkPolicy", metadata: {name: $allowance, namespace: "flux-web"},
+     spec: {podSelector: {matchLabels: {"app.kubernetes.io/instance": "flux-web"}}, policyTypes: ["Ingress"],
+            ingress: [{from: [{namespaceSelector: {matchLabels: {"kubernetes.io/metadata.name": $namespace}}}],
+                       ports: [{protocol: "TCP", port: 15008}]}]}}' |
+  jq -s '{apiVersion: "v1", kind: "List", items: .}' | kubectl_session apply -f -
 admitted_exit=$network_drop_exit
 for ((attempt = 1; attempt <= 12; attempt++)); do
   admitted_exit=$(session_curl_exit "$flux_web_probe_pod" "$flux_web_probe_namespace" "$flux_web_url")
@@ -1013,7 +1027,7 @@ for ((attempt = 1; attempt <= 12; attempt++)); do
   sleep "$poll_interval"
 done
 if [[ "$admitted_exit" == "$network_drop_exit" ]]; then
-  echo "evidence.sh: the temporary allowance in flux-web never let the probe reach flux-web, so it shows nothing about flux-web's AuthorizationPolicy; nothing was written for it." >&2
+  echo "evidence.sh: the temporary allowance in flux-web never got the probe past the network layer, so it shows nothing about flux-web's AuthorizationPolicy; nothing was written for it." >&2
   exit 1
 elif [[ "$blocked_exit_codes" != *" $admitted_exit "* ]]; then
   echo "evidence.sh: with flux-web's ingress opened to the probe, flux-web's AuthorizationPolicy did not refuse the call (curl exit $admitted_exit, not one of$blocked_exit_codes); nothing was written for it." >&2
@@ -1029,17 +1043,6 @@ if [[ "$probe_refusals" == '[]' ]]; then
   echo "evidence.sh: the probe's call with flux-web's ingress opened failed (curl exit $admitted_exit) but ztunnel logged no policy rejection for it, so the failure is not attributable to flux-web's AuthorizationPolicy (recorded as such in evidence/ingress/flux-web-from-outside-the-gateway.json)." >&2
 fi
 
-kubectl_session delete networkpolicy "$flux_web_probe_allowance" -n flux-web
-dropped_exit=$admitted_exit
-for ((attempt = 1; attempt <= 12; attempt++)); do
-  sleep "$poll_interval"
-  dropped_exit=$(session_curl_exit "$flux_web_probe_pod" "$flux_web_probe_namespace" "$flux_web_url")
-  [[ "$dropped_exit" == "$network_drop_exit" ]] && break
-done
-if [[ "$dropped_exit" != "$network_drop_exit" ]]; then
-  echo "evidence.sh: once the allowance was gone, flux-web's ingress network policy did not drop the probe's call (curl exit $dropped_exit after every poll, not $network_drop_exit); nothing was written for it." >&2
-  exit 1
-fi
 delete_flux_web_probe
 flux_web_probe_started=
 jq -n --arg url "$flux_web_url" --arg cloudflared "$ingress_probe_namespace/$ingress_probe_pod" --argjson outside "$outside_exit" \
