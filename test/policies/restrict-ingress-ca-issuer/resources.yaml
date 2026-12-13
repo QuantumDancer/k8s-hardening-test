@@ -1,0 +1,146 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: listener-flux
+  namespace: gateway
+spec:
+  secretName: listener-flux
+  dnsNames: [flux.test.example]
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: ingress-ca
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: ingress-ca-trust
+  namespace: cloudflared
+spec:
+  secretName: ingress-ca-trust
+  commonName: cloudflared
+  issuerRef:
+    kind: ClusterIssuer
+    name: ingress-ca
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: ingress-ca
+  namespace: cert-manager
+spec:
+  isCA: true
+  secretName: ingress-ca
+  commonName: ingress-ca
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: selfsigned
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: own-issuer
+  namespace: storefront
+spec:
+  secretName: own-issuer
+  dnsNames: [storefront.test.example]
+  issuerRef:
+    name: ingress-ca
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: self-signed
+  namespace: storefront
+spec:
+  secretName: self-signed
+  dnsNames: [storefront.test.example]
+  issuerRef:
+    kind: ClusterIssuer
+    name: selfsigned
+---
+apiVersion: cert-manager.io/v1
+kind: CertificateRequest
+metadata:
+  name: listener-flux-1
+  namespace: gateway
+spec:
+  request: LS0tLS1CRUdJTiBDRVJUSUZJQ0FURSBSRVFVRVNULS0tLS0K
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: ingress-ca
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: listener-flux
+  namespace: storefront
+spec:
+  secretName: listener-flux
+  dnsNames: [flux.test.example]
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: ingress-ca
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: kind-in-lower-case
+  namespace: storefront
+spec:
+  secretName: kind-in-lower-case
+  dnsNames: [storefront.test.example]
+  issuerRef:
+    kind: clusterissuer
+    name: ingress-ca
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: flux-ui
+  namespace: flux-web
+spec:
+  secretName: flux-ui
+  dnsNames: [flux.test.example]
+  issuerRef:
+    kind: ClusterIssuer
+    name: ingress-ca
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: ingress-ca-copy
+  namespace: cert-manager
+spec:
+  secretName: ingress-ca-copy
+  dnsNames: [flux.test.example]
+  issuerRef:
+    kind: ClusterIssuer
+    name: ingress-ca
+---
+apiVersion: cert-manager.io/v1
+kind: CertificateRequest
+metadata:
+  name: storefront-1
+  namespace: payments
+spec:
+  request: LS0tLS1CRUdJTiBDRVJUSUZJQ0FURSBSRVFVRVNULS0tLS0K
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: ingress-ca
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: excluded
+  namespace: kube-system
+spec:
+  secretName: excluded
+  dnsNames: [flux.test.example]
+  issuerRef:
+    kind: ClusterIssuer
+    name: ingress-ca

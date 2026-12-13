@@ -5,3 +5,7 @@ resources:
   - cloudflared/certificate.yaml
   - cloudflared/deployment.yaml
   - cloudflared/networkpolicy.yaml
+  - gateway/namespace.yaml
+  - gateway/certificates.yaml
+  - gateway/gateway.yaml
+  - gateway/networkpolicy.yaml

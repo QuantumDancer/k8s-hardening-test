@@ -1,0 +1,33 @@
+# cloudflared trusts every certificate the ingress CA signs (ADR 0018), so one held by any other
+# workload could stand in for a Gateway listener. CertificateRequests count too: cert-manager's
+# built-in approver approves every request. An omitted `kind` means a namespaced `Issuer`
+# (cert-manager API reference), which cannot read the CA's key.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: restrict-ingress-ca-issuer
+  annotations:
+    k8s-hardening-test/controls: "OWASP-K8S-2025 K07"
+spec:
+  validationActions: [Deny]
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [cert-manager.io]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [certificates, certificaterequests]
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: NotIn
+          values: [kube-system, flux-system, kyverno]
+  variables:
+    - name: ingressCa
+      expression: >-
+        object.spec.issuerRef.name == 'ingress-ca' &&
+        object.spec.issuerRef.?kind.orValue('Issuer').lowerAscii() == 'clusterissuer'
+  validations:
+    - expression: "!variables.ingressCa || object.metadata.namespace in ['gateway', 'cloudflared']"
+      messageExpression: >-
+        'OWASP-K8S-2025 K07: ' + object.kind + ' ' + object.metadata.name + ' in namespace ' + object.metadata.namespace + ' asks the ingress-ca ClusterIssuer for a certificate, which cloudflared would trust as a Gateway listener; only the gateway and cloudflared namespaces may use that issuer. ' +
+        'Fix: use another issuer, or ask platform engineering for a listener on the shared Gateway.'

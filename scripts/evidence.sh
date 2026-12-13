@@ -22,9 +22,19 @@ session_cloudflare_guard evidence.sh
 cleanup_files=()
 probe_started=
 segmentation_started=
+ingress_probe_started=
+ingress_probe_pod=ingress-probe
+ingress_probe_namespace=cloudflared
+delete_ingress_probe() {
+  kubectl_session delete pod "$ingress_probe_pod" -n "$ingress_probe_namespace" --ignore-not-found --wait=true --timeout=5m
+}
 on_exit() {
   local status=$?
   rm -f "${cleanup_files[@]}"
+  if [[ -n "$ingress_probe_started" ]] && ! delete_ingress_probe; then
+    echo "evidence.sh: the Gateway probe's pod may be left behind; delete it with: kubectl --context $session_cluster delete pod $ingress_probe_pod -n $ingress_probe_namespace" >&2
+    status=1
+  fi
   if [[ -n "$segmentation_started" ]] && ! delete_segmentation_objects; then
     echo "evidence.sh: the segmentation probe's pods or the ordering rules may be left behind; delete them with: kubectl --context $session_cluster delete pod $segmentation_probe_pod -n $segmentation_probe_namespace; kubectl --context $session_cluster delete pod $segmentation_target_pod -n $segmentation_target_namespace; kubectl --context $session_cluster delete clusternetworkpolicies.networking.k8s.aws $ordering_accept_policy $ordering_deny_policy" >&2
     status=1
@@ -455,6 +465,13 @@ dry_run_rejection "a Pod that opts out of the mesh in a team namespace" "Policy 
       "securityContext": {"allowPrivilegeEscalation": false, "capabilities": {"drop": ["ALL"]}}}]
   }
 }'
+# Controls: OWASP-K8S-2025 K07
+dry_run_rejection "a Certificate from the ingress-ca issuer in a team namespace" "Policy restrict-ingress-ca-issuer failed: OWASP-K8S-2025 K07" '{
+  "apiVersion": "cert-manager.io/v1", "kind": "Certificate",
+  "metadata": {"name": "storefront-listener", "namespace": "storefront"},
+  "spec": {"secretName": "storefront-listener", "dnsNames": ["storefront.example.com"],
+           "issuerRef": {"group": "cert-manager.io", "kind": "ClusterIssuer", "name": "ingress-ca"}}
+}'
 jq -s 'sort_by(.case)' <<<"${dry_run_cases[*]}" | evidence_write kyverno/dry-run-rejections.json
 
 # `kubectl logs` merges kube-bench's stderr into its stdout, so warnings can come before the
@@ -705,8 +722,10 @@ jq '[.items[] | {namespace: .metadata.namespace, name: .metadata.name, spec,
 # account token carries; all in one `kubectl create`, as each kubectl call fetches its own token. A
 # ClusterIssuer's Secret is in cert-manager's namespace (cert-manager docs, "Cluster Resource
 # Namespace"), and a review set in which cert-manager's controller cannot read it is wrong.
+# Platform controllers with cluster-wide rights stay readers (ADR 0018); a reader on the ingress
+# path or in a team namespace fails the run, as it could sign certificates cloudflared trusts.
 #
-# Controls: CIS-EKSAM-1.1.0 4.1.2
+# Controls: CIS-EKSAM-1.1.0 4.1.2, OWASP-K8S-2025 K07
 ingress_ca_namespace=cert-manager
 ingress_ca_secret=$(jq -er '.items[] | select(.metadata.name == "ingress-ca") | .spec.ca.secretName' <<<"$issuers_json") || {
   echo "evidence.sh: the CA ClusterIssuer ingress-ca, or its spec.ca.secretName, is missing; its key's readers were not reviewed." >&2
@@ -722,14 +741,20 @@ reviews=$(jq --arg namespace "$ingress_ca_namespace" --arg secret "$ingress_ca_s
         resourceAttributes: ({namespace: $namespace, verb: $verb, resource: "secrets"} + if $verb == "get" then {name: $secret} else {} end)
       }}]}' <<<"$service_accounts_json")
 answers=$(kubectl_session create -f - -o json <<<"$reviews")
+namespaces_json=$(kubectl_session get namespaces -o json)
+must_not_read=$(jq -c '[.items[] | select(.metadata.labels["k8s-hardening-test/namespace-type"]? == "team") | .metadata.name]
+    + $ARGS.positional | unique' --args cloudflared gateway flux-web <<<"$namespaces_json")
 key_readers=$(jq -s --arg namespace "$ingress_ca_namespace" --arg secret "$ingress_ca_secret" \
-  --argjson reviewed "$(jq '.items | length' <<<"$service_accounts_json")" '
+  --argjson reviewed "$(jq '.items | length' <<<"$service_accounts_json")" --argjson must_not_read "$must_not_read" '
     [.[] | if .kind == "List" then .items[] else . end | select(.status.allowed == true)
       | {serviceAccount: (.spec.user | ltrimstr("system:serviceaccount:") | sub(":"; "/")), verb: .spec.resourceAttributes.verb}]
     | group_by(.serviceAccount) | map({serviceAccount: .[0].serviceAccount, verbs: (map(.verb) | sort)})
     | if any(.serviceAccount == "cert-manager/cert-manager") then . else
         error("cert-manager/cert-manager is not among the readers of \($namespace)/\($secret), so the reviews did not ask the right question") end
-    | {secret: {namespace: $namespace, name: $secret}, serviceAccountsReviewed: $reviewed, readers: .}' <<<"$answers")
+    | [.[] | .serviceAccount | select(split("/")[0] as $account_namespace | any($must_not_read[]; . == $account_namespace))] as $forbidden
+    | if $forbidden == [] then . else
+        error("\($forbidden | join(", ")) must not read \($namespace)/\($secret): no service account in \($must_not_read | join(", ")) may (ADR 0018)") end
+    | {secret: {namespace: $namespace, name: $secret}, serviceAccountsReviewed: $reviewed, mustNotRead: $must_not_read, readers: .}' <<<"$answers")
 evidence_write kubectl/ingress-ca-key-readers.json <<<"$key_readers"
 
 # The token goes to curl through a config file, never on its command line, and no tunnel,
@@ -771,6 +796,107 @@ jq --arg name "$tunnel_name owner from the workstation" '
     [.result[] | select(.name == $name) | {name, decision, include, require, exclude}]
     | if length == 1 then .[0] else error("expected one Access policy named \($name), found \(length)") end' \
   <<<"$policies_json" | evidence_write cloudflare/access-policy.json
+
+# Controls: OWASP-K8S-2025 K06
+services_json=$(kubectl_session get services --all-namespaces -o json)
+load_balancers=$(jq '[.items[] | select(.spec.type == "LoadBalancer") | "\(.metadata.namespace)/\(.metadata.name)"] as $balancers
+    | if $balancers == [] then . else
+        error("Services of type LoadBalancer exist (\($balancers | join(", "))), so AWS would accept inbound traffic (ADR 0004)") end
+    | {servicesReviewed: (.items | length), loadBalancers: $balancers,
+       gatewayService: ([.items[] | select(.metadata.namespace == "gateway" and .metadata.name == "gateway-istio")
+           | {namespace: .metadata.namespace, name: .metadata.name, type: .spec.type, ports: [.spec.ports[] | {name, port, protocol}]}]
+         | if length == 1 then .[0] else error("expected the Gateway Service gateway/gateway-istio, found \(length)") end)}' <<<"$services_json")
+evidence_write kubectl/load-balancer-services.json <<<"$load_balancers"
+
+# The probe stands where cloudflared does: its namespace and label, which the two network policies
+# on the hop admit, and the same `ca.crt` alone. `--cacert` replaces curl's trust store, so a
+# handshake that passes is verified against the ingress CA alone, and `--connect-to` keeps the
+# public hostname as SNI and Host, as `match_sn_ito_host` does. curl's `%{certs}` shows the chain
+# (OpenSSL backend only), and its `-v` trace names a CertificateRequest as `Request CERT`.
+#
+# Controls: OWASP-K8S-2025 K07
+test_domain=$("$script_dir/confidential-value.sh" test-domain)
+gateway_host=gateway-istio.gateway.svc.cluster.local
+ingress_probe_started=1
+session_restricted_pod "$ingress_probe_pod" "$ingress_probe_namespace" "$session_curl_image" 100 '["sleep", "3600"]' \
+  '{"volumeMounts": [{"name": "ingress-ca", "mountPath": "/etc/ingress-ca", "readOnly": true}]}' |
+  jq '.metadata.labels["app.kubernetes.io/name"] = "cloudflared"
+      | .spec.volumes = [{name: "ingress-ca", secret: {secretName: "ingress-ca-trust", items: [{key: "ca.crt", path: "ca.crt"}]}}]' |
+  jq -s '{apiVersion: "v1", kind: "List", items: .}' | kubectl_session apply -f -
+kubectl_session wait --for=condition=Ready "pod/$ingress_probe_pod" -n "$ingress_probe_namespace" --timeout=10m
+if [[ "$(kubectl_session get pod "$ingress_probe_pod" -n "$ingress_probe_namespace" -o json | jq -r '.metadata.annotations["ambient.istio.io/redirection"] // "absent"')" != enabled ]]; then
+  echo "evidence.sh: the pod $ingress_probe_namespace/$ingress_probe_pod is not redirected to ztunnel, so it would not probe the Gateway from inside the mesh; nothing was written for the Gateway's listeners." >&2
+  exit 1
+fi
+
+gateway_json=$(kubectl_session get gateways.gateway.networking.k8s.io gateway -n gateway -o json)
+tls_trace=$(mktemp)
+cleanup_files+=("$tls_trace")
+listener_results=()
+while IFS=$'\t' read -r listener hostname port; do
+  tls_exit=0
+  answer=$(kubectl_session exec "$ingress_probe_pod" -n "$ingress_probe_namespace" -- curl -sS -v -o /dev/null --max-time 10 \
+    --cacert /etc/ingress-ca/ca.crt --connect-to "$hostname:443:$gateway_host:$port" \
+    -w '%{http_code}\n%{certs}' "https://$hostname/" 2>"$tls_trace") || tls_exit=$?
+  if ((tls_exit != 0)); then
+    echo "evidence.sh: the handshake with the Gateway's listener for $hostname failed (curl exit $tls_exit; 60 is a certificate that does not verify against the ingress CA): $(tail -n 3 "$tls_trace"); nothing was written for the Gateway's listeners." >&2
+    exit 1
+  fi
+  if grep -q 'TLS handshake, Request CERT' "$tls_trace"; then
+    echo "evidence.sh: the Gateway's listener for $hostname asked for a client certificate, which cloudflared cannot present (ADR 0018); nothing was written for the Gateway's listeners." >&2
+    exit 1
+  fi
+  entry=$(jq -n --arg name "$listener" --arg hostname "$hostname" --argjson port "$port" --arg answer "$answer" '
+    ($answer | split("\n")) as $lines
+    | {name: $name, hostname: $hostname, port: $port, curlExitCode: 0, verifiedAgainstIngressCaAlone: true,
+       clientCertificateRequested: false, httpStatus: ($lines[0] | tonumber),
+       chain: (reduce ($lines[1:][] | capture("^(?<key>Subject|Issuer|X509v3 Subject Alternative Name):(?<value>.*)$")?) as $field ([];
+         if $field.key == "Subject" then . + [{subject: $field.value}]
+         elif length == 0 then .
+         elif $field.key == "Issuer" then .[length - 1].issuer = $field.value
+         else .[length - 1].subjectAltName = $field.value end))}
+    | if .chain == [] then error("curl showed no certificate chain for \($hostname): is its TLS backend OpenSSL?") else . end')
+  listener_results+=("$entry")
+done < <(jq -r '.spec.listeners[] | [.name, .hostname, .port] | @tsv' <<<"$gateway_json")
+
+plain_url="http://$gateway_host:$(jq -r '.spec.listeners[0].port' <<<"$gateway_json")/"
+plain_exit=0
+plain_status=$(kubectl_session exec "$ingress_probe_pod" -n "$ingress_probe_namespace" -- curl -sS -o /dev/null --max-time 5 \
+  -H "Host: storefront.$test_domain" -w '%{http_code}' "$plain_url" 2>/dev/null) || plain_exit=$?
+if ((plain_exit == 0 || plain_exit == 6)) || [[ "$plain_status" != 000 ]]; then
+  echo "evidence.sh: plain HTTP to the Gateway's listener port was not refused as it should be (curl exit $plain_exit, HTTP status $plain_status; exit 6 is a failed lookup, which proves nothing); nothing was written for the Gateway's listeners." >&2
+  exit 1
+fi
+listeners_json=$(printf '%s\n' "${listener_results[@]}" | jq -s --argjson gateway "$gateway_json" --arg url "$plain_url" \
+  --argjson exit "$plain_exit" --arg status "$plain_status" '{
+    gateway: "\($gateway.metadata.namespace)/\($gateway.metadata.name)",
+    programmed: any($gateway.status.conditions[]?; .type == "Programmed" and .status == "True"),
+    listeners: .,
+    plainHttp: {url: $url, curlExitCode: $exit, httpStatus: $status}}')
+evidence_write ingress/gateway-listeners.json <<<"$listeners_json"
+delete_ingress_probe
+ingress_probe_started=
+
+# Until a team route exists (increment 8), the Gateway answers storefront's hostname with 404. From
+# the workstation, Access answers first, with a redirect to its login on the account's team domain,
+# whose name is masked here like the query's IDs and token.
+storefront_hostname=storefront.$test_domain
+inside_status=$(jq -r --arg hostname "$storefront_hostname" '.listeners[] | select(.hostname == $hostname) | .httpStatus' <<<"$listeners_json")
+if [[ "$inside_status" != 404 ]]; then
+  echo "evidence.sh: the Gateway answered $storefront_hostname with '${inside_status:-no listener}' from inside the mesh, not 404; once a team route exists, this check belongs to that increment. Nothing was written for it." >&2
+  exit 1
+fi
+outside=$(curl -sS -o /dev/null --max-time 15 -w '%{http_code} %{redirect_url}' "https://$storefront_hostname/")
+outside_status=${outside%% *}
+outside_location=${outside#* }
+if [[ "$outside_status" != 302 || ! "$outside_location" =~ ^https://[^/]+\.cloudflareaccess\.com/cdn-cgi/access/login/ ]]; then
+  echo "evidence.sh: from the workstation, $storefront_hostname answered $outside_status without a redirect to the Access login, so Access did not guard it; nothing was written for it." >&2
+  exit 1
+fi
+jq -n --arg hostname "$storefront_hostname" --argjson outside "$outside_status" --arg location "$outside_location" --argjson inside "$inside_status" '{
+    hostname: $hostname,
+    fromOutside: {httpStatus: $outside, redirectsTo: ($location | sub("^https://[^/]+[.]cloudflareaccess[.]com"; "https://<access-team>.cloudflareaccess.com") | sub("[?].*$"; ""))},
+    fromInsideTheMesh: {httpStatus: $inside}}' | evidence_write ingress/storefront-without-route.json
 
 # The commit is HEAD when the evidence is collected, taken to be the one the cluster was built from:
 # start.sh and any apply run from the same tree. `aws --version` prints

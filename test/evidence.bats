@@ -142,6 +142,7 @@ STUB
   canned_cloudflare
   canned_cloudflared
   canned_ingress_ca
+  canned_gateway
   export K8SHT_EVIDENCE_POLL_INTERVAL=0
   cat >"$BATS_TEST_TMPDIR/bin/kubectl" <<'STUB'
 #!/usr/bin/env bash
@@ -185,9 +186,10 @@ case "$1" in
       nodepools.karpenter.sh) cat "$CANNED/nodepools.json" ;;
       validatingwebhookconfigurations) cat "$CANNED/webhooks.json" ;;
       policyreports.wgpolicyk8s.io,clusterpolicyreports.wgpolicyk8s.io) cat "$CANNED/policy-reports.json" ;;
+      # STUB_UNMESHED is 1 for every pod, or the name of the one pod that is not redirected.
       pod) jq --arg meshed "${STUB_UNMESHED:-}" '.spec.nodeName = "i-0" + .spec.nodeSelector["karpenter.sh/nodepool"]
                | .status.podIP = (if .metadata.name == "netpol-probe" then "10.0.1.50" else "10.0.2.60" end)
-               | if $meshed == "" then .metadata.annotations["ambient.istio.io/redirection"] = "enabled" else . end' "$KSTATE/Pod-$3.json" ;;
+               | if $meshed == "" or ($meshed != "1" and $meshed != .metadata.name) then .metadata.annotations["ambient.istio.io/redirection"] = "enabled" else . end' "$KSTATE/Pod-$3.json" ;;
       peerauthentications.security.istio.io) cat "$CANNED/peerauthentications.json" ;;
       authorizationpolicies.security.istio.io) cat "$CANNED/authorizationpolicies.json" ;;
       pods)
@@ -198,6 +200,9 @@ case "$1" in
       clusterissuers.cert-manager.io) cat "$CANNED/clusterissuers.json" ;;
       certificates.cert-manager.io) cat "$CANNED/certificates.json" ;;
       serviceaccounts) cat "$CANNED/serviceaccounts.json" ;;
+      namespaces) cat "$CANNED/namespaces.json" ;;
+      services) cat "$CANNED/services.json" ;;
+      gateways.gateway.networking.k8s.io) cat "$CANNED/gateway.json" ;;
       node) cat "$CANNED/node-$3.json" ;;
       --raw) [[ "$3" == /api/v1/nodes/i-0product/proxy/configz ]] && cat "$CANNED/configz.json" ;;
       *) echo "kubectl stub: unexpected get: $*" >&2; exit 1 ;;
@@ -214,6 +219,18 @@ case "$1" in
     jq -c . "$CANNED/kube-bench.json" ;;
   exec)
     url="${*: -1}"
+    if [[ "$2" == ingress-probe ]]; then
+      printf '%s\n' "$*" >>"$BATS_TEST_TMPDIR/ingress-probe-calls"
+      [[ "$url" == http://* ]] && { printf '000'; echo "curl: (52) Empty reply from server" >&2; exit "${STUB_PLAIN_HTTP_EXIT:-52}"; }
+      [[ -n "${STUB_TLS_EXIT:-}" ]] && { printf '000'; echo "curl: (60) SSL certificate problem: unable to get local issuer certificate" >&2; exit "$STUB_TLS_EXIT"; }
+      host=${url#https://}
+      host=${host%/}
+      sed "s/HOSTNAME/$host/g" "$CANNED/tls-verbose.txt" >&2
+      [[ -n "${STUB_CLIENT_CERT:-}" ]] && echo '* TLSv1.3 (IN), TLS handshake, Request CERT (13):' >&2
+      printf '%s\n' "${STUB_INSIDE_STATUS:-404}"
+      sed "s/HOSTNAME/$host/g" "$CANNED/tls-certs.txt"
+      exit 0
+    fi
     code=28
     if [[ "$url" == *":8080/" && -z "${STUB_ORDER_BROKEN:-}" && -e "$KSTATE/ClusterNetworkPolicy-evidence-ordering-accept.json" ]]; then
       if [[ ! -e "$KSTATE/ClusterNetworkPolicy-evidence-ordering-deny.json" || -n "${STUB_ACCEPT_FIRST:-}" ]]; then code=${STUB_MESH_EXIT:-56}; fi
@@ -328,6 +345,13 @@ while (($#)); do
   url=$1
   shift
 done
+if [[ "$url" == https://storefront.* ]]; then
+  [[ -z "$config" ]] || { echo "curl stub: the request to a published hostname carries the API token" >&2; exit 1; }
+  [[ -n "${STUB_NO_ACCESS:-}" ]] && { printf '404 '; exit 0; }
+  host=${url#https://}
+  printf '302 https://k8sht-owner.cloudflareaccess.com/cdn-cgi/access/login/%s?kid=cafebabe&redirect_url=%%2F&meta=eyJraWQiOiJ4In0' "${host%/}"
+  exit 0
+fi
 [[ "$config" == *"Authorization: Bearer $CLOUDFLARE_API_TOKEN"* ]] || { echo "curl stub: no bearer header" >&2; exit 1; }
 [[ -n "${STUB_FAIL:-}" && "curl" == "$STUB_FAIL" ]] && { echo '{"success":false,"errors":[{"code":10000,"message":"Authentication error"}]}'; exit 22; }
 case "$url" in
@@ -377,7 +401,17 @@ JSON
   {"metadata": {"name": "cert-manager-webhook", "namespace": "cert-manager", "uid": "s3"}},
   {"metadata": {"name": "cloudflared", "namespace": "cloudflared", "uid": "s4"}},
   {"metadata": {"name": "kustomize-controller", "namespace": "flux-system", "uid": "s5"}},
-  {"metadata": {"name": "default", "namespace": "storefront", "uid": "s6"}}]}
+  {"metadata": {"name": "default", "namespace": "storefront", "uid": "s6"}},
+  {"metadata": {"name": "gateway-istio", "namespace": "gateway", "uid": "s7"}}]}
+JSON
+  cat >"$CANNED/namespaces.json" <<'JSON'
+{"items": [
+  {"metadata": {"name": "cert-manager", "labels": {"k8s-hardening-test/namespace-type": "platform", "kubernetes.io/metadata.name": "cert-manager"}}},
+  {"metadata": {"name": "cloudflared", "labels": {"k8s-hardening-test/namespace-type": "platform", "kubernetes.io/metadata.name": "cloudflared"}}},
+  {"metadata": {"name": "flux-system", "labels": {"kubernetes.io/metadata.name": "flux-system"}}},
+  {"metadata": {"name": "gateway", "labels": {"k8s-hardening-test/namespace-type": "platform", "kubernetes.io/metadata.name": "gateway"}}},
+  {"metadata": {"name": "payments", "labels": {"k8s-hardening-test/namespace-type": "team", "kubernetes.io/metadata.name": "payments"}}},
+  {"metadata": {"name": "storefront", "labels": {"k8s-hardening-test/namespace-type": "team", "kubernetes.io/metadata.name": "storefront"}}}]}
 JSON
   printf '%s\n' \
     'system:serviceaccount:cert-manager:cert-manager get' \
@@ -388,6 +422,63 @@ JSON
     'system:serviceaccount:flux-system:kustomize-controller get' \
     'system:serviceaccount:flux-system:kustomize-controller list' \
     'system:serviceaccount:flux-system:kustomize-controller watch' >"$CANNED/ingress-ca-readers.txt"
+}
+
+# Stub, not recorded: hand-written from the Gateway manifest and Istio's generated Service (Istio
+# 1.32.1 source); the TLS lines follow curl 8.18's `-v` trace and `%{certs}` write-out as seen on
+# the workstation on 2026-12-13 against another host, not the Gateway. Capture at the next session:
+# kubectl get gateway and services -o json, and the probe's curl stdout and stderr.
+canned_gateway() {
+  cat >"$CANNED/gateway.json" <<JSON
+{"apiVersion": "gateway.networking.k8s.io/v1", "kind": "Gateway",
+ "metadata": {"name": "gateway", "namespace": "gateway", "uid": "g1", "annotations": {"networking.istio.io/service-type": "ClusterIP"}},
+ "spec": {"gatewayClassName": "istio", "listeners": [
+   {"name": "flux", "hostname": "flux.$DOMAIN", "port": 443, "protocol": "HTTPS",
+    "tls": {"mode": "Terminate", "certificateRefs": [{"group": "", "kind": "Secret", "name": "listener-flux"}]}},
+   {"name": "storefront", "hostname": "storefront.$DOMAIN", "port": 443, "protocol": "HTTPS",
+    "tls": {"mode": "Terminate", "certificateRefs": [{"group": "", "kind": "Secret", "name": "listener-storefront"}]}}]},
+ "status": {"conditions": [{"type": "Accepted", "status": "True"}, {"type": "Programmed", "status": "True"}]}}
+JSON
+  cat >"$CANNED/services.json" <<'JSON'
+{"items": [
+  {"metadata": {"name": "kubernetes", "namespace": "default", "uid": "v1"},
+   "spec": {"type": "ClusterIP", "clusterIP": "172.20.0.1", "ports": [{"name": "https", "port": 443, "protocol": "TCP", "targetPort": 443}]}},
+  {"metadata": {"name": "gateway-istio", "namespace": "gateway", "uid": "v2"},
+   "spec": {"type": "ClusterIP", "clusterIP": "172.20.10.10",
+            "ports": [{"name": "status-port", "port": 15021, "protocol": "TCP", "appProtocol": "tcp", "targetPort": 15021},
+                      {"name": "flux", "port": 443, "protocol": "TCP", "appProtocol": "https", "targetPort": 443}]}}]}
+JSON
+  cat >"$CANNED/tls-verbose.txt" <<'TEXT'
+* Connecting to hostname: gateway-istio.gateway.svc.cluster.local
+* TLSv1.3 (OUT), TLS handshake, Client hello (1):
+* TLSv1.3 (IN), TLS handshake, Server hello (2):
+* TLSv1.3 (IN), TLS handshake, Encrypted Extensions (8):
+* TLSv1.3 (IN), TLS handshake, Certificate (11):
+* TLSv1.3 (IN), TLS handshake, CERT verify (15):
+* TLSv1.3 (IN), TLS handshake, Finished (20):
+* TLSv1.3 (OUT), TLS handshake, Finished (20):
+*   subjectAltName: "HOSTNAME" matches cert's "HOSTNAME"
+* SSL certificate verified via OpenSSL.
+TEXT
+  cat >"$CANNED/tls-certs.txt" <<'TEXT'
+Subject:
+Issuer:CN = ingress-ca
+Version:2
+Serial Number:5d1f0c3a9b7e
+X509v3 Extended Key Usage:TLS Web Server Authentication
+X509v3 Subject Alternative Name:DNS:HOSTNAME
+Cert:-----BEGIN CERTIFICATE-----
+MIIBszCCAVmgAwIBAgIQXR8MOpt+
+-----END CERTIFICATE-----
+Subject:CN = ingress-ca
+Issuer:CN = ingress-ca
+Version:2
+X509v3 Basic Constraints:critical
+CA:TRUE
+Cert:-----BEGIN CERTIFICATE-----
+MIIBbTCCAROgAwIBAgIRAKm+
+-----END CERTIFICATE-----
+TEXT
 }
 
 canned_can_i() {
@@ -631,6 +722,10 @@ TEXT
   cat >"$CANNED/rejection-Pod-mesh-opt-out.txt" <<TEXT
 $anp disallow-mesh-opt-out failed: OWASP-K8S-2025 K07: Pod mesh-opt-out sets istio.io/dataplane-mode to none, which takes it out of the mesh, so it would accept and send plaintext. Fix: remove the istio.io/dataplane-mode label from the pod, so that it keeps the namespace's ambient enrollment.
 TEXT
+  # Stub, not recorded: from restrict-ingress-ca-issuer's messageExpression; capture at the next session.
+  cat >"$CANNED/rejection-Certificate-storefront-listener.txt" <<TEXT
+$anp restrict-ingress-ca-issuer failed: OWASP-K8S-2025 K07: Certificate storefront-listener in namespace storefront asks the ingress-ca ClusterIssuer for a certificate, which cloudflared would trust as a Gateway listener; only the gateway and cloudflared namespaces may use that issuer. Fix: use another issuer, or ask platform engineering for a listener on the shared Gateway.
+TEXT
   cat >"$CANNED/rejection-Pod-host-pid-probe.txt" <<'TEXT'
 Error from server (Forbidden): error when creating "STDIN": admission webhook "vpol.validate.kyverno.svc-fail" denied the request: Policy disallow-host-pid failed: CIS-EKSAM-1.1.0 4.2.2: Pod host-pid-probe shares the host process ID namespace (hostPID is true). Fix: remove hostPID or set it to false.
 TEXT
@@ -734,11 +829,11 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
   ((status == 0))
   local readers="$REPO/evidence/kubectl/ingress-ca-key-readers.json"
   [[ "$(jq -c '.secret' "$readers")" == '{"namespace":"cert-manager","name":"ingress-ca"}' ]]
-  [[ "$(jq '.serviceAccountsReviewed' "$readers")" -eq 6 ]]
+  [[ "$(jq '.serviceAccountsReviewed' "$readers")" -eq 7 ]]
   [[ "$(jq -c '.readers[]' "$readers")" == \
     $'{"serviceAccount":"cert-manager/cert-manager","verbs":["get","list","watch"]}\n{"serviceAccount":"cert-manager/cert-manager-cainjector","verbs":["list","watch"]}\n{"serviceAccount":"flux-system/kustomize-controller","verbs":["get","list","watch"]}' ]]
   local reviews="$BATS_TEST_TMPDIR/reviews.json"
-  [[ "$(jq '.items | length' "$reviews")" -eq 18 ]]
+  [[ "$(jq '.items | length' "$reviews")" -eq 21 ]]
   [[ "$(jq -c '.items[] | select(.spec.user == "system:serviceaccount:cloudflared:cloudflared") | .spec | [.groups, .resourceAttributes]' "$reviews")" == \
     $'[["system:serviceaccounts","system:serviceaccounts:cloudflared","system:authenticated"],{"namespace":"cert-manager","verb":"get","resource":"secrets","name":"ingress-ca"}]\n[["system:serviceaccounts","system:serviceaccounts:cloudflared","system:authenticated"],{"namespace":"cert-manager","verb":"list","resource":"secrets"}]\n[["system:serviceaccounts","system:serviceaccounts:cloudflared","system:authenticated"],{"namespace":"cert-manager","verb":"watch","resource":"secrets"}]' ]]
 }
@@ -765,6 +860,145 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
   ((status != 0))
   [[ "$output" == *"cert-manager/cert-manager"* ]]
   [[ ! -e "$REPO/evidence/kubectl/ingress-ca-key-readers.json" ]]
+}
+
+@test "the key readers export names the namespaces whose service accounts must not read the key: the ingress path's and every team's" {
+  run "$EVIDENCE"
+  ((status == 0))
+  [[ "$(jq -c '.mustNotRead' "$REPO/evidence/kubectl/ingress-ca-key-readers.json")" == '["cloudflared","flux-web","gateway","payments","storefront"]' ]]
+}
+
+@test "a service account on the ingress path or in a team namespace that can read the CA key fails the run, named" {
+  local reader
+  for reader in cloudflared:cloudflared gateway:gateway-istio storefront:default; do
+    canned_ingress_ca
+    echo "system:serviceaccount:$reader list" >>"$CANNED/ingress-ca-readers.txt"
+    rm -rf "$REPO/evidence"
+    run "$EVIDENCE"
+    ((status != 0))
+    [[ "$output" == *"${reader/://}"*"must not read"* ]]
+    [[ ! -e "$REPO/evidence/kubectl/ingress-ca-key-readers.json" ]]
+  done
+}
+
+@test "no Service of type LoadBalancer exists, and the Gateway's Service is ClusterIP with its listener port" {
+  run "$EVIDENCE"
+  ((status == 0))
+  local services="$REPO/evidence/kubectl/load-balancer-services.json"
+  [[ "$(jq -c '[.servicesReviewed, .loadBalancers]' "$services")" == '[2,[]]' ]]
+  [[ "$(jq -c '.gatewayService' "$services")" == \
+    '{"namespace":"gateway","name":"gateway-istio","type":"ClusterIP","ports":[{"name":"status-port","port":15021,"protocol":"TCP"},{"name":"flux","port":443,"protocol":"TCP"}]}' ]]
+  run ! grep -e 172.20 -e '"uid"' "$services"
+}
+
+@test "a Service of type LoadBalancer anywhere fails the run and is named" {
+  jq '.items += [{"metadata": {"name": "web", "namespace": "storefront"}, "spec": {"type": "LoadBalancer", "ports": [{"port": 80}]}}]' \
+    "$CANNED/services.json" >"$CANNED/edited.json"
+  mv "$CANNED/edited.json" "$CANNED/services.json"
+  run "$EVIDENCE"
+  ((status != 0))
+  [[ "$output" == *"storefront/web"* ]]
+  [[ ! -e "$REPO/evidence/kubectl/load-balancer-services.json" ]]
+}
+
+@test "each Gateway listener's handshake is recorded from inside the mesh: verified against the ingress CA alone, with its chain, and no client certificate asked" {
+  run "$EVIDENCE"
+  ((status == 0))
+  local listeners="$REPO/evidence/ingress/gateway-listeners.json"
+  [[ "$(jq -c '[.gateway, .programmed]' "$listeners")" == '["gateway/gateway",true]' ]]
+  [[ "$(jq -r '.listeners[] | "\(.name) \(.hostname) \(.port) \(.curlExitCode) \(.verifiedAgainstIngressCaAlone) \(.clientCertificateRequested) \(.httpStatus)"' "$listeners")" == \
+    $'flux flux.<test-domain> 443 0 true false 404\nstorefront storefront.<test-domain> 443 0 true false 404' ]]
+  [[ "$(jq -c '.listeners[1].chain' "$listeners")" == \
+    '[{"subject":"","issuer":"CN = ingress-ca","subjectAltName":"DNS:storefront.<test-domain>"},{"subject":"CN = ingress-ca","issuer":"CN = ingress-ca"}]' ]]
+  local calls="$BATS_TEST_TMPDIR/ingress-probe-calls"
+  grep -q -F -- "--cacert /etc/ingress-ca/ca.crt --connect-to storefront.$DOMAIN:443:gateway-istio.gateway.svc.cluster.local:443" "$calls"
+  grep -q -F -- "https://flux.$DOMAIN/" "$calls"
+  run ! grep -E -- ' (-k|--insecure) ' "$calls"
+}
+
+@test "the in-mesh probe runs where cloudflared does: its namespace and label, the CA's certificate alone, PSA restricted" {
+  run "$EVIDENCE"
+  ((status == 0))
+  local pod
+  pod=$(jq -c 'select(.items?) | .items[] | select(.kind == "Pod" and .metadata.name == "ingress-probe")' "$KUBECTL_APPLIED")
+  [[ "$(jq -c '[.metadata.namespace, .metadata.labels["app.kubernetes.io/name"], .spec.automountServiceAccountToken, .spec.securityContext.seccompProfile.type]' <<<"$pod")" == \
+    '["cloudflared","cloudflared",false,"RuntimeDefault"]' ]]
+  [[ "$(jq -c '.spec.volumes' <<<"$pod")" == '[{"name":"ingress-ca","secret":{"secretName":"ingress-ca-trust","items":[{"key":"ca.crt","path":"ca.crt"}]}}]' ]]
+  [[ "$(jq -c '.spec.containers[0].volumeMounts' <<<"$pod")" == '[{"name":"ingress-ca","mountPath":"/etc/ingress-ca","readOnly":true}]' ]]
+  [[ "$(jq -r '.spec.containers[0].image' <<<"$pod")" =~ @sha256:[0-9a-f]{64}$ ]]
+  [[ ! -e "$KSTATE/Pod-ingress-probe.json" ]]
+}
+
+@test "an in-mesh probe that ztunnel does not redirect fails the run, and the probe pod is deleted" {
+  STUB_UNMESHED=ingress-probe run "$EVIDENCE"
+  ((status != 0))
+  [[ "$output" == *"cloudflared/ingress-probe is not redirected to ztunnel"* ]]
+  [[ ! -e "$REPO/evidence/ingress/gateway-listeners.json" ]]
+  [[ ! -e "$KSTATE/Pod-ingress-probe.json" ]]
+}
+
+@test "a listener that asks for a client certificate fails the run" {
+  STUB_CLIENT_CERT=1 run "$EVIDENCE"
+  ((status != 0))
+  [[ "$output" == *"flux.$DOMAIN"*"client certificate"* ]]
+  [[ ! -e "$REPO/evidence/ingress/gateway-listeners.json" ]]
+  [[ ! -e "$KSTATE/Pod-ingress-probe.json" ]]
+}
+
+@test "a listener whose certificate does not verify against the ingress CA fails the run" {
+  STUB_TLS_EXIT=60 run "$EVIDENCE"
+  ((status != 0))
+  [[ "$output" == *"flux.$DOMAIN"*"curl exit 60"* ]]
+  [[ ! -e "$REPO/evidence/ingress/gateway-listeners.json" ]]
+}
+
+@test "plain HTTP to the Gateway's listener port gets no HTTP answer, recorded with curl's exit code" {
+  run "$EVIDENCE"
+  ((status == 0))
+  [[ "$(jq -c '.plainHttp' "$REPO/evidence/ingress/gateway-listeners.json")" == \
+    '{"url":"http://gateway-istio.gateway.svc.cluster.local:443/","curlExitCode":52,"httpStatus":"000"}' ]]
+}
+
+@test "plain HTTP that gets through, or that fails on the name lookup, fails the run" {
+  local exit_code
+  for exit_code in 0 6; do
+    rm -rf "$REPO/evidence"
+    STUB_PLAIN_HTTP_EXIT=$exit_code run "$EVIDENCE"
+    ((status != 0))
+    [[ "$output" == *"plain HTTP"*"curl exit $exit_code"* ]]
+    [[ ! -e "$REPO/evidence/ingress/gateway-listeners.json" ]]
+  done
+}
+
+@test "storefront without a route is recorded twice: Access's redirect from outside, the Gateway's 404 from inside the mesh" {
+  run "$EVIDENCE"
+  ((status == 0))
+  [[ "$(jq -c . "$REPO/evidence/ingress/storefront-without-route.json")" == \
+    '{"hostname":"storefront.<test-domain>","fromOutside":{"httpStatus":302,"redirectsTo":"https://<access-team>.cloudflareaccess.com/cdn-cgi/access/login/storefront.<test-domain>"},"fromInsideTheMesh":{"httpStatus":404}}' ]]
+  run ! grep -r -e k8sht-owner -e cafebabe -e eyJ "$REPO/evidence/ingress"
+}
+
+@test "a storefront that answers other than 404 from inside the mesh fails the run" {
+  STUB_INSIDE_STATUS=200 run "$EVIDENCE"
+  ((status != 0))
+  [[ "$output" == *"storefront"*"200"*"404"* ]]
+  [[ ! -e "$REPO/evidence/ingress/storefront-without-route.json" ]]
+}
+
+@test "an outside request to storefront that Access does not redirect to its login fails the run" {
+  STUB_NO_ACCESS=1 run "$EVIDENCE"
+  ((status != 0))
+  [[ "$output" == *"Access"* ]]
+  [[ ! -e "$REPO/evidence/ingress/storefront-without-route.json" ]]
+}
+
+@test "a Certificate from the ingress-ca issuer in a team namespace is recorded as refused by restrict-ingress-ca-issuer" {
+  run "$EVIDENCE"
+  ((status == 0))
+  local rejections="$REPO/evidence/kyverno/dry-run-rejections.json"
+  [[ "$(jq -c '.[] | select(.case | startswith("a Certificate")) | .request | [.kind, .metadata.namespace, .spec.issuerRef]' "$rejections")" == \
+    '["Certificate","storefront",{"group":"cert-manager.io","kind":"ClusterIssuer","name":"ingress-ca"}]' ]]
+  [[ "$(jq -r '.[] | select(.case | startswith("a Certificate")) | .message' "$rejections")" == *'Policy restrict-ingress-ca-issuer failed: OWASP-K8S-2025 K07: '*'. Fix: '* ]]
 }
 
 @test "the review answers are read whether kubectl prints them one after another or as a List" {
@@ -1019,7 +1253,7 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
   ((status == 0))
   grep -q -- "--context k8sht apply --dry-run=server -f -" "$KUBECTL_CALLS"
   local rejections="$REPO/evidence/kyverno/dry-run-rejections.json"
-  [[ "$(jq -r '.[] | .case' "$rejections")" == $'a Deployment in default\na Deployment without allowPrivilegeEscalation in the kube-bench namespace\na Namespace without a PSA level\na Namespace without a type and owner\na NodePort Service in default\na Pod that opts out of the mesh in a team namespace\na hostPID Pod under another name in the kube-bench namespace\na privileged Pod in default\nan ApplicationNetworkPolicy named platform-egress in a team namespace\nan ApplicationNetworkPolicy with *.amazonaws.com in a team namespace\nan ApplicationNetworkPolicy with an AWS host and no Pod Identity opt-in in a team namespace\nan ApplicationNetworkPolicy with an ipBlock in a team namespace\nan ApplicationNetworkPolicy with the domain name * in a team namespace (rejected by the CRD schema)\nan ApplicationNetworkPolicy with the domain name *.com in a team namespace (rejected by the CRD schema)' ]]
+  [[ "$(jq -r '.[] | .case' "$rejections")" == $'a Certificate from the ingress-ca issuer in a team namespace\na Deployment in default\na Deployment without allowPrivilegeEscalation in the kube-bench namespace\na Namespace without a PSA level\na Namespace without a type and owner\na NodePort Service in default\na Pod that opts out of the mesh in a team namespace\na hostPID Pod under another name in the kube-bench namespace\na privileged Pod in default\nan ApplicationNetworkPolicy named platform-egress in a team namespace\nan ApplicationNetworkPolicy with *.amazonaws.com in a team namespace\nan ApplicationNetworkPolicy with an AWS host and no Pod Identity opt-in in a team namespace\nan ApplicationNetworkPolicy with an ipBlock in a team namespace\nan ApplicationNetworkPolicy with the domain name * in a team namespace (rejected by the CRD schema)\nan ApplicationNetworkPolicy with the domain name *.com in a team namespace (rejected by the CRD schema)' ]]
   [[ "$(jq -r '.[] | select(.case | startswith("a hostPID Pod")) | .message' "$rejections")" == *'Policy disallow-host-pid failed: CIS-EKSAM-1.1.0 4.2.2: '*'. Fix: remove hostPID'* ]]
   [[ "$(jq -c '.[] | select(.case | startswith("a hostPID Pod")) | .request | [.metadata.namespace, .metadata.name, .spec.hostPID]' "$rejections")" == '["k8sht-evidence-kube-bench","host-pid-probe",true]' ]]
   [[ "$(jq -c '.[] | select(.case == "a NodePort Service in default") | .request | [.kind, .metadata.namespace, .spec.type]' "$rejections")" == '["Service","default","NodePort"]' ]]

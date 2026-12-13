@@ -70,6 +70,12 @@ The chosen path:
 - **cert-manager's chart is pinned by digest, not verified by Flux.** cert-manager signs with a
   KMS key and SHA-512 digests; Flux's source-controller checks public-key signatures with SHA-256
   only. The chart is `OWASP-K8S-2025 K04` partial under ADR 0012.
+- **Platform controllers can still read the CA key.** Controllers with cluster-wide rights to
+  Secrets (Flux, istiod, cert-manager's cainjector, some `kube-system` controllers) remain readers
+  of the key's Secret. `mise run evidence` lists every reader and fails if a service account on the
+  ingress path (`cloudflared`, `gateway`, `flux-web`) or in a team namespace can read it. A Kyverno
+  policy admits certificates from the CA's issuer only in the `gateway` and `cloudflared`
+  namespaces, so no team can get one signed for a published hostname.
 - **cert-manager stays out of the mesh.** The API server calls its webhook and cannot speak mesh
   mTLS, as for Kyverno (ADR 0011).
 - **The production alternative** is AWS Private CA or the company's PKI behind a cert-manager

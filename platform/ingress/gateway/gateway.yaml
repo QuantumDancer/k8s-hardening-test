@@ -1,0 +1,74 @@
+# - The `istio` class defaults to a `LoadBalancer` Service; istiod reads the service type from the
+#   Gateway's own annotations, not from `spec.infrastructure` (deploymentcontroller.go, 1.32.1).
+# - No `spec.tls.frontend`: cloudflared cannot present a client certificate (cloudflared#860), so
+#   the listeners must not ask for one; network policy decides who connects.
+#
+# Controls: OWASP-K8S-2025 K06, OWASP-K8S-2025 K07
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: gateway
+  namespace: gateway
+  annotations:
+    networking.istio.io/service-type: ClusterIP
+spec:
+  gatewayClassName: istio
+  infrastructure:
+    parametersRef:
+      group: ""
+      kind: ConfigMap
+      name: gateway-options
+  listeners:
+    - name: flux
+      hostname: flux.${test_domain}
+      port: 443
+      protocol: HTTPS
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: listener-flux
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              kubernetes.io/metadata.name: flux-web
+    - name: storefront
+      hostname: storefront.${test_domain}
+      port: 443
+      protocol: HTTPS
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: listener-storefront
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              kubernetes.io/metadata.name: storefront
+---
+# istiod's Gateway template sets no seccomp profile while the chart's `gateways.seccompProfile` is
+# empty, so PSA `restricted` would refuse the pod; this overlay sets it, so that the istiod release
+# stays free of platform overrides (ADR 0011).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gateway-options
+  namespace: gateway
+data:
+  deployment: |
+    spec:
+      replicas: 1
+      template:
+        spec:
+          securityContext:
+            seccompProfile:
+              type: RuntimeDefault
+          nodeSelector:
+            karpenter.sh/nodepool: platform
+          tolerations:
+            - key: k8s-hardening-test/pool
+              operator: Equal
+              value: platform
+              effect: NoSchedule
