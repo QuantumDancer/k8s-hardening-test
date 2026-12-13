@@ -28,11 +28,23 @@ ingress_probe_namespace=cloudflared
 delete_ingress_probe() {
   kubectl_session delete pod "$ingress_probe_pod" -n "$ingress_probe_namespace" --ignore-not-found --wait=true --timeout=5m
 }
+flux_web_probe_started=
+flux_web_probe_namespace=k8sht-evidence-flux-web
+flux_web_probe_pod=flux-web-probe
+flux_web_probe_allowance=evidence-probe-ingress
+delete_flux_web_probe() {
+  kubectl_session delete networkpolicy "$flux_web_probe_allowance" -n flux-web --ignore-not-found &&
+    kubectl_session delete namespace "$flux_web_probe_namespace" --ignore-not-found --wait=true --timeout=5m
+}
 on_exit() {
   local status=$?
   rm -f "${cleanup_files[@]}"
   if [[ -n "$ingress_probe_started" ]] && ! delete_ingress_probe; then
     echo "evidence.sh: the Gateway probe's pod may be left behind; delete it with: kubectl --context $session_cluster delete pod $ingress_probe_pod -n $ingress_probe_namespace" >&2
+    status=1
+  fi
+  if [[ -n "$flux_web_probe_started" ]] && ! delete_flux_web_probe; then
+    echo "evidence.sh: the flux-web probe's namespace or its allowance in flux-web may be left behind; delete them with: kubectl --context $session_cluster delete networkpolicy $flux_web_probe_allowance -n flux-web; kubectl --context $session_cluster delete namespace $flux_web_probe_namespace" >&2
     status=1
   fi
   if [[ -n "$segmentation_started" ]] && ! delete_segmentation_objects; then
@@ -48,6 +60,25 @@ on_exit() {
 }
 trap on_exit EXIT
 trap 'exit 130' INT TERM
+
+# shellcheck disable=SC2016
+jq_defs='
+  def exactly_one($what): if length == 1 then .[0] else error("expected one \($what), found \(length)") end;
+  def review($user; $groups; $attributes): {apiVersion: "authorization.k8s.io/v1", kind: "SubjectAccessReview",
+    spec: {user: $user, groups: $groups, resourceAttributes: $attributes}};
+  def service_account($namespace; $name): ["system:serviceaccount:\($namespace):\($name)",
+    ["system:serviceaccounts", "system:serviceaccounts:\($namespace)", "system:authenticated"]];
+  def review_answers: [.[] | if .kind == "List" then .items[] else . end];
+  def ztunnel_field($name): (capture("\($name)=\"?(?<v>[^\" ]*)\"?( |$)")? // {v: null}).v;
+  def ztunnel_refusal: {direction: ((capture("direction=\"?(?<d>[a-z]+)")? // {d: null}).d),
+    error: ((capture("error=\"(?<e>[^\"]*)\"")? // {e: null}).e)};
+'
+require_redirected() {
+  if [[ "$(kubectl_session get pod "$2" -n "$1" -o json | jq -r '.metadata.annotations["ambient.istio.io/redirection"] // "absent"')" != enabled ]]; then
+    echo "evidence.sh: the pod $1/$2 is not redirected to ztunnel, so $3; nothing was written for it." >&2
+    exit 1
+  fi
+}
 
 cluster=$session_cluster
 aws_provisioner() {
@@ -647,21 +678,26 @@ fi
 
 # `--tail=-1` because a selector's default is 10 lines per pod. The line's exact field names are
 # those of ztunnel's access log (Istio docs, "Observability"; unverified against this version, see
-# test/fixtures/README.md), so the match is deliberately loose: `policy rejection` and the two
-# namespaces, from the field or from the SPIFFE identity.
-mesh_refusals='[]'
-for ((attempt = 1; attempt <= 12; attempt++)); do
-  mesh_refusals=$(kubectl_session logs -n istio-system -l app=ztunnel --tail=-1 --since=15m |
-    jq -Rsc --arg src "$segmentation_probe_namespace" --arg dst "$segmentation_target_namespace" --arg dst_pod "$segmentation_target_pod" '
-      [split("\n")[]
-        | select(contains("policy rejection")
-                 and test("src\\.namespace=\"?\($src)\"?( |$)|/ns/\($src)/")
-                 and test("dst\\.namespace=\"?\($dst)\"?( |$)|dst\\.workload=\"?\($dst_pod)\"?( |$)|/ns/\($dst)/"))
-        | {direction: ((capture("direction=\"?(?<d>[a-z]+)")? // {d: null}).d),
-           error: ((capture("error=\"(?<e>[^\"]*)\"")? // {e: null}).e)}] | unique')
-  [[ "$mesh_refusals" != '[]' ]] && break
-  sleep "$poll_interval"
-done
+# test/fixtures/README.md), so every match is deliberately loose: here `policy rejection` and the
+# two namespaces, from the field or from the SPIFFE identity.
+ztunnel_lines() {
+  local filter=$1 lines='[]' attempt
+  shift
+  for ((attempt = 1; attempt <= 12; attempt++)); do
+    lines=$(kubectl_session logs -n istio-system -l app=ztunnel --tail=-1 --since=15m |
+      jq -Rsc "$@" "$jq_defs"'[split("\n")[] | '"$filter"'] | unique')
+    [[ "$lines" != '[]' ]] && break
+    sleep "$poll_interval"
+  done
+  printf '%s\n' "$lines"
+}
+# shellcheck disable=SC2016
+mesh_refusals=$(ztunnel_lines '
+    select(contains("policy rejection")
+           and test("src\\.namespace=\"?\($src)\"?( |$)|/ns/\($src)/")
+           and test("dst\\.namespace=\"?\($dst)\"?( |$)|dst\\.workload=\"?\($dst_pod)\"?( |$)|/ns/\($dst)/"))
+    | ztunnel_refusal' \
+  --arg src "$segmentation_probe_namespace" --arg dst "$segmentation_target_namespace" --arg dst_pod "$segmentation_target_pod")
 probe_results+=("$(jq -n --arg destination "a pod in $segmentation_target_namespace" --argjson exit "$accept_exit" --argjson lines "$mesh_refusals" '
   {call: "a call to a pod in another team namespace, with the network policy opened", destination: $destination,
    port: 8080, networkPort: 15008, curlExitCode: $exit, result: "refused", refusedBy: "mesh AuthorizationPolicy",
@@ -698,7 +734,7 @@ probe_started=
 #
 # Controls: CIS-EKSAM-1.1.0 4.4.1, OWASP-K8S-2025 K08
 kubectl_session get pods -n cloudflared -l app.kubernetes.io/name=cloudflared -o json |
-  jq 'if (.items | length) == 1 then .items[0] else error("expected one cloudflared pod, found \(.items | length)") end
+  jq "$jq_defs"'.items | exactly_one("cloudflared pod")
       | {ready: (any(.status.conditions[]?; .type == "Ready" and .status == "True")),
          serviceAccountName: .spec.serviceAccountName,
          automountServiceAccountToken: .spec.automountServiceAccountToken,
@@ -732,21 +768,18 @@ ingress_ca_secret=$(jq -er '.items[] | select(.metadata.name == "ingress-ca") | 
   exit 1
 }
 service_accounts_json=$(kubectl_session get serviceaccounts --all-namespaces -o json)
-reviews=$(jq --arg namespace "$ingress_ca_namespace" --arg secret "$ingress_ca_secret" '{apiVersion: "v1", kind: "List", items: [
-    .items[] | .metadata as $account | ("get", "list", "watch") as $verb | {
-      apiVersion: "authorization.k8s.io/v1", kind: "SubjectAccessReview",
-      spec: {
-        user: "system:serviceaccount:\($account.namespace):\($account.name)",
-        groups: ["system:serviceaccounts", "system:serviceaccounts:\($account.namespace)", "system:authenticated"],
-        resourceAttributes: ({namespace: $namespace, verb: $verb, resource: "secrets"} + if $verb == "get" then {name: $secret} else {} end)
-      }}]}' <<<"$service_accounts_json")
+reviews=$(jq --arg namespace "$ingress_ca_namespace" --arg secret "$ingress_ca_secret" "$jq_defs"'{apiVersion: "v1", kind: "List", items: [
+    .items[] | .metadata as $account | ("get", "list", "watch") as $verb
+    | service_account($account.namespace; $account.name) as [$user, $groups]
+    | review($user; $groups; ({namespace: $namespace, verb: $verb, resource: "secrets"} + if $verb == "get" then {name: $secret} else {} end))]}' \
+  <<<"$service_accounts_json")
 answers=$(kubectl_session create -f - -o json <<<"$reviews")
 namespaces_json=$(kubectl_session get namespaces -o json)
 must_not_read=$(jq -c '[.items[] | select(.metadata.labels["k8s-hardening-test/namespace-type"]? == "team") | .metadata.name]
     + $ARGS.positional | unique' --args cloudflared gateway flux-web <<<"$namespaces_json")
 key_readers=$(jq -s --arg namespace "$ingress_ca_namespace" --arg secret "$ingress_ca_secret" \
-  --argjson reviewed "$(jq '.items | length' <<<"$service_accounts_json")" --argjson must_not_read "$must_not_read" '
-    [.[] | if .kind == "List" then .items[] else . end | select(.status.allowed == true)
+  --argjson reviewed "$(jq '.items | length' <<<"$service_accounts_json")" --argjson must_not_read "$must_not_read" "$jq_defs"'
+    [review_answers[] | select(.status.allowed == true)
       | {serviceAccount: (.spec.user | ltrimstr("system:serviceaccount:") | sub(":"; "/")), verb: .spec.resourceAttributes.verb}]
     | group_by(.serviceAccount) | map({serviceAccount: .[0].serviceAccount, verbs: (map(.verb) | sort)})
     | if any(.serviceAccount == "cert-manager/cert-manager") then . else
@@ -766,13 +799,11 @@ evidence_write kubectl/ingress-ca-key-readers.json <<<"$key_readers"
 # Controls: CIS-EKSAM-1.1.0 4.1.2, CIS-EKSAM-1.1.0 4.1.8, OWASP-K8S-2025 K06
 flux_web_release_json=$(kubectl_session get helmreleases.helm.toolkit.fluxcd.io flux-web -n flux-web -o json)
 flux_web_deployment_json=$(kubectl_session get deployment flux-web -n flux-web -o json)
-flux_web_reviews=$(jq -n --argjson release "$flux_web_release_json" --argjson deployment "$flux_web_deployment_json" '
+flux_web_reviews=$(jq -n --argjson release "$flux_web_release_json" --argjson deployment "$flux_web_deployment_json" "$jq_defs"'
     ($release.spec.values.web.config.authentication.anonymous // error("the flux-web HelmRelease names no anonymous identity")) as $ui
     | ($deployment.spec.template.spec.serviceAccountName // "default") as $account
-    | def review($user; $groups; $attributes): {apiVersion: "authorization.k8s.io/v1", kind: "SubjectAccessReview",
-        spec: {user: $user, groups: $groups, resourceAttributes: $attributes}};
-      [$ui.username, ($ui.groups + ["system:authenticated"])] as [$ui_user, $ui_groups]
-    | ["system:serviceaccount:flux-web:\($account)", ["system:serviceaccounts", "system:serviceaccounts:flux-web", "system:authenticated"]] as [$sa_user, $sa_groups]
+    | [$ui.username, ($ui.groups + ["system:authenticated"])] as [$ui_user, $ui_groups]
+    | service_account("flux-web"; $account) as [$sa_user, $sa_groups]
     | {apiVersion: "v1", kind: "List", items: [
         (([$ui_user, $ui_groups], [$sa_user, $sa_groups]) as [$user, $groups] | ("secrets", "configmaps") as $resource | ("get", "list", "watch") as $verb
           | review($user; $groups; {verb: $verb, resource: $resource})),
@@ -781,9 +812,9 @@ flux_web_reviews=$(jq -n --argjson release "$flux_web_release_json" --argjson de
         ($ui.groups[] as $group | review($sa_user; $sa_groups; {verb: "impersonate", resource: "groups", name: $group})),
         review($sa_user; $sa_groups; {verb: "impersonate", resource: "groups", name: "system:masters"})]}')
 flux_web_answers=$(kubectl_session create -f - -o json <<<"$flux_web_reviews")
-flux_web_access=$(jq -s --argjson release "$flux_web_release_json" --argjson deployment "$flux_web_deployment_json" '
+flux_web_access=$(jq -s --argjson release "$flux_web_release_json" --argjson deployment "$flux_web_deployment_json" "$jq_defs"'
     $release.spec.values.web.config.authentication.anonymous as $ui
-    | [.[] | if .kind == "List" then .items[] else . end | .spec.resourceAttributes as $r
+    | [review_answers[] | .spec.resourceAttributes as $r
         | {as: (if .spec.user == $ui.username then "ui" else "server" end), verb: $r.verb,
            resource: ($r.resource + if ($r.group // "") != "" then "." + $r.group else "" end), name: $r.name,
            allowed: (.status.allowed == true)}
@@ -799,7 +830,7 @@ flux_web_access=$(jq -s --argjson release "$flux_web_release_json" --argjson dep
        answers: ($answers | map(del(.expected)) | sort_by(.as, .resource, .verb, .name))}' <<<"$flux_web_answers")
 evidence_write kubectl/flux-web-access-reviews.json <<<"$flux_web_access"
 
-# With `web.enabled: false` the chart sets `WEB_SERVER_PORT` to 0, which keeps the operator from
+# With `web.enabled: false` the chart sets `WEB_SERVER_PORT` to 0, which keeps the Flux Operator from
 # starting its web server, and renders neither the `http-web` port nor the Service's 9080 (chart
 # 0.64.1 templates/deployment.yaml and service.yaml, cmd/operator/main.go).
 #
@@ -818,9 +849,10 @@ operator_without_ui=$(jq -n --argjson deployment "$operator_deployment_json" --a
 evidence_write kubectl/flux-operator-without-ui.json <<<"$operator_without_ui"
 
 # The token goes to curl through a config file, never on its command line, and no tunnel,
-# application or policy ID is kept. Endpoints are from the Cloudflare API reference (cfd_tunnel,
-# cfd_tunnel/{id}/configurations, access/apps, access/policies); the response shapes are the
-# provider's schema (v5.30.0), unverified live.
+# application, policy or identity provider ID is kept. Endpoints are from the Cloudflare API
+# reference (cfd_tunnel, cfd_tunnel/{id}/configurations, access/apps, access/policies,
+# access/identity_providers); the response shapes are the provider's schema (v5.30.0), unverified
+# live.
 #
 # Controls: OWASP-K8S-2025 K06
 cloudflare_account_id=$("$script_dir/confidential-value.sh" cloudflare-account-id)
@@ -835,7 +867,7 @@ cloudflare_get() {
 }
 tunnel_name=$session_cluster
 tunnels_json=$(cloudflare_get "cfd_tunnel?name=$tunnel_name&is_deleted=false")
-tunnel_id=$(jq -er --arg name "$tunnel_name" '.result | if length == 1 then .[0].id else error("expected one tunnel named \($name), found \(length)") end' <<<"$tunnels_json")
+tunnel_id=$(jq -er --arg name "$tunnel_name" "$jq_defs"'.result | exactly_one("tunnel named \($name)") | .id' <<<"$tunnels_json")
 jq '.result[0] | {status}' <<<"$tunnels_json" | evidence_write cloudflare/tunnel-status.json
 routes_json=$(cloudflare_get "cfd_tunnel/$tunnel_id/configurations")
 jq '{ingress: [.result.config.ingress[]
@@ -846,26 +878,32 @@ jq '{ingress: [.result.config.ingress[]
 
 apps_json=$(cloudflare_get access/apps)
 policies_json=$(cloudflare_get access/policies)
-jq --arg name "$tunnel_name published hostnames" '
-    [.result[] | select(.name == $name)
-      | {name, type, destinations: ([.destinations[]? | {type, uri}] | sort_by(.uri)), session_duration,
-         policies: [.policies[]? | {name, decision, precedence}]}]
-    | if length == 1 then .[0] else error("expected one Access application named \($name), found \(length)") end' \
-  <<<"$apps_json" | evidence_write cloudflare/access-application.json
-jq --arg name "$tunnel_name owner from the workstation" '
+identity_providers_json=$(cloudflare_get access/identity_providers)
+access_application=$(jq --arg name "$tunnel_name published hostnames" --argjson providers "$identity_providers_json" "$jq_defs"'
+    [.result[] | select(.name == $name)] | exactly_one("Access application named \($name)")
+    | (.allowed_idps // []) as $ids
+    | {name, type, destinations: ([.destinations[]? | {type, uri}] | sort_by(.uri)), session_duration,
+       allowedIdps: [$providers.result[] | select(.id as $id | $ids | index($id)) | {type, name}],
+       policies: [.policies[]? | {name, decision, precedence}]}
+    | if ($ids | length) == 1 and (.allowedIdps | map(.type)) == ["onetimepin"] then . else
+        error("the Access application allows other login methods than the one-time PIN alone (\(.allowedIdps | map(.type)) for \($ids | length) allowed IDs; none means all of the account'\''s)") end' \
+  <<<"$apps_json")
+evidence_write cloudflare/access-application.json <<<"$access_application"
+access_policy=$(jq --arg name "$tunnel_name owner from the workstation" "$jq_defs"'
     [.result[] | select(.name == $name) | {name, decision, include, require, exclude}]
-    | if length == 1 then .[0] else error("expected one Access policy named \($name), found \(length)") end' \
-  <<<"$policies_json" | evidence_write cloudflare/access-policy.json
+    | exactly_one("Access policy named \($name)")' \
+  <<<"$policies_json")
+evidence_write cloudflare/access-policy.json <<<"$access_policy"
 
 # Controls: OWASP-K8S-2025 K06, CIS-EKSAM-1.1.0 5.4.4
 services_json=$(kubectl_session get services --all-namespaces -o json)
-load_balancers=$(jq '[.items[] | select(.spec.type == "LoadBalancer") | "\(.metadata.namespace)/\(.metadata.name)"] as $balancers
+load_balancers=$(jq "$jq_defs"'[.items[] | select(.spec.type == "LoadBalancer") | "\(.metadata.namespace)/\(.metadata.name)"] as $balancers
     | if $balancers == [] then . else
         error("Services of type LoadBalancer exist (\($balancers | join(", "))), so AWS would accept inbound traffic (ADR 0004)") end
     | {servicesReviewed: (.items | length), loadBalancers: $balancers,
        gatewayService: ([.items[] | select(.metadata.namespace == "gateway" and .metadata.name == "gateway-istio")
            | {namespace: .metadata.namespace, name: .metadata.name, type: .spec.type, ports: [.spec.ports[] | {name, port, protocol}]}]
-         | if length == 1 then .[0] else error("expected the Gateway Service gateway/gateway-istio, found \(length)") end)}' <<<"$services_json")
+         | exactly_one("Gateway Service gateway/gateway-istio"))}' <<<"$services_json")
 evidence_write kubectl/load-balancer-services.json <<<"$load_balancers"
 
 # The probe stands where cloudflared does: its namespace and label, which the two network policies
@@ -884,10 +922,7 @@ session_restricted_pod "$ingress_probe_pod" "$ingress_probe_namespace" "$session
       | .spec.volumes = [{name: "ingress-ca", secret: {secretName: "ingress-ca-trust", items: [{key: "ca.crt", path: "ca.crt"}]}}]' |
   jq -s '{apiVersion: "v1", kind: "List", items: .}' | kubectl_session apply -f -
 kubectl_session wait --for=condition=Ready "pod/$ingress_probe_pod" -n "$ingress_probe_namespace" --timeout=10m
-if [[ "$(kubectl_session get pod "$ingress_probe_pod" -n "$ingress_probe_namespace" -o json | jq -r '.metadata.annotations["ambient.istio.io/redirection"] // "absent"')" != enabled ]]; then
-  echo "evidence.sh: the pod $ingress_probe_namespace/$ingress_probe_pod is not redirected to ztunnel, so it would not probe the Gateway from inside the mesh; nothing was written for the Gateway's listeners." >&2
-  exit 1
-fi
+require_redirected "$ingress_probe_namespace" "$ingress_probe_pod" "it would not probe the Gateway from inside the mesh"
 
 gateway_json=$(kubectl_session get gateways.gateway.networking.k8s.io gateway -n gateway -o json)
 tls_trace=$(mktemp)
@@ -935,8 +970,11 @@ listeners_json=$(printf '%s\n' "${listener_results[@]}" | jq -s --argjson gatewa
     plainHttp: {url: $url, curlExitCode: $exit, httpStatus: $status}}')
 evidence_write ingress/gateway-listeners.json <<<"$listeners_json"
 
-# cloudflared's position is where a compromised internet-facing pod would sit: from there the UI
-# must be unreachable except through the Gateway.
+# The UI must be unreachable except through the Gateway. From cloudflared's position (a compromised
+# internet-facing pod) its own egress policy drops the call, so a second meshed probe sits in a
+# namespace whose egress allows flux-web's mesh port: with flux-web's ingress opened to it, the
+# AuthorizationPolicy must refuse the call; without, the ingress policy must drop it (curl's 28).
+# A policy change takes a moment to reach the node, so both phases poll.
 #
 # Controls: OWASP-K8S-2025 K06, OWASP-K8S-2025 K07
 flux_web_url=http://flux-web.flux-web.svc.cluster.local:9080/
@@ -945,10 +983,76 @@ if [[ "$blocked_exit_codes" != *" $outside_exit "* ]]; then
   echo "evidence.sh: the call from $ingress_probe_namespace/$ingress_probe_pod to the Flux UI at $flux_web_url was not blocked as it should be (curl exit $outside_exit, not one of$blocked_exit_codes); nothing was written for it." >&2
   exit 1
 fi
-jq -n --arg from "$ingress_probe_namespace/$ingress_probe_pod" --arg url "$flux_web_url" --argjson exit "$outside_exit" \
-  '{from: $from, url: $url, curlExitCode: $exit, result: "blocked"}' | evidence_write ingress/flux-web-from-outside-the-gateway.json
 delete_ingress_probe
 ingress_probe_started=
+
+flux_web_probe_started=1
+{
+  jq -n --argjson classification "$classification_labels" --arg namespace "$flux_web_probe_namespace" '{
+    apiVersion: "v1", kind: "Namespace",
+    metadata: {name: $namespace, labels: ({"pod-security.kubernetes.io/enforce": "restricted", "pod-security.kubernetes.io/enforce-version": "latest"}
+      + $classification + {"istio.io/dataplane-mode": "ambient"})}}'
+  jq -n --arg namespace "$flux_web_probe_namespace" --arg allowance "$flux_web_probe_allowance" '
+    def flux_web_pods: {matchLabels: {"app.kubernetes.io/instance": "flux-web"}};
+    def mesh_port: [{protocol: "TCP", port: 15008}];
+    {apiVersion: "networking.k8s.io/v1", kind: "NetworkPolicy", metadata: {name: "flux-web-probe-egress", namespace: $namespace},
+     spec: {podSelector: {}, policyTypes: ["Egress"],
+            egress: [{to: [{namespaceSelector: {matchLabels: {"kubernetes.io/metadata.name": "flux-web"}}, podSelector: flux_web_pods}], ports: mesh_port}]}},
+    {apiVersion: "networking.k8s.io/v1", kind: "NetworkPolicy", metadata: {name: $allowance, namespace: "flux-web"},
+     spec: {podSelector: flux_web_pods, policyTypes: ["Ingress"],
+            ingress: [{from: [{namespaceSelector: {matchLabels: {"kubernetes.io/metadata.name": $namespace}}}], ports: mesh_port}]}}'
+  session_restricted_pod "$flux_web_probe_pod" "$flux_web_probe_namespace" "$session_curl_image" 100 '["sleep", "3600"]'
+} | jq -s '{apiVersion: "v1", kind: "List", items: .}' | kubectl_session apply -f -
+kubectl_session wait --for=condition=Ready "pod/$flux_web_probe_pod" -n "$flux_web_probe_namespace" --timeout=10m
+require_redirected "$flux_web_probe_namespace" "$flux_web_probe_pod" "its calls would not reach flux-web as HBONE"
+
+admitted_exit=$network_drop_exit
+for ((attempt = 1; attempt <= 12; attempt++)); do
+  admitted_exit=$(session_curl_exit "$flux_web_probe_pod" "$flux_web_probe_namespace" "$flux_web_url")
+  [[ "$admitted_exit" != "$network_drop_exit" ]] && break
+  sleep "$poll_interval"
+done
+if [[ "$admitted_exit" == "$network_drop_exit" ]]; then
+  echo "evidence.sh: the temporary allowance in flux-web never let the probe reach flux-web, so it shows nothing about flux-web's AuthorizationPolicy; nothing was written for it." >&2
+  exit 1
+elif [[ "$blocked_exit_codes" != *" $admitted_exit "* ]]; then
+  echo "evidence.sh: with flux-web's ingress opened to the probe, flux-web's AuthorizationPolicy did not refuse the call (curl exit $admitted_exit, not one of$blocked_exit_codes); nothing was written for it." >&2
+  exit 1
+fi
+# shellcheck disable=SC2016
+probe_refusals=$(ztunnel_lines '
+    select(contains("policy rejection")
+           and test("src\\.namespace=\"?\($src)\"?( |$)|/ns/\($src)/")
+           and test("dst\\.namespace=\"?flux-web\"?( |$)|/ns/flux-web/"))
+    | ztunnel_refusal' --arg src "$flux_web_probe_namespace")
+if [[ "$probe_refusals" == '[]' ]]; then
+  echo "evidence.sh: the probe's call with flux-web's ingress opened failed (curl exit $admitted_exit) but ztunnel logged no policy rejection for it, so the failure is not attributable to flux-web's AuthorizationPolicy (recorded as such in evidence/ingress/flux-web-from-outside-the-gateway.json)." >&2
+fi
+
+kubectl_session delete networkpolicy "$flux_web_probe_allowance" -n flux-web
+dropped_exit=$admitted_exit
+for ((attempt = 1; attempt <= 12; attempt++)); do
+  sleep "$poll_interval"
+  dropped_exit=$(session_curl_exit "$flux_web_probe_pod" "$flux_web_probe_namespace" "$flux_web_url")
+  [[ "$dropped_exit" == "$network_drop_exit" ]] && break
+done
+if [[ "$dropped_exit" != "$network_drop_exit" ]]; then
+  echo "evidence.sh: once the allowance was gone, flux-web's ingress network policy did not drop the probe's call (curl exit $dropped_exit after every poll, not $network_drop_exit); nothing was written for it." >&2
+  exit 1
+fi
+delete_flux_web_probe
+flux_web_probe_started=
+jq -n --arg url "$flux_web_url" --arg cloudflared "$ingress_probe_namespace/$ingress_probe_pod" --argjson outside "$outside_exit" \
+  --arg probe "$flux_web_probe_namespace/$flux_web_probe_pod" --argjson admitted "$admitted_exit" --argjson dropped "$dropped_exit" \
+  --argjson lines "$probe_refusals" '{
+    url: $url,
+    calls: [
+      {call: "a call from cloudflared'\''s position", from: $cloudflared, curlExitCode: $outside, result: "blocked", refusedBy: "network policy"},
+      {call: "a call from a pod whose egress allows flux-web, with flux-web'\''s ingress opened to it", from: $probe, curlExitCode: $admitted,
+       result: "refused", refusedBy: "flux-web AuthorizationPolicy", attributable: ($lines | length > 0), ztunnelLines: $lines},
+      {call: "a call from a pod whose egress allows flux-web", from: $probe, curlExitCode: $dropped,
+       result: "blocked", refusedBy: "flux-web ingress network policy"}]}' |
+  evidence_write ingress/flux-web-from-outside-the-gateway.json
 
 # The listener probe above went through the Gateway to the UI. The Gateway pod is not in the mesh
 # but sends HBONE itself, so only the UI's ztunnel logs the call: an inbound connection on 15008
@@ -964,22 +1068,15 @@ if [[ "$flux_status" != 200 ]]; then
 fi
 gateway_namespace=$(jq -r '.metadata.namespace' <<<"$gateway_json")
 gateway_account="$(jq -r '.metadata.name' <<<"$gateway_json")-istio"
-hbone_lines='[]'
-for ((attempt = 1; attempt <= 12; attempt++)); do
-  hbone_lines=$(kubectl_session logs -n istio-system -l app=ztunnel --tail=-1 --since=15m |
-    jq -Rsc --arg namespace "$gateway_namespace" --arg account "$gateway_account" '
-      def field($name): (capture("\($name)=\"?(?<v>[^\" ]*)\"?( |$)")? // {v: null}).v;
-      [split("\n")[]
-        | select(contains("connection complete") and (contains("error=") | not)
-                 and test("src\\.identity=\"?spiffe://[^/ ]+/ns/\($namespace)/sa/\($account)\"?( |$)")
-                 and test("dst\\.namespace=\"?flux-web\"?( |$)|dst\\.identity=\"?spiffe://[^/ ]+/ns/flux-web/"))
-        | {direction: field("direction"), srcIdentity: field("src\\.identity"), dstIdentity: field("dst\\.identity"),
-           dstPort: (field("dst\\.addr") // "" | split(":") | last | tonumber? // null),
-           appPort: (field("dst\\.hbone_addr") // "" | split(":") | last | tonumber? // null)}]
-      | unique')
-  [[ "$hbone_lines" != '[]' ]] && break
-  sleep "$poll_interval"
-done
+# shellcheck disable=SC2016
+hbone_lines=$(ztunnel_lines '
+    select(contains("connection complete") and (contains("error=") | not)
+           and test("src\\.identity=\"?spiffe://[^/ ]+/ns/\($namespace)/sa/\($account)\"?( |$)")
+           and test("dst\\.namespace=\"?flux-web\"?( |$)|dst\\.identity=\"?spiffe://[^/ ]+/ns/flux-web/"))
+    | {direction: ztunnel_field("direction"), srcIdentity: ztunnel_field("src\\.identity"), dstIdentity: ztunnel_field("dst\\.identity"),
+       dstPort: (ztunnel_field("dst\\.addr") // "" | split(":") | last | tonumber? // null),
+       appPort: (ztunnel_field("dst\\.hbone_addr") // "" | split(":") | last | tonumber? // null)}' \
+  --arg namespace "$gateway_namespace" --arg account "$gateway_account")
 if [[ "$hbone_lines" == '[]' ]]; then
   echo "evidence.sh: ztunnel logged no completed connection from the Gateway's identity to flux-web, so the hop's mutual TLS is not shown; nothing was written for it." >&2
   exit 1
@@ -987,25 +1084,36 @@ fi
 jq -n --arg route "$flux_hostname" --argjson status "$flux_status" --argjson lines "$hbone_lines" \
   '{route: $route, httpStatusThroughGateway: $status, ztunnelLines: $lines}' | evidence_write ingress/gateway-to-flux-web-mtls.json
 
-# Until a team route exists (increment 8), the Gateway answers storefront's hostname with 404. From
-# the workstation, Access answers first, with a redirect to its login on the account's team domain,
-# whose name is masked here like the query's IDs and token.
+# From the workstation, Access answers every published hostname first, with a redirect to its login
+# on the account's team domain, whose name is masked here like the query's IDs and token.
+#
+# Controls: OWASP-K8S-2025 K06
+access_redirects=()
+while read -r hostname; do
+  outside=$(curl -sS -o /dev/null --max-time 15 -w '%{http_code} %{redirect_url}' "https://$hostname/")
+  outside_status=${outside%% *}
+  outside_location=${outside#* }
+  if [[ "$outside_status" != 302 || ! "$outside_location" =~ ^https://[^/]+\.cloudflareaccess\.com/cdn-cgi/access/login/ ]]; then
+    echo "evidence.sh: from the workstation, $hostname answered $outside_status without a redirect to the Access login, so Access did not guard it; nothing was written for it." >&2
+    exit 1
+  fi
+  access_redirects+=("$(jq -n --arg hostname "$hostname" --argjson status "$outside_status" --arg location "$outside_location" '
+    {hostname: $hostname, httpStatus: $status,
+     redirectsTo: ($location | sub("^https://[^/]+[.]cloudflareaccess[.]com"; "https://<access-team>.cloudflareaccess.com") | sub("[?].*$"; ""))}')")
+done < <(jq -r '.spec.listeners[].hostname' <<<"$gateway_json")
+access_redirects_json=$(printf '%s\n' "${access_redirects[@]}" | jq -s 'sort_by(.hostname)')
+evidence_write ingress/access-redirects.json <<<"$access_redirects_json"
+
+# Until a team route exists (increment 8), the Gateway answers storefront's hostname with 404.
 storefront_hostname=storefront.$test_domain
 inside_status=$(jq -r --arg hostname "$storefront_hostname" '.listeners[] | select(.hostname == $hostname) | .httpStatus' <<<"$listeners_json")
 if [[ "$inside_status" != 404 ]]; then
   echo "evidence.sh: the Gateway answered $storefront_hostname with '${inside_status:-no listener}' from inside the mesh, not 404; once a team route exists, this check belongs to that increment. Nothing was written for it." >&2
   exit 1
 fi
-outside=$(curl -sS -o /dev/null --max-time 15 -w '%{http_code} %{redirect_url}' "https://$storefront_hostname/")
-outside_status=${outside%% *}
-outside_location=${outside#* }
-if [[ "$outside_status" != 302 || ! "$outside_location" =~ ^https://[^/]+\.cloudflareaccess\.com/cdn-cgi/access/login/ ]]; then
-  echo "evidence.sh: from the workstation, $storefront_hostname answered $outside_status without a redirect to the Access login, so Access did not guard it; nothing was written for it." >&2
-  exit 1
-fi
-jq -n --arg hostname "$storefront_hostname" --argjson outside "$outside_status" --arg location "$outside_location" --argjson inside "$inside_status" '{
+jq -n --arg hostname "$storefront_hostname" --argjson redirects "$access_redirects_json" --argjson inside "$inside_status" '{
     hostname: $hostname,
-    fromOutside: {httpStatus: $outside, redirectsTo: ($location | sub("^https://[^/]+[.]cloudflareaccess[.]com"; "https://<access-team>.cloudflareaccess.com") | sub("[?].*$"; ""))},
+    fromOutside: ($redirects[] | select(.hostname == $hostname) | del(.hostname)),
     fromInsideTheMesh: {httpStatus: $inside}}' | evidence_write ingress/storefront-without-route.json
 
 # The commit is HEAD when the evidence is collected, taken to be the one the cluster was built from:

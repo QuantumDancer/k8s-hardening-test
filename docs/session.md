@@ -317,8 +317,30 @@ them yourself with
 redacted with the values in `confidential-values` first; a run whose output still holds a
 confidential value fails and writes nothing for that file. It also reads the tunnel's routing rules
 and the Access application and policy back from the Cloudflare API (`evidence/cloudflare/`), with
-`CLOUDFLARE_API_TOKEN`, and fails when either is missing at Cloudflare. Review the diff, then commit it. A
+`CLOUDFLARE_API_TOKEN`, and fails when either is missing at Cloudflare or when the application
+allows any login method but the one-time PIN. From the workstation it asks every published
+hostname without signing in and fails unless Access redirects it to its login. To show that only
+the Gateway reaches the Flux UI, it starts a meshed pod in the namespace `k8sht-evidence-flux-web`
+and, for the first half of the probe, a NetworkPolicy `evidence-probe-ingress` in `flux-web` that
+admits it; both go when the probe ends, also when the run fails. If a run is killed hard, delete them with
+`kubectl --context k8sht delete networkpolicy evidence-probe-ingress -n flux-web` and
+`kubectl --context k8sht delete namespace k8sht-evidence-flux-web`. Review the diff, then commit it. A
 failed run may leave a mix of new and old files: run it again, or `git restore evidence`.
+
+### The Access login
+
+The closing gate of increment 5 ends with one login through Access by hand, which no script can
+do without an Access service token (out of scope, #121). After `mise run evidence` has passed and
+before `stop.sh`, from the workstation:
+
+1. Open `https://flux.<test-domain>/` in a private browser window. Access answers with its login
+   page, which offers the one-time PIN alone.
+2. Enter the owner's email, then the PIN that Access mails to it.
+3. The Flux UI opens: every Flux layer listed with its reconciliation status, all Ready.
+
+Record the result in the closing gate's issue in words ("logged in with the one-time PIN, every
+layer Ready"), without the test domain, the email or a screenshot that shows either. A login page
+that offers another method than the PIN, or a UI that shows no layers, fails the gate.
 
 ## 6. Publish a work branch's platform artifact
 

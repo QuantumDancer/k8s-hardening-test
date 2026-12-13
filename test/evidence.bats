@@ -241,6 +241,13 @@ case "$1" in
       sed "s/HOSTNAME/$host/g" "$CANNED/tls-certs.txt"
       exit 0
     fi
+    if [[ "$2" == flux-web-probe ]]; then
+      printf '%s\n' "$*" >>"$BATS_TEST_TMPDIR/flux-web-probe-calls"
+      if [[ -e "$KSTATE/NetworkPolicy-evidence-probe-ingress.json" && -z "${STUB_FLUX_WEB_ALLOW_BROKEN:-}" ]]; then
+        exit "${STUB_FLUX_WEB_MESH_EXIT:-56}"
+      fi
+      exit "${STUB_FLUX_WEB_DROP_EXIT:-28}"
+    fi
     code=28
     if [[ "$url" == *":8080/" && -z "${STUB_ORDER_BROKEN:-}" && -e "$KSTATE/ClusterNetworkPolicy-evidence-ordering-accept.json" ]]; then
       if [[ ! -e "$KSTATE/ClusterNetworkPolicy-evidence-ordering-deny.json" || -n "${STUB_ACCEPT_FIRST:-}" ]]; then code=${STUB_MESH_EXIT:-56}; fi
@@ -268,6 +275,7 @@ case "$1" in
     ;;
   delete)
     if [[ "$2" == pod ]]; then rm -f "$KSTATE/Pod-$3.json"; exit 0; fi
+    if [[ "$2" == networkpolicy ]]; then rm -f "$KSTATE/NetworkPolicy-$3.json"; exit 0; fi
     if [[ "$2" == clusternetworkpolicies.networking.k8s.aws ]]; then
       for name in "${@:3}"; do [[ "$name" == --* ]] || rm -f "$KSTATE/ClusterNetworkPolicy-$name.json"; done
       exit 0
@@ -336,7 +344,7 @@ JSON
 {"success": true, "result": [
   {"id": "aaaaaaaa-0000-0000-0000-000000000000", "aud": "deadbeef", "name": "other application", "type": "self_hosted", "destinations": []},
   {"id": "bbbbbbbb-0000-0000-0000-000000000000", "aud": "cafebabe", "name": "k8sht published hostnames", "type": "self_hosted",
-   "session_duration": "1h",
+   "session_duration": "1h", "allowed_idps": ["dddddddd-0000-0000-0000-000000000000"],
    "destinations": [{"type": "public", "uri": "storefront.$DOMAIN"}, {"type": "public", "uri": "flux.$DOMAIN"}],
    "policies": [{"id": "cccccccc-0000-0000-0000-000000000000", "name": "k8sht owner from the workstation", "decision": "allow", "precedence": 1}]}]}
 JSON
@@ -344,6 +352,11 @@ JSON
 {"success": true, "result": [
   {"id": "cccccccc-0000-0000-0000-000000000000", "name": "k8sht owner from the workstation", "decision": "allow",
    "include": [{"email": {"email": "$EMAIL"}}], "require": [{"ip": {"ip": "$IP/32"}}], "exclude": []}]}
+JSON
+  cat >"$CANNED/cf-identity-providers.json" <<JSON
+{"success": true, "result": [
+  {"id": "dddddddd-0000-0000-0000-000000000000", "name": "One-time PIN", "type": "onetimepin", "config": {}},
+  {"id": "eeeeeeee-0000-0000-0000-000000000000", "name": "Cloudflare", "type": "cloudflare", "config": {}}]}
 JSON
   cat >"$BATS_TEST_TMPDIR/bin/curl" <<'STUB'
 #!/usr/bin/env bash
@@ -355,9 +368,10 @@ while (($#)); do
   url=$1
   shift
 done
-if [[ "$url" == https://storefront.* ]]; then
+if [[ "$url" == https://storefront.* || "$url" == https://flux.* ]]; then
   [[ -z "$config" ]] || { echo "curl stub: the request to a published hostname carries the API token" >&2; exit 1; }
-  [[ -n "${STUB_NO_ACCESS:-}" ]] && { printf '404 '; exit 0; }
+  # STUB_NO_ACCESS names the hostname's first label that Access does not guard.
+  [[ -n "${STUB_NO_ACCESS:-}" && "$url" == "https://$STUB_NO_ACCESS."* ]] && { printf '404 '; exit 0; }
   host=${url#https://}
   printf '302 https://k8sht-owner.cloudflareaccess.com/cdn-cgi/access/login/%s?kid=cafebabe&redirect_url=%%2F&meta=eyJraWQiOiJ4In0' "${host%/}"
   exit 0
@@ -369,6 +383,7 @@ case "$url" in
   */cfd_tunnel/*/configurations) cat "$CANNED/cf-configurations.json" ;;
   */access/apps) cat "$CANNED/cf-apps.json" ;;
   */access/policies) cat "$CANNED/cf-policies.json" ;;
+  */access/identity_providers) cat "$CANNED/cf-identity-providers.json" ;;
   *) echo "curl stub: unexpected call: $url" >&2; exit 1 ;;
 esac
 STUB
@@ -494,7 +509,7 @@ TEXT
 # Stub, not recorded: hand-written from the flux-web and operator manifests (chart 0.64.1
 # templates/deployment.yaml and service.yaml) and the ztunnel access-log shape above. Capture at the
 # next session: kubectl get of the flux-web HelmRelease and Deployment, the flux-operator Deployment
-# and Service, the review answers, and ztunnel's lines for the Gateway's calls to flux-web.
+# and Service, the review answers, ztunnel's lines for the Gateway's calls and the probe's refusal.
 canned_flux_web() {
   cat >"$CANNED/helmreleases.helm.toolkit.fluxcd.io-flux-web.json" <<'JSON'
 {"apiVersion": "helm.toolkit.fluxcd.io/v2", "kind": "HelmRelease",
@@ -532,6 +547,7 @@ JSON
     echo '2026-12-13T10:00:01.100000Z	info	access	connection complete	src.addr=10.0.1.90:52000 src.workload="gateway-istio-5d8f7c9b6-q2w3e" src.namespace="gateway" src.identity="spiffe://cluster.local/ns/gateway/sa/gateway-istio" dst.addr=10.0.2.91:15008 dst.hbone_addr="10.0.2.91:9080" dst.service="flux-web.flux-web.svc.cluster.local" dst.workload="flux-web-7c9d8b5f4-k8s9t" dst.namespace="flux-web" dst.identity="spiffe://cluster.local/ns/flux-web/sa/flux-web" direction="inbound" bytes_sent=4012 bytes_recv=512 duration="12ms"'
     echo '2026-12-13T10:00:01.200000Z	info	access	connection complete	src.addr=10.0.1.90:52001 src.workload="gateway-istio-5d8f7c9b6-q2w3e" src.namespace="gateway" src.identity="spiffe://cluster.local/ns/gateway/sa/gateway-istio" dst.addr=10.0.2.91:15008 dst.hbone_addr="10.0.2.91:9080" dst.service="flux-web.flux-web.svc.cluster.local" dst.workload="flux-web-7c9d8b5f4-k8s9t" dst.namespace="flux-web" dst.identity="spiffe://cluster.local/ns/flux-web/sa/flux-web" direction="inbound" bytes_sent=811 bytes_recv=430 duration="4ms"'
     echo '2026-12-13T10:00:02.100000Z	info	access	connection complete	src.addr=10.0.1.95:52100 src.workload="other" src.namespace="gateway" src.identity="spiffe://cluster.local/ns/gateway/sa/default" dst.addr=10.0.2.91:15008 dst.hbone_addr="10.0.2.91:9080" dst.workload="flux-web-7c9d8b5f4-k8s9t" dst.namespace="flux-web" dst.identity="spiffe://cluster.local/ns/flux-web/sa/flux-web" direction="inbound" bytes_sent=0 bytes_recv=0 duration="0ms" error="connection closed due to policy rejection: allow policies exist, but none allow"'
+    echo '2026-12-13T10:00:02.500000Z	info	access	connection complete	src.addr=10.0.2.70:43000 src.workload="flux-web-probe" src.namespace="k8sht-evidence-flux-web" src.identity="spiffe://cluster.local/ns/k8sht-evidence-flux-web/sa/default" dst.addr=10.0.2.91:15008 dst.hbone_addr="10.0.2.91:9080" dst.service="flux-web.flux-web.svc.cluster.local" dst.workload="flux-web-7c9d8b5f4-k8s9t" dst.namespace="flux-web" dst.identity="spiffe://cluster.local/ns/flux-web/sa/flux-web" direction="inbound" bytes_sent=0 bytes_recv=0 duration="0ms" error="connection closed due to policy rejection: allow policies exist, but none allow"'
     echo '2026-12-13T10:00:03.100000Z	info	access	connection complete	src.addr=10.0.1.90:52002 src.workload="gateway-istio-5d8f7c9b6-q2w3e" src.namespace="gateway" src.identity="spiffe://cluster.local/ns/gateway/sa/gateway-istio" dst.addr=10.0.2.92:15008 dst.hbone_addr="10.0.2.92:8080" dst.workload="web-1" dst.namespace="storefront" dst.identity="spiffe://cluster.local/ns/storefront/sa/web" direction="inbound" bytes_sent=10 bytes_recv=10 duration="2ms"'
   } >>"$CANNED/ztunnel.log"
 }
@@ -1041,10 +1057,25 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
 }
 
 @test "an outside request to storefront that Access does not redirect to its login fails the run" {
-  STUB_NO_ACCESS=1 run "$EVIDENCE"
+  STUB_NO_ACCESS=storefront run "$EVIDENCE"
   ((status != 0))
-  [[ "$output" == *"Access"* ]]
+  [[ "$output" == *"storefront.$DOMAIN"*"Access"* ]]
   [[ ! -e "$REPO/evidence/ingress/storefront-without-route.json" ]]
+}
+
+@test "unauthenticated requests from the workstation to every published hostname are redirected to the Access login" {
+  run "$EVIDENCE"
+  ((status == 0))
+  [[ "$(jq -c '.[]' "$REPO/evidence/ingress/access-redirects.json")" == \
+    $'{"hostname":"flux.<test-domain>","httpStatus":302,"redirectsTo":"https://<access-team>.cloudflareaccess.com/cdn-cgi/access/login/flux.<test-domain>"}\n{"hostname":"storefront.<test-domain>","httpStatus":302,"redirectsTo":"https://<access-team>.cloudflareaccess.com/cdn-cgi/access/login/storefront.<test-domain>"}' ]]
+  grep -q -x -F -- "-sS -o /dev/null --max-time 15 -w %{http_code} %{redirect_url} https://flux.$DOMAIN/" "$CURL_CALLS"
+}
+
+@test "a Flux UI hostname that Access does not redirect to its login fails the run" {
+  STUB_NO_ACCESS=flux run "$EVIDENCE"
+  ((status != 0))
+  [[ "$output" == *"flux.$DOMAIN"*"Access"* ]]
+  [[ ! -e "$REPO/evidence/ingress/access-redirects.json" ]]
 }
 
 @test "the Flux UI's identity and the UI server's account are refused Secrets and ConfigMaps; the server impersonates only the UI's identity" {
@@ -1118,8 +1149,81 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
 @test "a pod outside the Gateway, where cloudflared runs, cannot reach the Flux UI, recorded with curl's exit code" {
   run "$EVIDENCE"
   ((status == 0))
-  [[ "$(jq -c . "$REPO/evidence/ingress/flux-web-from-outside-the-gateway.json")" == \
-    '{"from":"cloudflared/ingress-probe","url":"http://flux-web.flux-web.svc.cluster.local:9080/","curlExitCode":28,"result":"blocked"}' ]]
+  local outside="$REPO/evidence/ingress/flux-web-from-outside-the-gateway.json"
+  [[ "$(jq -r '.url' "$outside")" == http://flux-web.flux-web.svc.cluster.local:9080/ ]]
+  [[ "$(jq -c '.calls[0]' "$outside")" == \
+    '{"call":"a call from cloudflared'"'"'s position","from":"cloudflared/ingress-probe","curlExitCode":28,"result":"blocked","refusedBy":"network policy"}' ]]
+}
+
+@test "flux-web's own policies refuse a pod whose egress allows it: the AuthorizationPolicy while flux-web admits the pod, the ingress policy once it does not" {
+  run "$EVIDENCE"
+  ((status == 0))
+  local outside="$REPO/evidence/ingress/flux-web-from-outside-the-gateway.json"
+  [[ "$(jq -r '.calls[1:][] | "\(.from) | \(.result) | \(.refusedBy) | \(.curlExitCode)"' "$outside")" == \
+    $'k8sht-evidence-flux-web/flux-web-probe | refused | flux-web AuthorizationPolicy | 56\nk8sht-evidence-flux-web/flux-web-probe | blocked | flux-web ingress network policy | 28' ]]
+  [[ "$(jq -c '.calls[1] | [.attributable, .ztunnelLines]' "$outside")" == \
+    '[true,[{"direction":"inbound","error":"connection closed due to policy rejection: allow policies exist, but none allow"}]]' ]]
+  run ! grep -e '10\.0\.' -e 43000 "$outside"
+  grep -q -F -- "curl -sS -k -o /dev/null --max-time 5 http://flux-web.flux-web.svc.cluster.local:9080/" "$BATS_TEST_TMPDIR/flux-web-probe-calls"
+}
+
+@test "the flux-web probe runs meshed in a throwaway platform namespace whose egress allows only flux-web's mesh port, and flux-web admits it only for a while" {
+  run "$EVIDENCE"
+  ((status == 0))
+  local applied
+  applied=$(jq -c 'select(.items?) | .items[]' "$KUBECTL_APPLIED")
+  [[ "$(jq -c 'select(.kind == "Namespace" and .metadata.name == "k8sht-evidence-flux-web") | .metadata.labels' <<<"$applied")" == \
+    '{"pod-security.kubernetes.io/enforce":"restricted","pod-security.kubernetes.io/enforce-version":"latest","k8s-hardening-test/namespace-type":"platform","k8s-hardening-test/owner":"platform-engineering","istio.io/dataplane-mode":"ambient"}' ]]
+  [[ "$(jq -c 'select(.kind == "NetworkPolicy") | [.metadata.namespace, .spec]' <<<"$applied")" == \
+    $'["k8sht-evidence-flux-web",{"podSelector":{},"policyTypes":["Egress"],"egress":[{"to":[{"namespaceSelector":{"matchLabels":{"kubernetes.io/metadata.name":"flux-web"}},"podSelector":{"matchLabels":{"app.kubernetes.io/instance":"flux-web"}}}],"ports":[{"protocol":"TCP","port":15008}]}]}]\n["flux-web",{"podSelector":{"matchLabels":{"app.kubernetes.io/instance":"flux-web"}},"policyTypes":["Ingress"],"ingress":[{"from":[{"namespaceSelector":{"matchLabels":{"kubernetes.io/metadata.name":"k8sht-evidence-flux-web"}}}],"ports":[{"protocol":"TCP","port":15008}]}]}]' ]]
+  local pod
+  pod=$(jq -c 'select(.kind == "Pod" and .metadata.name == "flux-web-probe")' <<<"$applied")
+  [[ "$(jq -c '[.metadata.namespace, .spec.automountServiceAccountToken, .spec.securityContext.runAsNonRoot, .spec.containers[0].securityContext.capabilities.drop]' <<<"$pod")" == \
+    '["k8sht-evidence-flux-web",false,true,["ALL"]]' ]]
+  [[ "$(jq -r '.spec.containers[0].image' <<<"$pod")" =~ @sha256:[0-9a-f]{64}$ ]]
+  local leftover
+  for leftover in "$KSTATE"/NetworkPolicy-* "$KSTATE"/*-flux-web-probe.json "$KSTATE"/*-k8sht-evidence-flux-web.json; do
+    [[ ! -e "$leftover" ]]
+  done
+}
+
+@test "a flux-web that answers the probe while it admits it fails the run: its AuthorizationPolicy did not hold" {
+  STUB_FLUX_WEB_MESH_EXIT=0 run "$EVIDENCE"
+  ((status != 0))
+  [[ "$output" == *"flux-web"*"AuthorizationPolicy"*"curl exit 0"* ]]
+  [[ ! -e "$REPO/evidence/ingress/flux-web-from-outside-the-gateway.json" ]]
+  [[ -z "$(ls "$KSTATE")" ]]
+}
+
+@test "a temporary allowance that never lets the probe reach flux-web fails the run instead of recording a wrong refusal" {
+  STUB_FLUX_WEB_ALLOW_BROKEN=1 run "$EVIDENCE"
+  ((status != 0))
+  [[ "$output" == *"never let the probe reach flux-web"* ]]
+  [[ ! -e "$REPO/evidence/ingress/flux-web-from-outside-the-gateway.json" ]]
+  [[ -z "$(ls "$KSTATE")" ]]
+}
+
+@test "a flux-web ingress policy that does not drop the probe once the allowance is gone fails the run" {
+  STUB_FLUX_WEB_DROP_EXIT=56 run "$EVIDENCE"
+  ((status != 0))
+  [[ "$output" == *"flux-web's ingress network policy did not drop"*"curl exit 56"* ]]
+  [[ ! -e "$REPO/evidence/ingress/flux-web-from-outside-the-gateway.json" ]]
+  [[ -z "$(ls "$KSTATE")" ]]
+}
+
+@test "a flux-web probe that ztunnel does not redirect fails the run, and its namespace and allowance are deleted" {
+  STUB_UNMESHED=flux-web-probe run "$EVIDENCE"
+  ((status != 0))
+  [[ "$output" == *"k8sht-evidence-flux-web/flux-web-probe is not redirected to ztunnel"* ]]
+  [[ ! -e "$REPO/evidence/ingress/flux-web-from-outside-the-gateway.json" ]]
+  [[ -z "$(ls "$KSTATE")" ]]
+}
+
+@test "a refusal of the flux-web probe that ztunnel did not log is reported as not attributable, and does not fail the run" {
+  STUB_DROP_ZTUNNEL='flux-web-probe' run "$EVIDENCE"
+  ((status == 0))
+  [[ "$output" == *"ztunnel logged no policy rejection"*"flux-web"* ]]
+  [[ "$(jq -c '.calls[1] | [.attributable, .ztunnelLines]' "$REPO/evidence/ingress/flux-web-from-outside-the-gateway.json")" == '[false,[]]' ]]
 }
 
 @test "a pod outside the Gateway that reaches the Flux UI, or fails on the name lookup, fails the run" {
@@ -1181,6 +1285,7 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
   local app="$REPO/evidence/cloudflare/access-application.json" policy="$REPO/evidence/cloudflare/access-policy.json"
   [[ "$(jq -c '.destinations | map(.uri)' "$app")" == '["flux.<test-domain>","storefront.<test-domain>"]' ]]
   [[ "$(jq -c '.policies' "$app")" == '[{"name":"k8sht owner from the workstation","decision":"allow","precedence":1}]' ]]
+  [[ "$(jq -c '.allowedIdps' "$app")" == '[{"type":"onetimepin","name":"One-time PIN"}]' ]]
   [[ "$(jq -c '.include' "$policy")" == '[{"email":{"email":"<owner-email>"}}]' ]]
   [[ "$(jq -c '.require' "$policy")" == '[{"ip":{"ip":"<workstation-ip>/32"}}]' ]]
   run ! grep -r -e "$DOMAIN" -e "$EMAIL" -e "$CF_ACCOUNT" -e cafebabe "$REPO/evidence"
@@ -1238,6 +1343,20 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
   ((status != 0))
   [[ "$output" == *"CLOUDFLARE_API_TOKEN"* ]]
   [[ -z "$(files)" ]]
+}
+
+@test "an Access application that allows any login method but the one-time PIN alone fails the run, named" {
+  local idps
+  for idps in '[]' '["dddddddd-0000-0000-0000-000000000000", "eeeeeeee-0000-0000-0000-000000000000"]' '["eeeeeeee-0000-0000-0000-000000000000"]'; do
+    canned_cloudflare
+    jq --argjson idps "$idps" '(.result[] | select(.name == "k8sht published hostnames") | .allowed_idps) = $idps' "$CANNED/cf-apps.json" >"$CANNED/edited.json"
+    mv "$CANNED/edited.json" "$CANNED/cf-apps.json"
+    rm -rf "$REPO/evidence"
+    run "$EVIDENCE"
+    ((status != 0))
+    [[ "$output" == *"one-time PIN"* ]]
+    [[ ! -e "$REPO/evidence/cloudflare/access-application.json" ]]
+  done
 }
 
 @test "an Access application missing from the account fails the run instead of writing an empty file" {
@@ -1619,15 +1738,15 @@ TEXT
   [[ "$output" == *"fail: 0, warn: 0, error: 0, skip: 2"* ]]
 }
 
-@test "the probe's, kube-bench's and the network evidence namespaces are admitted by require-namespace-psa-level and the classification policy" {
+@test "the probe's, kube-bench's, the network and the flux-web evidence namespaces are admitted by require-namespace-psa-level and the classification policy" {
   run "$EVIDENCE"
   ((status == 0))
   jq -c '.items[] | select(.kind == "Namespace")' "$KUBECTL_APPLIED" | jq -s '{apiVersion: "v1", kind: "List", items: .}' >"$BATS_TEST_TMPDIR/namespaces.json"
-  [[ "$(jq '.items | length' "$BATS_TEST_TMPDIR/namespaces.json")" -eq 3 ]]
+  [[ "$(jq '.items | length' "$BATS_TEST_TMPDIR/namespaces.json")" -eq 4 ]]
   run kyverno apply "$BATS_TEST_DIRNAME/../platform/policies/require-namespace-psa-level.yaml" "$BATS_TEST_DIRNAME/../platform/policies/require-namespace-classification.yaml" \
     --resource "$BATS_TEST_TMPDIR/namespaces.json" --remove-color
   ((status == 0))
-  [[ "$output" == *"pass: 6, fail: 0"* ]]
+  [[ "$output" == *"pass: 8, fail: 0"* ]]
 }
 
 @test "the kubelet config of the kube-bench node is written without what differs per node" {
