@@ -12,7 +12,7 @@ opentofu = "1.13.11"
 terragrunt = "1.2.4"
 # kubectl stays within one minor of the cluster's Kubernetes version (infra/modules/cluster).
 # Kubescape is not in mise's registry, so its aqua backend is named.
-kubectl = "1.37.3"
+kubectl = "1.37.4"
 "aqua:kubescape/kubescape" = "4.0.21"
 # The Kyverno CLI, for `kyverno apply` in `check:platform` (ADR 0008). The github backend, not the
 # registry's aqua one: mise 2026.10.25's aqua entry expects a release workflow identity
@@ -23,7 +23,7 @@ kubectl = "1.37.3"
 # `mise lock` verified cosign's own release (provenance = "cosign"), and flux2's lock entry
 # records no provenance check. Its checksum comes from mise-versions and equals the release's
 # checksums.txt (read 2026-12-08).
-flux2 = "2.10.1"
+flux2 = "2.10.2"
 cosign = "3.1.6"
 
 [settings]
