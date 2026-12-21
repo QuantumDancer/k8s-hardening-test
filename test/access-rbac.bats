@@ -66,7 +66,6 @@ k8sht:platform-engineer-elevate k8sht:platform-elevate k8sht:platform-engineer
 k8sht:platform-engineer-read-no-secrets k8sht:read-no-secrets k8sht:platform-engineer" ]]
 }
 
-# The Argo CD capability's write role is the one role that writes; its own tests are below.
 persona_grants() { grep -v '^k8sht:argocd-deploy ' "$GRANTS"; }
 
 @test "no role grants bind, escalate, a wildcard, Secrets, nodes/proxy or serviceaccounts/token" {

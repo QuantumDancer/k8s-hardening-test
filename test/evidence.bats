@@ -150,9 +150,7 @@ exit 1
 STUB
   chmod +x "$BATS_TEST_TMPDIR/bin/kubescape"
 
-  # cosign: `verify <ref> --certificate-identity-regexp <re> --certificate-oidc-issuer <issuer>`
-  # prints a JSON array of verified signatures (cosign docs, "verify"): `critical.image.docker-
-  # manifest-digest` and `optional.{Issuer,Subject}` for a keyless signature. Stub, not recorded.
+  # Stub, not recorded: cosign docs, "verify": a JSON array with `optional.{Issuer,Subject}` per signature.
   export COSIGN_CALLS="$BATS_TEST_TMPDIR/cosign-calls"
   cat >"$BATS_TEST_TMPDIR/bin/cosign" <<'STUB'
 #!/usr/bin/env bash
@@ -509,10 +507,8 @@ canned_team_access() {
   done
 }
 
-# Stubs, not recorded: shaped from Argo CD's Application and AppProject CRDs (argoproj.io/v1alpha1:
-# `status.sync.{status,revision,comparedTo}`, `status.health.status`, `spec.roles[].groups`) and
-# from `kubectl get configmap -o json`; capture at the next cluster session. For an `oci://`
-# source, `status.sync.revision` is the manifest digest (to be confirmed on the first live run).
+# Stub, not recorded: shaped from Argo CD's Application and AppProject CRDs; for an `oci://` source
+# `status.sync.revision` is assumed to be the manifest digest, to be confirmed live.
 canned_tenancy() {
   local team digest
   for team in storefront payments; do

@@ -439,8 +439,6 @@ STOP_LAYERS='{"items":[
 }
 
 @test "stop removes the tenants layer, and the Applications' foreground finalizers with it, before the destroy takes the Argo CD capability down" {
-  # The finalizers need the capability's controller, so the layer must be gone (WaitForTermination)
-  # before the one `run --all destroy`, whose `argocd` unit is the capability (ADR 0006).
   grep -qx '  deletionPolicy: WaitForTermination' "$BATS_TEST_DIRNAME/../clusters/sandbox/tenants.yaml"
   grep -qx '  prune: true' "$BATS_TEST_DIRNAME/../clusters/sandbox/tenants.yaml"
   [[ -d "$BATS_TEST_DIRNAME/../infra/sandbox/eu-central-1/argocd" ]]

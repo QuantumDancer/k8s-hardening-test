@@ -66,11 +66,9 @@ locals {
   flux_artifact_url = var.artifact_url
   flux_sync_tag     = replace(var.sync_ref, "/", "-")
 
-  # The Kubernetes group the Argo CD capability's access entry puts its requests in, which the
-  # platform's RBAC binds (the `access` layer and each team namespace). It is written here and
-  # nowhere else. `k8sht:argocd` needs the auto-created access entry to accept `kubernetesGroups`;
-  # if #151's live check 3 says it does not, make this the line below instead:
-  #   argocd_capability_group = "eks-access-entry:${var.argocd_capability_role_arn}"
+  # The only place the capability's Kubernetes group is named. `k8sht:argocd` needs the auto-created
+  # access entry to accept `kubernetesGroups` (#151 live check 3); if it does not, use
+  # "eks-access-entry:${var.argocd_capability_role_arn}" instead.
   argocd_capability_group = "k8sht:argocd"
 
   # Fulcio's SAN for a GitHub Actions run is `job_workflow_ref`,
@@ -325,11 +323,7 @@ module "flux_operator_bootstrap" {
         kubernetes_service_cidr = "${cidrhost(var.service_ipv4_cidr, 1)}/32"
         test_domain             = var.test_domain
 
-        # The Argo CD capability's wiring (ADR 0006): the `tenants` layer writes the cluster
-        # registration and the projects' role groups from these, so no ID is in the repo. The
-        # Applications follow `flux_sync_tag`, the same branch tag as the platform artifact. The
-        # IDs are `nonsensitive` because the bootstrap module iterates this map, which a sensitive
-        # value would forbid; the repo's rule keeps them out of Git, and evidence redacts them.
+        # `nonsensitive`: the bootstrap module iterates this map, which a sensitive value would break.
         cluster_arn                   = var.cluster_arn
         argocd_capability_role_arn    = var.argocd_capability_role_arn
         argocd_capability_group       = local.argocd_capability_group

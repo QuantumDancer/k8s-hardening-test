@@ -55,8 +55,7 @@ dependencies {
   paths = ["../node-pools"]
 }
 
-# The capability must exist before the `tenants` layer writes its Argo CD objects, so this
-# dependency orders the units too. The role ARN is only read for the group name's fallback form.
+# Also orders the units: the capability's CRDs must exist before the `tenants` layer.
 dependency "argocd" {
   config_path = "../argocd"
 
@@ -66,8 +65,6 @@ dependency "argocd" {
   mock_outputs_allowed_terraform_commands = ["init", "validate", "destroy", "state"]
 }
 
-# The same read as the `argocd` unit's: `tofu output` on the identity unit's local state, which
-# needs only the state passphrase (ADR 0002).
 dependency "identity" {
   config_path = "${get_repo_root()}/infra/shared-services/_global/identity"
 

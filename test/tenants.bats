@@ -1,4 +1,5 @@
 #!/usr/bin/env bats
+# shellcheck disable=SC2016
 # What the rendered `tenants` layer gives each team namespace (ADR 0006).
 #
 # Controls: CIS-EKSAM-1.1.0 4.1.5, CIS-EKSAM-1.1.0 4.1.6, CIS-EKSAM-1.1.0 4.5.1
@@ -97,8 +98,6 @@ namespace_doc() {
   done
 }
 
-# The Argo CD objects (ADR 0006): `${...}` are `flux-runtime-info` keys, which Flux substitutes
-# after the render, so the render holds them literally.
 @test "each team has an AppProject that admits only its own artifact, its own namespace and no cluster-scoped kind" {
   for team in storefront payments; do
     project=$(doc AppProject "$team" argocd)

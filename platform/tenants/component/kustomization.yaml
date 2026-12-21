@@ -7,12 +7,9 @@ resources:
   - persona-access.yaml
   - argocd-access.yaml
   - argocd-project.yaml
-# `team` in the files above is a placeholder for the team's name, which every team's directory
-# sets once, in its Namespace. These run on the team's Namespace and on this component's objects
-# together, which is why the Namespace sits in the team's directory and not here.
+# `team` in these files is the name in the team's own Namespace, which these replacements read. They
+# do not use `namespace:`, which would also move the `argocd` objects.
 replacements:
-  # Namespaced objects get the team's namespace, the way a `namespace:` field would, except the
-  # Argo CD objects, which live in `argocd`. (A `namespace:` field would move those too.)
   - source: &name
       kind: Namespace
       fieldPath: metadata.name
@@ -37,8 +34,6 @@ replacements:
           - metadata.name
           - spec.project
           - spec.destination.namespace
-      # The group names `k8sht:team:lead`, the role names in the policies (`proj:team:lead`), and
-      # the project's artifact URL (`...-team-team`) each carry the name after a delimiter.
       - select:
           kind: RoleBinding
         reject:
@@ -74,7 +69,6 @@ replacements:
         options:
           delimiter: -team-
           index: 1
-      # The group ID of each role is the runtime key `group_id_<team>_<role>`.
       - select:
           kind: AppProject
         fieldPaths:
@@ -83,9 +77,7 @@ replacements:
         options:
           delimiter: _
           index: 2
-  # An Argo CD policy names its project twice, and the object is `<project>/*`, which no delimiter
-  # reaches. So the project's own scope annotation first takes the name before its `/`, and then
-  # becomes the object of each policy.
+  # A policy's object is `<project>/*`, which no delimiter reaches: the annotation takes the name first.
   - source: *name
     targets:
       - select:

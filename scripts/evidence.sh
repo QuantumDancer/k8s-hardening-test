@@ -200,9 +200,6 @@ team_access=$(jq -s "$jq_defs"'
     else error("a team persona'"'"'s access is not as the tenancy contract says (ADR 0006): \($wrong | join("; "))") end' <<<"$team_answers")
 evidence_write kubectl/team-access.json <<<"$team_access"
 
-# Team lead and developer against the platform's namespaces: Kubernetes RBAC refuses every question
-# (a team's reads are in its own namespace only), whatever Argo CD's global VIEWER shows in the UI.
-#
 # Controls: CIS-EKSAM-1.1.0 4.1.2, CIS-EKSAM-1.1.0 4.1.4, OWASP-K8S-2025 K02
 team_platform_reviews=$(jq -n "$jq_defs"'
   [{verb: "get", resource: "pods"}, {verb: "list", resource: "pods"}, {verb: "list", resource: "deployments", group: "apps"},
@@ -220,10 +217,7 @@ team_platform_access=$(jq -s "$jq_defs"'
     else error("a team persona may act in a platform namespace (ADR 0006): \($wrong | join("; "))") end' <<<"$team_platform_answers")
 evidence_write kubectl/team-platform-access.json <<<"$team_platform_access"
 
-# The Argo CD capability's reach, asked as the Kubernetes group Flux wrote into `flux-runtime-info`
-# (the group name lives in infra/modules/flux/main.tf only): write on exactly the allowlisted kinds
-# in a team namespace, and nothing else there or in the platform's namespaces; read without Secrets
-# cluster-wide. A different answer fails the run, named.
+# Asked as the group Flux wrote into `flux-runtime-info`, so the group name stays in one place.
 #
 # Controls: OWASP-K8S-2025 K02, CIS-EKSAM-1.1.0 4.1.1
 runtime_info_json=$(kubectl_session get configmap flux-runtime-info -n flux-system -o json)
@@ -267,9 +261,7 @@ capability_access=$(jq -s "$jq_defs"'
     else error("the Argo CD capability'"'"'s access is not as the tenancy contract says (ADR 0006): \($wrong | join("; "))") end' <<<"$capability_answers")
 evidence_write kubectl/argocd-capability-access.json <<<"$capability_access"
 
-# What Argo CD synced: each team's Application, Synced and Healthy, with the digest of the team
-# artifact it applied (`status.sync.revision`, which for an `oci://` source is the manifest digest:
-# confirm on the first live run), and the AppProject specs it runs under.
+# `status.sync.revision` is assumed to be an `oci://` source's manifest digest: confirm on the first live run.
 #
 # Controls: OWASP-K8S-2025 K04, OWASP-K8S-2025 K02
 applications_json=$(kubectl_session get applications.argoproj.io -n argocd -o json)
@@ -290,10 +282,8 @@ projects_json=$(kubectl_session get appprojects.argoproj.io -n argocd -o json)
 jq '[.items[] | select(.metadata.name | IN("payments", "storefront")) | {name: .metadata.name, spec}] | sort_by(.name)' \
   <<<"$projects_json" | evidence_write kubectl/argocd-appprojects.json
 
-# Argo CD's source integrity covers GPG-signed commits and Helm provenance, not cosign, so the
-# signature of each synced team artifact is checked here, by digest, against the publish workflow's
-# keyless identity (ADR 0006, coverage matrix K04: partial). Any branch's workflow run is accepted:
-# which branch's artifact a session follows is the session's choice.
+# Argo CD checks no cosign signature (ADR 0006), so it is checked here. Any branch's publish run is
+# accepted: which branch a session follows is the session's choice.
 team_signatures=()
 while read -r team repository digest; do
   verification=$(cosign verify "${repository#oci://}@$digest" \
