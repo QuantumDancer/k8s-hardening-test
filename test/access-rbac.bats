@@ -96,3 +96,13 @@ persona_grants() { grep -v '^k8sht:argocd-deploy ' "$GRANTS"; }
   verbs=$(grants_of k8sht:argocd-deploy | grep ' verbs ' | awk '{print $3}' | sort -u | tr '\n' ' ')
   [[ "$verbs" == "[create] [delete] [get] [list] [patch] [update] [watch] " ]]
 }
+
+@test "the access layer classifies the argocd namespace, which EKS creates unlabelled, and never prunes it" {
+  doc=$(awk -v RS='---\n' '/kind: Namespace/ && /name: argocd\n/' "$RENDERED")
+  [[ -n "$doc" ]]
+  for line in 'k8s-hardening-test/namespace-type: platform' 'k8s-hardening-test/owner: platform-engineering' \
+    'pod-security.kubernetes.io/enforce: restricted' 'pod-security.kubernetes.io/enforce-version: latest' \
+    'kustomize.toolkit.fluxcd.io/prune: disabled'; do
+    grep -qx "    $line" <<<"$doc"
+  done
+}

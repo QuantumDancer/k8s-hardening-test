@@ -1,0 +1,25 @@
+# EKS creates the `argocd` namespace unlabelled when it creates the Argo CD capability, and the
+# capability later updates it (after a restart, a policy change, a re-association). Kyverno's
+# require-namespace-classification and require-namespace-psa-level then deny the update, and the
+# capability goes DEGRADED ("check webhook configuration"; seen live, #151). So Flux owns the
+# labels, from this layer: it depends on nothing, so it applies before `policies` enforces, and
+# `stop.sh` keeps it while the capability runs.
+#
+# - The namespace is the capability's, not Flux's: `prune: disabled` stops this layer from deleting
+#   it if it is dropped from this file or the layer goes. The `argocd` unit exists before Flux
+#   (the `flux` unit depends on it), so the namespace is there when this applies and Flux only
+#   adds the labels, server-side, leaving the rest of the object to EKS.
+# - It runs no pods of its own (Argo CD's run in AWS's account), so `restricted` costs nothing.
+#
+# Controls: OWASP-K8S-2025 K07, OWASP-K8S-2025 K01
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: argocd
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+  labels:
+    k8s-hardening-test/namespace-type: platform
+    k8s-hardening-test/owner: platform-engineering
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest

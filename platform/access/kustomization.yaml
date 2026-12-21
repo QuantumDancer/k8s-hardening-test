@@ -5,3 +5,4 @@ resources:
   - bindings.yaml
   - team-roles.yaml
   - argocd-deploy.yaml
+  - argocd-namespace.yaml
