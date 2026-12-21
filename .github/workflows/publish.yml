@@ -32,14 +32,14 @@ jobs:
       - run: mise run check
 
   # The only job with write and signing rights (ADR 0008). Besides the two pinned actions it runs
-  # only the three tools it installs, and no scanner, so no other tool holds these rights.
+  # only the four tools it installs, and no scanner, so no other tool holds these rights.
   publish:
     name: publish
     needs: check
     runs-on: ubuntu-latest
     permissions:
       contents: read # checkout
-      packages: write # push and tag the platform artifact in GHCR with the job token
+      packages: write # push and tag the platform and team artifacts in GHCR with the job token
       id-token: write # cosign keyless signing
     env:
       MISE_LOCKED: "1"
@@ -48,6 +48,8 @@ jobs:
       # Also written in scripts/session-lib.sh and infra/sandbox/eu-central-1/flux/terragrunt.hcl
       # (as `oci://<this>`); change them together.
       ARTIFACT_REPOSITORY: ghcr.io/quantumdancer/k8s-hardening-test-manifests
+      # One flat package per team, `<this>-<team>` (also written in scripts/session-lib.sh).
+      TEAM_ARTIFACT_PREFIX: ghcr.io/quantumdancer/k8s-hardening-test-team
     defaults:
       run:
         # Explicit, for `-o pipefail`: the `flux push … | jq` pipeline must fail with flux.
@@ -58,7 +60,7 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
         with:
-          install_args: flux2 cosign jq
+          install_args: flux2 cosign jq oras
           # No cache: a restored install directory is not checked against mise.lock again, and
           # a cache written by another branch's run must not supply the binaries that sign.
           cache: false
@@ -102,8 +104,8 @@ jobs:
             echo "revision=$branch@sha256:$GITHUB_SHA"
           } >>"$GITHUB_OUTPUT"
 
-      # One login serves both tools: `cosign login` is crane's `auth login` and writes
-      # ~/.docker/config.json, which `flux` reads through the default keychain. The token goes in
+      # One login serves all three tools: `cosign login` is crane's `auth login` and writes
+      # ~/.docker/config.json, which `flux` and `oras` read through the default keychain. The token goes in
       # on stdin, not on a command line.
       - name: Log in to GHCR
         env:
@@ -139,3 +141,28 @@ jobs:
 
           flux tag artifact "oci://$ARTIFACT_REPOSITORY@$digest" --tag="$BRANCH_TAG"
           echo "Published $REVISION as $ARTIFACT_REPOSITORY@$digest, tagged $COMMIT_TAG and $BRANCH_TAG."
+
+      # Argo CD cannot read this repository (SHA-256 object IDs), so each team's deploy directory
+      # is a team artifact of its own (ADR 0006). Same order as above: commit tag, signature, and
+      # only then the branch tag. ORAS packs the directory as standard OCI tar+gzip, the layer
+      # type Argo CD accepts (scripts/push-team-artifact.sh), with the commit time as `created`.
+      # Every run publishes both teams, whether or not their directory changed.
+      - name: Push, sign and tag the team artifacts
+        env:
+          BRANCH_TAG: ${{ steps.names.outputs.branch-tag }}
+          COMMIT_TAG: ${{ steps.names.outputs.commit-tag }}
+          REVISION: ${{ steps.names.outputs.revision }}
+        run: |
+          created=$(git log -1 --format=%ct)
+          for team in storefront payments; do
+            repository="$TEAM_ARTIFACT_PREFIX-$team"
+            digest=$(scripts/push-team-artifact.sh "teams/$team/deploy" "$repository:$COMMIT_TAG" \
+              "$REVISION" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$created")
+            if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+              echo "::error::pushing the $team team artifact returned no digest: '$digest'."
+              exit 1
+            fi
+            cosign sign --yes --oidc-provider=github-actions "$repository@$digest"
+            oras tag "$repository@$digest" "$BRANCH_TAG"
+            echo "Published $REVISION as $repository@$digest, tagged $COMMIT_TAG and $BRANCH_TAG."
+          done

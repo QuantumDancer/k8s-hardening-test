@@ -181,6 +181,10 @@ STUB
   cat >"$BATS_TEST_TMPDIR/bin/flux" <<'STUB'
 #!/usr/bin/env bash
 printf '%s|docker=%s\n' "$*" "${DOCKER_CONFIG:-}" >>"$FLUX_CALLS"
+# STUB_ONLY_URL limits the STUB_* overrides to the artifact whose URL holds that text.
+if [[ -n "${STUB_ONLY_URL:-}" && "$3" != *"$STUB_ONLY_URL"* ]]; then
+  unset STUB_FLUX_EXIT STUB_ARTIFACT_MISSING STUB_ARTIFACT_COMMIT
+fi
 if [[ -n "${STUB_FLUX_EXIT:-}" ]]; then
   echo "✗ listing tags failed: DENIED: requested access to the resource is denied" >&2
   exit "$STUB_FLUX_EXIT"
@@ -901,8 +905,48 @@ assert_artifact_refused() {
   [[ ! -s "$FLUX_CALLS" ]]
 }
 
-# The guard takes any artifact: `session_artifact_guard <script> <name> <url> <path>...`. No script
-# calls it with a team artifact yet, so these tests source the library.
+# Each team artifact is guarded against its own deploy directory. The guard itself is tested below
+# on a sourced library.
+TEAM_PREFIX=oci://ghcr.io/quantumdancer/k8s-hardening-test-team
+
+@test "start guards both team artifacts, each in its own package" {
+  run --separate-stderr "$START"
+  ((status == 0))
+  grep -q "^list artifacts $TEAM_PREFIX-storefront --filter-regex ^main\$|" "$FLUX_CALLS"
+  grep -q "^list artifacts $TEAM_PREFIX-payments --filter-regex ^main\$|" "$FLUX_CALLS"
+}
+
+@test "start refuses a missing team artifact and names it" {
+  STUB_ONLY_URL=team-payments STUB_ARTIFACT_MISSING=1 run --separate-stderr "$START"
+  echo "$stderr"
+  assert_artifact_refused main "$status" "$stderr"
+  [[ "$stderr" == *"There is no payments team artifact for main yet."* ]]
+}
+
+@test "start refuses a private or absent team package and names it" {
+  STUB_ONLY_URL=team-storefront STUB_FLUX_EXIT=1 run --separate-stderr "$START"
+  echo "$stderr"
+  assert_artifact_refused main "$status" "$stderr"
+  [[ "$stderr" == *"The storefront team artifact for main could not be read"* ]]
+}
+
+@test "start refuses a team artifact older than a change to that team's deploy directory" {
+  STUB_ONLY_URL=team-payments STUB_ARTIFACT_COMMIT=bbbb2222 STUB_CHANGED_PATHS="teams/payments/deploy" run --separate-stderr "$START"
+  echo "$stderr"
+  assert_artifact_refused main "$status" "$stderr"
+  [[ "$stderr" == *"The payments team artifact for main was built from commit bbbb2222"* ]]
+}
+
+@test "start accepts a team artifact whose deploy directory did not change since its commit" {
+  STUB_ONLY_URL=team-payments STUB_ARTIFACT_COMMIT=bbbb2222 STUB_CHANGED_PATHS="clusters platform teams/storefront/deploy" run --separate-stderr "$START"
+  echo "$stderr"
+  ((status == 0))
+  grep -q '^-C .* diff --quiet bbbb2222 aaaa1111 -- teams/payments/deploy$' "$GIT_CALLS"
+  [[ -s "$TERRAGRUNT_CALLS" ]]
+}
+
+# The guard takes any artifact: `session_artifact_guard <script> <name> <url> <path>...`; these
+# tests source the library.
 TEAM_URL=oci://ghcr.io/quantumdancer/k8s-hardening-test-payments
 
 guard_team_artifact() {
