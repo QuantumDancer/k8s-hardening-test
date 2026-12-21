@@ -123,3 +123,22 @@ principalId   $role_id:test-user"
   ((status != 0))
   [[ -z "$output" ]]
 }
+
+@test "each of the six group IDs comes out as the placeholder of its example key" {
+  local example="$BATS_TEST_DIRNAME/../confidential-values.example" key id n=0 raw="" want=""
+  for key in platform-engineer-group-id it-security-group-id storefront-lead-group-id \
+    storefront-developer-group-id payments-lead-group-id payments-developer-group-id; do
+    grep -q "^$key=\$" "$example"
+    n=$((n + 1))
+    id="90670b4d3c-1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c$(printf '%02d' "$n")"
+    printf '%s=%s\n' "$key" "$id" >>"$VALUES"
+    raw+="\"id\": \"$id\", "
+    want+="\"id\": \"<$key>\", "
+  done
+
+  run "$REDACT" "$VALUES" <<<"$raw"
+
+  echo "$output"
+  ((status == 0))
+  [[ "$output" == "$want" ]]
+}
