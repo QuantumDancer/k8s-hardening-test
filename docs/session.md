@@ -188,6 +188,10 @@ anonymous: no GitHub credential and no GitHub API call.
   what was published, not your working copy. A branch merely behind origin gets no warning.
 - **No override.** No environment variable skips the check.
 
+The guard takes any artifact: `session_artifact_guard <script> <name> <url> <path>...` in
+`scripts/session-lib.sh`, where the paths are those whose change makes the artifact stale and the
+name appears in every refusal. `start.sh` passes the platform artifact's.
+
 `mise run session:status` prints the artifact's commit next to the head on `origin` and says when
 `start.sh` would refuse, without failing on it.
 

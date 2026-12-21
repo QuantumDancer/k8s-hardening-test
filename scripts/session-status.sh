@@ -73,7 +73,8 @@ if [[ "$cluster_up" == true ]]; then
   fi
 fi
 
-session_artifact_read
+session_artifact_read "$session_platform_artifact_name" "$session_platform_artifact_url" \
+  "${session_platform_artifact_paths[@]}"
 case $artifact_state in
   current)
     if [[ "$artifact_commit" == "$origin_commit" ]]; then

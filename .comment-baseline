@@ -111,7 +111,7 @@
 23 scripts/provisioner-credentials.sh
 22 scripts/redact.sh
 7 scripts/retro-digest.jq
-93 scripts/session-lib.sh
+98 scripts/session-lib.sh
 10 scripts/session-status.sh
 36 scripts/session-watch.sh
 18 scripts/start.sh
@@ -143,6 +143,6 @@
 9 test/provisioner-credentials.bats
 4 test/redact.bats
 18 test/runtime-info.bats
-18 test/session.bats
+20 test/session.bats
 18 test/session-watch.bats
 4 test/state-passphrase.bats
