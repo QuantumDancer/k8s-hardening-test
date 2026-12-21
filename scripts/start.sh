@@ -12,7 +12,8 @@ source "$script_dir/session-lib.sh"
 
 session_guard start.sh "${K8SHT_START_EXPECTED_MINUTES:-$session_start_expected_minutes}"
 session_cloudflare_guard start.sh
-session_artifact_guard start.sh
+session_artifact_guard start.sh "$session_platform_artifact_name" "$session_platform_artifact_url" \
+  "${session_platform_artifact_paths[@]}"
 session_begin start
 
 cd "$script_dir/../infra/sandbox/eu-central-1"
