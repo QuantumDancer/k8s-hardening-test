@@ -14,7 +14,7 @@ spec:
     pods: "30"
     services: "10"
     configmaps: "30"
-    serviceaccounts: "10"
+    count/serviceaccounts: "10"
     count/deployments.apps: "10"
     count/jobs.batch: "20"
     persistentvolumeclaims: "0"
