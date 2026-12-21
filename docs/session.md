@@ -242,7 +242,7 @@ What each persona is checked against follows `platform/access/bindings.yaml`:
 | `k8sht-platform-engineer` | `get pods` | `get secrets`; `can-i patch deployments` (says `no`); the rollout restart without elevation; impersonating any identity but `platform-elevated` |
 | `k8sht-platform-engineer`, elevated | the same rollout restart, with `--as platform-elevated --as-group platform-elevated` | |
 | `k8sht-it-security` | `get pods` | `get secrets`; `can-i patch deployments`; elevation |
-| team leads and developers | | `get pods` (no bindings until increment 6) |
+| team leads and developers (`<team>` is the persona's own team, `<other>` the other one) | `get pods -n <team>`; `can-i get pods/log -n <team>` (says `yes`) | `get pods -n <other>`, `get pods -n flux-system` and `get pods --all-namespaces`; `get secrets -n <team>`; `can-i patch deployments -n <team>` and `can-i delete pods -n <team>` (both say `no`: a lead's restart and pod deletion go through Argo CD) |
 
 The platform engineering check also proves two behaviours live (issue #101). The rollout restart
 is `flux-system/source-controller`, which restarts Flux's source controller for a moment; name
@@ -254,12 +254,16 @@ session name beside `impersonatedUser.username=platform-elevated`. The log arriv
 so it asks again for about three minutes (`K8SHT_AUDIT_ATTEMPTS` times `K8SHT_AUDIT_INTERVAL`
 seconds).
 
-To record at a session, with a cluster up and the `access` layer synced, for
-`k8sht-platform-engineer` and `k8sht-it-security`:
+To record at a session, with a cluster up and the `access` and `tenants` layers synced, for each
+persona:
 
 ```sh
 mise run persona-check k8sht-platform-engineer
 mise run persona-check k8sht-it-security
+mise run persona-check k8sht-storefront-lead
+mise run persona-check k8sht-storefront-developer
+mise run persona-check k8sht-payments-lead
+mise run persona-check k8sht-payments-developer
 ```
 
 Paste each redacted output into the evidence issue. For the platform engineer, the restart pair
