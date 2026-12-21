@@ -42,4 +42,6 @@ inputs = {
   session_iam_path       = include.root.locals.session_iam_path
   group_ids              = dependency.identity.outputs.group_ids
   identity_center_region = dependency.identity.outputs.identity_center_region
+  region                 = include.root.locals.region
+  aws_profile            = include.root.locals.profile
 }

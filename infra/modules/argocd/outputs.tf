@@ -7,3 +7,8 @@ output "capability_name" {
   description = "Name of the Argo CD capability, for `aws eks describe-capability`."
   value       = aws_eks_capability.argocd.capability_name
 }
+
+output "capability_group" {
+  description = "Kubernetes group set on the capability's access entry, which the `flux` unit hands to the deploy RBAC."
+  value       = local.capability_group
+}

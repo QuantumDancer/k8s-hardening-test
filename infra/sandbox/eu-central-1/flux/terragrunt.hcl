@@ -61,6 +61,7 @@ dependency "argocd" {
 
   mock_outputs = {
     capability_role_arn = "arn:aws:iam::example-account:role/mock-capability"
+    capability_group    = "k8sht:argocd"
   }
   mock_outputs_allowed_terraform_commands = ["init", "validate", "destroy", "state"]
 }
@@ -91,6 +92,7 @@ inputs = {
 
   cluster_arn                = dependency.cluster.outputs.cluster_arn
   argocd_capability_role_arn = dependency.argocd.outputs.capability_role_arn
+  argocd_capability_group    = dependency.argocd.outputs.capability_group
   group_ids                  = dependency.identity.outputs.group_ids
 
   cloudflare_account_id = run_cmd("--terragrunt-quiet", "${get_repo_root()}/scripts/confidential-value.sh", "cloudflare-account-id")

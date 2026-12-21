@@ -66,11 +66,6 @@ locals {
   flux_artifact_url = var.artifact_url
   flux_sync_tag     = replace(var.sync_ref, "/", "-")
 
-  # The only place the capability's Kubernetes group is named. `k8sht:argocd` needs the auto-created
-  # access entry to accept `kubernetesGroups` (#151 live check 3); if it does not, use
-  # "eks-access-entry:${var.argocd_capability_role_arn}" instead.
-  argocd_capability_group = "k8sht:argocd"
-
   # Fulcio's SAN for a GitHub Actions run is `job_workflow_ref`,
   # `<owner>/<repo>/<workflow path>@<ref>`, prefixed with the server URL (sigstore/fulcio
   # docs/oid-info.md and docs.github.com OIDC reference). Only `.` needs escaping: the `sync_ref` validation in variables.tf keeps every other
@@ -326,7 +321,7 @@ module "flux_operator_bootstrap" {
         # `nonsensitive`: the bootstrap module iterates this map, which a sensitive value would break.
         cluster_arn                   = var.cluster_arn
         argocd_capability_role_arn    = var.argocd_capability_role_arn
-        argocd_capability_group       = local.argocd_capability_group
+        argocd_capability_group       = var.argocd_capability_group
         group_id_platform_engineer    = nonsensitive(var.group_ids["k8sht-platform-engineer"])
         group_id_it_security          = nonsensitive(var.group_ids["k8sht-it-security"])
         group_id_storefront_lead      = nonsensitive(var.group_ids["k8sht-storefront-lead"])

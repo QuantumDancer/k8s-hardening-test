@@ -30,3 +30,13 @@ variable "group_ids" {
     error_message = "group_ids needs one entry for each of the six k8sht- groups and no other key."
   }
 }
+
+variable "region" {
+  description = "Region of the cluster, for the AWS CLI call that sets the capability's group on its access entry."
+  type        = string
+}
+
+variable "aws_profile" {
+  description = "AWS CLI profile of the provisioner (the unit's provider profile), for the same call."
+  type        = string
+}

@@ -102,7 +102,12 @@ variable "cluster_arn" {
 }
 
 variable "argocd_capability_role_arn" {
-  description = "ARN of the Argo CD capability's IAM role, from the `argocd` unit. Only the group name `eks-access-entry:<ARN>` needs it, if the access entry cannot carry `k8sht:argocd`."
+  description = "ARN of the Argo CD capability's IAM role, from the `argocd` unit."
+  type        = string
+}
+
+variable "argocd_capability_group" {
+  description = "Kubernetes group the `argocd` unit sets on the capability's access entry, from its `capability_group` output. The deploy RBAC binds it."
   type        = string
 }
 

@@ -13,6 +13,12 @@ terraform {
   }
 }
 
+locals {
+  # The only place the capability's Kubernetes group is named: the `flux` unit reads it from the
+  # output, and platform/access/argocd-deploy.yaml binds it through `flux-runtime-info`.
+  capability_group = "k8sht:argocd"
+}
+
 # Looked up, never named, so the ID stays out of the repo. Whether ListInstances shows the
 # organization instance to the sandbox, a member account, is a first live check (#151).
 data "aws_ssoadmin_instances" "this" {
@@ -74,4 +80,36 @@ resource "aws_eks_capability" "argocd" {
       }
     }
   }
+}
+
+# EKS creates the capability's access entry itself, with `kubernetesGroups: []`, so the group the
+# deploy RBAC binds (platform/access/argocd-deploy.yaml) has to be added to it after the capability
+# exists. Live check 3 (#151): `update-access-entry --kubernetes-groups` is accepted, type and
+# username stay as they are, and the capability's requests then carry the group.
+#
+# Not `aws_eks_access_entry`: an `import` block is resolved at plan time, before the capability
+# creates the entry, and creating the entry first (to own it) is untested against CreateCapability,
+# which creates its own. So this is a CLI call, the weaker mechanism: it needs the AWS CLI on the
+# host (the session scripts already do) and, because it is not a resource of the entry, OpenTofu
+# does not see drift of the groups. `triggers_replace` re-runs it when the capability or the group
+# changes. The call is idempotent.
+#
+# Destroy runs nothing: EKS keeps the entry after the capability is deleted and removes it with the
+# cluster, so there is no group to take back. The `AmazonEKSArgoCD*` policies stay (live check 4:
+# removing either stops Argo CD from reconciling).
+resource "terraform_data" "capability_group" {
+  triggers_replace = [aws_eks_capability.argocd.arn, local.capability_group]
+
+  provisioner "local-exec" {
+    command = "aws eks update-access-entry --cluster-name \"$CLUSTER_NAME\" --principal-arn \"$PRINCIPAL_ARN\" --kubernetes-groups \"$GROUP\" --region \"$REGION\" --profile \"$PROFILE\" --output text --query accessEntry.kubernetesGroups"
+    environment = {
+      CLUSTER_NAME  = var.cluster_name
+      PRINCIPAL_ARN = aws_iam_role.capability.arn
+      GROUP         = local.capability_group
+      REGION        = var.region
+      PROFILE       = var.aws_profile
+    }
+  }
+
+  depends_on = [aws_eks_capability.argocd]
 }
