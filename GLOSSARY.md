@@ -86,6 +86,12 @@ that a cluster's Flux syncs in place of the repository itself. Published from `m
 change, and from a work branch only when a **session** needs it.
 _Avoid_: bundle, image, release
 
+**Team artifact**:
+The signed snapshot of one **product team**'s deploy manifests, published from one branch at one
+commit beside the **platform artifact**, that Argo CD syncs for that team in place of the
+repository. Each team's Argo CD project admits only its own team artifact.
+_Avoid_: team bundle, team image, app package
+
 **Product team**:
 A simulated tenant that deploys its own applications to the cluster through Argo CD, within the
 boundaries the platform enforces.

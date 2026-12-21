@@ -81,3 +81,23 @@ matrix marks K02 as partial for this too.
   Argo CD to run and harden.
 - **Namespace-scoped `AmazonEKSEditPolicy` for the Argo CD capability**: a further access policy
   that scans cannot see, and it includes Secrets.
+
+As amended in increment 6's research (#35), the capability's AWS policies grant more than its own
+objects. `AmazonEKSArgoCDClusterPolicy` creates, updates and deletes any namespace and creates
+CRDs, cluster-wide. `AmazonEKSArgoCDPolicy` holds full rights on Secrets in the `argocd`
+namespace. AWS maintains both and applies changes to them on existing capabilities, so removing
+them is probably unsupported. The AppProject still keeps Argo CD from syncing a Namespace or CRD
+(no cluster-scoped kinds, no `CreateNamespace`), so the exposure is the capability's own identity,
+which AWS runs. A Kyverno rule denying it was not chosen, for the same reason as the restart rule
+above: it would be a second authorization method. The coverage matrix records the namespace and
+CRD rights as an **exception**, with `list-associated-access-policies` as evidence. If a live
+check shows the policies can be disassociated without breaking the capability, they are removed.
+
+The deploy RBAC binds the `k8sht:argocd` group if the access entry EKS creates accepts
+`kubernetesGroups`. Otherwise it binds the group AWS documents for the entry,
+`eks-access-entry:<capability role ARN>`, which reaches the manifests through `flux-runtime-info`
+because the ARN holds the account ID.
+
+The six Identity Center group IDs that the Argo CD role mappings and the AppProjects use are
+**confidential values**: they are listed in `confidential-values.example`, and evidence shows them
+as placeholders.

@@ -23,7 +23,8 @@ Argo CD admits only an allowlist of namespaced kinds (`Deployment`, `StatefulSet
 `PolicyException`, Argo CD objects and `Secret` are left out: the repo is public, and teams
 need no secrets (ADR 0013); if ASCP is ever built, `SecretProviderClass` joins the list. AppProjects cannot
 restrict a path inside a repository, so teams never write `Application`s: Flux writes one per team
-in the `argocd` namespace, pointing at `teams/<team>/deploy/` (the team's app code sits beside it
+in the `argocd` namespace, pointing at `teams/<team>/deploy/` (as amended in increment 6 below,
+through a signed team artifact of that directory; the team's app code sits beside it
 in `teams/<team>/src/`, out of Argo CD's view) with the team's namespace as its only destination. It syncs automatically with `prune` and `selfHeal`. A commit by one team into another
 team's directory is a matter for Git review, which a one-person repo cannot simulate; the coverage
 matrix records it as an **exception**.
@@ -61,3 +62,56 @@ association, owned by OpenTofu and scoped to that team, which closes OWASP K08 b
   AppProjects match repository URLs only, so nothing would keep a team inside its directory.
 - **Platform-only network policies**: teams could not reach each other or external APIs without a
   platform change for every connection.
+
+As amended in increment 6 (#35), Argo CD syncs a signed **team artifact** per team, not the Git
+repository. The repository uses SHA-256 object IDs, which Argo CD cannot read: it resolves refs
+with go-git v5 and models commits as 40-character SHA-1 (argoproj/argo-cd#19462, open). This is
+the same failure that moved Flux to the platform artifact (ADR 0007). So:
+
+- **One artifact per team.** `publish.yml` packs `teams/<team>/deploy/` with ORAS as
+  `application/vnd.oci.image.layer.v1.tar+gzip`, the layer type Argo CD accepts. The managed
+  capability cannot widen that list, and `flux push artifact` writes a Flux-specific type. It
+  signs each artifact with cosign keyless and tags it like the platform artifact, by branch and by
+  commit, in the same job on every run, without path filtering. `start.sh`'s artifact guard
+  checks each team's artifact against `teams/<team>/deploy/`, as it checks the platform's folders.
+- **The source boundary is now real.** Each AppProject's `sourceRepos` names only its own team's
+  artifact. A commit into another team's directory still reaches that team's artifact, so the
+  Git-review **exception** above stands.
+- **The Application** points at `oci://<team artifact>` with `path: .` and `targetRevision` set
+  to the session's branch tag. It carries Argo CD's resources finalizer, so deleting the
+  `tenants` layer at `stop.sh` removes the team's workloads, PodDisruptionBudgets included,
+  while the capability still runs.
+- **Signatures are checked in evidence only.** Argo CD's source integrity covers GPG-signed Git
+  commits and Helm provenance, not cosign. `mise run evidence` runs `cosign verify` on the synced
+  digests, and the coverage matrix records `OWASP-K8S-2025 K04` as partial for team sources.
+  Production-grade alternative: separate team repositories on SHA-1 Git with GPG-signed commits
+  checked by the AppProject's source integrity, or a cosign check gating promotion.
+
+Considered and not taken: publishing a team's artifact only when its folder changed. It needs
+branch tags copied onto `main`'s digests, and evidence that accepts two signing identities. It
+pays off with per-team repositories and pipelines, not in a one-person monorepo. Moving the
+platform artifact to the standard layer type, so that both tools read one format, would change a
+working pipeline for no new control. A SHA-1 mirror of the repository would be a second source of
+truth.
+
+As amended in increment 6's research (#35), the `LimitRange` holds only `type: Pod` items: min
+`cpu: 10m` and `memory: 16Mi`, max `memory: 2Gi`. A `type: Container` item mutates pods after all.
+When it sets `max` without a default, Kubernetes copies `max` into the default limit and the
+default request (`SetDefaults_LimitRangeItem`), and the LimitRanger admission plugin writes those
+into every container that lacks them. Pod items have no defaulting path and only check the pod's
+sums. A Pod `max` rejects a pod that sets no limit for that resource, so there is no CPU `max`:
+it would make CPU limits mandatory, which this ADR rejects. The namespace's CPU request quota
+bounds CPU instead. Per-container bounds in Kyverno were not chosen, because they would duplicate
+a native check.
+
+The Kyverno resources rule covers `containers` and `initContainers`, not `ephemeralContainers`.
+Kubernetes forbids `resources` on an ephemeral container, so including them would block
+`kubectl debug` and the toolbox (ADR 0015). RBAC on `pods/ephemeralcontainers` governs those. The
+rule also rejects pod-level `spec.resources`, so resources have one form to check.
+
+Every team group also holds Argo CD's global VIEWER role, because the managed capability admits no
+user without a global role, project roles notwithstanding. VIEWER reads every project and
+Application, so each team sees the other's Applications and live manifests (never Secrets) in
+the Argo CD UI. The capability offers no narrower global role, so the coverage matrix records this
+cross-team read as an **exception**. Kubernetes RBAC still confines each team to its own namespace,
+and the evidence shows it.
