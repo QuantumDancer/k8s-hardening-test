@@ -173,7 +173,7 @@ STUB
   # exist, and exits 1 for a package GHCR denies (missing or still private).
   export STUB_ORIGIN_COMMIT_DEFAULT=aaaa1111
   unset STUB_ORIGIN_COMMIT STUB_ARTIFACT_COMMIT STUB_FLUX_EXIT STUB_ARTIFACT_MISSING STUB_LOCAL_COMMIT \
-    STUB_LS_REMOTE_EXIT STUB_IS_ANCESTOR_EXIT STUB_DIFF_EXIT
+    STUB_LS_REMOTE_EXIT STUB_IS_ANCESTOR_EXIT STUB_DIFF_EXIT STUB_CHANGED_PATHS
   export FLUX_CALLS="$BATS_TEST_TMPDIR/flux-calls"
   export GIT_CALLS="$BATS_TEST_TMPDIR/git-calls"
   : >"$FLUX_CALLS"
@@ -181,6 +181,10 @@ STUB
   cat >"$BATS_TEST_TMPDIR/bin/flux" <<'STUB'
 #!/usr/bin/env bash
 printf '%s|docker=%s\n' "$*" "${DOCKER_CONFIG:-}" >>"$FLUX_CALLS"
+# STUB_ONLY_URL limits the STUB_* overrides to the artifact whose URL holds that text.
+if [[ -n "${STUB_ONLY_URL:-}" && "$3" != *"$STUB_ONLY_URL"* ]]; then
+  unset STUB_FLUX_EXIT STUB_ARTIFACT_MISSING STUB_ARTIFACT_COMMIT
+fi
 if [[ -n "${STUB_FLUX_EXIT:-}" ]]; then
   echo "✗ listing tags failed: DENIED: requested access to the resource is denied" >&2
   exit "$STUB_FLUX_EXIT"
@@ -212,7 +216,14 @@ case "$*" in
     [[ "${*: -2:1}" != "${*: -1}" ]] || exit 0
     exit "${STUB_IS_ANCESTOR_EXIT:-1}"
     ;;
-  *"diff --quiet "*" -- clusters platform")
+  *"diff --quiet "*" -- "*)
+    # With STUB_CHANGED_PATHS set, the diff is dirty when any path after `--` is listed there.
+    if [[ -n "${STUB_CHANGED_PATHS+x}" ]]; then
+      for path in ${*##* -- }; do
+        [[ " $STUB_CHANGED_PATHS " != *" $path "* ]] || exit 1
+      done
+      exit 0
+    fi
     exit "${STUB_DIFF_EXIT:-1}"
     ;;
 esac
@@ -892,6 +903,85 @@ assert_artifact_refused() {
   STUB_ARTIFACT_COMMIT=bbbb2222 run --separate-stderr "$START"
   [[ "$stderr" == *"SSO token"* ]]
   [[ ! -s "$FLUX_CALLS" ]]
+}
+
+# Each team artifact is guarded against its own deploy directory. The guard itself is tested below
+# on a sourced library.
+TEAM_PREFIX=oci://ghcr.io/quantumdancer/k8s-hardening-test-team
+
+@test "start guards both team artifacts, each in its own package" {
+  run --separate-stderr "$START"
+  ((status == 0))
+  grep -q "^list artifacts $TEAM_PREFIX-storefront --filter-regex ^main\$|" "$FLUX_CALLS"
+  grep -q "^list artifacts $TEAM_PREFIX-payments --filter-regex ^main\$|" "$FLUX_CALLS"
+}
+
+@test "start refuses a missing team artifact and names it" {
+  STUB_ONLY_URL=team-payments STUB_ARTIFACT_MISSING=1 run --separate-stderr "$START"
+  echo "$stderr"
+  assert_artifact_refused main "$status" "$stderr"
+  [[ "$stderr" == *"There is no payments team artifact for main yet."* ]]
+}
+
+@test "start refuses a private or absent team package and names it" {
+  STUB_ONLY_URL=team-storefront STUB_FLUX_EXIT=1 run --separate-stderr "$START"
+  echo "$stderr"
+  assert_artifact_refused main "$status" "$stderr"
+  [[ "$stderr" == *"The storefront team artifact for main could not be read"* ]]
+}
+
+@test "start refuses a team artifact older than a change to that team's deploy directory" {
+  STUB_ONLY_URL=team-payments STUB_ARTIFACT_COMMIT=bbbb2222 STUB_CHANGED_PATHS="teams/payments/deploy" run --separate-stderr "$START"
+  echo "$stderr"
+  assert_artifact_refused main "$status" "$stderr"
+  [[ "$stderr" == *"The payments team artifact for main was built from commit bbbb2222"* ]]
+}
+
+@test "start accepts a team artifact whose deploy directory did not change since its commit" {
+  STUB_ONLY_URL=team-payments STUB_ARTIFACT_COMMIT=bbbb2222 STUB_CHANGED_PATHS="clusters platform teams/storefront/deploy" run --separate-stderr "$START"
+  echo "$stderr"
+  ((status == 0))
+  grep -q '^-C .* diff --quiet bbbb2222 aaaa1111 -- teams/payments/deploy$' "$GIT_CALLS"
+  [[ -s "$TERRAGRUNT_CALLS" ]]
+}
+
+# The guard takes any artifact: `session_artifact_guard <script> <name> <url> <path>...`; these
+# tests source the library.
+TEAM_URL=oci://ghcr.io/quantumdancer/k8s-hardening-test-payments
+
+guard_team_artifact() {
+  run --separate-stderr bash -c 'source "$1/scripts/session-lib.sh"
+    session_artifact_guard probe.sh "payments team artifact" "$2" teams/payments' _ "$BATS_TEST_DIRNAME/.." "$TEAM_URL"
+  echo "$output $stderr"
+}
+
+@test "the guard reads the given artifact's tag anonymously and names it in its refusal" {
+  STUB_ARTIFACT_MISSING=1 guard_team_artifact
+  ((status != 0))
+  grep -q "^list artifacts $TEAM_URL --filter-regex ^main\$|" "$FLUX_CALLS"
+  [[ "$stderr" == *"There is no payments team artifact for main yet."* ]]
+  [[ "$stderr" == *"gh workflow run publish.yml --ref main"* ]]
+}
+
+@test "the guard is stale when only a given path changed since the artifact's commit" {
+  STUB_ARTIFACT_COMMIT=bbbb2222 STUB_CHANGED_PATHS="teams/payments" guard_team_artifact
+  ((status != 0))
+  grep -q '^-C .* diff --quiet bbbb2222 aaaa1111 -- teams/payments$' "$GIT_CALLS"
+  [[ "$stderr" == *"The payments team artifact for main was built from commit bbbb2222"* ]]
+}
+
+@test "the guard is current when only another path changed since the artifact's commit" {
+  STUB_ARTIFACT_COMMIT=bbbb2222 STUB_CHANGED_PATHS="platform clusters teams/orders" guard_team_artifact
+  ((status == 0))
+}
+
+@test "the guard names the artifact for denied, unpushed and unreachable states too" {
+  STUB_FLUX_EXIT=1 guard_team_artifact
+  [[ "$stderr" == *"The payments team artifact for main could not be read"* ]]
+  STUB_ORIGIN_COMMIT='' guard_team_artifact
+  [[ "$stderr" == *"not on origin"* ]]
+  STUB_LS_REMOTE_EXIT=128 guard_team_artifact
+  [[ "$stderr" == *"could not be read from"* ]]
 }
 
 @test "status shows the artifact's revision and the head on origin, and never refuses on them" {

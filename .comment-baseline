@@ -11,7 +11,7 @@
 4 confidential-values.example
 9 .githooks/commit-msg
 7 .githooks/pre-commit
-35 .github/workflows/publish.yml
+41 .github/workflows/publish.yml
 2 .github/workflows/scorecard.yml
 4 .gitleaksignore
 11 .gitleaks.toml
@@ -119,9 +119,10 @@
 66 scripts/orphan-check.sh
 73 scripts/persona-check.sh
 23 scripts/provisioner-credentials.sh
+5 scripts/push-team-artifact.sh
 22 scripts/redact.sh
 7 scripts/retro-digest.jq
-93 scripts/session-lib.sh
+100 scripts/session-lib.sh
 10 scripts/session-status.sh
 36 scripts/session-watch.sh
 18 scripts/start.sh
@@ -154,7 +155,8 @@
 9 test/provisioner-credentials.bats
 4 test/redact.bats
 18 test/runtime-info.bats
-18 test/session.bats
+22 test/session.bats
 18 test/session-watch.bats
 4 test/state-passphrase.bats
+3 test/team-artifact.bats
 3 test/tenants.bats

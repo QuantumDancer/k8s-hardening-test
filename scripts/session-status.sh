@@ -73,7 +73,8 @@ if [[ "$cluster_up" == true ]]; then
   fi
 fi
 
-session_artifact_read
+session_artifact_read "$session_platform_artifact_name" "$session_platform_artifact_url" \
+  "${session_platform_artifact_paths[@]}"
 case $artifact_state in
   current)
     if [[ "$artifact_commit" == "$origin_commit" ]]; then
@@ -93,5 +94,12 @@ case $artifact_state in
 esac
 [[ "$artifact_state" == current ]] ||
   echo "start.sh would refuse. $(session_artifact_refusal) Push the branch if needed, then publish it with: $artifact_dispatch"
+
+for team in "${session_teams[@]}"; do
+  session_artifact_read "$team team artifact" "$session_team_artifact_prefix-$team" "teams/$team/deploy"
+  echo "Team artifact $team, $artifact_branch: ${artifact_commit:-none} ($artifact_state)"
+  [[ "$artifact_state" == current ]] ||
+    echo "start.sh would refuse. $(session_artifact_refusal) Push the branch if needed, then publish it with: $artifact_dispatch"
+done
 
 exit "$status"

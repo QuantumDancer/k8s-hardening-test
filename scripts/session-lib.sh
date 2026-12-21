@@ -140,11 +140,24 @@ session_begin() {
 # The artifact URL and the tag derivation (the branch with `/` replaced by `-`) are also written in
 # .github/workflows/publish.yml, infra/sandbox/eu-central-1/flux/terragrunt.hcl and
 # infra/modules/flux/main.tf; they cannot share code across languages, so change them together.
-session_artifact_url=oci://ghcr.io/quantumdancer/k8s-hardening-test-manifests
+# The platform artifact is the guard's one caller so far: its name, URL and the paths it holds.
+session_platform_artifact_name='platform artifact'
+session_platform_artifact_url=oci://ghcr.io/quantumdancer/k8s-hardening-test-manifests
+session_platform_artifact_paths=(clusters platform)
+# Each product team has one artifact of its own, in its own flat package: the team's deploy
+# directory (ADR 0006). The package names are also written in publish.yml; change them together.
+session_team_artifact_prefix=oci://ghcr.io/quantumdancer/k8s-hardening-test-team
+session_teams=(storefront payments)
 session_artifact_origin_url=https://github.com/QuantumDancer/k8s-hardening-test.git
 session_artifact_repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 
+# Any artifact is read the same way: `session_artifact_read <name> <url> <path>...`, where the
+# paths are the repository paths whose change makes the artifact stale and the name is what the
+# messages call it.
 session_artifact_read() {
+  artifact_name=$1 artifact_url=$2
+  shift 2
+  local -a artifact_paths=("$@")
   artifact_branch=${K8SHT_FLUX_REF:-$session_flux_default_ref}
   artifact_dispatch="gh workflow run publish.yml --ref $artifact_branch"
   artifact_commit='' origin_commit='' artifact_state=''
@@ -169,7 +182,7 @@ session_artifact_read() {
   # which is what the cluster's Flux relies on. GHCR answers DENIED for a package that does not
   # exist and for one that is still private alike, so a failed read cannot be told from either.
   docker_config=$(mktemp -d)
-  listing=$(DOCKER_CONFIG=$docker_config flux list artifacts "$session_artifact_url" \
+  listing=$(DOCKER_CONFIG=$docker_config flux list artifacts "$artifact_url" \
     --filter-regex "^${tag//./\\.}\$" 2>/dev/null) || artifact_state=unreadable
   rm -rf "$docker_config"
   [[ -z "$artifact_state" ]] || return 0
@@ -186,10 +199,10 @@ session_artifact_read() {
     return 0
   fi
   artifact_commit=${rev##*:}
-  # The artifact holds only clusters/ and platform/ (publish.yml), so a head that changed neither
-  # needs no republish. `git diff` exits 128 when a commit is not in the local clone: stale.
+  # The artifact holds only the given paths (the platform artifact: clusters/ and platform/, see
+  # publish.yml), so a head that changed none of them needs no republish. `git diff` exits 128 when a commit is not in the local clone: stale.
   if [[ "$artifact_commit" == "$origin_commit" ]] ||
-    git -C "$session_artifact_repo_root" diff --quiet "$artifact_commit" "$origin_commit" -- clusters platform 2>/dev/null; then
+    git -C "$session_artifact_repo_root" diff --quiet "$artifact_commit" "$origin_commit" -- "${artifact_paths[@]}" 2>/dev/null; then
     artifact_state=current
   else
     artifact_state=stale
@@ -198,18 +211,20 @@ session_artifact_read() {
 
 session_artifact_refusal() {
   case $artifact_state in
-    stale) echo "The platform artifact for $artifact_branch was built from commit $artifact_commit, but the branch's head on origin is $origin_commit." ;;
-    missing) echo "There is no platform artifact for $artifact_branch yet." ;;
-    unreadable) echo "The platform artifact for $artifact_branch could not be read from GHCR (denied: it may not exist yet, or the package may still be private; make it public by hand after the first publish)." ;;
+    stale) echo "The $artifact_name for $artifact_branch was built from commit $artifact_commit, but the branch's head on origin is $origin_commit." ;;
+    missing) echo "There is no $artifact_name for $artifact_branch yet." ;;
+    unreadable) echo "The $artifact_name for $artifact_branch could not be read from GHCR (denied: it may not exist yet, or the package may still be private; make it public by hand after the first publish)." ;;
     not-on-origin) echo "The branch $artifact_branch is not on origin, so there is nothing to publish." ;;
     origin-unreachable) echo "The head of $artifact_branch on origin could not be read from $session_artifact_origin_url (is GitHub reachable?)." ;;
   esac
 }
 
 # There is no override, so the check cannot be left switched off.
+# `session_artifact_guard <script> <name> <url> <path>...`; start.sh passes the platform artifact.
 session_artifact_guard() {
   local script=$1 why local_commit relation
-  session_artifact_read
+  shift
+  session_artifact_read "$@"
 
   if [[ "$artifact_state" != current ]]; then
     why=$(session_artifact_refusal)
