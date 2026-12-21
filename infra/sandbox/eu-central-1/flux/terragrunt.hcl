@@ -23,6 +23,7 @@ dependency "cluster" {
     endpoint                   = "https://mock.invalid"
     certificate_authority_data = "bW9jaw=="
     service_ipv4_cidr          = "172.20.0.0/16"
+    cluster_arn                = "arn:aws:eks:eu-central-1:example-account:cluster/k8sht"
   }
   mock_outputs_allowed_terraform_commands = ["init", "validate", "destroy", "state"]
 }
@@ -51,7 +52,36 @@ dependency "tunnel" {
 # docs do not say when the CRDs appear: `kubernetes_manifest` needs the CRD at plan time, so this
 # ordering is also the safe one). Nothing is read from that unit.
 dependencies {
-  paths = ["../node-pools", "../argocd"]
+  paths = ["../node-pools"]
+}
+
+# The capability must exist before the `tenants` layer writes its Argo CD objects, so this
+# dependency orders the units too. The role ARN is only read for the group name's fallback form.
+dependency "argocd" {
+  config_path = "../argocd"
+
+  mock_outputs = {
+    capability_role_arn = "arn:aws:iam::example-account:role/mock-capability"
+  }
+  mock_outputs_allowed_terraform_commands = ["init", "validate", "destroy", "state"]
+}
+
+# The same read as the `argocd` unit's: `tofu output` on the identity unit's local state, which
+# needs only the state passphrase (ADR 0002).
+dependency "identity" {
+  config_path = "${get_repo_root()}/infra/shared-services/_global/identity"
+
+  mock_outputs = {
+    group_ids = {
+      "k8sht-platform-engineer"    = "00000000-0000-0000-0000-000000000000"
+      "k8sht-it-security"          = "00000000-0000-0000-0000-000000000000"
+      "k8sht-storefront-lead"      = "00000000-0000-0000-0000-000000000000"
+      "k8sht-storefront-developer" = "00000000-0000-0000-0000-000000000000"
+      "k8sht-payments-lead"        = "00000000-0000-0000-0000-000000000000"
+      "k8sht-payments-developer"   = "00000000-0000-0000-0000-000000000000"
+    }
+  }
+  mock_outputs_allowed_terraform_commands = ["init", "validate", "destroy", "state"]
 }
 
 inputs = {
@@ -61,6 +91,10 @@ inputs = {
   service_ipv4_cidr          = dependency.cluster.outputs.service_ipv4_cidr
   api_server_cidrs           = dependency.network.outputs.private_subnet_cidrs
   tunnel_id                  = dependency.tunnel.outputs.tunnel_id
+
+  cluster_arn                = dependency.cluster.outputs.cluster_arn
+  argocd_capability_role_arn = dependency.argocd.outputs.capability_role_arn
+  group_ids                  = dependency.identity.outputs.group_ids
 
   cloudflare_account_id = run_cmd("--terragrunt-quiet", "${get_repo_root()}/scripts/confidential-value.sh", "cloudflare-account-id")
   test_domain           = run_cmd("--terragrunt-quiet", "${get_repo_root()}/scripts/confidential-value.sh", "test-domain")
