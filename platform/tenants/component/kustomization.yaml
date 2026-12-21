@@ -1,8 +1,105 @@
 apiVersion: kustomize.config.k8s.io/v1alpha1
 kind: Component
 resources:
-  - namespace.yaml
   - network-defaults.yaml
   - resource-bounds.yaml
   - default-serviceaccount.yaml
   - persona-access.yaml
+  - argocd-access.yaml
+  - argocd-project.yaml
+# `team` in these files is the name in the team's own Namespace, which these replacements read. They
+# do not use `namespace:`, which would also move the `argocd` objects.
+replacements:
+  - source: &name
+      kind: Namespace
+      fieldPath: metadata.name
+    targets:
+      - select: {}
+        reject:
+          - kind: Namespace
+          - kind: AppProject
+          - kind: Application
+        fieldPaths:
+          - metadata.namespace
+        options:
+          create: true
+      - select:
+          kind: AppProject
+        fieldPaths:
+          - metadata.name
+          - spec.destinations.0.namespace
+      - select:
+          kind: Application
+        fieldPaths:
+          - metadata.name
+          - spec.project
+          - spec.destination.namespace
+      - select:
+          kind: RoleBinding
+        reject:
+          - name: platform-argocd-deploy
+        fieldPaths:
+          - subjects.0.name
+        options:
+          delimiter: ":"
+          index: 1
+      - select:
+          kind: AppProject
+        fieldPaths:
+          - spec.roles.0.policies.0
+          - spec.roles.0.policies.1
+          - spec.roles.0.policies.2
+          - spec.roles.0.policies.3
+          - spec.roles.1.policies.0
+          - spec.roles.1.policies.1
+        options:
+          delimiter: ":"
+          index: 1
+      - select:
+          kind: AppProject
+        fieldPaths:
+          - spec.sourceRepos.0
+        options:
+          delimiter: -team-
+          index: 1
+      - select:
+          kind: Application
+        fieldPaths:
+          - spec.source.repoURL
+        options:
+          delimiter: -team-
+          index: 1
+      - select:
+          kind: AppProject
+        fieldPaths:
+          - spec.roles.0.groups.0
+          - spec.roles.1.groups.0
+        options:
+          delimiter: _
+          index: 2
+  # A policy's object is `<project>/*`, which no delimiter reaches: the annotation takes the name first.
+  - source: *name
+    targets:
+      - select:
+          kind: AppProject
+        fieldPaths:
+          - metadata.annotations.k8s-hardening-test/policy-object
+        options:
+          delimiter: /
+          index: 0
+  - source:
+      kind: AppProject
+      fieldPath: metadata.annotations.k8s-hardening-test/policy-object
+    targets:
+      - select:
+          kind: AppProject
+        fieldPaths:
+          - spec.roles.0.policies.0
+          - spec.roles.0.policies.1
+          - spec.roles.0.policies.2
+          - spec.roles.0.policies.3
+          - spec.roles.1.policies.0
+          - spec.roles.1.policies.1
+        options:
+          delimiter: ", "
+          index: 4

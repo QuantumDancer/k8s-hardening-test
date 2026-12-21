@@ -1,0 +1,12 @@
+# Controls: CIS-EKSAM-1.1.0 4.5.1, CIS-EKSAM-1.1.0 4.3.2, OWASP-K8S-2025 K01, OWASP-K8S-2025 K07
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: payments
+  labels:
+    k8s-hardening-test/namespace-type: team
+    k8s-hardening-test/owner: payments
+    k8s-hardening-test/pod-identity: enabled
+    istio.io/dataplane-mode: ambient
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest

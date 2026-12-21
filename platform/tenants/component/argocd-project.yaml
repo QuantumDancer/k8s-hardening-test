@@ -1,0 +1,76 @@
+# Controls: OWASP-K8S-2025 K01, OWASP-K8S-2025 K02, OWASP-K8S-2025 K04, CIS-EKSAM-1.1.0 4.1.2
+# `team` is replaced by the team's name (kustomization.yaml). The annotation only feeds the replacements
+# that write `team/*` into each policy, which no delimiter reaches.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: team
+  namespace: argocd
+  annotations:
+    k8s-hardening-test/policy-object: team/*
+spec:
+  description: Team deploys its signed team artifact into its own namespace.
+  sourceRepos:
+    - oci://ghcr.io/quantumdancer/k8s-hardening-test-team-team
+  sourceNamespaces:
+    - argocd
+  destinations:
+    - name: in-cluster
+      namespace: team
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - { group: apps, kind: Deployment }
+    - { group: apps, kind: StatefulSet }
+    - { group: batch, kind: Job }
+    - { group: batch, kind: CronJob }
+    - { group: "", kind: Service }
+    - { group: "", kind: ConfigMap }
+    - { group: "", kind: ServiceAccount }
+    - { group: networking.k8s.aws, kind: ApplicationNetworkPolicy }
+    - { group: gateway.networking.k8s.io, kind: HTTPRoute }
+    - { group: autoscaling, kind: HorizontalPodAutoscaler }
+    - { group: policy, kind: PodDisruptionBudget }
+    - { group: security.istio.io, kind: AuthorizationPolicy }
+  orphanedResources:
+    warn: true
+  roles:
+    - name: lead
+      description: Get, sync, restart a Deployment and delete Pods in the team's project.
+      groups:
+        - ${group_id_team_lead}
+        - ${group_id_platform_engineer}
+      policies:
+        - p, proj:team:lead, applications, get, team/*, allow
+        - p, proj:team:lead, applications, sync, team/*, allow
+        - p, proj:team:lead, applications, action/apps/Deployment/restart, team/*, allow
+        - p, proj:team:lead, applications, delete/*/Pod/*/*, team/*, allow
+    - name: developer
+      description: Get and sync in the team's project.
+      groups:
+        - ${group_id_team_developer}
+      policies:
+        - p, proj:team:developer, applications, get, team/*, allow
+        - p, proj:team:developer, applications, sync, team/*, allow
+---
+# The foreground finalizer deletes what the Application deployed before the Application itself, so
+# stop.sh's deletion of `tenants` empties each team namespace while the capability still runs.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: team
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: team
+  source:
+    repoURL: oci://ghcr.io/quantumdancer/k8s-hardening-test-team-team
+    path: .
+    targetRevision: ${flux_sync_tag}
+  destination:
+    name: in-cluster
+    namespace: team
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

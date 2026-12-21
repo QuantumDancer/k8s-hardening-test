@@ -438,6 +438,16 @@ STOP_LAYERS='{"items":[
   [[ "$(cat "$ORDER_CALLS")" == $'suspend-instance\nsuspend-root\ndelete-tenants\ndelete-mesh\ndelete-kyverno\ndestroy' ]]
 }
 
+@test "stop removes the tenants layer, and the Applications' foreground finalizers with it, before the destroy takes the Argo CD capability down" {
+  grep -qx '  deletionPolicy: WaitForTermination' "$BATS_TEST_DIRNAME/../clusters/sandbox/tenants.yaml"
+  grep -qx '  prune: true' "$BATS_TEST_DIRNAME/../clusters/sandbox/tenants.yaml"
+  [[ -d "$BATS_TEST_DIRNAME/../infra/sandbox/eu-central-1/argocd" ]]
+  STUB_CLUSTERS='["k8sht"]' STUB_LAYERS="$STOP_LAYERS" run "$STOP"
+  ((status == 0))
+  [[ "$(cat "$ORDER_CALLS")" == *$'delete-tenants\n'*$'\ndestroy' ]]
+  grep -q 'run --all' "$TERRAGRUNT_CALLS"
+}
+
 @test "stop never deletes access, flux or flux-system" {
   STUB_CLUSTERS='["k8sht"]' STUB_LAYERS="$STOP_LAYERS" run "$STOP"
   run ! grep -E 'delete kustomization (access|flux|flux-system) ' "$KUBECTL_CALLS"

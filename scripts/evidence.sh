@@ -200,6 +200,102 @@ team_access=$(jq -s "$jq_defs"'
     else error("a team persona'"'"'s access is not as the tenancy contract says (ADR 0006): \($wrong | join("; "))") end' <<<"$team_answers")
 evidence_write kubectl/team-access.json <<<"$team_access"
 
+# Controls: CIS-EKSAM-1.1.0 4.1.2, CIS-EKSAM-1.1.0 4.1.4, OWASP-K8S-2025 K02
+team_platform_reviews=$(jq -n "$jq_defs"'
+  [{verb: "get", resource: "pods"}, {verb: "list", resource: "pods"}, {verb: "list", resource: "deployments", group: "apps"},
+   {verb: "get", resource: "secrets"}, {verb: "get", resource: "applications", group: "argoproj.io"}] as $questions
+  | {apiVersion: "v1", kind: "List", items: [
+      ("storefront", "payments") as $team | ("lead", "developer") as $role | ("kube-system", "flux-system", "argocd") as $namespace | $questions[]
+      | review("evidence-k8sht-\($team)-\($role)"; ["k8sht:\($team):\($role)", "system:authenticated"]; (. + {namespace: $namespace}))]}')
+team_platform_answers=$(kubectl_session create -f - -o json <<<"$team_platform_reviews")
+team_platform_access=$(jq -s "$jq_defs"'
+  [review_answers[] | .spec.resourceAttributes as $r
+    | {persona: (.spec.user | ltrimstr("evidence-k8sht-")), namespace: $r.namespace, verb: $r.verb,
+       resource: ($r.resource + (if ($r.group // "") != "" then "." + $r.group else "" end)), allowed: (.status.allowed == true)}] as $answers
+  | [$answers[] | select(.allowed) | "\(.persona) \(.verb) \(.resource) in \(.namespace) is allowed"] as $wrong
+  | if $wrong == [] then $answers | sort_by(.persona, .namespace, .resource, .verb)
+    else error("a team persona may act in a platform namespace (ADR 0006): \($wrong | join("; "))") end' <<<"$team_platform_answers")
+evidence_write kubectl/team-platform-access.json <<<"$team_platform_access"
+
+# Asked as the group Flux wrote into `flux-runtime-info`, so the group name stays in one place.
+#
+# Controls: OWASP-K8S-2025 K02, CIS-EKSAM-1.1.0 4.1.1
+runtime_info_json=$(kubectl_session get configmap flux-runtime-info -n flux-system -o json)
+capability_group=$(jq -er '.data.argocd_capability_group' <<<"$runtime_info_json")
+capability_reviews=$(jq -n --arg group "$capability_group" "$jq_defs"'
+  def kind($verb; $resource; $group): {verb: $verb, resource: $resource} + (if $group == "" then {} else {group: $group} end);
+  [kind("create"; "deployments"; "apps"), kind("delete"; "deployments"; "apps"), kind("create"; "statefulsets"; "apps"),
+   kind("create"; "jobs"; "batch"), kind("create"; "cronjobs"; "batch"), kind("create"; "services"; ""),
+   kind("create"; "configmaps"; ""), kind("create"; "serviceaccounts"; ""),
+   kind("create"; "applicationnetworkpolicies"; "networking.k8s.aws"), kind("create"; "authorizationpolicies"; "security.istio.io"),
+   kind("create"; "httproutes"; "gateway.networking.k8s.io"), kind("create"; "horizontalpodautoscalers"; "autoscaling"),
+   kind("create"; "poddisruptionbudgets"; "policy")] as $allowlisted
+  | [kind("create"; "secrets"; ""), kind("get"; "secrets"; ""), kind("create"; "roles"; "rbac.authorization.k8s.io"),
+     kind("create"; "rolebindings"; "rbac.authorization.k8s.io"), kind("create"; "pods"; ""),
+     kind("create"; "policyexceptions"; "kyverno.io"), kind("create"; "applications"; "argoproj.io"),
+     kind("create"; "appprojects"; "argoproj.io"), kind("create"; "resourcequotas"; ""),
+     kind("create"; "limitranges"; ""), kind("create"; "networkpolicies"; "networking.k8s.io")] as $forbidden
+  | ["kube-system", "flux-system", "argocd"] as $platform
+  | {apiVersion: "v1", kind: "List", items: [
+      (("storefront", "payments") as $namespace | ($allowlisted[], $forbidden[]) | . + {namespace: $namespace}),
+      (($platform[]) as $namespace | kind("create"; "deployments"; "apps"), kind("create"; "configmaps"; "")
+        | . + {namespace: $namespace}),
+      kind("list"; "deployments"; "apps"), kind("get"; "nodes"; ""), kind("list"; "namespaces"; ""),
+      kind("list"; "secrets"; ""), kind("create"; "namespaces"; "")
+      | review("evidence-argocd-capability"; [$group, "system:authenticated"]; .)]}')
+capability_answers=$(kubectl_session create -f - -o json <<<"$capability_reviews")
+capability_access=$(jq -s "$jq_defs"'
+  ["deployments.apps", "statefulsets.apps", "jobs.batch", "cronjobs.batch", "services", "configmaps", "serviceaccounts",
+   "applicationnetworkpolicies.networking.k8s.aws", "authorizationpolicies.security.istio.io",
+   "httproutes.gateway.networking.k8s.io", "horizontalpodautoscalers.autoscaling", "poddisruptionbudgets.policy"] as $allowlisted
+  | [review_answers[] | .spec.resourceAttributes as $r
+    | {namespace: ($r.namespace // "all"), verb: $r.verb,
+       resource: ($r.resource + (if ($r.group // "") != "" then "." + $r.group else "" end)),
+       allowed: (.status.allowed == true)}
+    | .expected = ((.namespace | IN("storefront", "payments")) and .verb == "create" and (.resource | IN($allowlisted[]))
+                   or (.namespace | IN("storefront", "payments")) and .verb == "delete" and .resource == "deployments.apps"
+                   or (.namespace == "all" and (.resource | IN("deployments.apps", "nodes", "namespaces")) and .verb != "create"))] as $answers
+  | [$answers[] | select(.allowed != .expected)
+     | "\(.verb) \(.resource) in \(.namespace) is \(if .allowed then "allowed" else "refused" end)"] as $wrong
+  | if $wrong == [] then $answers | map(del(.expected)) | sort_by(.namespace, .resource, .verb)
+    else error("the Argo CD capability'"'"'s access is not as the tenancy contract says (ADR 0006): \($wrong | join("; "))") end' <<<"$capability_answers")
+evidence_write kubectl/argocd-capability-access.json <<<"$capability_access"
+
+# `status.sync.revision` is assumed to be an `oci://` source's manifest digest: confirm on the first live run.
+#
+# Controls: OWASP-K8S-2025 K04, OWASP-K8S-2025 K02
+applications_json=$(kubectl_session get applications.argoproj.io -n argocd -o json)
+applications=$(jq "$jq_defs"'
+  [.items[] | {name: .metadata.name, project: .spec.project,
+     source: (.spec.source | {repoURL, path, targetRevision}), destination: .spec.destination,
+     syncStatus: .status.sync.status, healthStatus: .status.health.status, syncedDigest: .status.sync.revision}]
+  | sort_by(.name) as $apps
+  | (["payments", "storefront"] - [$apps[].name]) as $missing
+  | [$apps[] | select(.syncStatus != "Synced" or .healthStatus != "Healthy" or ((.syncedDigest // "") | test("^sha256:[0-9a-f]{64}$") | not))
+     | "\(.name) is \(.syncStatus // "unknown")/\(.healthStatus // "unknown") at \(.syncedDigest // "no digest")"] as $wrong
+  | if ($missing | length) > 0 then error("no Application for \($missing | join(", ")) in argocd")
+    elif ($wrong | length) > 0 then error("an Application is not Synced and Healthy on a digest: \($wrong | join("; "))")
+    else $apps end' <<<"$applications_json")
+evidence_write kubectl/argocd-applications.json <<<"$applications"
+
+projects_json=$(kubectl_session get appprojects.argoproj.io -n argocd -o json)
+jq '[.items[] | select(.metadata.name | IN("payments", "storefront")) | {name: .metadata.name, spec}] | sort_by(.name)' \
+  <<<"$projects_json" | evidence_write kubectl/argocd-appprojects.json
+
+# Argo CD checks no cosign signature (ADR 0006), so it is checked here. Any branch's publish run is
+# accepted: which branch a session follows is the session's choice.
+team_signatures=()
+while read -r team repository digest; do
+  verification=$(cosign verify "${repository#oci://}@$digest" \
+    --certificate-identity-regexp '^https://github[.]com/QuantumDancer/k8s-hardening-test/[.]github/workflows/publish[.]yml@refs/heads/.+$' \
+    --certificate-oidc-issuer https://token.actions.githubusercontent.com)
+  team_signatures+=("$(jq -c --arg team "$team" --arg repository "$repository" --arg digest "$digest" '
+    if (.[0].critical.image["docker-manifest-digest"]) == $digest
+    then {team: $team, artifact: $repository, digest: $digest, signedBy: .[0].optional.Subject, issuer: .[0].optional.Issuer}
+    else error("cosign verified a different digest than \($digest) for \($team)") end' <<<"$verification")")
+done < <(jq -r '.[] | "\(.name) \(.source.repoURL) \(.syncedDigest)"' <<<"$applications")
+printf '%s\n' "${team_signatures[@]}" | jq -s 'sort_by(.team)' | evidence_write cosign/team-artifacts.json
+
 # Kyverno's `kyverno-*` ValidatingWebhookConfigurations (names from kyverno pkg/config/config.go).
 # A ValidatingPolicy's webhook entry (`vpol.validate.kyverno.svc-fail*`) exists only once a policy
 # does, and its failure policy is the policy's own, `Fail` unless set otherwise (kyverno 1.20,

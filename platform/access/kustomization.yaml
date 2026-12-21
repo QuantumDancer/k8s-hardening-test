@@ -4,3 +4,4 @@ resources:
   - read-no-secrets.yaml
   - bindings.yaml
   - team-roles.yaml
+  - argocd-deploy.yaml

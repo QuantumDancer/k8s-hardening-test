@@ -15,7 +15,7 @@ setup() {
 @test "every flux-runtime-info variable a layer substitutes is written by the flux unit" {
   # The pattern is a grep argument, not a shell expansion.
   # shellcheck disable=SC2016
-  names=$(grep -rhoE '\$\{[a-z_]+\}' platform clusters | tr -d '${}' | sort -u)
+  names=$({ grep -rhoE '\$\{[a-z_]+\}' clusters; for layer in platform/*/; do kubectl kustomize "$layer"; done | grep -oE '\$\{[a-z_]+\}'; } | tr -d '${}' | sort -u)
   [[ -n "$names" ]]
   for name in $names; do
     grep -qE "^ *$name += " "$MODULE" || {

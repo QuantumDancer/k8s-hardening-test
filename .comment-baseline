@@ -19,7 +19,7 @@
 10 infra/modules/argocd/main.tf
 81 infra/modules/cluster/main.tf
 4 infra/modules/cluster/outputs.tf
-96 infra/modules/flux/main.tf
+100 infra/modules/flux/main.tf
 44 infra/modules/flux/network-policy.tf
 4 infra/modules/flux/variables.tf
 46 infra/modules/identity/main.tf
@@ -32,7 +32,7 @@
 2 infra/sandbox/account.hcl
 2 infra/sandbox/eu-central-1/argocd/terragrunt.hcl
 5 infra/sandbox/eu-central-1/cluster/terragrunt.hcl
-14 infra/sandbox/eu-central-1/flux/terragrunt.hcl
+15 infra/sandbox/eu-central-1/flux/terragrunt.hcl
 3 infra/sandbox/eu-central-1/node-pools/terragrunt.hcl
 1 infra/sandbox/_global/alerts/terraform.auto.tfvars.example
 9 infra/sandbox/_global/provisioner/terragrunt.hcl
@@ -47,7 +47,7 @@
 5 mise-tasks/check/workflows
 2 mise-tasks/setup
 11 mise.toml
-7 platform/access/bindings.yaml
+9 platform/access/bindings.yaml
 12 platform/access/read-no-secrets.yaml
 5 platform/access/team-roles.yaml
 6 platform/ingress/cloudflared/certificate.yaml
@@ -100,12 +100,13 @@
 12 platform/policies/restrict-anp-aws-endpoints.yaml
 25 platform/policies/restrict-anp-domain-names.yaml
 4 platform/policies/restrict-ingress-ca-issuer.yaml
+1 platform/tenants/argocd-cluster.yaml
+4 platform/tenants/component/argocd-project.yaml
 3 platform/tenants/component/default-serviceaccount.yaml
+3 platform/tenants/component/kustomization.yaml
 14 platform/tenants/component/network-defaults.yaml
 4 platform/tenants/component/persona-access.yaml
 8 platform/tenants/component/resource-bounds.yaml
-1 platform/tenants/payments/kustomization.yaml
-1 platform/tenants/storefront/kustomization.yaml
 9 renovate.json5
 26 scripts/apply-github-settings.sh
 6 scripts/comment-ratchet.sh
@@ -114,7 +115,7 @@
 19 scripts/control-cross-check.sh
 5 scripts/evidence-check.sh
 7 scripts/evidence-lib.sh
-198 scripts/evidence.sh
+204 scripts/evidence.sh
 6 scripts/integrate.sh
 21 scripts/mesh-check.sh
 30 scripts/netpol-node-log.sh
@@ -134,7 +135,7 @@
 2 test/access-rbac.bats
 2 test/confidentiality-hooks.bats
 3 test/control-cross-check.bats
-65 test/evidence.bats
+66 test/evidence.bats
 3 test/fixtures.bats
 9 test/flux-sync.bats
 2 test/gh-text-scan.bats

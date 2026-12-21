@@ -1,4 +1,5 @@
 #!/usr/bin/env bats
+# shellcheck disable=SC2016
 # What the rendered `tenants` layer gives each team namespace (ADR 0006).
 #
 # Controls: CIS-EKSAM-1.1.0 4.1.5, CIS-EKSAM-1.1.0 4.1.6, CIS-EKSAM-1.1.0 4.5.1
@@ -94,5 +95,76 @@ namespace_doc() {
     doc NetworkPolicy platform-default-deny "$team" >/dev/null
     doc NetworkPolicy platform-mesh-probes "$team" >/dev/null
     doc AuthorizationPolicy platform-allow-nothing "$team" >/dev/null
+  done
+}
+
+@test "each team has an AppProject that admits only its own artifact, its own namespace and no cluster-scoped kind" {
+  for team in storefront payments; do
+    project=$(doc AppProject "$team" argocd)
+    [[ "$(yq -r '.spec.sourceRepos | join(",")' "$project")" == "oci://ghcr.io/quantumdancer/k8s-hardening-test-team-$team" ]]
+    [[ "$(yq -r '.spec.sourceNamespaces | join(",")' "$project")" == "argocd" ]]
+    [[ "$(yq -r '.spec.destinations | length' "$project")" == 1 ]]
+    [[ "$(yq -r '.spec.destinations[0].name' "$project")" == "in-cluster" ]]
+    [[ "$(yq -r '.spec.destinations[0].namespace' "$project")" == "$team" ]]
+    [[ "$(yq -r '.spec.clusterResourceWhitelist | length' "$project")" == 0 ]]
+    [[ "$(yq -r '.spec.orphanedResources.warn' "$project")" == true ]]
+  done
+}
+
+@test "the AppProject allowlist is ADR 0006's namespaced kinds, with no Secret, RBAC or Argo CD kind" {
+  project=$(doc AppProject payments argocd)
+  kinds=$(yq -r '.spec.namespaceResourceWhitelist[] | .group + "/" + .kind' "$project" | LC_ALL=C sort | tr '\n' ' ')
+  [[ "$kinds" == "/ConfigMap /Service /ServiceAccount apps/Deployment apps/StatefulSet autoscaling/HorizontalPodAutoscaler batch/CronJob batch/Job gateway.networking.k8s.io/HTTPRoute networking.k8s.aws/ApplicationNetworkPolicy policy/PodDisruptionBudget security.istio.io/AuthorizationPolicy " ]]
+}
+
+@test "the lead role restarts and sheds Pods inside its project, bound to the lead group and platform engineering" {
+  for team in storefront payments; do
+    project=$(doc AppProject "$team" argocd)
+    [[ "$(yq -r '.spec.roles[] | select(.name == "lead") | .groups | join(",")' "$project")" == '${group_id_'"$team"'_lead},${group_id_platform_engineer}' ]]
+    policies=$(yq -r '.spec.roles[] | select(.name == "lead") | .policies[]' "$project")
+    for action in get sync action/apps/Deployment/restart 'delete/*/Pod/*/*'; do
+      grep -qxF "p, proj:$team:lead, applications, $action, $team/*, allow" <<<"$policies"
+    done
+    [[ "$(wc -l <<<"$policies")" -eq 4 ]]
+  done
+}
+
+@test "the developer role only gets and syncs, bound to the developer group" {
+  for team in storefront payments; do
+    project=$(doc AppProject "$team" argocd)
+    [[ "$(yq -r '.spec.roles[] | select(.name == "developer") | .groups | join(",")' "$project")" == '${group_id_'"$team"'_developer}' ]]
+    policies=$(yq -r '.spec.roles[] | select(.name == "developer") | .policies[]' "$project")
+    [[ "$policies" == "p, proj:$team:developer, applications, get, $team/*, allow"$'\n'"p, proj:$team:developer, applications, sync, $team/*, allow" ]]
+  done
+}
+
+@test "each team's Application follows the branch tag of its own artifact and syncs with prune and self-heal, without creating the namespace" {
+  for team in storefront payments; do
+    app=$(doc Application "$team" argocd)
+    [[ "$(yq -r '.spec.project' "$app")" == "$team" ]]
+    [[ "$(yq -r '.spec.source.repoURL' "$app")" == "oci://ghcr.io/quantumdancer/k8s-hardening-test-team-$team" ]]
+    [[ "$(yq -r '.spec.source.path' "$app")" == "." ]]
+    [[ "$(yq -r '.spec.source.targetRevision' "$app")" == '${flux_sync_tag}' ]]
+    [[ "$(yq -r '.spec.destination.name' "$app")" == "in-cluster" ]]
+    [[ "$(yq -r '.spec.destination.namespace' "$app")" == "$team" ]]
+    [[ "$(yq -r '.spec.syncPolicy.automated | [.prune, .selfHeal] | join(",")' "$app")" == "true,true" ]]
+    [[ "$(yq -r '.metadata.finalizers | join(",")' "$app")" == "resources-finalizer.argocd.argoproj.io" ]]
+    run ! grep -q CreateNamespace "$app"
+  done
+}
+
+@test "the in-cluster registration names the cluster by ARN, written once" {
+  secret=$(doc Secret in-cluster argocd)
+  [[ "$(yq -r '.metadata.labels["argocd.argoproj.io/secret-type"]' "$secret")" == cluster ]]
+  [[ "$(yq -r '.stringData.name' "$secret")" == in-cluster ]]
+  [[ "$(yq -r '.stringData.server' "$secret")" == '${cluster_arn}' ]]
+  [[ "$(grep -l 'kind: Secret' "$DOCS"/*.yaml | wc -l)" -eq 1 ]]
+}
+
+@test "the capability can write the allowlisted kinds in each team namespace, bound by RoleBinding" {
+  for team in storefront payments; do
+    binding=$(doc RoleBinding platform-argocd-deploy "$team")
+    [[ "$(yq -r '.roleRef.name' "$binding")" == k8sht:argocd-deploy ]]
+    [[ "$(yq -r '.subjects[0].name' "$binding")" == '${argocd_capability_group}' ]]
   done
 }

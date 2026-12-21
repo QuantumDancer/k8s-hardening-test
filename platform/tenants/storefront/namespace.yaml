@@ -2,10 +2,10 @@
 apiVersion: v1
 kind: Namespace
 metadata:
-  name: team
+  name: storefront
   labels:
     k8s-hardening-test/namespace-type: team
-    k8s-hardening-test/owner: team
+    k8s-hardening-test/owner: storefront
     istio.io/dataplane-mode: ambient
     pod-security.kubernetes.io/enforce: restricted
     pod-security.kubernetes.io/enforce-version: latest

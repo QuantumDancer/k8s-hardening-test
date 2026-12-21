@@ -21,13 +21,14 @@ EMAIL=owner@example.net
 CF_ACCOUNT=0123456789abcdef0123456789abcdef
 IT_GROUP=90670b4d3c-1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c01
 LEAD_GROUP=90670b4d3c-1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c02
+PE_GROUP=90670b4d3c-1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c03
 
 setup() {
   REPO="$BATS_TEST_TMPDIR/repo"
   mkdir -p "$REPO/docs"
   cp "$BATS_TEST_DIRNAME/../docs/coverage-matrix.md" "$REPO/docs/"
-  printf 'sandbox-account-id=%s\nworkstation-ip=%s\nworkstation-ipv6-prefix=%s\nsso-session=Example-SSO\ntest-domain=%s\nowner-email=%s\ncloudflare-account-id=%s\nit-security-group-id=%s\nstorefront-lead-group-id=%s\n' \
-    "$ACCOUNT" "$IP" "$IPV6_PREFIX" "$DOMAIN" "$EMAIL" "$CF_ACCOUNT" "$IT_GROUP" "$LEAD_GROUP" >"$REPO/confidential-values"
+  printf 'sandbox-account-id=%s\nworkstation-ip=%s\nworkstation-ipv6-prefix=%s\nsso-session=Example-SSO\ntest-domain=%s\nowner-email=%s\ncloudflare-account-id=%s\nit-security-group-id=%s\nstorefront-lead-group-id=%s\nplatform-engineer-group-id=%s\n' \
+    "$ACCOUNT" "$IP" "$IPV6_PREFIX" "$DOMAIN" "$EMAIL" "$CF_ACCOUNT" "$IT_GROUP" "$LEAD_GROUP" "$PE_GROUP" >"$REPO/confidential-values"
   git init --quiet "$REPO"
   git -C "$REPO" add docs
   git -C "$REPO" -c user.name=t -c user.email=t@example.com commit --quiet -m init
@@ -149,6 +150,21 @@ exit 1
 STUB
   chmod +x "$BATS_TEST_TMPDIR/bin/kubescape"
 
+  # Stub, not recorded: cosign docs, "verify": a JSON array with `optional.{Issuer,Subject}` per signature.
+  export COSIGN_CALLS="$BATS_TEST_TMPDIR/cosign-calls"
+  cat >"$BATS_TEST_TMPDIR/bin/cosign" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$COSIGN_CALLS"
+[[ "$1" == verify ]] || { echo "cosign stub: unexpected call: $*" >&2; exit 1; }
+[[ -n "${STUB_FAIL:-}" && "cosign" == "$STUB_FAIL" ]] && { echo "Error: no signatures found" >&2; exit 1; }
+ref=$2
+jq -n --arg ref "${ref%@*}" --arg digest "${ref#*@}" --arg subject "$STUB_COSIGN_SUBJECT" '[{
+  critical: {identity: {"docker-reference": $ref}, image: {"docker-manifest-digest": $digest}, type: "https://sigstore.dev/cosign/sign/v1"},
+  optional: {Issuer: "https://token.actions.githubusercontent.com", Subject: $subject}}]'
+STUB
+  chmod +x "$BATS_TEST_TMPDIR/bin/cosign"
+  export STUB_COSIGN_SUBJECT="https://github.com/QuantumDancer/k8s-hardening-test/.github/workflows/publish.yml@refs/heads/main"
+
   export KSTATE="$BATS_TEST_TMPDIR/cluster" KUBECTL_CALLS="$BATS_TEST_TMPDIR/kubectl-calls"
   export KUBECTL_APPLIED="$BATS_TEST_TMPDIR/kubectl-applied"
   mkdir -p "$KSTATE"
@@ -157,6 +173,7 @@ STUB
   canned_kube_bench
   canned_can_i
   canned_team_access
+  canned_tenancy
   canned_webhooks
   canned_policy_reports
   canned_rejection
@@ -194,6 +211,14 @@ case "$1" in
   # "<user> <verb>", every other question from "<user> <verb> <resource>[.<group>][ <name>]".
   create)
     input=$(cat)
+    if [[ "$(jq -r '.items[0].spec.user' <<<"$input")" == evidence-argocd-capability ]]; then
+      printf '%s\n' "$input" >"$BATS_TEST_TMPDIR/reviews-capability.json"
+      jq -c --rawfile allowed "$CANNED/capability-allowed.txt" '.items[]
+          | .spec.resourceAttributes as $r
+          | "\($r.namespace // "-") \($r.verb) \($r.resource)\(if ($r.group // "") != "" then "." + $r.group else "" end)" as $full
+          | .status.allowed = ($allowed | split("\n") | index($full) != null)' <<<"$input"
+      exit 0
+    fi
     if [[ "$(jq -r '.items[0].spec.user' <<<"$input")" == evidence-k8sht-* ]]; then
       printf '%s\n' "$input" >"$BATS_TEST_TMPDIR/reviews-team.json"
       jq -c --rawfile allowed "$CANNED/team-allowed.txt" '.items[]
@@ -224,6 +249,9 @@ case "$1" in
       nodeclasses.eks.amazonaws.com) cat "$CANNED/nodeclasses.json" ;;
       nodepools.karpenter.sh) cat "$CANNED/nodepools.json" ;;
       validatingwebhookconfigurations) cat "$CANNED/webhooks.json" ;;
+      applications.argoproj.io) cat "$CANNED/applications.json" ;;
+      appprojects.argoproj.io) cat "$CANNED/appprojects.json" ;;
+      configmap) cat "$CANNED/flux-runtime-info.json" ;;
       policyreports.wgpolicyk8s.io,clusterpolicyreports.wgpolicyk8s.io) cat "$CANNED/policy-reports.json" ;;
       # STUB_UNMESHED is 1 for every pod, or the name of the one pod that is not redirected.
       pod) jq --arg meshed "${STUB_UNMESHED:-}" '.spec.nodeName = "i-0" + .spec.nodeSelector["karpenter.sh/nodepool"]
@@ -477,6 +505,47 @@ canned_team_access() {
       done
     done
   done
+}
+
+# Stub, not recorded: shaped from Argo CD's Application and AppProject CRDs; for an `oci://` source
+# `status.sync.revision` is assumed to be the manifest digest, to be confirmed live.
+canned_tenancy() {
+  local team digest
+  for team in storefront payments; do
+    digest="sha256:$(printf '%s' "$team" | sha256sum | cut -c1-64)"
+    printf '%s\n' "$digest" >"$CANNED/digest-$team.txt"
+  done
+  jq -n --rawfile s "$CANNED/digest-storefront.txt" --rawfile p "$CANNED/digest-payments.txt" '
+    def app($name; $digest): {apiVersion: "argoproj.io/v1alpha1", kind: "Application",
+      metadata: {name: $name, namespace: "argocd", uid: "0a1b2c3d", resourceVersion: "123", finalizers: ["resources-finalizer.argocd.argoproj.io"]},
+      spec: {project: $name, source: {repoURL: "oci://ghcr.io/quantumdancer/k8s-hardening-test-team-\($name)", path: ".", targetRevision: "main"},
+             destination: {name: "in-cluster", namespace: $name}},
+      status: {sync: {status: "Synced", revision: $digest, comparedTo: {source: {repoURL: "oci://ghcr.io/quantumdancer/k8s-hardening-test-team-\($name)", targetRevision: "main"}}},
+               health: {status: "Healthy"}, reconciledAt: "2026-12-21T10:00:00Z"}};
+    {apiVersion: "v1", kind: "List", items: [app("storefront"; $s | rtrimstr("\n")), app("payments"; $p | rtrimstr("\n"))]}' >"$CANNED/applications.json"
+  jq -n --arg lead "$LEAD_GROUP" --arg pe "$PE_GROUP" --arg it "$IT_GROUP" '
+    def project($name): {apiVersion: "argoproj.io/v1alpha1", kind: "AppProject",
+      metadata: {name: $name, namespace: "argocd", uid: "9f8e7d", resourceVersion: "77"},
+      spec: {sourceRepos: ["oci://ghcr.io/quantumdancer/k8s-hardening-test-team-\($name)"], sourceNamespaces: ["argocd"],
+             destinations: [{name: "in-cluster", namespace: $name}], clusterResourceWhitelist: [],
+             namespaceResourceWhitelist: [{group: "apps", kind: "Deployment"}], orphanedResources: {warn: true},
+             roles: [{name: "lead", groups: [$lead, $pe], policies: ["p, proj:\($name):lead, applications, get, \($name)/*, allow"]},
+                     {name: "developer", groups: [$it], policies: ["p, proj:\($name):developer, applications, get, \($name)/*, allow"]}]}};
+    {apiVersion: "v1", kind: "List", items: [project("storefront"), project("payments")]}' >"$CANNED/appprojects.json"
+  jq -n '{apiVersion: "v1", kind: "ConfigMap", metadata: {name: "flux-runtime-info", namespace: "flux-system"},
+          data: {argocd_capability_group: "k8sht:argocd", cluster_name: "k8sht"}}' >"$CANNED/flux-runtime-info.json"
+  : >"$CANNED/capability-allowed.txt"
+  local namespace item
+  for namespace in storefront payments; do
+    for item in "create deployments.apps" "delete deployments.apps" "create statefulsets.apps" "create jobs.batch" \
+      "create cronjobs.batch" "create services" "create configmaps" "create serviceaccounts" \
+      "create applicationnetworkpolicies.networking.k8s.aws" "create authorizationpolicies.security.istio.io" \
+      "create httproutes.gateway.networking.k8s.io" "create horizontalpodautoscalers.autoscaling" \
+      "create poddisruptionbudgets.policy"; do
+      echo "$namespace $item" >>"$CANNED/capability-allowed.txt"
+    done
+  done
+  printf '%s\n' "- list deployments.apps" "- get nodes" "- list namespaces" >>"$CANNED/capability-allowed.txt"
 }
 
 canned_kubescape() {
@@ -1956,4 +2025,96 @@ TEXT
   ((status != 0))
   [[ "$output" == *"k8sht owner from the workstation"* ]]
   [[ ! -e "$REPO/evidence/cloudflare/access-policies.json" ]]
+}
+
+@test "both Applications are exported with the digest they synced and their sync and health, without churn fields" {
+  run "$EVIDENCE"
+  ((status == 0))
+  local apps="$REPO/evidence/kubectl/argocd-applications.json"
+  grep -q -- "--context k8sht get applications.argoproj.io -n argocd -o json" "$KUBECTL_CALLS"
+  [[ "$(jq -r '.[] | "\(.name) \(.project) \(.syncStatus) \(.healthStatus) \(.source.repoURL) \(.source.targetRevision) \(.syncedDigest)"' "$apps")" == \
+    "payments payments Synced Healthy oci://ghcr.io/quantumdancer/k8s-hardening-test-team-payments main $(cat "$CANNED/digest-payments.txt")"$'\n'"storefront storefront Synced Healthy oci://ghcr.io/quantumdancer/k8s-hardening-test-team-storefront main $(cat "$CANNED/digest-storefront.txt")" ]]
+  [[ "$(cat "$apps")" != *resourceVersion* && "$(cat "$apps")" != *reconciledAt* ]]
+}
+
+@test "an Application that is not Synced and Healthy fails the run, named, and writes no file" {
+  jq '.items[0].status.sync.status = "OutOfSync" | .items[1].status.health.status = "Progressing"' "$CANNED/applications.json" >"$CANNED/applications.tmp"
+  mv "$CANNED/applications.tmp" "$CANNED/applications.json"
+  run "$EVIDENCE"
+  ((status != 0))
+  [[ "$output" == *"storefront"*"OutOfSync"* && "$output" == *"payments"*"Progressing"* ]]
+  [[ ! -e "$REPO/evidence/kubectl/argocd-applications.json" ]]
+}
+
+@test "a missing team Application fails the run instead of writing one row" {
+  jq '.items |= map(select(.metadata.name == "payments"))' "$CANNED/applications.json" >"$CANNED/applications.tmp"
+  mv "$CANNED/applications.tmp" "$CANNED/applications.json"
+  run "$EVIDENCE"
+  ((status != 0))
+  [[ "$output" == *"storefront"* ]]
+  [[ ! -e "$REPO/evidence/kubectl/argocd-applications.json" ]]
+}
+
+@test "each synced digest is verified with cosign against the publish workflow's identity, and the result is exported" {
+  run "$EVIDENCE"
+  ((status == 0))
+  for team in storefront payments; do
+    grep -q -- "^verify ghcr.io/quantumdancer/k8s-hardening-test-team-$team@$(cat "$CANNED/digest-$team.txt") " "$COSIGN_CALLS"
+  done
+  grep -q -- "--certificate-oidc-issuer https://token.actions.githubusercontent.com" "$COSIGN_CALLS"
+  grep -qF -- "--certificate-identity-regexp ^https://github[.]com/QuantumDancer/k8s-hardening-test/[.]github/workflows/publish[.]yml@refs/heads/" "$COSIGN_CALLS"
+  local verified="$REPO/evidence/cosign/team-artifacts.json"
+  [[ "$(jq -r '.[] | "\(.team) \(.digest) \(.signedBy)"' "$verified")" == \
+    "payments $(cat "$CANNED/digest-payments.txt") $STUB_COSIGN_SUBJECT"$'\n'"storefront $(cat "$CANNED/digest-storefront.txt") $STUB_COSIGN_SUBJECT" ]]
+}
+
+@test "a team artifact digest that cosign cannot verify fails the run, and writes no signature file" {
+  STUB_FAIL=cosign run "$EVIDENCE"
+  ((status != 0))
+  [[ ! -e "$REPO/evidence/cosign/team-artifacts.json" ]]
+}
+
+@test "the AppProject specs are exported without metadata noise, with the group IDs as placeholders" {
+  run "$EVIDENCE"
+  ((status == 0))
+  local projects="$REPO/evidence/kubectl/argocd-appprojects.json"
+  [[ "$(jq -r '.[].name' "$projects")" == $'payments\nstorefront' ]]
+  [[ "$(jq -c '.[] | select(.name == "storefront") | .spec.roles | map({name, groups})' "$projects")" == \
+    '[{"name":"lead","groups":["<storefront-lead-group-id>","<platform-engineer-group-id>"]},{"name":"developer","groups":["<it-security-group-id>"]}]' ]]
+  [[ "$(jq -c '.[0].spec.sourceNamespaces' "$projects")" == '["argocd"]' ]]
+  [[ "$(cat "$projects")" != *"$LEAD_GROUP"* && "$(cat "$projects")" != *resourceVersion* && "$(cat "$projects")" != *uid* ]]
+}
+
+@test "the capability's reach is reviewed as the group Flux wrote, and recorded: allowlisted kinds in team namespaces, nothing else" {
+  run "$EVIDENCE"
+  ((status == 0))
+  grep -q -- "--context k8sht get configmap flux-runtime-info -n flux-system -o json" "$KUBECTL_CALLS"
+  [[ "$(jq -c '.items[0].spec | [.user, .groups]' "$BATS_TEST_TMPDIR/reviews-capability.json")" == '["evidence-argocd-capability",["k8sht:argocd","system:authenticated"]]' ]]
+  local access="$REPO/evidence/kubectl/argocd-capability-access.json"
+  [[ "$(jq -r '.[] | select(.namespace == "payments" and .verb == "create" and .resource == "deployments.apps") | .allowed' "$access")" == true ]]
+  [[ "$(jq -r '.[] | select(.namespace == "payments" and .verb == "create" and .resource == "secrets") | .allowed' "$access")" == false ]]
+  [[ "$(jq -r '.[] | select(.namespace == "storefront" and .resource == "rolebindings.rbac.authorization.k8s.io") | .allowed' "$access")" == false ]]
+  [[ "$(jq -r '.[] | select(.namespace == "kube-system" and .resource == "deployments.apps") | .allowed' "$access")" == false ]]
+  [[ "$(jq -r '.[] | select(.namespace == "storefront" and .resource == "applications.argoproj.io") | .allowed' "$access")" == false ]]
+  [[ "$(jq -r '.[] | select(.namespace == "all" and .verb == "list" and .resource == "deployments.apps") | .allowed' "$access")" == true ]]
+  [[ "$(jq -r '.[] | select(.namespace == "all" and .verb == "list" and .resource == "secrets") | .allowed' "$access")" == false ]]
+}
+
+@test "a capability that may write a forbidden kind, or cannot write an allowlisted one, fails the run, named" {
+  echo "payments create secrets" >>"$CANNED/capability-allowed.txt"
+  grep -v '^storefront create jobs.batch$' "$CANNED/capability-allowed.txt" >"$CANNED/capability-allowed.tmp"
+  mv "$CANNED/capability-allowed.tmp" "$CANNED/capability-allowed.txt"
+  run "$EVIDENCE"
+  ((status != 0))
+  [[ "$output" == *"create secrets in payments is allowed"* && "$output" == *"create jobs.batch in storefront is refused"* ]]
+  [[ ! -e "$REPO/evidence/kubectl/argocd-capability-access.json" ]]
+}
+
+@test "each team's lead and developer are refused the platform namespaces, recorded" {
+  run "$EVIDENCE"
+  ((status == 0))
+  local access="$REPO/evidence/kubectl/team-platform-access.json"
+  [[ "$(jq -r '[.[] | .namespace] | unique | join(",")' "$access")" == "argocd,flux-system,kube-system" ]]
+  [[ "$(jq -r '[.[] | .allowed] | unique | join(",")' "$access")" == false ]]
+  [[ "$(jq -r '[.[] | .persona] | unique | join(",")' "$access")" == "payments-developer,payments-lead,storefront-developer,storefront-lead" ]]
 }
