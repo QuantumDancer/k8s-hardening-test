@@ -59,27 +59,41 @@ grants_of() { grep "^$1 " "$GRANTS"; }
     kind == "ClusterRoleBinding" && section == "roleRef" && /^  name: / { role = $2 }
     kind == "ClusterRoleBinding" && section == "subjects" && /^  name: / { print binding, role, $2 }
   ' "$RENDERED" | sort)
-  [[ "$bindings" == "k8sht:it-security-read-no-secrets k8sht:read-no-secrets k8sht:it-security
+  [[ "$bindings" == "k8sht:argocd-read-no-secrets k8sht:read-no-secrets \${argocd_capability_group}
+k8sht:it-security-read-no-secrets k8sht:read-no-secrets k8sht:it-security
 k8sht:platform-elevated-cluster-admin cluster-admin platform-elevated
 k8sht:platform-engineer-elevate k8sht:platform-elevate k8sht:platform-engineer
 k8sht:platform-engineer-read-no-secrets k8sht:read-no-secrets k8sht:platform-engineer" ]]
 }
 
+# The Argo CD capability's write role is the one role that writes; its own tests are below.
+persona_grants() { grep -v '^k8sht:argocd-deploy ' "$GRANTS"; }
+
 @test "no role grants bind, escalate, a wildcard, Secrets, nodes/proxy or serviceaccounts/token" {
   run ! grep -F '*' "$RENDERED"
   run ! grep -E ' verbs \[(bind|escalate)\]' "$GRANTS"
-  run ! grep -E ' resources \[(secrets|nodes/proxy|serviceaccounts/token|serviceaccounts)\]' "$GRANTS"
+  run ! grep -E ' resources \[(secrets|nodes/proxy|serviceaccounts/token)\]' "$GRANTS"
+  run ! grep -E ' resources \[serviceaccounts\]' <(persona_grants)
 }
 
 @test "no role writes webhook configurations" {
   # Read access to them is deliberate (read-no-secrets); the only verbs any role holds on any
   # kind are get, list, watch, plus impersonate (elevation).
-  verbs=$(grep ' verbs ' "$GRANTS" | awk '{print $3}' | sort -u | tr '\n' ' ')
+  verbs=$(persona_grants | grep ' verbs ' | awk '{print $3}' | sort -u | tr '\n' ' ')
   [[ "$verbs" == "[get] [impersonate] [list] [watch] " ]]
 }
 
 @test "the team roles exist unbound, and no role can create pods" {
   run ! grep -E 'k8sht:team-(lead|developer)$' <(awk '/^roleRef:/ {r=1} r && /^  name: / {print $2; r=0}' "$RENDERED")
   grep -q '^  name: k8sht:team-lead$' "$RENDERED"
-  run ! grep -E ' verbs \[create\]' "$GRANTS"
+  run ! grep -E ' verbs \[create\]' <(persona_grants)
+  run ! grep -E ' resources \[pods\]' <(grants_of k8sht:argocd-deploy)
+}
+
+@test "the capability reads without Secrets cluster-wide and writes exactly the allowlisted kinds, nothing else" {
+  grep -q '^  name: k8sht:argocd-read-no-secrets$' "$RENDERED"
+  resources=$(grants_of k8sht:argocd-deploy | grep ' resources ' | awk '{print $3}' | LC_ALL=C sort | tr '\n' ' ')
+  [[ "$resources" == "[applicationnetworkpolicies] [authorizationpolicies] [configmaps] [cronjobs] [deployments] [horizontalpodautoscalers] [httproutes] [jobs] [poddisruptionbudgets] [serviceaccounts] [services] [statefulsets] " ]]
+  verbs=$(grants_of k8sht:argocd-deploy | grep ' verbs ' | awk '{print $3}' | sort -u | tr '\n' ' ')
+  [[ "$verbs" == "[create] [delete] [get] [list] [patch] [update] [watch] " ]]
 }

@@ -67,3 +67,21 @@ subjects:
   - apiGroup: rbac.authorization.k8s.io
     kind: Group
     name: platform-elevated
+---
+# The Argo CD capability's cluster-wide read: what it needs for discovery and health checks, and no
+# Secrets. Its writes are the Role below, bound per team namespace by the `tenants` layer. The group
+# is a runtime value (`argocd_capability_group`): see infra/modules/flux/main.tf for where it is set.
+#
+# Controls: OWASP-K8S-2025 K02, CIS-EKSAM-1.1.0 4.1.1
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: k8sht:argocd-read-no-secrets
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: k8sht:read-no-secrets
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: Group
+    name: ${argocd_capability_group}

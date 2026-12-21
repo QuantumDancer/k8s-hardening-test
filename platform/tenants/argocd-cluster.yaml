@@ -1,0 +1,15 @@
+# Registers the cluster Argo CD deploys into. The capability does not register its own cluster, and
+# names clusters by ARN, not by API URL (EKS user guide, "Register target clusters"); the AppProjects
+# and Applications name it `in-cluster`.
+#
+# Controls: OWASP-K8S-2025 K02
+apiVersion: v1
+kind: Secret
+metadata:
+  name: in-cluster
+  namespace: argocd
+  labels:
+    argocd.argoproj.io/secret-type: cluster
+stringData:
+  name: in-cluster
+  server: ${cluster_arn}

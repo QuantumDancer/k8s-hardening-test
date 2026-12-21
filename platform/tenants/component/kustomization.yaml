@@ -1,8 +1,113 @@
 apiVersion: kustomize.config.k8s.io/v1alpha1
 kind: Component
 resources:
-  - namespace.yaml
   - network-defaults.yaml
   - resource-bounds.yaml
   - default-serviceaccount.yaml
   - persona-access.yaml
+  - argocd-access.yaml
+  - argocd-project.yaml
+# `team` in the files above is a placeholder for the team's name, which every team's directory
+# sets once, in its Namespace. These run on the team's Namespace and on this component's objects
+# together, which is why the Namespace sits in the team's directory and not here.
+replacements:
+  # Namespaced objects get the team's namespace, the way a `namespace:` field would, except the
+  # Argo CD objects, which live in `argocd`. (A `namespace:` field would move those too.)
+  - source: &name
+      kind: Namespace
+      fieldPath: metadata.name
+    targets:
+      - select: {}
+        reject:
+          - kind: Namespace
+          - kind: AppProject
+          - kind: Application
+        fieldPaths:
+          - metadata.namespace
+        options:
+          create: true
+      - select:
+          kind: AppProject
+        fieldPaths:
+          - metadata.name
+          - spec.destinations.0.namespace
+      - select:
+          kind: Application
+        fieldPaths:
+          - metadata.name
+          - spec.project
+          - spec.destination.namespace
+      # The group names `k8sht:team:lead`, the role names in the policies (`proj:team:lead`), and
+      # the project's artifact URL (`...-team-team`) each carry the name after a delimiter.
+      - select:
+          kind: RoleBinding
+        reject:
+          - name: platform-argocd-deploy
+        fieldPaths:
+          - subjects.0.name
+        options:
+          delimiter: ":"
+          index: 1
+      - select:
+          kind: AppProject
+        fieldPaths:
+          - spec.roles.0.policies.0
+          - spec.roles.0.policies.1
+          - spec.roles.0.policies.2
+          - spec.roles.0.policies.3
+          - spec.roles.1.policies.0
+          - spec.roles.1.policies.1
+        options:
+          delimiter: ":"
+          index: 1
+      - select:
+          kind: AppProject
+        fieldPaths:
+          - spec.sourceRepos.0
+        options:
+          delimiter: -team-
+          index: 1
+      - select:
+          kind: Application
+        fieldPaths:
+          - spec.source.repoURL
+        options:
+          delimiter: -team-
+          index: 1
+      # The group ID of each role is the runtime key `group_id_<team>_<role>`.
+      - select:
+          kind: AppProject
+        fieldPaths:
+          - spec.roles.0.groups.0
+          - spec.roles.1.groups.0
+        options:
+          delimiter: _
+          index: 2
+  # An Argo CD policy names its project twice, and the object is `<project>/*`, which no delimiter
+  # reaches. So the project's own scope annotation first takes the name before its `/`, and then
+  # becomes the object of each policy.
+  - source: *name
+    targets:
+      - select:
+          kind: AppProject
+        fieldPaths:
+          - metadata.annotations.k8s-hardening-test/policy-object
+        options:
+          delimiter: /
+          index: 0
+  - source:
+      kind: AppProject
+      fieldPath: metadata.annotations.k8s-hardening-test/policy-object
+    targets:
+      - select:
+          kind: AppProject
+        fieldPaths:
+          - spec.roles.0.policies.0
+          - spec.roles.0.policies.1
+          - spec.roles.0.policies.2
+          - spec.roles.0.policies.3
+          - spec.roles.1.policies.0
+          - spec.roles.1.policies.1
+        options:
+          delimiter: ", "
+          index: 4

@@ -1,0 +1,18 @@
+# What the Argo CD capability may write in the team namespace: exactly ADR 0006's allowlisted
+# kinds. The same list is the AppProject's, so a mistake in one still leaves the other as a bound.
+# Its reads are cluster-wide and have no Secrets (`access` layer), and no Role here lets it write
+# RBAC, `Secret` or an Argo CD kind, so a wrong AppProject cannot reach them either.
+#
+# Controls: OWASP-K8S-2025 K02, CIS-EKSAM-1.1.0 4.1.1
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: platform-argocd-deploy
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: k8sht:argocd-deploy
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: Group
+    name: ${argocd_capability_group}
