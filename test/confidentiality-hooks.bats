@@ -237,8 +237,6 @@ enter_linked_worktree() {
   assert_blocked_naming "notes.md" "<test-domain>"
 }
 
-# The six Identity Center group IDs (ADR 0002, increment 6): a value is the ID of a group the
-# `identity` unit creates, in the form the identity store returns.
 GROUP_ID_KEYS="platform-engineer-group-id it-security-group-id storefront-lead-group-id storefront-developer-group-id payments-lead-group-id payments-developer-group-id"
 FAKE_GROUP_ID="90670b4d3c-1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d"
 

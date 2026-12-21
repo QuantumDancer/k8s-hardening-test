@@ -1,8 +1,7 @@
 output "group_ids" {
   description = "Identity Center group ID of each persona group, keyed by group name. The per-session `argocd` unit reads it through a Terragrunt dependency, so a session needs no shared-services credentials."
   value       = { for name, group in aws_identitystore_group.persona : name => group.group_id }
-  # Confidential values (confidential-values.example): kept out of plan and apply output.
-  sensitive = true
+  sensitive   = true
 }
 
 output "identity_center_region" {

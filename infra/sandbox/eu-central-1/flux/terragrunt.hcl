@@ -51,7 +51,7 @@ dependency "tunnel" {
 # docs do not say when the CRDs appear: `kubernetes_manifest` needs the CRD at plan time, so this
 # ordering is also the safe one). Nothing is read from that unit.
 dependencies {
-  paths = ["../node-pools"]
+  paths = ["../node-pools", "../argocd"]
 }
 
 inputs = {

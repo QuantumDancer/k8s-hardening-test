@@ -106,6 +106,18 @@ printf '%s\n' "${entries[@]}" |
   jq -s '[.[] | {principalArn, associatedAccessPolicies: ([.associatedAccessPolicies[] | {policyArn, accessScope}] | sort_by(.policyArn))}]' |
   evidence_write aws/eks-access-entries.json
 
+# Controls: OWASP-K8S-2025 K02
+capability_json=$(aws_provisioner eks describe-capability --cluster-name "$cluster" --capability-name argocd)
+capability_role_arn=$(jq -r '.capability.roleArn' <<<"$capability_json")
+capability_policies_json=$(aws_provisioner eks list-associated-access-policies --cluster-name "$cluster" --principal-arn "$capability_role_arn")
+jq -n --argjson capability "$capability_json" --argjson policies "$capability_policies_json" '
+  $capability.capability
+  | {capabilityName, type, status, version, deletePropagationPolicy, roleArn,
+     namespace: .configuration.argoCd.namespace,
+     rbacRoleMappings: .configuration.argoCd.rbacRoleMappings,
+     accessPolicies: ($policies.associatedAccessPolicies | map({policyArn, accessScope}) | sort_by(.policyArn))}' |
+  evidence_write aws/argocd-capability.json
+
 # Controls: CIS-EKSAM-1.1.0 5.1.3
 node_role_arn=$(jq -r '.cluster.computeConfig.nodeRoleArn' <<<"$cluster_json")
 node_role=${node_role_arn##*/}

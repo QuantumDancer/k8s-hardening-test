@@ -17,8 +17,6 @@ workstation-ip=
 workstation-ipv6-prefix=
 cloudflare-account-id=
 cloudflare-zone-id=
-# The Identity Center group IDs of the six personas: the `group_ids` output of the `identity` unit
-# (`terragrunt output group_ids` there). The Argo CD capability and the AppProjects use them.
 platform-engineer-group-id=
 it-security-group-id=
 storefront-lead-group-id=

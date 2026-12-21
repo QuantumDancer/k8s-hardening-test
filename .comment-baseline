@@ -16,6 +16,7 @@
 4 .gitleaksignore
 11 .gitleaks.toml
 12 infra/modules/alerts/main.tf
+10 infra/modules/argocd/main.tf
 81 infra/modules/cluster/main.tf
 4 infra/modules/cluster/outputs.tf
 96 infra/modules/flux/main.tf
@@ -29,6 +30,7 @@
 14 infra/modules/tunnel/main.tf
 23 infra/root.hcl
 2 infra/sandbox/account.hcl
+2 infra/sandbox/eu-central-1/argocd/terragrunt.hcl
 5 infra/sandbox/eu-central-1/cluster/terragrunt.hcl
 14 infra/sandbox/eu-central-1/flux/terragrunt.hcl
 3 infra/sandbox/eu-central-1/node-pools/terragrunt.hcl

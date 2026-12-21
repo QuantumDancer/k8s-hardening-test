@@ -19,13 +19,15 @@ IPV6_PREFIX=2001:db8:7:7
 DOMAIN=lab.example.net
 EMAIL=owner@example.net
 CF_ACCOUNT=0123456789abcdef0123456789abcdef
+IT_GROUP=90670b4d3c-1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c01
+LEAD_GROUP=90670b4d3c-1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c02
 
 setup() {
   REPO="$BATS_TEST_TMPDIR/repo"
   mkdir -p "$REPO/docs"
   cp "$BATS_TEST_DIRNAME/../docs/coverage-matrix.md" "$REPO/docs/"
-  printf 'sandbox-account-id=%s\nworkstation-ip=%s\nworkstation-ipv6-prefix=%s\nsso-session=Example-SSO\ntest-domain=%s\nowner-email=%s\ncloudflare-account-id=%s\n' \
-    "$ACCOUNT" "$IP" "$IPV6_PREFIX" "$DOMAIN" "$EMAIL" "$CF_ACCOUNT" >"$REPO/confidential-values"
+  printf 'sandbox-account-id=%s\nworkstation-ip=%s\nworkstation-ipv6-prefix=%s\nsso-session=Example-SSO\ntest-domain=%s\nowner-email=%s\ncloudflare-account-id=%s\nit-security-group-id=%s\nstorefront-lead-group-id=%s\n' \
+    "$ACCOUNT" "$IP" "$IPV6_PREFIX" "$DOMAIN" "$EMAIL" "$CF_ACCOUNT" "$IT_GROUP" "$LEAD_GROUP" >"$REPO/confidential-values"
   git init --quiet "$REPO"
   git -C "$REPO" add docs
   git -C "$REPO" -c user.name=t -c user.email=t@example.com commit --quiet -m init
@@ -49,6 +51,23 @@ JSON
   cat >"$CANNED/policies-AWSReservedSSO_k8sht-it-security_0123abcd.json" <<JSON
 {"clusterName": "k8sht", "principalArn": "arn:aws:iam::$ACCOUNT:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_k8sht-it-security_0123abcd",
  "associatedAccessPolicies": []}
+JSON
+  cat >"$CANNED/describe-capability.json" <<JSON
+{"capability": {"capabilityName": "argocd", "arn": "arn:aws:eks:eu-central-1:$ACCOUNT:capability/k8sht/argocd/argocd/0a1b2c3d",
+  "clusterName": "k8sht", "type": "ARGOCD", "roleArn": "arn:aws:iam::$ACCOUNT:role/k8sht-session/k8sht-argocd-capability",
+  "status": "ACTIVE", "version": "3.1.7-eks-1", "deletePropagationPolicy": "RETAIN",
+  "configuration": {"argoCd": {"namespace": "argocd", "serverUrl": "https://example.eks-capabilities.test",
+    "awsIdc": {"idcInstanceArn": "arn:aws:sso:::instance/ssoins-0123456789abcdef", "idcRegion": "eu-central-1"},
+    "rbacRoleMappings": [{"role": "VIEWER", "identities": [{"id": "$IT_GROUP", "type": "SSO_GROUP"}, {"id": "$LEAD_GROUP", "type": "SSO_GROUP"}]}]}},
+  "createdAt": "2026-12-21T09:00:00+00:00", "modifiedAt": "2026-12-21T09:05:00+00:00"}}
+JSON
+  cat >"$CANNED/policies-k8sht-argocd-capability.json" <<JSON
+{"clusterName": "k8sht", "principalArn": "arn:aws:iam::$ACCOUNT:role/k8sht-session/k8sht-argocd-capability",
+ "associatedAccessPolicies": [
+  {"policyArn": "arn:aws:eks::aws:cluster-access-policy/AmazonEKSArgoCDPolicy", "accessScope": {"type": "namespace", "namespaces": ["argocd"]},
+   "associatedAt": "2026-12-21T09:00:00+00:00", "modifiedAt": "2026-12-21T09:00:00+00:00"},
+  {"policyArn": "arn:aws:eks::aws:cluster-access-policy/AmazonEKSArgoCDClusterPolicy", "accessScope": {"type": "cluster", "namespaces": []},
+   "associatedAt": "2026-12-21T09:00:00+00:00", "modifiedAt": "2026-12-21T09:00:00+00:00"}]}
 JSON
   cat >"$CANNED/list-attached-role-policies.json" <<'JSON'
 {"AttachedPolicies": [
@@ -85,6 +104,7 @@ arg() {
 case "$1 $2" in
   "eks describe-cluster") cat "$CANNED/describe-cluster.json" ;;
   "eks list-access-entries") cat "$CANNED/list-access-entries.json" ;;
+  "eks describe-capability") cat "$CANNED/describe-capability.json" ;;
   "eks list-associated-access-policies")
     principal=$(arg --principal-arn "$@")
     cat "$CANNED/policies-${principal##*/}.json"
@@ -1253,6 +1273,20 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
     "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy cluster" ]]
   [[ "$(jq '.[] | select(.principalArn | contains("k8sht-it-security")) | .associatedAccessPolicies | length' "$entries")" -eq 0 ]]
   [[ "$(jq -r '.. | strings' "$entries")" != *associatedAt* && "$(cat "$entries")" != *2026-12-06T09* ]]
+}
+
+@test "the Argo CD capability export records its version and role mappings, and the role's associated access policies" {
+  run "$EVIDENCE"
+  ((status == 0))
+  local capability="$REPO/evidence/aws/argocd-capability.json"
+  grep -q -- "eks describe-capability --cluster-name k8sht --capability-name argocd" "$AWS_CALLS"
+  grep -q -- "eks list-associated-access-policies --cluster-name k8sht --principal-arn arn:aws:iam::$ACCOUNT:role/k8sht-session/k8sht-argocd-capability" "$AWS_CALLS"
+  [[ "$(jq -r '"\(.capabilityName) \(.status) \(.version)"' "$capability")" == "argocd ACTIVE 3.1.7-eks-1" ]]
+  [[ "$(jq -r '.roleArn' "$capability")" == "arn:aws:iam::<sandbox-account-id>:role/k8sht-session/k8sht-argocd-capability" ]]
+  [[ "$(jq -c '.rbacRoleMappings' "$capability")" == '[{"role":"VIEWER","identities":[{"id":"<it-security-group-id>","type":"SSO_GROUP"},{"id":"<storefront-lead-group-id>","type":"SSO_GROUP"}]}]' ]]
+  [[ "$(jq -r '.accessPolicies[] | "\(.policyArn | split("/")[-1]) \(.accessScope.type)"' "$capability")" == \
+    $'AmazonEKSArgoCDClusterPolicy cluster\nAmazonEKSArgoCDPolicy namespace' ]]
+  [[ "$(cat "$capability")" != *"$IT_GROUP"* && "$(cat "$capability")" != *"$LEAD_GROUP"* && "$(cat "$capability")" != *associatedAt* ]]
 }
 
 @test "the node role export lists its attached and inline policies" {
