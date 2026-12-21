@@ -1,0 +1,112 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: unset
+  namespace: storefront
+spec:
+  serviceAccountName: web
+  containers:
+    - name: web
+      image: registry.example.com/storefront/web:1.0.0
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: explicit-false
+  namespace: storefront
+spec:
+  serviceAccountName: web
+  automountServiceAccountToken: false
+  containers:
+    - name: web
+      image: registry.example.com/storefront/web:1.0.0
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pod-identity
+  namespace: storefront
+spec:
+  serviceAccountName: web
+  automountServiceAccountToken: false
+  containers:
+    - name: web
+      image: registry.example.com/storefront/web:1.0.0
+      volumeMounts:
+        - name: eks-pod-identity-token
+          mountPath: /var/run/secrets/pods.eks.amazonaws.com/serviceaccount
+          readOnly: true
+  volumes:
+    - name: eks-pod-identity-token
+      projected:
+        defaultMode: 420
+        sources:
+          - serviceAccountToken:
+              audience: pods.eks.amazonaws.com
+              expirationSeconds: 86400
+              path: eks-pod-identity-token
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: explicit-false
+  namespace: storefront
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      serviceAccountName: web
+      automountServiceAccountToken: false
+      containers:
+        - name: web
+          image: registry.example.com/storefront/web:1.0.0
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: controller
+  namespace: kyverno
+spec:
+  automountServiceAccountToken: true
+  containers:
+    - name: web
+      image: registry.example.com/kyverno/web:1.0.0
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: mounts
+  namespace: storefront
+spec:
+  serviceAccountName: web
+  automountServiceAccountToken: true
+  containers:
+    - name: web
+      image: registry.example.com/storefront/web:1.0.0
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mounts
+  namespace: storefront
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      serviceAccountName: web
+      automountServiceAccountToken: true
+      containers:
+        - name: web
+          image: registry.example.com/storefront/web:1.0.0

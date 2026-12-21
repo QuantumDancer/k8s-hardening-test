@@ -156,6 +156,7 @@ STUB
   canned_nodes
   canned_kube_bench
   canned_can_i
+  canned_team_access
   canned_webhooks
   canned_policy_reports
   canned_rejection
@@ -193,6 +194,14 @@ case "$1" in
   # "<user> <verb>", every other question from "<user> <verb> <resource>[.<group>][ <name>]".
   create)
     input=$(cat)
+    if [[ "$(jq -r '.items[0].spec.user' <<<"$input")" == evidence-k8sht-* ]]; then
+      printf '%s\n' "$input" >"$BATS_TEST_TMPDIR/reviews-team.json"
+      jq -c --rawfile allowed "$CANNED/team-allowed.txt" '.items[]
+          | .spec.resourceAttributes as $r
+          | "\(.spec.user) \($r.namespace) \($r.verb) \($r.resource)\(if $r.subresource then "/" + $r.subresource else "" end)\(if ($r.group // "") != "" then "." + $r.group else "" end)" as $full
+          | .status.allowed = ($allowed | split("\n") | index($full) != null)' <<<"$input"
+      exit 0
+    fi
     reviews="$BATS_TEST_TMPDIR/reviews.json"
     [[ -e "$reviews" ]] && reviews="$BATS_TEST_TMPDIR/reviews-flux-web.json"
     printf '%s\n' "$input" >"$reviews"
@@ -455,6 +464,21 @@ Resources   Non-Resource URLs   Resource Names   Verbs
 TABLE
 }
 
+# Stub, not recorded: what a team's own namespace should answer once platform/tenants binds the
+# personas; lines "<user> <namespace> <verb> <resource>". Capture the real answers at the next session.
+canned_team_access() {
+  : >"$CANNED/team-allowed.txt"
+  local team role item
+  for team in storefront payments; do
+    for role in lead developer; do
+      for item in "get pods" "list pods" "get pods/log" "list deployments.apps" "get deployments.apps" \
+        "list services" "list configmaps"; do
+        echo "evidence-k8sht-$team-$role $team $item" >>"$CANNED/team-allowed.txt"
+      done
+    done
+  done
+}
+
 canned_kubescape() {
   cat >"$CANNED/kubescape.json" <<JSON
 {"clusterName": "arn:aws:eks:eu-central-1:$ACCOUNT:cluster/k8sht", "reportDate": "2026-12-06T09:00:00Z",
@@ -644,6 +668,20 @@ TEXT
   # serves records the real answer in evidence/, capture it into test/fixtures/ then.
   cat >"$CANNED/rejection-Deployment-no-escalation-probe.txt" <<'TEXT'
 Error from server (Forbidden): error when creating "STDIN": admission webhook "vpol.validate.kyverno.svc-fail" denied the request: Policy require-no-privilege-escalation failed: CIS-EKSAM-1.1.0 4.2.5: Deployment no-escalation-probe has a container without allowPrivilegeEscalation set to false (probe). Fix: set securityContext.allowPrivilegeEscalation to false on every container.
+TEXT
+  # Stubs, not recorded: from the team pod policies' messageExpressions; capture at the next session.
+  local team_pod="Error from server (Forbidden): error when creating \"STDIN\": admission webhook \"vpol.validate.kyverno.svc-fail\" denied the request: Policy"
+  cat >"$CANNED/rejection-Deployment-no-requests-probe.txt" <<TEXT
+$team_pod require-team-pod-resources failed: OWASP-K8S-2025 K01: Pod no-requests-probe has containers without CPU and memory requests and a memory limit (app). Fix: set resources.requests.cpu, resources.requests.memory and resources.limits.memory on every container and init container.
+TEXT
+  cat >"$CANNED/rejection-Deployment-default-sa-probe.txt" <<TEXT
+$team_pod disallow-team-default-service-account failed: CIS-EKSAM-1.1.0 4.1.5: Pod default-sa-probe runs as the default ServiceAccount of namespace storefront. Fix: create a ServiceAccount for the workload and set serviceAccountName to it.
+TEXT
+  cat >"$CANNED/rejection-Deployment-platform-toleration-probe.txt" <<TEXT
+$team_pod disallow-team-platform-pool failed: OWASP-K8S-2025 K07: Pod platform-toleration-probe tolerates the platform pool's taint (k8s-hardening-test/pool), which would let it run beside the platform's controllers. Fix: remove the toleration; team pods run on the product pool.
+TEXT
+  cat >"$CANNED/rejection-Deployment-token-probe.txt" <<TEXT
+$team_pod disallow-team-pod-token-mount failed: CIS-EKSAM-1.1.0 4.1.6: Pod token-probe sets automountServiceAccountToken to true, which overrides its ServiceAccount's choice. Fix: remove the field from the pod and, if the workload needs the API, set automountServiceAccountToken: true on its own ServiceAccount.
 TEXT
   # Stubs, not recorded: written from the ApplicationNetworkPolicy shape policies' messageExpressions
   # (platform/policies/*-anp-*.yaml); the first live run of the cases they serve records the real
@@ -1442,7 +1480,7 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
   ((status == 0))
   grep -q -- "--context k8sht apply --dry-run=server -f -" "$KUBECTL_CALLS"
   local rejections="$REPO/evidence/kyverno/dry-run-rejections.json"
-  [[ "$(jq -r '.[] | .case' "$rejections")" == $'a Certificate from the ingress-ca issuer in a team namespace\na Deployment in default\na Deployment without allowPrivilegeEscalation in the kube-bench namespace\na Namespace without a PSA level\na Namespace without a type and owner\na NodePort Service in default\na Pod that opts out of the mesh in a team namespace\na hostPID Pod under another name in the kube-bench namespace\na privileged Pod in default\nan ApplicationNetworkPolicy named platform-egress in a team namespace\nan ApplicationNetworkPolicy with *.amazonaws.com in a team namespace\nan ApplicationNetworkPolicy with an AWS host and no Pod Identity opt-in in a team namespace\nan ApplicationNetworkPolicy with an ipBlock in a team namespace\nan ApplicationNetworkPolicy with the domain name * in a team namespace (rejected by the CRD schema)\nan ApplicationNetworkPolicy with the domain name *.com in a team namespace (rejected by the CRD schema)' ]]
+  [[ "$(jq -r '.[] | .case' "$rejections")" == $'a Certificate from the ingress-ca issuer in a team namespace\na Deployment in default\na Deployment on the default ServiceAccount in a team namespace\na Deployment setting automountServiceAccountToken itself in a team namespace\na Deployment tolerating the platform taint in a team namespace\na Deployment without allowPrivilegeEscalation in the kube-bench namespace\na Deployment without requests in a team namespace\na Namespace without a PSA level\na Namespace without a type and owner\na NodePort Service in default\na Pod that opts out of the mesh in a team namespace\na hostPID Pod under another name in the kube-bench namespace\na privileged Pod in default\nan ApplicationNetworkPolicy named platform-egress in a team namespace\nan ApplicationNetworkPolicy with *.amazonaws.com in a team namespace\nan ApplicationNetworkPolicy with an AWS host and no Pod Identity opt-in in a team namespace\nan ApplicationNetworkPolicy with an ipBlock in a team namespace\nan ApplicationNetworkPolicy with the domain name * in a team namespace (rejected by the CRD schema)\nan ApplicationNetworkPolicy with the domain name *.com in a team namespace (rejected by the CRD schema)' ]]
   [[ "$(jq -r '.[] | select(.case | startswith("a hostPID Pod")) | .message' "$rejections")" == *'Policy disallow-host-pid failed: CIS-EKSAM-1.1.0 4.2.2: '*'. Fix: remove hostPID'* ]]
   [[ "$(jq -c '.[] | select(.case | startswith("a hostPID Pod")) | .request | [.metadata.namespace, .metadata.name, .spec.hostPID]' "$rejections")" == '["k8sht-evidence-kube-bench","host-pid-probe",true]' ]]
   [[ "$(jq -c '.[] | select(.case == "a NodePort Service in default") | .request | [.kind, .metadata.namespace, .spec.type]' "$rejections")" == '["Service","default","NodePort"]' ]]
@@ -1452,9 +1490,55 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
   [[ "$(jq -c '.[] | select(.case == "a Namespace without a PSA level") | .request.metadata.labels' "$rejections")" == '{"k8s-hardening-test/namespace-type":"platform","k8s-hardening-test/owner":"platform-engineering"}' ]]
   [[ "$(jq -c '.[] | select(.case == "a Namespace without a type and owner") | .request.metadata.labels | keys' "$rejections")" == '["pod-security.kubernetes.io/enforce","pod-security.kubernetes.io/enforce-version"]' ]]
   [[ "$(jq -r '.[] | select(.case == "a Deployment in default") | .message' "$rejections")" == *'Policy disallow-workloads-in-default failed: CIS-EKSAM-1.1.0 4.5.2: '*'. Fix: deploy it in a namespace'* ]]
-  [[ "$(jq -r '.[] | select(.case | startswith("a Deployment without")) | .message' "$rejections")" == *'Policy require-no-privilege-escalation failed: CIS-EKSAM-1.1.0 4.2.5: '*'. Fix: set securityContext.allowPrivilegeEscalation to false'* ]]
-  [[ "$(jq -c '.[] | select(.case | startswith("a Deployment without")) | .request | [.kind, .metadata.namespace, (.spec.template.spec.containers[0].securityContext | has("allowPrivilegeEscalation"))]' "$rejections")" == '["Deployment","k8sht-evidence-kube-bench",false]' ]]
+  [[ "$(jq -r '.[] | select(.case | startswith("a Deployment without allow")) | .message' "$rejections")" == *'Policy require-no-privilege-escalation failed: CIS-EKSAM-1.1.0 4.2.5: '*'. Fix: set securityContext.allowPrivilegeEscalation to false'* ]]
+  [[ "$(jq -c '.[] | select(.case | startswith("a Deployment without allow")) | .request | [.kind, .metadata.namespace, (.spec.template.spec.containers[0].securityContext | has("allowPrivilegeEscalation"))]' "$rejections")" == '["Deployment","k8sht-evidence-kube-bench",false]' ]]
   [[ ! -e "$KSTATE/Service-nodeport-service.json" ]]
+}
+
+@test "each team pod rule is demonstrated by a Deployment in a team namespace that only that rule rejects" {
+  run "$EVIDENCE"
+  ((status == 0))
+  local rejections="$REPO/evidence/kyverno/dry-run-rejections.json"
+  [[ "$(jq -r '.[] | select(.case | endswith("in a team namespace")) | select(.request.kind == "Deployment") | .request.metadata.namespace' "$rejections" | sort -u)" == storefront ]]
+  [[ "$(jq -r '.[] | select(.case == "a Deployment without requests in a team namespace") | .message' "$rejections")" == *'Policy require-team-pod-resources failed: OWASP-K8S-2025 K01: '*'. Fix: set resources.requests.cpu'* ]]
+  [[ "$(jq -c '.[] | select(.case == "a Deployment without requests in a team namespace") | .request.spec.template.spec.containers[0] | has("resources")' "$rejections")" == false ]]
+  [[ "$(jq -r '.[] | select(.case == "a Deployment on the default ServiceAccount in a team namespace") | .message' "$rejections")" == *'Policy disallow-team-default-service-account failed: CIS-EKSAM-1.1.0 4.1.5: '* ]]
+  [[ "$(jq -c '.[] | select(.case | startswith("a Deployment on the default")) | .request.spec.template.spec | has("serviceAccountName")' "$rejections")" == false ]]
+  [[ "$(jq -r '.[] | select(.case | startswith("a Deployment tolerating")) | .message' "$rejections")" == *'Policy disallow-team-platform-pool failed: OWASP-K8S-2025 K07: '* ]]
+  [[ "$(jq -c '.[] | select(.case | startswith("a Deployment tolerating")) | .request.spec.template.spec.tolerations[0].key' "$rejections")" == '"k8s-hardening-test/pool"' ]]
+  [[ "$(jq -r '.[] | select(.case | startswith("a Deployment setting")) | .message' "$rejections")" == *'Policy disallow-team-pod-token-mount failed: CIS-EKSAM-1.1.0 4.1.6: '* ]]
+  [[ "$(jq -c '.[] | select(.case | startswith("a Deployment setting")) | .request.spec.template.spec.automountServiceAccountToken' "$rejections")" == true ]]
+}
+
+@test "each team's lead and developer are asked the same questions of both team namespaces, and the answers must match the tenancy contract" {
+  run "$EVIDENCE"
+  ((status == 0))
+  local access="$REPO/evidence/kubectl/team-access.json"
+  [[ "$(jq -r '[.[] | .persona] | unique | join(" ")' "$access")" == "payments-developer payments-lead storefront-developer storefront-lead" ]]
+  [[ "$(jq -r '[.[] | .namespace] | unique | join(" ")' "$access")" == "payments storefront" ]]
+  # Each persona is asked every question in each namespace.
+  [[ "$(jq '[group_by(.persona + .namespace)[] | length] | unique | length' "$access")" -eq 1 ]]
+  [[ "$(jq -c '[.[] | select(.persona == "payments-lead" and .namespace == "payments" and .allowed) | "\(.verb) \(.resource)"] | sort' "$access")" == \
+    '["get deployments.apps","get pods","get pods/log","list configmaps","list deployments.apps","list pods","list services"]' ]]
+  [[ "$(jq -c '[.[] | select(.namespace != .persona[0:(.persona | index("-"))] and .allowed)] | length' "$access")" -eq 0 ]]
+  [[ "$(jq -c '[.[] | select(.resource == "secrets" and .allowed)] | length' "$access")" -eq 0 ]]
+  [[ "$(jq -c '[.[] | select(.verb == "delete" or .verb == "create" or .verb == "patch") | select(.allowed)] | length' "$access")" -eq 0 ]]
+  [[ "$(jq -c '[.items[] | .spec.groups] | unique | length' "$BATS_TEST_TMPDIR/reviews-team.json")" -eq 4 ]]
+  [[ "$(jq -c '[.items[] | select(.spec.user == "evidence-k8sht-payments-lead") | .spec.groups] | unique' "$BATS_TEST_TMPDIR/reviews-team.json")" == '[["k8sht:payments:lead","system:authenticated"]]' ]]
+}
+
+@test "a team persona who can read Secrets, or read the other team's namespace, fails the run and writes no team access file" {
+  echo "evidence-k8sht-storefront-lead storefront get secrets" >>"$CANNED/team-allowed.txt"
+  run "$EVIDENCE"
+  ((status != 0))
+  [[ "$output" == *"storefront-lead"*"secrets"* ]]
+  [[ ! -e "$REPO/evidence/kubectl/team-access.json" ]]
+  canned_team_access
+  echo "evidence-k8sht-storefront-developer payments get pods" >>"$CANNED/team-allowed.txt"
+  run "$EVIDENCE"
+  ((status != 0))
+  [[ "$output" == *"storefront-developer"*"payments"* ]]
+  [[ ! -e "$REPO/evidence/kubectl/team-access.json" ]]
 }
 
 @test "the privileged Pod in default is recorded with Pod Security Admission's own message, not Kyverno's" {

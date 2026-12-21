@@ -12,8 +12,8 @@ aggregationRule:
         rbac.authorization.k8s.io/aggregate-to-view: "true"
 rules: []
 ---
-# TODO(#35): the lead's rights come with the Argo CD project roles. Until then the lead reads what
-# a developer reads and nothing more: a right granted here would act outside Argo CD's audit trail.
+# In Kubernetes the lead reads what a developer reads: the lead's write actions go through its Argo
+# CD project role, and a right granted here would act outside Argo CD's audit trail.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:

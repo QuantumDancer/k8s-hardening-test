@@ -1,0 +1,41 @@
+# CPU limits are not required (ADR 0006), so the request quota is what bounds CPU. A pod without
+# requests is refused by this quota and by require-team-pod-resources.
+#
+# Controls: CIS-EKSAM-1.1.0 4.5.1
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: platform-quota
+spec:
+  hard:
+    requests.cpu: "4"
+    requests.memory: 8Gi
+    limits.memory: 16Gi
+    pods: "30"
+    services: "10"
+    configmaps: "30"
+    serviceaccounts: "10"
+    count/deployments.apps: "10"
+    count/jobs.batch: "20"
+    persistentvolumeclaims: "0"
+    services.loadbalancers: "0"
+    services.nodeports: "0"
+---
+# Only `type: Pod` items: a `type: Container` item with a `max` makes the LimitRanger plugin write
+# that `max` into every container's limit and request (`SetDefaults_LimitRangeItem`), which mutates
+# pods against ADR 0005. A Pod `max` also rejects a pod with no limit for that resource, so there
+# is no CPU `max`.
+#
+# Controls: CIS-EKSAM-1.1.0 4.5.1
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: platform-limits
+spec:
+  limits:
+    - type: Pod
+      min:
+        cpu: 10m
+        memory: 16Mi
+      max:
+        memory: 2Gi

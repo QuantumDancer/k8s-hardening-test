@@ -1,5 +1,5 @@
-# - No `k8s-hardening-test/pod-identity` label: no workload here may reach the Pod Identity agent
-#   until a team is granted it.
+# - No `k8s-hardening-test/pod-identity` label here: no workload may reach the Pod Identity agent
+#   until a team is granted it, which its own directory does.
 # - The `platform-` prefix is the platform's; a team policy may not use it, so it can never
 #   overwrite `platform-default-deny`.
 # - `platform-mesh-probes` lets the kubelet's health probes in. Ambient rewrites a probe's source
@@ -13,22 +13,10 @@
 #   `AuthorizationPolicy` of its own that names the caller's service account (ADR 0011).
 #
 # Controls: CIS-EKSAM-1.1.0 4.3.2, OWASP-K8S-2025 K01, OWASP-K8S-2025 K07
-apiVersion: v1
-kind: Namespace
-metadata:
-  name: storefront
-  labels:
-    k8s-hardening-test/namespace-type: team
-    k8s-hardening-test/owner: storefront
-    istio.io/dataplane-mode: ambient
-    pod-security.kubernetes.io/enforce: restricted
-    pod-security.kubernetes.io/enforce-version: latest
----
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: platform-default-deny
-  namespace: storefront
 spec:
   podSelector: {}
   policyTypes:
@@ -39,7 +27,6 @@ apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: platform-mesh-probes
-  namespace: storefront
 spec:
   podSelector: {}
   policyTypes:
@@ -53,5 +40,4 @@ apiVersion: security.istio.io/v1
 kind: AuthorizationPolicy
 metadata:
   name: platform-allow-nothing
-  namespace: storefront
 spec: {}

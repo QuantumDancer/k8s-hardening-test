@@ -1,0 +1,35 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: require-team-service-account-token-decision
+policies:
+  - ../../../platform/policies/require-team-service-account-token-decision.yaml
+resources:
+  - resources.yaml
+variables: values.yaml
+results:
+  - policy: require-team-service-account-token-decision
+    isValidatingPolicy: true
+    kind: ServiceAccount
+    resources:
+      - storefront/web
+      - storefront/operator
+      - storefront/default
+      - kyverno/kyverno
+    result: pass
+  - policy: require-team-service-account-token-decision
+    isValidatingPolicy: true
+    kind: ServiceAccount
+    resources:
+      - storefront/silent
+    result: fail
+checks:
+  - match:
+      policy:
+        kind: ValidatingPolicy
+        metadata:
+          name: require-team-service-account-token-decision
+    assert:
+      "(object.status != 'fail' || object.message.startsWith('CIS-EKSAM-1.1.0 4.1.6: '))": true
+      "(object.status != 'fail' || object.message.contains('. Fix: '))": true
+      "(object.status != 'fail' || object.message.endsWith('.'))": true

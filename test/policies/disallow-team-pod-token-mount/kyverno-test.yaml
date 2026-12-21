@@ -1,0 +1,47 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: disallow-team-pod-token-mount
+policies:
+  - ../../../platform/policies/disallow-team-pod-token-mount.yaml
+resources:
+  - resources.yaml
+variables: values.yaml
+results:
+  - policy: disallow-team-pod-token-mount
+    isValidatingPolicy: true
+    kind: Pod
+    resources:
+      - storefront/unset
+      - storefront/explicit-false
+      - storefront/pod-identity
+      - kyverno/controller
+    result: pass
+  - policy: disallow-team-pod-token-mount
+    isValidatingPolicy: true
+    kind: Deployment
+    resources:
+      - storefront/explicit-false
+    result: pass
+  - policy: disallow-team-pod-token-mount
+    isValidatingPolicy: true
+    kind: Pod
+    resources:
+      - storefront/mounts
+    result: fail
+  - policy: disallow-team-pod-token-mount
+    isValidatingPolicy: true
+    kind: Deployment
+    resources:
+      - storefront/mounts
+    result: fail
+checks:
+  - match:
+      policy:
+        kind: ValidatingPolicy
+        metadata:
+          name: disallow-team-pod-token-mount
+    assert:
+      "(object.status != 'fail' || object.message.startsWith('CIS-EKSAM-1.1.0 4.1.6: '))": true
+      "(object.status != 'fail' || object.message.contains('. Fix: '))": true
+      "(object.status != 'fail' || object.message.endsWith('.'))": true

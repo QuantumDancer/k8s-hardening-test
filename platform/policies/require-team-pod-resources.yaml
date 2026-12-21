@@ -1,0 +1,36 @@
+# Ephemeral containers are exempt: Kubernetes forbids `resources` on them, so requiring it would
+# block `kubectl debug` and the toolbox (ADR 0015). Pod-level `spec.resources` is refused so that
+# resources have one form to check. CPU limits are not required (ADR 0006).
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: require-team-pod-resources
+  annotations:
+    k8s-hardening-test/controls: "OWASP-K8S-2025 K01"
+spec:
+  validationActions: [Deny]
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  variables:
+    - name: team
+      expression: "namespaceObject.?metadata.labels[?'k8s-hardening-test/namespace-type'].orValue('') == 'team'"
+    - name: containers
+      expression: "object.spec.containers + object.spec.?initContainers.orValue([])"
+    - name: unbounded
+      expression: >-
+        variables.containers.filter(c,
+          !(c.?resources.requests.cpu.hasValue() && c.?resources.requests.memory.hasValue() && c.?resources.limits.memory.hasValue())
+        ).map(c, c.name)
+  validations:
+    - expression: "!variables.team || variables.unbounded.size() == 0"
+      messageExpression: >-
+        'OWASP-K8S-2025 K01: Pod ' + object.metadata.name + ' has containers without CPU and memory requests and a memory limit (' + variables.unbounded.join(', ') + '). ' +
+        'Fix: set resources.requests.cpu, resources.requests.memory and resources.limits.memory on every container and init container.'
+    - expression: "!variables.team || !has(object.spec.resources)"
+      messageExpression: >-
+        'OWASP-K8S-2025 K01: Pod ' + object.metadata.name + ' sets pod-level spec.resources, which the platform does not accept. ' +
+        'Fix: remove spec.resources and set resources on each container instead.'

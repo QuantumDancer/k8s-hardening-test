@@ -1,0 +1,46 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: disallow-team-default-service-account
+policies:
+  - ../../../platform/policies/disallow-team-default-service-account.yaml
+resources:
+  - resources.yaml
+variables: values.yaml
+results:
+  - policy: disallow-team-default-service-account
+    isValidatingPolicy: true
+    kind: Pod
+    resources:
+      - storefront/web
+      - kyverno/on-default
+    result: pass
+  - policy: disallow-team-default-service-account
+    isValidatingPolicy: true
+    kind: Deployment
+    resources:
+      - storefront/web
+    result: pass
+  - policy: disallow-team-default-service-account
+    isValidatingPolicy: true
+    kind: Pod
+    resources:
+      - storefront/names-default
+      - storefront/names-nothing
+    result: fail
+  - policy: disallow-team-default-service-account
+    isValidatingPolicy: true
+    kind: Deployment
+    resources:
+      - storefront/names-nothing
+    result: fail
+checks:
+  - match:
+      policy:
+        kind: ValidatingPolicy
+        metadata:
+          name: disallow-team-default-service-account
+    assert:
+      "(object.status != 'fail' || object.message.startsWith('CIS-EKSAM-1.1.0 4.1.5: '))": true
+      "(object.status != 'fail' || object.message.contains('. Fix: '))": true
+      "(object.status != 'fail' || object.message.endsWith('.'))": true

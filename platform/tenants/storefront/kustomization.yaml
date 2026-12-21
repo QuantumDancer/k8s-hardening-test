@@ -1,0 +1,22 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: storefront
+components:
+  - ../component
+# Here, not in the component: its replacements run before `namespace:` renames the Namespace.
+replacements:
+  - source:
+      kind: Namespace
+      fieldPath: metadata.name
+    targets:
+      - select:
+          kind: Namespace
+        fieldPaths:
+          - metadata.labels.k8s-hardening-test/owner
+      - select:
+          kind: RoleBinding
+        fieldPaths:
+          - subjects.0.name
+        options:
+          delimiter: ":"
+          index: 1
