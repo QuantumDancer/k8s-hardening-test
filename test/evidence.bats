@@ -777,8 +777,8 @@ TEXT
   cat >"$CANNED/rejection-ApplicationNetworkPolicy-platform-egress.txt" <<TEXT
 $anp disallow-anp-platform-name failed: OWASP-K8S-2025 K07: ApplicationNetworkPolicy platform-egress starts with platform-, a prefix reserved for the platform NetworkPolicys in the namespace. Fix: rename it without the platform- prefix, so that it cannot collide with, and corrupt, a platform NetworkPolicy.
 TEXT
-  cat >"$CANNED/rejection-Pod-mesh-opt-out.txt" <<TEXT
-$anp disallow-mesh-opt-out failed: OWASP-K8S-2025 K07: Pod mesh-opt-out sets istio.io/dataplane-mode to none, which takes it out of the mesh, so it would accept and send plaintext. Fix: remove the istio.io/dataplane-mode label from the pod, so that it keeps the namespace's ambient enrollment.
+  cat >"$CANNED/rejection-Deployment-mesh-opt-out.txt" <<TEXT
+$team_pod disallow-mesh-opt-out failed: OWASP-K8S-2025 K07: Pod mesh-opt-out sets istio.io/dataplane-mode to none, which takes it out of the mesh, so it would accept and send plaintext. Fix: remove the istio.io/dataplane-mode label from the pod, so that it keeps the namespace's ambient enrollment.
 TEXT
   # Stub, not recorded: from restrict-ingress-ca-issuer's messageExpression; capture at the next session.
   cat >"$CANNED/rejection-Certificate-storefront-listener.txt" <<TEXT
@@ -1549,7 +1549,7 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
   ((status == 0))
   grep -q -- "--context k8sht apply --dry-run=server -f -" "$KUBECTL_CALLS"
   local rejections="$REPO/evidence/kyverno/dry-run-rejections.json"
-  [[ "$(jq -r '.[] | .case' "$rejections")" == $'a Certificate from the ingress-ca issuer in a team namespace\na Deployment in default\na Deployment on the default ServiceAccount in a team namespace\na Deployment setting automountServiceAccountToken itself in a team namespace\na Deployment tolerating the platform taint in a team namespace\na Deployment without allowPrivilegeEscalation in the kube-bench namespace\na Deployment without requests in a team namespace\na Namespace without a PSA level\na Namespace without a type and owner\na NodePort Service in default\na Pod that opts out of the mesh in a team namespace\na hostPID Pod under another name in the kube-bench namespace\na privileged Pod in default\nan ApplicationNetworkPolicy named platform-egress in a team namespace\nan ApplicationNetworkPolicy with *.amazonaws.com in a team namespace\nan ApplicationNetworkPolicy with an AWS host and no Pod Identity opt-in in a team namespace\nan ApplicationNetworkPolicy with an ipBlock in a team namespace\nan ApplicationNetworkPolicy with the domain name * in a team namespace (rejected by the CRD schema)\nan ApplicationNetworkPolicy with the domain name *.com in a team namespace (rejected by the CRD schema)' ]]
+  [[ "$(jq -r '.[] | .case' "$rejections")" == $'a Certificate from the ingress-ca issuer in a team namespace\na Deployment in default\na Deployment on the default ServiceAccount in a team namespace\na Deployment setting automountServiceAccountToken itself in a team namespace\na Deployment that opts out of the mesh in a team namespace\na Deployment tolerating the platform taint in a team namespace\na Deployment without allowPrivilegeEscalation in the kube-bench namespace\na Deployment without requests in a team namespace\na Namespace without a PSA level\na Namespace without a type and owner\na NodePort Service in default\na hostPID Pod under another name in the kube-bench namespace\na privileged Pod in default\nan ApplicationNetworkPolicy named platform-egress in a team namespace\nan ApplicationNetworkPolicy with *.amazonaws.com in a team namespace\nan ApplicationNetworkPolicy with an AWS host and no Pod Identity opt-in in a team namespace\nan ApplicationNetworkPolicy with an ipBlock in a team namespace\nan ApplicationNetworkPolicy with the domain name * in a team namespace (rejected by the CRD schema)\nan ApplicationNetworkPolicy with the domain name *.com in a team namespace (rejected by the CRD schema)' ]]
   [[ "$(jq -r '.[] | select(.case | startswith("a hostPID Pod")) | .message' "$rejections")" == *'Policy disallow-host-pid failed: CIS-EKSAM-1.1.0 4.2.2: '*'. Fix: remove hostPID'* ]]
   [[ "$(jq -c '.[] | select(.case | startswith("a hostPID Pod")) | .request | [.metadata.namespace, .metadata.name, .spec.hostPID]' "$rejections")" == '["k8sht-evidence-kube-bench","host-pid-probe",true]' ]]
   [[ "$(jq -c '.[] | select(.case == "a NodePort Service in default") | .request | [.kind, .metadata.namespace, .spec.type]' "$rejections")" == '["Service","default","NodePort"]' ]]
@@ -1577,6 +1577,11 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
   [[ "$(jq -c '.[] | select(.case | startswith("a Deployment tolerating")) | .request.spec.template.spec.tolerations[0].key' "$rejections")" == '"k8s-hardening-test/pool"' ]]
   [[ "$(jq -r '.[] | select(.case | startswith("a Deployment setting")) | .message' "$rejections")" == *'Policy disallow-team-pod-token-mount failed: CIS-EKSAM-1.1.0 4.1.6: '* ]]
   [[ "$(jq -c '.[] | select(.case | startswith("a Deployment setting")) | .request.spec.template.spec.automountServiceAccountToken' "$rejections")" == true ]]
+  # A bare Pod with no resources is stopped by the team LimitRange before Kyverno (seen live, #151),
+  # so the opt-out case is a bounded team Deployment too, and only the label is wrong.
+  [[ "$(jq -r '.[] | select(.case | startswith("a Deployment that opts out")) | .message' "$rejections")" == *'Policy disallow-mesh-opt-out failed: OWASP-K8S-2025 K07: '* ]]
+  [[ "$(jq -c '.[] | select(.case | startswith("a Deployment that opts out")) | .request.spec.template | [.metadata.labels["istio.io/dataplane-mode"], .spec.serviceAccountName, (.spec.containers[0].resources | keys)]' "$rejections")" == '["none","evidence-probe",["limits","requests"]]' ]]
+  [[ "$(jq -c '.[] | select(.case | startswith("a Deployment that opts out")) | .request.metadata.labels // "none"' "$rejections")" == '"none"' ]]
 }
 
 @test "each team's lead and developer are asked the same questions of both team namespaces, and the answers must match the tenancy contract" {

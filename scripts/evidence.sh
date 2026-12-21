@@ -620,34 +620,19 @@ anp_case "an ApplicationNetworkPolicy with an AWS host and no Pod Identity opt-i
   "Policy restrict-anp-aws-endpoints failed: OWASP-K8S-2025 K08" anp-aws-host '{"domainNames": ["dynamodb.eu-central-1.amazonaws.com"]}'
 anp_case "an ApplicationNetworkPolicy named platform-egress in a team namespace" \
   "Policy disallow-anp-platform-name failed: OWASP-K8S-2025 K07" platform-egress '{"domainNames": ["api.example.com"]}'
-# Controls: OWASP-K8S-2025 K07
-dry_run_rejection "a Pod that opts out of the mesh in a team namespace" "Policy disallow-mesh-opt-out failed: OWASP-K8S-2025 K07" '{
-  "apiVersion": "v1", "kind": "Pod",
-  "metadata": {"name": "mesh-opt-out", "namespace": "storefront", "labels": {"istio.io/dataplane-mode": "none"}},
-  "spec": {
-    "securityContext": {"runAsNonRoot": true, "runAsUser": 65535, "seccompProfile": {"type": "RuntimeDefault"}},
-    "containers": [{"name": "app", "image": "registry.k8s.io/pause:3.10.1",
-      "securityContext": {"allowPrivilegeEscalation": false, "capabilities": {"drop": ["ALL"]}}}]
-  }
-}'
-# Controls: OWASP-K8S-2025 K07
-dry_run_rejection "a Certificate from the ingress-ca issuer in a team namespace" "Policy restrict-ingress-ca-issuer failed: OWASP-K8S-2025 K07" '{
-  "apiVersion": "cert-manager.io/v1", "kind": "Certificate",
-  "metadata": {"name": "storefront-listener", "namespace": "storefront"},
-  "spec": {"secretName": "storefront-listener", "dnsNames": ["storefront.example.com"],
-           "issuerRef": {"group": "cert-manager.io", "kind": "ClusterIssuer", "name": "ingress-ca"}}
-}'
 # A Deployment, not a Pod: the ServiceAccount plugin refuses a Pod whose ServiceAccount does not
 # exist before any webhook runs, and autogen carries the rules to the Deployment. Each manifest
 # satisfies every other rule, so only the named one rejects it.
 #
 # Controls: OWASP-K8S-2025 K01, OWASP-K8S-2025 K07, CIS-EKSAM-1.1.0 4.1.5, CIS-EKSAM-1.1.0 4.1.6
 team_deployment() {
-  jq -nc --arg name "$1" --argjson pod "$2" --argjson resources "$3" '{
+  local labels=${4:-}
+  [[ -n "$labels" ]] || labels='{}'
+  jq -nc --arg name "$1" --argjson pod "$2" --argjson resources "$3" --argjson labels "$labels" '{
     apiVersion: "apps/v1", kind: "Deployment",
     metadata: {name: $name, namespace: "storefront"},
     spec: {replicas: 1, selector: {matchLabels: {app: $name}}, template: {
-      metadata: {labels: {app: $name}},
+      metadata: {labels: ({app: $name} + $labels)},
       spec: ({
         securityContext: {runAsNonRoot: true, runAsUser: 65535, seccompProfile: {type: "RuntimeDefault"}},
         containers: [{name: "app", image: "registry.k8s.io/pause:3.10.1",
@@ -655,6 +640,18 @@ team_deployment() {
       } + $pod)}}}'
 }
 bounded_resources='{"resources": {"requests": {"cpu": "10m", "memory": "16Mi"}, "limits": {"memory": "16Mi"}}}'
+# The pod template carries the opt-out label. A bare Pod would be stopped by the team LimitRange
+# before Kyverno sees it (live, #151), so this is a bounded team Deployment like the cases below.
+# Controls: OWASP-K8S-2025 K07
+dry_run_rejection "a Deployment that opts out of the mesh in a team namespace" "Policy disallow-mesh-opt-out failed: OWASP-K8S-2025 K07" \
+  "$(team_deployment mesh-opt-out '{"serviceAccountName": "evidence-probe"}' "$bounded_resources" '{"istio.io/dataplane-mode": "none"}')"
+# Controls: OWASP-K8S-2025 K07
+dry_run_rejection "a Certificate from the ingress-ca issuer in a team namespace" "Policy restrict-ingress-ca-issuer failed: OWASP-K8S-2025 K07" '{
+  "apiVersion": "cert-manager.io/v1", "kind": "Certificate",
+  "metadata": {"name": "storefront-listener", "namespace": "storefront"},
+  "spec": {"secretName": "storefront-listener", "dnsNames": ["storefront.example.com"],
+           "issuerRef": {"group": "cert-manager.io", "kind": "ClusterIssuer", "name": "ingress-ca"}}
+}'
 dry_run_rejection "a Deployment without requests in a team namespace" "Policy require-team-pod-resources failed: OWASP-K8S-2025 K01" \
   "$(team_deployment no-requests-probe '{"serviceAccountName": "evidence-probe"}' '{}')"
 dry_run_rejection "a Deployment on the default ServiceAccount in a team namespace" "Policy disallow-team-default-service-account failed: CIS-EKSAM-1.1.0 4.1.5" \
