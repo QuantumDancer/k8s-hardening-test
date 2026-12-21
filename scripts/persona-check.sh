@@ -268,9 +268,6 @@ case "$group" in
       kubectl_elevated get pods --all-namespaces
     ;;
   k8sht:storefront:* | k8sht:payments:*)
-    # The team RoleBindings (platform/tenants/component) give lead and developer the same
-    # read-without-Secrets role, `pods/log` included, in their own namespace only. The lead's write
-    # actions go through its Argo CD project role, so Kubernetes refuses every write to both.
     team=${group#k8sht:}
     team=${team%%:*}
     [[ $team == storefront ]] && other_team=payments || other_team=storefront

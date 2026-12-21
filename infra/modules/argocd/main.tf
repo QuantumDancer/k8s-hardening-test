@@ -18,8 +18,6 @@ terraform {
 }
 
 locals {
-  # The only place the capability's Kubernetes group is named: the `flux` unit reads it from the
-  # output, and platform/access/argocd-deploy.yaml binds it through `flux-runtime-info`.
   capability_group = "k8sht:argocd"
 }
 
@@ -52,9 +50,7 @@ resource "aws_iam_role" "capability" {
   })
 }
 
-# IAM is eventually consistent: CreateCapability ran 41 ms after the role and was rejected with
-# "trust policy ... invalid" (session 1, #151); a re-run passed. The wait is re-done whenever the
-# role is replaced.
+# CreateCapability ran 41 ms after the role and was rejected as "trust policy ... invalid" (#151).
 resource "time_sleep" "role_propagation" {
   create_duration = "30s"
 
@@ -99,21 +95,11 @@ resource "aws_eks_capability" "argocd" {
   }
 }
 
-# EKS creates the capability's access entry itself, with `kubernetesGroups: []`, so the group the
-# deploy RBAC binds (platform/access/argocd-deploy.yaml) has to be added to it after the capability
-# exists. Live check 3 (#151): `update-access-entry --kubernetes-groups` is accepted, type and
-# username stay as they are, and the capability's requests then carry the group.
-#
-# Not `aws_eks_access_entry`: an `import` block is resolved at plan time, before the capability
-# creates the entry, and creating the entry first (to own it) is untested against CreateCapability,
-# which creates its own. So this is a CLI call, the weaker mechanism: it needs the AWS CLI on the
-# host (the session scripts already do) and, because it is not a resource of the entry, OpenTofu
-# does not see drift of the groups. `triggers_replace` re-runs it when the capability or the group
-# changes. The call is idempotent.
-#
-# Destroy runs nothing: EKS keeps the entry after the capability is deleted and removes it with the
-# cluster, so there is no group to take back. The `AmazonEKSArgoCD*` policies stay (live check 4:
-# removing either stops Argo CD from reconciling).
+# EKS creates the capability's access entry with `kubernetesGroups: []`, and the deploy RBAC binds
+# `k8sht:argocd`, so the group is added after the capability (accepted live, #151 check 3). Not
+# `aws_eks_access_entry`: an `import` block resolves at plan time, before the entry exists, and
+# pre-creating the entry is untested against CreateCapability. The CLI call needs the AWS CLI on the
+# host and leaves group drift unseen. Destroy runs nothing: EKS removes the entry with the cluster.
 resource "terraform_data" "capability_group" {
   triggers_replace = [aws_eks_capability.argocd.arn, local.capability_group]
 

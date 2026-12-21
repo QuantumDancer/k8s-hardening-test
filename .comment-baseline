@@ -16,10 +16,10 @@
 4 .gitleaksignore
 11 .gitleaks.toml
 12 infra/modules/alerts/main.tf
-10 infra/modules/argocd/main.tf
+16 infra/modules/argocd/main.tf
 81 infra/modules/cluster/main.tf
 4 infra/modules/cluster/outputs.tf
-100 infra/modules/flux/main.tf
+97 infra/modules/flux/main.tf
 44 infra/modules/flux/network-policy.tf
 4 infra/modules/flux/variables.tf
 46 infra/modules/identity/main.tf
@@ -47,6 +47,7 @@
 5 mise-tasks/check/workflows
 2 mise-tasks/setup
 11 mise.toml
+4 platform/access/argocd-namespace.yaml
 9 platform/access/bindings.yaml
 12 platform/access/read-no-secrets.yaml
 5 platform/access/team-roles.yaml
@@ -115,7 +116,7 @@
 19 scripts/control-cross-check.sh
 5 scripts/evidence-check.sh
 7 scripts/evidence-lib.sh
-204 scripts/evidence.sh
+205 scripts/evidence.sh
 6 scripts/integrate.sh
 21 scripts/mesh-check.sh
 30 scripts/netpol-node-log.sh
@@ -125,7 +126,7 @@
 5 scripts/push-team-artifact.sh
 22 scripts/redact.sh
 7 scripts/retro-digest.jq
-100 scripts/session-lib.sh
+101 scripts/session-lib.sh
 10 scripts/session-status.sh
 36 scripts/session-watch.sh
 18 scripts/start.sh

@@ -1,9 +1,4 @@
 #!/usr/bin/env bats
-# The Argo CD capability's access entry is created by EKS with no Kubernetes groups, and the deploy
-# RBAC binds `k8sht:argocd` (platform/access/argocd-deploy.yaml). OpenTofu cannot run in CI without
-# providers (mise-tasks/check/iac), so the module and the units are read as text, as flux-sync.bats
-# does.
-#
 # Controls: OWASP-K8S-2025 K02, CIS-EKSAM-1.1.0 4.1.1
 
 bats_require_minimum_version 1.5.0

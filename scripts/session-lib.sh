@@ -245,9 +245,8 @@ session_artifact_guard() {
 }
 
 # The budget is about 1.3 times the measured create time of the EKS cluster (696 s), twice its
-# destroy (189 s), about 1.3 times the Argo CD capability's measured create time (363 s, session 1
-# of increment 6; its destroy time is not measured yet, so it keeps the default), and 5 minutes for
-# the rest (every other resource took under two minutes). The
+# destroy (189 s), the capability's create (363 s, its destroy is unmeasured), and 5 minutes for the
+# rest (every other resource took under two minutes). The
 # bootstrap's Helm release gets 5: its module's `timeout` is 4 minutes (infra/modules/flux), and
 # the watchdog should speak just after OpenTofu's own timeout does; test/session-watch.bats fails
 # when the two drift apart. A resource over its budget is reported, not stopped; only a known

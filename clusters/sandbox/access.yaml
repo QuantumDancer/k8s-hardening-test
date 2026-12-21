@@ -1,7 +1,5 @@
 # Layer `access` (ADR 0007): human RBAC. It depends on nothing, so people can reach the cluster
-# even when Kyverno is broken; RBAC objects are not pods and give Kyverno nothing to judge. The one
-# other object is the labels on the capability's `argocd` namespace (platform/access/argocd-namespace.yaml),
-# which must be in place before `policies` enforces.
+# even when Kyverno is broken; RBAC objects are not pods and give Kyverno nothing to judge.
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:

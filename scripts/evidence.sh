@@ -640,8 +640,7 @@ team_deployment() {
       } + $pod)}}}'
 }
 bounded_resources='{"resources": {"requests": {"cpu": "10m", "memory": "16Mi"}, "limits": {"memory": "16Mi"}}}'
-# The pod template carries the opt-out label. A bare Pod would be stopped by the team LimitRange
-# before Kyverno sees it (live, #151), so this is a bounded team Deployment like the cases below.
+# A bare Pod without resources is rejected by the team LimitRange before Kyverno (live, #151).
 # Controls: OWASP-K8S-2025 K07
 dry_run_rejection "a Deployment that opts out of the mesh in a team namespace" "Policy disallow-mesh-opt-out failed: OWASP-K8S-2025 K07" \
   "$(team_deployment mesh-opt-out '{"serviceAccountName": "evidence-probe"}' "$bounded_resources" '{"istio.io/dataplane-mode": "none"}')"

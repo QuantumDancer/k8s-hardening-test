@@ -430,8 +430,6 @@ it_run() { STUB_ROLE=k8sht-it-security STUB_GROUP=k8sht:it-security run "$CHECK"
   run ! grep -qE "rollout restart|aws logs|--as " "$CALLS"
 }
 
-# What #150 binds for the team personas (platform/tenants/component): read without Secrets, plus
-# pods/log, in the persona's own namespace only; no write, which goes through Argo CD.
 @test "every team persona is checked against its own namespace, the other team's and a platform namespace" {
   for entry in k8sht-storefront-lead:storefront:payments k8sht-storefront-developer:storefront:payments \
     k8sht-payments-lead:payments:storefront k8sht-payments-developer:payments:storefront; do
