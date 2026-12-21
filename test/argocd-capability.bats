@@ -32,3 +32,9 @@ setup() {
   grep -q 'aws_profile *= *include.root.locals.profile' infra/sandbox/eu-central-1/argocd/terragrunt.hcl
   grep -q 'region *= *include.root.locals.region' infra/sandbox/eu-central-1/argocd/terragrunt.hcl
 }
+
+@test "a wait separates the role from the capability, because IAM is eventually consistent" {
+  grep -q 'resource "time_sleep" "role_propagation"' "$MODULE/main.tf"
+  grep -q 'depends_on *= *\[time_sleep.role_propagation\]' "$MODULE/main.tf"
+  grep -q 'source *= *"hashicorp/time"' "$MODULE/main.tf"
+}

@@ -10,6 +10,10 @@ terraform {
       source  = "hashicorp/aws"
       version = "~> 6.25"
     }
+    time = {
+      source  = "hashicorp/time"
+      version = "~> 0.13"
+    }
   }
 }
 
@@ -48,6 +52,17 @@ resource "aws_iam_role" "capability" {
   })
 }
 
+# IAM is eventually consistent: CreateCapability ran 41 ms after the role and was rejected with
+# "trust policy ... invalid" (session 1, #151); a re-run passed. The wait is re-done whenever the
+# role is replaced.
+resource "time_sleep" "role_propagation" {
+  create_duration = "30s"
+
+  triggers = {
+    role_arn = aws_iam_role.capability.arn
+  }
+}
+
 # VIEWER goes to every group, since the capability admits no one without a role; ADMIN to nobody, so
 # projects and Applications change only through Git. Whether the capability can be created with no
 # ADMIN mapping is the first live check (#151): if not, stop and report, do not work around it.
@@ -57,6 +72,8 @@ resource "aws_eks_capability" "argocd" {
   type                      = "ARGOCD"
   role_arn                  = aws_iam_role.capability.arn
   delete_propagation_policy = "RETAIN"
+
+  depends_on = [time_sleep.role_propagation]
 
   configuration {
     argo_cd {
