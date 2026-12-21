@@ -281,6 +281,12 @@ STUB
   [[ "$(session_resource_budget_seconds helm_release creating)" -eq $((timeout_minutes * 60 + 60)) ]]
 }
 
+@test "the aws_eks_capability creating budget covers its measured six minutes" {
+  # shellcheck source=scripts/session-lib.sh
+  source "$BATS_TEST_DIRNAME/../scripts/session-lib.sh"
+  [[ "$(session_resource_budget_seconds aws_eks_capability creating)" -ge 480 ]]
+}
+
 @test "a resource that finished is not reported" {
   printf '%s\n' 'aws_eks_cluster.this: Still creating... [20m0s elapsed]' \
     'aws_eks_cluster.this: Creation complete after 20m3s [id=k8sht]' >"$LOG"
