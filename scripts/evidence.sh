@@ -162,6 +162,32 @@ can_i=$(kubectl_session auth can-i --list --as=platform-elevated --as-group=plat
 reach=$(can_i_json <<<"$can_i")
 evidence_write kubectl/can-i-platform-elevated.json <<<"$reach"
 
+# The same questions asked of both team namespaces for each team's lead and developer, in one
+# `kubectl create` as above: each reads its own namespace, Secrets excepted, and nothing in the
+# other's; the lead's writes are in Argo CD. A different answer fails the run.
+#
+# Controls: CIS-EKSAM-1.1.0 4.1.2, CIS-EKSAM-1.1.0 4.1.4, OWASP-K8S-2025 K02
+team_reviews=$(jq -n "$jq_defs"'
+  [{verb: "get", resource: "pods"}, {verb: "list", resource: "pods"}, {verb: "get", resource: "pods", subresource: "log"},
+   {verb: "get", resource: "deployments", group: "apps"}, {verb: "list", resource: "deployments", group: "apps"},
+   {verb: "list", resource: "services"}, {verb: "list", resource: "configmaps"},
+   {verb: "get", resource: "secrets"}, {verb: "list", resource: "secrets"},
+   {verb: "create", resource: "pods"}, {verb: "delete", resource: "pods"}, {verb: "patch", resource: "deployments", group: "apps"}] as $questions
+  | {apiVersion: "v1", kind: "List", items: [
+      ("storefront", "payments") as $team | ("lead", "developer") as $role | ("storefront", "payments") as $namespace | $questions[]
+      | review("evidence-k8sht-\($team)-\($role)"; ["k8sht:\($team):\($role)", "system:authenticated"]; (. + {namespace: $namespace}))]}')
+team_answers=$(kubectl_session create -f - -o json <<<"$team_reviews")
+team_access=$(jq -s "$jq_defs"'
+  [review_answers[] | .spec.resourceAttributes as $r
+    | {persona: (.spec.user | ltrimstr("evidence-k8sht-")), namespace: $r.namespace, verb: $r.verb,
+       resource: ($r.resource + (if $r.subresource then "/" + $r.subresource else "" end) + (if ($r.group // "") != "" then "." + $r.group else "" end)),
+       allowed: (.status.allowed == true)}
+    | .expected = (.namespace == (.persona | split("-")[0]) and (.verb | IN("get", "list")) and .resource != "secrets")] as $answers
+  | [$answers[] | select(.allowed != .expected) | "\(.persona) \(.verb) \(.resource) in \(.namespace) is \(if .allowed then "allowed" else "refused" end)"] as $wrong
+  | if $wrong == [] then $answers | map(del(.expected)) | sort_by(.persona, .namespace, .resource, .verb)
+    else error("a team persona'"'"'s access is not as the tenancy contract says (ADR 0006): \($wrong | join("; "))") end' <<<"$team_answers")
+evidence_write kubectl/team-access.json <<<"$team_access"
+
 # Kyverno's `kyverno-*` ValidatingWebhookConfigurations (names from kyverno pkg/config/config.go).
 # A ValidatingPolicy's webhook entry (`vpol.validate.kyverno.svc-fail*`) exists only once a policy
 # does, and its failure policy is the policy's own, `Fail` unless set otherwise (kyverno 1.20,
@@ -503,6 +529,32 @@ dry_run_rejection "a Certificate from the ingress-ca issuer in a team namespace"
   "spec": {"secretName": "storefront-listener", "dnsNames": ["storefront.example.com"],
            "issuerRef": {"group": "cert-manager.io", "kind": "ClusterIssuer", "name": "ingress-ca"}}
 }'
+# A Deployment, not a Pod: the ServiceAccount plugin refuses a Pod whose ServiceAccount does not
+# exist before any webhook runs, and autogen carries the rules to the Deployment. Each manifest
+# satisfies every other rule, so only the named one rejects it.
+#
+# Controls: OWASP-K8S-2025 K01, OWASP-K8S-2025 K07, CIS-EKSAM-1.1.0 4.1.5, CIS-EKSAM-1.1.0 4.1.6
+team_deployment() {
+  jq -nc --arg name "$1" --argjson pod "$2" --argjson resources "$3" '{
+    apiVersion: "apps/v1", kind: "Deployment",
+    metadata: {name: $name, namespace: "storefront"},
+    spec: {replicas: 1, selector: {matchLabels: {app: $name}}, template: {
+      metadata: {labels: {app: $name}},
+      spec: ({
+        securityContext: {runAsNonRoot: true, runAsUser: 65535, seccompProfile: {type: "RuntimeDefault"}},
+        containers: [{name: "app", image: "registry.k8s.io/pause:3.10.1",
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: ["ALL"]}}} + $resources]
+      } + $pod)}}}'
+}
+bounded_resources='{"resources": {"requests": {"cpu": "10m", "memory": "16Mi"}, "limits": {"memory": "16Mi"}}}'
+dry_run_rejection "a Deployment without requests in a team namespace" "Policy require-team-pod-resources failed: OWASP-K8S-2025 K01" \
+  "$(team_deployment no-requests-probe '{"serviceAccountName": "evidence-probe"}' '{}')"
+dry_run_rejection "a Deployment on the default ServiceAccount in a team namespace" "Policy disallow-team-default-service-account failed: CIS-EKSAM-1.1.0 4.1.5" \
+  "$(team_deployment default-sa-probe '{}' "$bounded_resources")"
+dry_run_rejection "a Deployment tolerating the platform taint in a team namespace" "Policy disallow-team-platform-pool failed: OWASP-K8S-2025 K07" \
+  "$(team_deployment platform-toleration-probe '{"serviceAccountName": "evidence-probe", "tolerations": [{"key": "k8s-hardening-test/pool", "operator": "Equal", "value": "platform", "effect": "NoSchedule"}]}' "$bounded_resources")"
+dry_run_rejection "a Deployment setting automountServiceAccountToken itself in a team namespace" "Policy disallow-team-pod-token-mount failed: CIS-EKSAM-1.1.0 4.1.6" \
+  "$(team_deployment token-probe '{"serviceAccountName": "evidence-probe", "automountServiceAccountToken": true}' "$bounded_resources")"
 jq -s 'sort_by(.case)' <<<"${dry_run_cases[*]}" | evidence_write kyverno/dry-run-rejections.json
 
 # `kubectl logs` merges kube-bench's stderr into its stdout, so warnings can come before the

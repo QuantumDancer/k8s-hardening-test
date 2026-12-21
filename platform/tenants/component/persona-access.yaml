@@ -1,0 +1,30 @@
+# The roles read the same (`view` plus `pods/log`, no Secrets); the lead's writes are in Argo CD.
+# Only RoleBindings: no ClusterRoleBinding gives a team group the other team's namespace. The
+# `team` in the group name is replaced by the team's directory.
+#
+# Controls: CIS-EKSAM-1.1.0 4.1.2, CIS-EKSAM-1.1.0 4.1.4, OWASP-K8S-2025 K02
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: platform-team-lead
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: k8sht:team-lead
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: Group
+    name: k8sht:team:lead
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: platform-team-developer
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: k8sht:team-developer
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: Group
+    name: k8sht:team:developer

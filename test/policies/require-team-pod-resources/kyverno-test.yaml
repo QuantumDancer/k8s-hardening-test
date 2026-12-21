@@ -1,0 +1,54 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: require-team-pod-resources
+policies:
+  - ../../../platform/policies/require-team-pod-resources.yaml
+resources:
+  - resources.yaml
+variables: values.yaml
+results:
+  - policy: require-team-pod-resources
+    isValidatingPolicy: true
+    kind: Pod
+    resources:
+      - storefront/web
+      - storefront/with-init-and-cpu-limit
+      - storefront/debugged
+      - storefront/pod-identity
+      - kyverno/bare
+    result: pass
+  - policy: require-team-pod-resources
+    isValidatingPolicy: true
+    kind: Deployment
+    resources:
+      - storefront/web
+    result: pass
+  - policy: require-team-pod-resources
+    isValidatingPolicy: true
+    kind: Pod
+    resources:
+      - storefront/no-resources
+      - storefront/no-memory-request
+      - storefront/no-cpu-request
+      - storefront/no-memory-limit
+      - storefront/second-container-bare
+      - storefront/bare-init
+      - storefront/pod-level-resources
+    result: fail
+  - policy: require-team-pod-resources
+    isValidatingPolicy: true
+    kind: Deployment
+    resources:
+      - storefront/no-resources
+    result: fail
+checks:
+  - match:
+      policy:
+        kind: ValidatingPolicy
+        metadata:
+          name: require-team-pod-resources
+    assert:
+      "(object.status != 'fail' || object.message.startsWith('OWASP-K8S-2025 K01: '))": true
+      "(object.status != 'fail' || object.message.contains('. Fix: '))": true
+      "(object.status != 'fail' || object.message.endsWith('.'))": true

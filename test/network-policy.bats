@@ -72,7 +72,8 @@ setup() {
 
 @test "each team namespace is classified, restricted and starts isolated by platform-default-deny" {
   for team in storefront payments; do
-    file=platform/tenants/$team.yaml
+    file=$BATS_TEST_TMPDIR/$team.yaml
+    kubectl kustomize platform/tenants/$team >"$file"
     grep -q "^    k8s-hardening-test/namespace-type: team$" "$file"
     grep -q "^    k8s-hardening-test/owner: $team$" "$file"
     grep -q "^    pod-security.kubernetes.io/enforce: restricted$" "$file"
@@ -88,7 +89,8 @@ setup() {
 
 @test "each team namespace is enrolled in the mesh, admits ambient's kubelet probe source, and allows no meshed call" {
   for team in storefront payments; do
-    file=platform/tenants/$team.yaml
+    file=$BATS_TEST_TMPDIR/$team.yaml
+    kubectl kustomize platform/tenants/$team >"$file"
     grep -q "^    istio.io/dataplane-mode: ambient$" "$file"
     probes=$(sed -n '/^  name: platform-mesh-probes$/,/^---$/p' "$file")
     [[ "$probes" == *"namespace: $team"* && "$probes" == *'cidr: 169.254.7.127/32'* && "$probes" == *'- Ingress'* && "$probes" != *'- Egress'* ]]

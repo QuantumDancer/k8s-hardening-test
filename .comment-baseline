@@ -47,7 +47,7 @@
 11 mise.toml
 7 platform/access/bindings.yaml
 12 platform/access/read-no-secrets.yaml
-4 platform/access/team-roles.yaml
+5 platform/access/team-roles.yaml
 6 platform/ingress/cloudflared/certificate.yaml
 10 platform/ingress/cloudflared/deployment.yaml
 10 platform/ingress/cloudflared/networkpolicy.yaml
@@ -81,6 +81,9 @@
 10 platform/policies/disallow-mesh-opt-out.yaml
 14 platform/policies/disallow-node-exposing-services.yaml
 1 platform/policies/disallow-privileged-containers.yaml
+1 platform/policies/disallow-team-default-service-account.yaml
+4 platform/policies/disallow-team-platform-pool.yaml
+2 platform/policies/disallow-team-pod-token-mount.yaml
 4 platform/policies/disallow-workloads-in-default.yaml
 16 platform/policies/exceptions/istio-no-privilege-escalation.yaml
 9 platform/policies/exceptions/kube-bench-host-pid.yaml
@@ -90,10 +93,17 @@
 13 platform/policies/require-namespace-classification.yaml
 19 platform/policies/require-namespace-psa-level.yaml
 5 platform/policies/require-no-privilege-escalation.yaml
+3 platform/policies/require-team-pod-resources.yaml
+2 platform/policies/require-team-service-account-token-decision.yaml
 12 platform/policies/restrict-anp-aws-endpoints.yaml
 25 platform/policies/restrict-anp-domain-names.yaml
 4 platform/policies/restrict-ingress-ca-issuer.yaml
-14 platform/tenants/storefront.yaml
+3 platform/tenants/component/default-serviceaccount.yaml
+14 platform/tenants/component/network-defaults.yaml
+4 platform/tenants/component/persona-access.yaml
+8 platform/tenants/component/resource-bounds.yaml
+1 platform/tenants/payments/kustomization.yaml
+1 platform/tenants/storefront/kustomization.yaml
 9 renovate.json5
 26 scripts/apply-github-settings.sh
 6 scripts/comment-ratchet.sh
@@ -102,7 +112,7 @@
 19 scripts/control-cross-check.sh
 5 scripts/evidence-check.sh
 7 scripts/evidence-lib.sh
-190 scripts/evidence.sh
+198 scripts/evidence.sh
 6 scripts/integrate.sh
 21 scripts/mesh-check.sh
 30 scripts/netpol-node-log.sh
@@ -121,7 +131,7 @@
 2 test/access-rbac.bats
 2 test/confidentiality-hooks.bats
 3 test/control-cross-check.bats
-62 test/evidence.bats
+65 test/evidence.bats
 3 test/fixtures.bats
 9 test/flux-sync.bats
 2 test/gh-text-scan.bats
@@ -140,9 +150,11 @@
 4 test/policies/netpol-node-debug-exception/resources.yaml
 4 test/policies/require-namespace-classification/kyverno-test.yaml
 2 test/policies/require-namespace-psa-level-bootstrap/kyverno-test.yaml
+2 test/policies/require-team-pod-resources/resources.yaml
 9 test/provisioner-credentials.bats
 4 test/redact.bats
 18 test/runtime-info.bats
 18 test/session.bats
 18 test/session-watch.bats
 4 test/state-passphrase.bats
+3 test/tenants.bats

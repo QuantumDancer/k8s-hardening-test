@@ -1,0 +1,44 @@
+# `kyverno apply` has no `namespaceObject` for a namespace that no rendered Namespace creates (the
+# `flux` unit creates cloudflared's), and a plain `has(namespaceObject...)` then errors, so the team
+# test selects optionally. A toleration with no key and `Exists` tolerates every taint, so it
+# counts. A preferred node affinity counts too: it is still an attempt to run on the platform pool.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: disallow-team-platform-pool
+  annotations:
+    k8s-hardening-test/controls: "OWASP-K8S-2025 K07"
+spec:
+  validationActions: [Deny]
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  variables:
+    - name: team
+      expression: "namespaceObject.?metadata.labels[?'k8s-hardening-test/namespace-type'].orValue('') == 'team'"
+    - name: tolerates
+      expression: >-
+        object.spec.?tolerations.orValue([]).exists(t,
+          t.?key.orValue('') == 'k8s-hardening-test/pool' ||
+          (t.?key.orValue('') == '' && t.?operator.orValue('Equal') == 'Exists'))
+    - name: selects
+      expression: >-
+        object.spec.?nodeSelector.orValue({})[?'karpenter.sh/nodepool'].orValue('') == 'platform' ||
+        object.spec.?affinity.nodeAffinity.requiredDuringSchedulingIgnoredDuringExecution.nodeSelectorTerms.orValue([]).exists(term,
+          term.?matchExpressions.orValue([]).exists(e,
+            e.key == 'karpenter.sh/nodepool' && e.?values.orValue([]).exists(v, v == 'platform'))) ||
+        object.spec.?affinity.nodeAffinity.preferredDuringSchedulingIgnoredDuringExecution.orValue([]).exists(p,
+          p.preference.?matchExpressions.orValue([]).exists(e,
+            e.key == 'karpenter.sh/nodepool' && e.?values.orValue([]).exists(v, v == 'platform')))
+  validations:
+    - expression: "!variables.team || !variables.tolerates"
+      messageExpression: >-
+        'OWASP-K8S-2025 K07: Pod ' + object.metadata.name + ' tolerates the platform pool\'s taint (k8s-hardening-test/pool), which would let it run beside the platform\'s controllers. ' +
+        'Fix: remove the toleration; team pods run on the product pool.'
+    - expression: "!variables.team || !variables.selects"
+      messageExpression: >-
+        'OWASP-K8S-2025 K07: Pod ' + object.metadata.name + ' selects the platform NodePool (karpenter.sh/nodepool: platform) with its nodeSelector or node affinity. ' +
+        'Fix: remove the selector or affinity term; team pods run on the product pool.'
