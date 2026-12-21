@@ -25,6 +25,7 @@ kubectl = "1.37.4"
 # checksums.txt (read 2026-12-08).
 flux2 = "2.10.2"
 cosign = "3.1.6"
+oras = "1.4.0"
 
 [settings]
 lockfile = true

@@ -97,6 +97,16 @@ checksum_source = "mise-versions"
 url = "https://github.com/opentofu/opentofu/releases/download/v1.13.11/tofu_1.13.11_linux_amd64.tar.gz"
 url_api = "https://api.github.com/repos/opentofu/opentofu/releases/assets/813176762"
 
+[[tools.oras]]
+version = "1.4.0"
+backend = "aqua:oras-project/oras"
+specifiers = ["1.4.0"]
+
+[tools.oras."platforms.linux-x64"]
+checksum = "sha256:d8e1dce2fd8ce996f1d901845b688eb0cf505a6082897606f053825bb47935d1"
+url = "https://github.com/oras-project/oras/releases/download/v1.4.0/oras_1.4.0_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/oras-project/oras/releases/assets/759440697"
+
 [[tools.rush]]
 version = "0.11.1"
 backend = "aqua:shenwei356/rush"

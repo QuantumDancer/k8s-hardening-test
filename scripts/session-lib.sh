@@ -144,6 +144,10 @@ session_begin() {
 session_platform_artifact_name='platform artifact'
 session_platform_artifact_url=oci://ghcr.io/quantumdancer/k8s-hardening-test-manifests
 session_platform_artifact_paths=(clusters platform)
+# Each product team has one artifact of its own, in its own flat package: the team's deploy
+# directory (ADR 0006). The package names are also written in publish.yml; change them together.
+session_team_artifact_prefix=oci://ghcr.io/quantumdancer/k8s-hardening-test-team
+session_teams=(storefront payments)
 session_artifact_origin_url=https://github.com/QuantumDancer/k8s-hardening-test.git
 session_artifact_repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 

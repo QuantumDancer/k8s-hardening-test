@@ -190,7 +190,11 @@ anonymous: no GitHub credential and no GitHub API call.
 
 The guard takes any artifact: `session_artifact_guard <script> <name> <url> <path>...` in
 `scripts/session-lib.sh`, where the paths are those whose change makes the artifact stale and the
-name appears in every refusal. `start.sh` passes the platform artifact's.
+name appears in every refusal. `start.sh` passes the platform artifact's, then each product team's
+**team artifact**: package `ghcr.io/quantumdancer/k8s-hardening-test-team-<team>`, stale when
+`teams/<team>/deploy/` changed since its commit. A refusal names the team artifact, and a team
+artifact whose directory did not change since its commit is accepted. `session:status` prints one
+line per team artifact.
 
 `mise run session:status` prints the artifact's commit next to the head on `origin` and says when
 `start.sh` would refuse, without failing on it.
@@ -382,3 +386,28 @@ the branch it names, so the signature's subject ends in
 A new GHCR package starts private, and Flux reads it anonymously. After the first publish the
 owner makes it public once, under the package's settings (Danger Zone, Change visibility); GitHub
 cannot make it private again.
+
+The same run also publishes one **team artifact** per product team, which Argo CD syncs (ADR 0006):
+`teams/<team>/deploy/` packed by `scripts/push-team-artifact.sh` with ORAS as one reproducible
+`tar+gzip` layer whose root is the directory's content, with the commit time as `created`. It goes
+into `ghcr.io/quantumdancer/k8s-hardening-test-team-storefront` and
+`ghcr.io/quantumdancer/k8s-hardening-test-team-payments`, signed with cosign keyless and tagged
+like the platform artifact, `sha-<commit>` first and the branch tag after the signature. Verify one
+with the workflow's identity:
+
+```sh
+cosign verify ghcr.io/quantumdancer/k8s-hardening-test-team-<team>@<digest> \
+  --certificate-identity https://github.com/QuantumDancer/k8s-hardening-test/.github/workflows/publish.yml@refs/heads/<branch> \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+Both packages start private, like the platform artifact's. After the first publish, the owner makes
+each public once (pending: not done yet, since no publish run has pushed them). Under each
+package's settings (Danger Zone, Change visibility) choose public; GitHub cannot make it private
+again. Then check an anonymous read, with an empty Docker config so no credential helps:
+
+```sh
+DOCKER_CONFIG=$(mktemp -d) flux list artifacts oci://ghcr.io/quantumdancer/k8s-hardening-test-team-<team>
+```
+
+`start.sh` refuses until both packages are public and current.
