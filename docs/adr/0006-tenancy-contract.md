@@ -93,3 +93,25 @@ pays off with per-team repositories and pipelines, not in a one-person monorepo.
 platform artifact to the standard layer type, so that both tools read one format, would change a
 working pipeline for no new control. A SHA-1 mirror of the repository would be a second source of
 truth.
+
+As amended in increment 6's research (#35), the `LimitRange` holds only `type: Pod` items: min
+`cpu: 10m` and `memory: 16Mi`, max `memory: 2Gi`. A `type: Container` item mutates pods after all.
+When it sets `max` without a default, Kubernetes copies `max` into the default limit and the
+default request (`SetDefaults_LimitRangeItem`), and the LimitRanger admission plugin writes those
+into every container that lacks them. Pod items have no defaulting path and only check the pod's
+sums. A Pod `max` rejects a pod that sets no limit for that resource, so there is no CPU `max`:
+it would make CPU limits mandatory, which this ADR rejects. The namespace's CPU request quota
+bounds CPU instead. Per-container bounds in Kyverno were not chosen, because they would duplicate
+a native check.
+
+The Kyverno resources rule covers `containers` and `initContainers`, not `ephemeralContainers`.
+Kubernetes forbids `resources` on an ephemeral container, so including them would block
+`kubectl debug` and the toolbox (ADR 0015). RBAC on `pods/ephemeralcontainers` governs those. The
+rule also rejects pod-level `spec.resources`, so resources have one form to check.
+
+Every team group also holds Argo CD's global VIEWER role, because the managed capability admits no
+user without a global role, project roles notwithstanding. VIEWER reads every project and
+Application, so each team sees the other's Applications and live manifests (never Secrets) in
+the Argo CD UI. The capability offers no narrower global role, so the coverage matrix records this
+cross-team read as an **exception**. Kubernetes RBAC still confines each team to its own namespace,
+and the evidence shows it.
