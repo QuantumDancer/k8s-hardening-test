@@ -116,3 +116,19 @@ tenants, mesh, platform-services, policies, kyverno, and `stop.sh` needed no cha
 
 Production-grade alternative: none needed beyond this; a real cluster would not be torn down at
 all, and a layer's removal would be a Git change that Flux prunes.
+
+As amended in increment 6 (#35, decided on #103), Flux's multi-tenancy lockdown is not built. The
+Flux Operator and Flux's helm and kustomize controllers stay bound to `cluster-admin`, so
+`CIS-EKSAM-1.1.0 4.1.3` and `CIS-EKS-2.1.0 4.1.1` stay partial in the coverage matrix. The
+lockdown would make each layer reconcile as its own ServiceAccount, but it would buy little here:
+
+- **The platform layers need near-cluster-wide rights anyway.** `kyverno`, `platform-services`,
+  `mesh` and `ingress` install CRDs, webhooks and ClusterRoles, so their scoped ServiceAccounts
+  would be close to `cluster-admin`.
+- **Team work never flows through Flux.** Teams deploy through Argo CD (ADR 0006), whose rights
+  are limited by the AppProject and the capability's RBAC (ADR 0002). The lockdown would not
+  harden the tenancy boundary.
+
+Production-grade alternative: the lockdown (`--no-cross-namespace-refs`,
+`--default-service-account` on the controllers, a scoped ServiceAccount per layer), together with
+an artifact that only a protected branch can sign, which this blueprint already has.
