@@ -13,6 +13,11 @@
   # The names are declared in clusters/sandbox/; change both together.
   session_flux_layers=(access kyverno policies platform-services mesh ingress tenants tenant-apps)
   session_flux_wait_layer=access
+
+  # The identity unit's groups (infra/modules/identity); persona-check.sh maps each to its
+  # Kubernetes group. test/session.bats holds the three lists together.
+  session_personas=(k8sht-platform-engineer k8sht-it-security k8sht-storefront-lead
+    k8sht-storefront-developer k8sht-payments-lead k8sht-payments-developer)
   # infra/sandbox/eu-central-1/flux keeps its own copy of this default.
   session_flux_default_ref=main
 
@@ -121,6 +126,26 @@ session_cloudflare_guard() {
       "(docs/account-bootstrap.md, step 2)." >&2
     return 1
   fi
+}
+
+# The cluster unit refuses an IP that differs from `workstation-ip` (infra/modules/cluster), but only
+# after the network and the tunnel are built and billing. This asks first, the same service and the
+# same value. Messages name the key, never an IP.
+session_workstation_ip_problem() {
+  local expected actual
+  if ! expected=$("$session_artifact_repo_root/scripts/confidential-value.sh" workstation-ip 2>&1); then
+    echo "$expected"
+  elif ! actual=$(curl -fsS --max-time 10 https://checkip.amazonaws.com 2>/dev/null); then
+    echo "checkip.amazonaws.com did not answer, so the workstation's egress IP could not be checked."
+  elif [[ "$actual" != "$expected" ]]; then
+    echo "The workstation's egress IP differs from <workstation-ip> in confidential-values. Update the value there."
+  fi
+}
+
+session_workstation_ip_guard() {
+  local script=$1 problem
+  problem=$(session_workstation_ip_problem)
+  [[ -z "$problem" ]] || { echo "$script: Nothing was changed. $problem" >&2; return 1; }
 }
 
 # The cache is cleared so that the run makes its own assumption, named after it in the alert email

@@ -130,7 +130,7 @@
 5 scripts/push-team-artifact.sh
 22 scripts/redact.sh
 7 scripts/retro-digest.jq
-101 scripts/session-lib.sh
+106 scripts/session-lib.sh
 10 scripts/session-status.sh
 36 scripts/session-watch.sh
 18 scripts/start.sh

@@ -31,6 +31,23 @@ else
   status=1
 fi
 
+ip_problem=$(session_workstation_ip_problem)
+if [[ -z "$ip_problem" ]]; then
+  echo "Workstation IP: matches confidential-values"
+else
+  echo "Workstation IP: start.sh would refuse. $ip_problem"
+fi
+
+missing_profiles=()
+for persona in "${session_personas[@]}"; do
+  aws configure get sso_session --profile "$persona-test" >/dev/null 2>&1 || missing_profiles+=("$persona-test")
+done
+if ((${#missing_profiles[@]} == 0)); then
+  echo "Persona test profiles: all ${#session_personas[@]} present"
+else
+  echo "Persona test profiles: missing ${missing_profiles[*]}; their persona checks cannot run (docs/account-bootstrap.md, step 11)"
+fi
+
 cluster_up=false
 case $(session_cluster_state) in
   up)

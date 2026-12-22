@@ -105,7 +105,9 @@ would pass, whether the cluster is up, and which profile the `k8sht` context sig
 exits 1 when a guard would refuse. It assumes the provisioner, which sends an alert email (ADR 0014),
 only to read the `FluxInstance`'s tag from a cluster that is up and whose `k8sht` context signs in
 as the provisioner, as a session named `status`; in any other state it sends none.
-An agent asks the owner to sign in when it fails, instead of finding out halfway through the step.
+It also says whether the workstation's egress IP still matches `workstation-ip` and which persona test
+profiles are missing; neither changes the exit status, since a stop must still run. An agent refreshes
+an expired sign-in itself (`docs/agents/live-phases.md`, "Gating").
 
 `start.sh` also installs Flux (the `flux` unit, ADR 0007), which syncs `clusters/sandbox/` from the
 signed platform artifact of the `main` branch in GHCR and verifies its signature first. To run a
@@ -215,9 +217,10 @@ the shell has:
 kubectl --context k8sht get nodes
 ```
 
-The cluster's public endpoint admits only the workstation's egress IP. The apply looks the IP up
-and stops, naming the `workstation-ip` key, when it differs from that value in
-`confidential-values`. Update the value there and re-run `start.sh`.
+The cluster's public endpoint admits only the workstation's egress IP. `start.sh` looks the IP up
+before it builds anything and refuses, naming the `workstation-ip` key, when it differs from that
+value in `confidential-values`; the cluster unit's own precondition repeats the check at apply.
+Update the value there and re-run `start.sh`.
 
 To act in the cluster as a persona, run the guided check with the persona's group name (one of the
 `k8sht-*` groups of `docs/account-bootstrap.md`; the AWS profile defaults to the test user's name,
