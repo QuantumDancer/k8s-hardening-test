@@ -1,0 +1,271 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: web
+  namespace: storefront
+spec:
+  containers:
+    - name: web
+      image: registry.example.com/storefront/web:1.0.0
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: product-pool
+  namespace: storefront
+spec:
+  nodeSelector:
+    karpenter.sh/nodepool: product
+  tolerations:
+    - key: example.com/spot
+      operator: Equal
+      value: "true"
+      effect: NoSchedule
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
+              - key: karpenter.sh/nodepool
+                operator: In
+                values: [product]
+  containers:
+    - name: web
+      image: registry.example.com/storefront/web:1.0.0
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: default-tolerations
+  namespace: storefront
+spec:
+  tolerations:
+    - key: node.kubernetes.io/not-ready
+      operator: Exists
+      effect: NoExecute
+      tolerationSeconds: 300
+    - key: node.kubernetes.io/unreachable
+      operator: Exists
+      effect: NoExecute
+      tolerationSeconds: 300
+  containers:
+    - name: web
+      image: registry.example.com/storefront/web:1.0.0
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: storefront
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: web
+          image: registry.example.com/storefront/web:1.0.0
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: on-platform
+  namespace: kyverno
+spec:
+  nodeSelector:
+    karpenter.sh/nodepool: platform
+  tolerations:
+    - key: k8s-hardening-test/pool
+      operator: Equal
+      value: platform
+      effect: NoSchedule
+  containers:
+    - name: web
+      image: registry.example.com/kyverno/web:1.0.0
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: tolerates-platform
+  namespace: storefront
+spec:
+  tolerations:
+    - key: k8s-hardening-test/pool
+      operator: Equal
+      value: platform
+      effect: NoSchedule
+  containers:
+    - name: web
+      image: registry.example.com/storefront/web:1.0.0
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: tolerates-key-only
+  namespace: storefront
+spec:
+  tolerations:
+    - key: k8s-hardening-test/pool
+      operator: Exists
+  containers:
+    - name: web
+      image: registry.example.com/storefront/web:1.0.0
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: tolerates-everything
+  namespace: storefront
+spec:
+  tolerations:
+    - operator: Exists
+  containers:
+    - name: web
+      image: registry.example.com/storefront/web:1.0.0
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: selects-platform
+  namespace: storefront
+spec:
+  nodeSelector:
+    karpenter.sh/nodepool: platform
+  containers:
+    - name: web
+      image: registry.example.com/storefront/web:1.0.0
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: affinity-platform
+  namespace: storefront
+spec:
+  affinity:
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
+              - key: karpenter.sh/nodepool
+                operator: In
+                values: [product, platform]
+  containers:
+    - name: web
+      image: registry.example.com/storefront/web:1.0.0
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: preferred-affinity-platform
+  namespace: storefront
+spec:
+  affinity:
+    nodeAffinity:
+      preferredDuringSchedulingIgnoredDuringExecution:
+        - weight: 1
+          preference:
+            matchExpressions:
+              - key: karpenter.sh/nodepool
+                operator: In
+                values: [platform]
+  containers:
+    - name: web
+      image: registry.example.com/storefront/web:1.0.0
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: selects-platform
+  namespace: storefront
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      nodeSelector:
+        karpenter.sh/nodepool: platform
+      containers:
+        - name: web
+          image: registry.example.com/storefront/web:1.0.0
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tolerates-platform
+  namespace: storefront
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      tolerations:
+        - key: k8s-hardening-test/pool
+          operator: Equal
+          value: platform
+          effect: NoSchedule
+      containers:
+        - name: web
+          image: registry.example.com/storefront/web:1.0.0
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: other-toleration
+  namespace: storefront
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      tolerations:
+        - key: example.com/spot
+          operator: Exists
+      containers:
+        - name: web
+          image: registry.example.com/storefront/web:1.0.0
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: on-platform
+  namespace: kyverno
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      nodeSelector:
+        karpenter.sh/nodepool: platform
+      tolerations:
+        - key: k8s-hardening-test/pool
+          operator: Equal
+          value: platform
+          effect: NoSchedule
+      containers:
+        - name: web
+          image: registry.example.com/kyverno/web:1.0.0

@@ -317,3 +317,15 @@ log_group() {
   [[ "$output" == *"Unable to locate credentials."* ]]
   [[ "$output" == *"could not"* ]]
 }
+
+@test "a left-behind Argo CD capability and its role are both reported" {
+  local capability="arn:aws:eks:eu-central-1:$ACCOUNT:capability/k8sht/argocd/argocd/0a1b2c3d"
+  local role="arn:aws:iam::$ACCOUNT:role/k8sht-session/k8sht-argocd-capability"
+  tagged eu-central-1 project "$capability" project=k8s-hardening-test unit=sandbox/eu-central-1/argocd
+  jq -n --arg arn "$role" '{Roles: [{Path: "/k8sht-session/", RoleName: "k8sht-argocd-capability", Arn: $arn}]}' \
+    >"$CANNED/iam-roles.json"
+  run "$CHECK"
+  ((status == 1))
+  [[ "$output" == *"$capability"* ]]
+  [[ "$output" == *"$role"* ]]
+}

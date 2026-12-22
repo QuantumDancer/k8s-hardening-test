@@ -1,0 +1,34 @@
+[
+  {
+    "name": "payments",
+    "project": "payments",
+    "source": {
+      "repoURL": "oci://ghcr.io/quantumdancer/k8s-hardening-test-team-payments",
+      "path": ".",
+      "targetRevision": "feat-increment-6-tenancy"
+    },
+    "destination": {
+      "name": "in-cluster",
+      "namespace": "payments"
+    },
+    "syncStatus": "Synced",
+    "healthStatus": "Healthy",
+    "syncedDigest": "sha256:40fd40eedd6004e8825a100f82bd9878eafcb18c3a26662afe9f18ed2da43730"
+  },
+  {
+    "name": "storefront",
+    "project": "storefront",
+    "source": {
+      "repoURL": "oci://ghcr.io/quantumdancer/k8s-hardening-test-team-storefront",
+      "path": ".",
+      "targetRevision": "feat-increment-6-tenancy"
+    },
+    "destination": {
+      "name": "in-cluster",
+      "namespace": "storefront"
+    },
+    "syncStatus": "Synced",
+    "healthStatus": "Healthy",
+    "syncedDigest": "sha256:4935fc4487d49ffac9babf460409bcd88d8dc3eae094344f77fb25e029dfed85"
+  }
+]

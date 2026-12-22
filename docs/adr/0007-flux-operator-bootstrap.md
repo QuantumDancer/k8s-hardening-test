@@ -114,6 +114,17 @@ before the mesh-wide `STRICT` applies. Teardown, read from `dependsOn` as above,
 tenants, mesh, platform-services, policies, kyverno, and `stop.sh` needed no change. `access` and
 `flux` are still not pruned.
 
+As amended after the increment 6 closing gate, the suspension covers the kept `flux` layer too,
+and happens in this order: the `flux` Kustomization, the `FluxInstance`'s annotation, the root.
+Live on 2026-12-22 the `flux` layer (kept, `prune: false`) applied the `FluxInstance` again
+mid-teardown; the annotation and the root's `spec.suspend` were null afterwards, the operator
+re-applied the root, and the deleted `ingress` layer was created anew (harmless that time, as the
+cluster was about to go). Presumably kustomize-controller's apply drops the fields a `kubectl`
+manager wrote; that is not confirmed. A suspended `flux` layer applies nothing, and the root, which
+alone could undo that suspension, is suspended last. The next stop must show no layer coming back.
+`tenant-apps` joined the layers between `tenants` and the teams' workloads, and the order is read
+from `dependsOn` as before (ADR 0006).
+
 Production-grade alternative: none needed beyond this; a real cluster would not be torn down at
 all, and a layer's removal would be a Git change that Flux prunes.
 

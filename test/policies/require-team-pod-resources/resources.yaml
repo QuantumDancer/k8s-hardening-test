@@ -1,0 +1,246 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: web
+  namespace: storefront
+spec:
+  serviceAccountName: web
+  containers:
+    - name: web
+      image: registry.example.com/storefront/web:1.0.0
+      resources:
+        requests: {cpu: 100m, memory: 128Mi}
+        limits: {memory: 128Mi}
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: with-init-and-cpu-limit
+  namespace: storefront
+spec:
+  serviceAccountName: web
+  initContainers:
+    - name: migrate
+      image: registry.example.com/storefront/migrate:1.0.0
+      resources:
+        requests: {cpu: 50m, memory: 64Mi}
+        limits: {memory: 64Mi}
+  containers:
+    - name: web
+      image: registry.example.com/storefront/web:1.0.0
+      resources:
+        requests: {cpu: 100m, memory: 128Mi}
+        limits: {cpu: 500m, memory: 128Mi}
+---
+# Kubernetes forbids `resources` on an ephemeral container.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: debugged
+  namespace: storefront
+spec:
+  serviceAccountName: web
+  containers:
+    - name: web
+      image: registry.example.com/storefront/web:1.0.0
+      resources:
+        requests: {cpu: 100m, memory: 128Mi}
+        limits: {memory: 128Mi}
+  ephemeralContainers:
+    - name: debugger-x7k2p
+      image: registry.example.com/toolbox:1.0.0
+      targetContainerName: web
+---
+# What the Pod Identity webhook injects: a projected token volume, its mount and AWS_* variables.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pod-identity
+  namespace: storefront
+spec:
+  serviceAccountName: web
+  containers:
+    - name: web
+      image: registry.example.com/storefront/web:1.0.0
+      env:
+        - name: AWS_STS_REGIONAL_ENDPOINTS
+          value: regional
+        - name: AWS_DEFAULT_REGION
+          value: eu-central-1
+        - name: AWS_REGION
+          value: eu-central-1
+        - name: AWS_CONTAINER_CREDENTIALS_FULL_URI
+          value: http://169.254.170.23/v1/credentials
+        - name: AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE
+          value: /var/run/secrets/pods.eks.amazonaws.com/serviceaccount/eks-pod-identity-token
+      resources:
+        requests: {cpu: 100m, memory: 128Mi}
+        limits: {memory: 128Mi}
+      volumeMounts:
+        - name: eks-pod-identity-token
+          mountPath: /var/run/secrets/pods.eks.amazonaws.com/serviceaccount
+          readOnly: true
+  volumes:
+    - name: eks-pod-identity-token
+      projected:
+        defaultMode: 420
+        sources:
+          - serviceAccountToken:
+              audience: pods.eks.amazonaws.com
+              expirationSeconds: 86400
+              path: eks-pod-identity-token
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: storefront
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      serviceAccountName: web
+      containers:
+        - name: web
+          image: registry.example.com/storefront/web:1.0.0
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {memory: 128Mi}
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: bare
+  namespace: kyverno
+spec:
+  containers:
+    - name: bare
+      image: registry.example.com/kyverno/bare:1.0.0
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: no-resources
+  namespace: storefront
+spec:
+  serviceAccountName: web
+  containers:
+    - name: web
+      image: registry.example.com/storefront/web:1.0.0
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: no-memory-request
+  namespace: storefront
+spec:
+  serviceAccountName: web
+  containers:
+    - name: web
+      image: registry.example.com/storefront/web:1.0.0
+      resources:
+        requests: {cpu: 100m}
+        limits: {memory: 128Mi}
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: no-cpu-request
+  namespace: storefront
+spec:
+  serviceAccountName: web
+  containers:
+    - name: web
+      image: registry.example.com/storefront/web:1.0.0
+      resources:
+        requests: {memory: 128Mi}
+        limits: {memory: 128Mi}
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: no-memory-limit
+  namespace: storefront
+spec:
+  serviceAccountName: web
+  containers:
+    - name: web
+      image: registry.example.com/storefront/web:1.0.0
+      resources:
+        requests: {cpu: 100m, memory: 128Mi}
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: second-container-bare
+  namespace: storefront
+spec:
+  serviceAccountName: web
+  containers:
+    - name: web
+      image: registry.example.com/storefront/web:1.0.0
+      resources:
+        requests: {cpu: 100m, memory: 128Mi}
+        limits: {memory: 128Mi}
+    - name: sidecar
+      image: registry.example.com/storefront/sidecar:1.0.0
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: bare-init
+  namespace: storefront
+spec:
+  serviceAccountName: web
+  initContainers:
+    - name: migrate
+      image: registry.example.com/storefront/migrate:1.0.0
+  containers:
+    - name: web
+      image: registry.example.com/storefront/web:1.0.0
+      resources:
+        requests: {cpu: 100m, memory: 128Mi}
+        limits: {memory: 128Mi}
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pod-level-resources
+  namespace: storefront
+spec:
+  serviceAccountName: web
+  resources:
+    requests: {cpu: 200m, memory: 256Mi}
+    limits: {memory: 256Mi}
+  containers:
+    - name: web
+      image: registry.example.com/storefront/web:1.0.0
+      resources:
+        requests: {cpu: 100m, memory: 128Mi}
+        limits: {memory: 128Mi}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: no-resources
+  namespace: storefront
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      serviceAccountName: web
+      containers:
+        - name: web
+          image: registry.example.com/storefront/web:1.0.0

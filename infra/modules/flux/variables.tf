@@ -95,3 +95,36 @@ variable "operator_chart_version" {
   type        = string
   default     = "0.64.1"
 }
+
+variable "cluster_arn" {
+  description = "ARN of the session's EKS cluster, which the `tenants` layer registers in Argo CD as `in-cluster` (the capability identifies clusters by ARN)."
+  type        = string
+}
+
+variable "argocd_capability_role_arn" {
+  description = "ARN of the Argo CD capability's IAM role, from the `argocd` unit."
+  type        = string
+}
+
+variable "argocd_capability_group" {
+  description = "Kubernetes group the `argocd` unit sets on the capability's access entry, from its `capability_group` output. The deploy RBAC binds it."
+  type        = string
+}
+
+variable "group_ids" {
+  description = "Identity Center group ID of each persona group, keyed by group name: the `identity` unit's output, which the AppProjects' roles and the Argo CD capability's mappings use."
+  type        = map(string)
+  sensitive   = true
+
+  validation {
+    condition = toset(keys(var.group_ids)) == toset([
+      "k8sht-platform-engineer",
+      "k8sht-it-security",
+      "k8sht-storefront-lead",
+      "k8sht-storefront-developer",
+      "k8sht-payments-lead",
+      "k8sht-payments-developer",
+    ])
+    error_message = "group_ids needs one entry for each of the six k8sht- groups and no other key."
+  }
+}

@@ -41,3 +41,8 @@ output "node_role_name" {
   # `k8sht-session/k8sht-eks-node` (seen live in #69).
   value = trimprefix("${aws_iam_role.node.path}${aws_iam_role.node.name}", "/")
 }
+
+output "cluster_arn" {
+  description = "ARN of the cluster, which Argo CD identifies it by when the `tenants` layer registers it."
+  value       = aws_eks_cluster.session.arn
+}

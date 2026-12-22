@@ -1,0 +1,1 @@
+Error from server: error when creating "STDIN": admission webhook "vpol.validate.kyverno.svc-fail-493cb1a3" denied the request: Policy disallow-team-default-service-account failed: CIS-EKSAM-1.1.0 4.1.5: Pod default-sa-probe runs as the default ServiceAccount of namespace storefront. Fix: create a ServiceAccount for the workload and set serviceAccountName to it.

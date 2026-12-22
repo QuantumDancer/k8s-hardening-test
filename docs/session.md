@@ -117,8 +117,10 @@ the apply, `start.sh` waits up to 5 minutes (`K8SHT_FLUX_WAIT`) for the `access`
 and fails naming it otherwise; the other layers' states are printed, not waited for.
 `stop.sh` removes the `flux` unit from state instead of destroying it. While the cluster is up and
 the `k8sht` context exists, it also has Flux remove the platform layers first (ADR 0007): it
-suspends the `FluxInstance` and the root `flux-system` Kustomization, then deletes the `ingress` and `tenants`, `mesh`,
-`platform-services`, `policies` and `kyverno` Kustomizations in reverse `dependsOn` order, each
+suspends the `flux` layer, the `FluxInstance` and the root `flux-system` Kustomization, then
+deletes the `ingress`, `tenant-apps`, `tenants`, `mesh`, `platform-services`, `policies` and
+`kyverno` Kustomizations in reverse `dependsOn` order (`tenant-apps` before `tenants`, so that the
+Applications' finalizers empty the team namespaces while their AppProjects exist), each
 waiting until what it applied is gone. Otherwise a PodDisruptionBudget such as Kyverno's would
 block the nodes' drain once the NodePools are gone, and the NodeClass destroy would time out. A
 layer that does not finish within its `spec.timeout` plus a minute, or a failed suspension, is a
@@ -188,6 +190,14 @@ anonymous: no GitHub credential and no GitHub API call.
   what was published, not your working copy. A branch merely behind origin gets no warning.
 - **No override.** No environment variable skips the check.
 
+The guard takes any artifact: `session_artifact_guard <script> <name> <url> <path>...` in
+`scripts/session-lib.sh`, where the paths are those whose change makes the artifact stale and the
+name appears in every refusal. `start.sh` passes the platform artifact's, then each product team's
+**team artifact**: package `ghcr.io/quantumdancer/k8s-hardening-test-team-<team>`, stale when
+`teams/<team>/deploy/` changed since its commit. A refusal names the team artifact, and a team
+artifact whose directory did not change since its commit is accepted. `session:status` prints one
+line per team artifact.
+
 `mise run session:status` prints the artifact's commit next to the head on `origin` and says when
 `start.sh` would refuse, without failing on it.
 
@@ -234,7 +244,7 @@ What each persona is checked against follows `platform/access/bindings.yaml`:
 | `k8sht-platform-engineer` | `get pods` | `get secrets`; `can-i patch deployments` (says `no`); the rollout restart without elevation; impersonating any identity but `platform-elevated` |
 | `k8sht-platform-engineer`, elevated | the same rollout restart, with `--as platform-elevated --as-group platform-elevated` | |
 | `k8sht-it-security` | `get pods` | `get secrets`; `can-i patch deployments`; elevation |
-| team leads and developers | | `get pods` (no bindings until increment 6) |
+| team leads and developers (`<team>` is the persona's own team, `<other>` the other one) | `get pods -n <team>`; `can-i get pods/log -n <team>` (says `yes`) | `get pods -n <other>`, `get pods -n flux-system` and `get pods --all-namespaces`; `get secrets -n <team>`; `can-i patch deployments -n <team>` and `can-i delete pods -n <team>` (both say `no`: a lead's restart and pod deletion go through Argo CD) |
 
 The platform engineering check also proves two behaviours live (issue #101). The rollout restart
 is `flux-system/source-controller`, which restarts Flux's source controller for a moment; name
@@ -246,12 +256,16 @@ session name beside `impersonatedUser.username=platform-elevated`. The log arriv
 so it asks again for about three minutes (`K8SHT_AUDIT_ATTEMPTS` times `K8SHT_AUDIT_INTERVAL`
 seconds).
 
-To record at a session, with a cluster up and the `access` layer synced, for
-`k8sht-platform-engineer` and `k8sht-it-security`:
+To record at a session, with a cluster up and the `access`, `tenants` and `tenant-apps` layers synced, for each
+persona:
 
 ```sh
 mise run persona-check k8sht-platform-engineer
 mise run persona-check k8sht-it-security
+mise run persona-check k8sht-storefront-lead
+mise run persona-check k8sht-storefront-developer
+mise run persona-check k8sht-payments-lead
+mise run persona-check k8sht-payments-developer
 ```
 
 Paste each redacted output into the evidence issue. For the platform engineer, the restart pair
@@ -378,3 +392,28 @@ the branch it names, so the signature's subject ends in
 A new GHCR package starts private, and Flux reads it anonymously. After the first publish the
 owner makes it public once, under the package's settings (Danger Zone, Change visibility); GitHub
 cannot make it private again.
+
+The same run also publishes one **team artifact** per product team, which Argo CD syncs (ADR 0006):
+`teams/<team>/deploy/` packed by `scripts/push-team-artifact.sh` with ORAS as one reproducible
+`tar+gzip` layer whose root is the directory's content, with the commit time as `created`. It goes
+into `ghcr.io/quantumdancer/k8s-hardening-test-team-storefront` and
+`ghcr.io/quantumdancer/k8s-hardening-test-team-payments`, signed with cosign keyless and tagged
+like the platform artifact, `sha-<commit>` first and the branch tag after the signature. Verify one
+with the workflow's identity:
+
+```sh
+cosign verify ghcr.io/quantumdancer/k8s-hardening-test-team-<team>@<digest> \
+  --certificate-identity https://github.com/QuantumDancer/k8s-hardening-test/.github/workflows/publish.yml@refs/heads/<branch> \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
+Both packages start private, like the platform artifact's. After the first publish, the owner makes
+each public once (pending: not done yet, since no publish run has pushed them). Under each
+package's settings (Danger Zone, Change visibility) choose public; GitHub cannot make it private
+again. Then check an anonymous read, with an empty Docker config so no credential helps:
+
+```sh
+DOCKER_CONFIG=$(mktemp -d) flux list artifacts oci://ghcr.io/quantumdancer/k8s-hardening-test-team-<team>
+```
+
+`start.sh` refuses until both packages are public and current.

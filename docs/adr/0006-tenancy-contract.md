@@ -79,8 +79,8 @@ the same failure that moved Flux to the platform artifact (ADR 0007). So:
   Git-review **exception** above stands.
 - **The Application** points at `oci://<team artifact>` with `path: .` and `targetRevision` set
   to the session's branch tag. It carries Argo CD's resources finalizer, so deleting the
-  `tenants` layer at `stop.sh` removes the team's workloads, PodDisruptionBudgets included,
-  while the capability still runs.
+  `tenant-apps` layer at `stop.sh` removes the team's workloads, PodDisruptionBudgets included,
+  while the capability still runs (see the amendment on the layer split below).
 - **Signatures are checked in evidence only.** Argo CD's source integrity covers GPG-signed Git
   commits and Helm provenance, not cosign. `mise run evidence` runs `cosign verify` on the synced
   digests, and the coverage matrix records `OWASP-K8S-2025 K04` as partial for team sources.
@@ -109,9 +109,41 @@ Kubernetes forbids `resources` on an ephemeral container, so including them woul
 `kubectl debug` and the toolbox (ADR 0015). RBAC on `pods/ephemeralcontainers` governs those. The
 rule also rejects pod-level `spec.resources`, so resources have one form to check.
 
-Every team group also holds Argo CD's global VIEWER role, because the managed capability admits no
-user without a global role, project roles notwithstanding. VIEWER reads every project and
-Application, so each team sees the other's Applications and live manifests (never Secrets) in
-the Argo CD UI. The capability offers no narrower global role, so the coverage matrix records this
-cross-team read as an **exception**. Kubernetes RBAC still confines each team to its own namespace,
-and the evidence shows it.
+As amended in increment 6 (#153), there is no cross-team read in Argo CD. This ADR first expected
+every team group to hold the global VIEWER role, because the managed capability admits no user
+without a global role, and VIEWER to let each team read the other's Applications. Every group still
+holds it, but live on 2026-12-22 it only admitted the user and granted no read of any project's
+Applications. Each team saw
+only its own project through its project role, and platform engineering saw both through the lead
+roles. IT security saw nothing until an `auditor` role (`get` only) was added to both AppProjects,
+which it now reads without being able to sync. Kubernetes RBAC still confines each team to its own
+namespace, and the evidence shows it.
+
+The capability's controller reads most kinds cluster-wide but no Secrets, so Argo CD's cluster
+cache failed on the first forbidden list and nothing synced. `resource.respectRBAC: normal` in a
+user-created `argocd-cm` drops a kind the capability may not read instead of failing the cache.
+`strict` was not chosen because it still errors for a kind allowed in one namespace and forbidden
+in another, and widening the read to `*` would give the capability Secrets everywhere.
+
+As amended after the increment 6 closing gate (#152), the Applications are their own Flux layer,
+`tenant-apps`, which depends on `tenants`, and `tenants` keeps the AppProjects, the cluster Secret,
+`argocd-cm`, the deploy RoleBindings and the namespaces. The first live stop (2026-12-22) deleted
+all of them in one layer: Flux pruned the AppProjects with the Applications, each Application's
+finalizer then failed with `app project not found`, and the layer ran into its 5 minute timeout,
+so the workloads went with the namespace prune, not through Argo CD. With the split, `stop.sh`
+deletes `tenant-apps` first (reverse `dependsOn`, `deletionPolicy: WaitForTermination`, timeout 10
+minutes against about 3.5 minutes seen for the cascade), and the finalizers empty the team
+namespaces while the AppProject, the cluster registration and the capability's RBAC still exist.
+This has not run live yet: the next stop must show the Applications gone before `tenants` starts
+deleting, and no `DeletionError`.
+
+As amended in increment 6 (#153), the Pod Identity grant is the `team-access` unit: a map of team to
+ServiceAccount to an optional policy, with one IAM role and one association per entry. A role's
+trust admits `pods.eks.amazonaws.com` only when the session tags `kubernetes-namespace` and
+`kubernetes-service-account` name the entry, so another ServiceAccount or namespace cannot assume
+it even if it learns the role's ARN. The unit applies before the `flux` unit, because the Pod
+Identity webhook injects credentials only into pods created after their association exists. `payments`
+has the opt-in label and its one entry, `payments/payments`, has no permission policy yet. Its
+deploy directory holds a smoke Job (a pinned `aws-cli` image running `sts get-caller-identity`) and
+the `ApplicationNetworkPolicy` to the regional STS endpoint that only an opted-in namespace may
+write. Increment 7 (#36) removes or replaces the Job once team image admission lands.

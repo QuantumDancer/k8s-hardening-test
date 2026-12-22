@@ -1,0 +1,24 @@
+# A pod's own field takes precedence over its ServiceAccount's, so `true` here would override a
+# ServiceAccount that declined. Pod Identity's token is a separate injected volume, not this field.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: disallow-team-pod-token-mount
+  annotations:
+    k8s-hardening-test/controls: "CIS-EKSAM-1.1.0 4.1.6"
+spec:
+  validationActions: [Deny]
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  variables:
+    - name: team
+      expression: "namespaceObject.?metadata.labels[?'k8s-hardening-test/namespace-type'].orValue('') == 'team'"
+  validations:
+    - expression: "!variables.team || object.spec.?automountServiceAccountToken.orValue(false) == false"
+      messageExpression: >-
+        'CIS-EKSAM-1.1.0 4.1.6: Pod ' + object.metadata.name + ' sets automountServiceAccountToken to true, which overrides its ServiceAccount\'s choice. ' +
+        'Fix: remove the field from the pod and, if the workload needs the API, set automountServiceAccountToken: true on its own ServiceAccount.'

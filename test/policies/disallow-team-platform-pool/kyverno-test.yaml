@@ -1,0 +1,55 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: disallow-team-platform-pool
+policies:
+  - ../../../platform/policies/disallow-team-platform-pool.yaml
+resources:
+  - resources.yaml
+variables: values.yaml
+results:
+  - policy: disallow-team-platform-pool
+    isValidatingPolicy: true
+    kind: Pod
+    resources:
+      - storefront/web
+      - storefront/product-pool
+      - storefront/default-tolerations
+      - kyverno/on-platform
+    result: pass
+  - policy: disallow-team-platform-pool
+    isValidatingPolicy: true
+    kind: Deployment
+    resources:
+      - storefront/web
+      - storefront/other-toleration
+      - kyverno/on-platform
+    result: pass
+  - policy: disallow-team-platform-pool
+    isValidatingPolicy: true
+    kind: Pod
+    resources:
+      - storefront/tolerates-platform
+      - storefront/tolerates-key-only
+      - storefront/tolerates-everything
+      - storefront/selects-platform
+      - storefront/affinity-platform
+      - storefront/preferred-affinity-platform
+    result: fail
+  - policy: disallow-team-platform-pool
+    isValidatingPolicy: true
+    kind: Deployment
+    resources:
+      - storefront/selects-platform
+      - storefront/tolerates-platform
+    result: fail
+checks:
+  - match:
+      policy:
+        kind: ValidatingPolicy
+        metadata:
+          name: disallow-team-platform-pool
+    assert:
+      "(object.status != 'fail' || object.message.startsWith('OWASP-K8S-2025 K07: '))": true
+      "(object.status != 'fail' || object.message.contains('. Fix: '))": true
+      "(object.status != 'fail' || object.message.endsWith('.'))": true

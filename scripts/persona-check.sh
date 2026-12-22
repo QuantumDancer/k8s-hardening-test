@@ -267,9 +267,24 @@ case "$group" in
     run_check "elevation is Forbidden: it is the platform engineers' alone" fail "Forbidden" \
       kubectl_elevated get pods --all-namespaces
     ;;
-  *)
-    run_check "kubectl get pods is Forbidden: no RBAC grants until increment 6" fail "Forbidden" \
+  k8sht:storefront:* | k8sht:payments:*)
+    team=${group#k8sht:}
+    team=${team%%:*}
+    [[ $team == storefront ]] && other_team=payments || other_team=storefront
+    run_check "kubectl get pods is allowed in $team: the team's read role" ok "" kubectl_persona get pods -n "$team"
+    run_check "kubectl auth can-i get pods/log says yes in $team" ok "yes" kubectl_persona auth can-i get pods/log -n "$team"
+    run_check "kubectl get pods is Forbidden in $other_team: the other team's namespace" fail "Forbidden" \
+      kubectl_persona get pods -n "$other_team"
+    run_check "kubectl get pods is Forbidden in flux-system: a platform namespace" fail "Forbidden" \
+      kubectl_persona get pods -n flux-system
+    run_check "kubectl get pods is Forbidden cluster-wide: the binding is per namespace" fail "Forbidden" \
       kubectl_persona get pods --all-namespaces
+    run_check "kubectl get secrets is Forbidden in $team: the read role leaves Secrets out" fail "Forbidden" \
+      kubectl_persona get secrets -n "$team"
+    run_check "kubectl auth can-i patch deployments says no in $team: no write" fail "no" \
+      kubectl_persona auth can-i patch deployments -n "$team"
+    run_check "kubectl auth can-i delete pods says no in $team: the lead deletes them through Argo CD" fail "no" \
+      kubectl_persona auth can-i delete pods -n "$team"
     ;;
 esac
 

@@ -121,8 +121,17 @@ Istio ambient runs from the upstream Helm charts through Flux, with no platform 
   - the Admin `Deny`/`Accept` ordering: priority alone decides, see above
     ([admin-rule-ordering.json](../../evidence/network-policy/admin-rule-ordering.json))
   - the CPU cost of event logs on a node: measured in the integration session, 3 to 4 millicores
-  - still unverified: Pod Identity credentials from an ambient pod (no namespace carries the opt-in
-    label before increment 6), and SELinux on Bottlerocket with the chart defaults (not run)
+  - Pod Identity credentials from an ambient pod: observed on 2026-12-22 (#153). The smoke Job's
+    pod in `payments` received `AWS_CONTAINER_CREDENTIALS_FULL_URI` and
+    `AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE`, and its caller was
+    `assumed-role/k8sht-payments-payments/<session>`, with no retries, so the Admin rule's `Accept`
+    admits the STS call for an opted-in namespace. Pods under another ServiceAccount and in
+    `storefront` received no credentials
+    ([pod-identity-caller-identity.json](../../evidence/aws/pod-identity-caller-identity.json)).
+    Auto Mode consolidated the Job's node and pod garbage collection removed the finished pod and
+    its log, so `mise run evidence` deletes the Job, waits for Flux to re-create it and reads the
+    new pod
+  - still unverified: SELinux on Bottlerocket with the chart defaults (not run)
 
 ## Considered Options
 

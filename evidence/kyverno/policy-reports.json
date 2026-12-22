@@ -14,6 +14,20 @@
     }
   },
   {
+    "policy": "disallow-anp-ipblock",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ApplicationNetworkPolicy",
+      "namespace": "payments",
+      "name": "pod-identity-smoke-egress"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
     "policy": "disallow-anp-platform-name",
     "rule": "validation",
     "result": "pass",
@@ -28,6 +42,20 @@
     }
   },
   {
+    "policy": "disallow-anp-platform-name",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ApplicationNetworkPolicy",
+      "namespace": "payments",
+      "name": "pod-identity-smoke-egress"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
     "policy": "disallow-host-ipc",
     "rule": "validation",
     "result": "pass",
@@ -158,6 +186,34 @@
     "rule": "validation",
     "result": "pass",
     "scope": {
+      "kind": "Deployment",
+      "namespace": "payments",
+      "name": "restart-probe"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-ipc",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "storefront",
+      "name": "restart-probe"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-ipc",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
       "kind": "Job",
       "namespace": "flux-operator-bootstrap",
       "name": "flux-operator-bootstrap"
@@ -174,7 +230,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cert-manager",
-      "name": "cert-manager-795d4855fc-z6wtg"
+      "name": "cert-manager-795d4855fc-r2psw"
     },
     "message": "success",
     "properties": {
@@ -188,7 +244,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cert-manager",
-      "name": "cert-manager-cainjector-78b9b7f87f-dxg48"
+      "name": "cert-manager-cainjector-78b9b7f87f-9x8g4"
     },
     "message": "success",
     "properties": {
@@ -202,7 +258,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cert-manager",
-      "name": "cert-manager-webhook-7c95bf7c89-nsfj2"
+      "name": "cert-manager-webhook-7c95bf7c89-cllx8"
     },
     "message": "success",
     "properties": {
@@ -216,7 +272,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cloudflared",
-      "name": "cloudflared-7fc87bb9c5-cvj4k"
+      "name": "cloudflared-7fc87bb9c5-zcfh6"
     },
     "message": "success",
     "properties": {
@@ -230,7 +286,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-operator-bootstrap",
-      "name": "flux-operator-bootstrap-f779p"
+      "name": "flux-operator-bootstrap-rmnxs"
     },
     "message": "success",
     "properties": {
@@ -244,7 +300,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-web",
-      "name": "flux-web-6c95bf868b-c44l6"
+      "name": "flux-web-6c95bf868b-snwhk"
     },
     "message": "success",
     "properties": {
@@ -258,7 +314,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "gateway",
-      "name": "gateway-istio-766c7f6f49-5fwl7"
+      "name": "gateway-istio-766c7f6f49-p28l6"
     },
     "message": "success",
     "properties": {
@@ -272,7 +328,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istio-cni-node-g7q8j"
+      "name": "istio-cni-node-2kbh4"
     },
     "message": "success",
     "properties": {
@@ -286,7 +342,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istio-cni-node-z9fmf"
+      "name": "istio-cni-node-7rqbn"
     },
     "message": "success",
     "properties": {
@@ -300,7 +356,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istiod-bdb6b5768-4nkg8"
+      "name": "istio-cni-node-smrqk"
     },
     "message": "success",
     "properties": {
@@ -314,7 +370,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "ztunnel-rprrk"
+      "name": "istiod-bdb6b5768-9w78q"
     },
     "message": "success",
     "properties": {
@@ -328,7 +384,63 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "ztunnel-sjvz6"
+      "name": "ztunnel-8t88n"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-ipc",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "ztunnel-9fb6x"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-ipc",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "ztunnel-c8d2b"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-ipc",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "payments",
+      "name": "restart-probe-76fdfff77d-pxlfx"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-ipc",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "storefront",
+      "name": "restart-probe-f4687c98-8r74c"
     },
     "message": "success",
     "properties": {
@@ -371,34 +483,6 @@
       "kind": "ReplicaSet",
       "namespace": "cert-manager",
       "name": "cert-manager-webhook-7c95bf7c89"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-host-ipc",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cloudflared",
-      "name": "cloudflared-554b98466b"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-host-ipc",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cloudflared",
-      "name": "cloudflared-7f6d4555f6"
     },
     "message": "success",
     "properties": {
@@ -455,6 +539,62 @@
       "kind": "ReplicaSet",
       "namespace": "istio-system",
       "name": "istiod-bdb6b5768"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-ipc",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "payments",
+      "name": "restart-probe-54fb699b94"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-ipc",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "payments",
+      "name": "restart-probe-64b47f7478"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-ipc",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "payments",
+      "name": "restart-probe-76fdfff77d"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-ipc",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "storefront",
+      "name": "restart-probe-f4687c98"
     },
     "message": "success",
     "properties": {
@@ -592,6 +732,34 @@
     "rule": "validation",
     "result": "pass",
     "scope": {
+      "kind": "Deployment",
+      "namespace": "payments",
+      "name": "restart-probe"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-network",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "storefront",
+      "name": "restart-probe"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-network",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
       "kind": "Job",
       "namespace": "flux-operator-bootstrap",
       "name": "flux-operator-bootstrap"
@@ -608,7 +776,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cert-manager",
-      "name": "cert-manager-795d4855fc-z6wtg"
+      "name": "cert-manager-795d4855fc-r2psw"
     },
     "message": "success",
     "properties": {
@@ -622,7 +790,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cert-manager",
-      "name": "cert-manager-cainjector-78b9b7f87f-dxg48"
+      "name": "cert-manager-cainjector-78b9b7f87f-9x8g4"
     },
     "message": "success",
     "properties": {
@@ -636,7 +804,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cert-manager",
-      "name": "cert-manager-webhook-7c95bf7c89-nsfj2"
+      "name": "cert-manager-webhook-7c95bf7c89-cllx8"
     },
     "message": "success",
     "properties": {
@@ -650,7 +818,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cloudflared",
-      "name": "cloudflared-7fc87bb9c5-cvj4k"
+      "name": "cloudflared-7fc87bb9c5-zcfh6"
     },
     "message": "success",
     "properties": {
@@ -664,7 +832,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-operator-bootstrap",
-      "name": "flux-operator-bootstrap-f779p"
+      "name": "flux-operator-bootstrap-rmnxs"
     },
     "message": "success",
     "properties": {
@@ -678,7 +846,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-web",
-      "name": "flux-web-6c95bf868b-c44l6"
+      "name": "flux-web-6c95bf868b-snwhk"
     },
     "message": "success",
     "properties": {
@@ -692,7 +860,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "gateway",
-      "name": "gateway-istio-766c7f6f49-5fwl7"
+      "name": "gateway-istio-766c7f6f49-p28l6"
     },
     "message": "success",
     "properties": {
@@ -706,7 +874,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istio-cni-node-g7q8j"
+      "name": "istio-cni-node-2kbh4"
     },
     "message": "success",
     "properties": {
@@ -720,7 +888,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istio-cni-node-z9fmf"
+      "name": "istio-cni-node-7rqbn"
     },
     "message": "success",
     "properties": {
@@ -734,7 +902,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istiod-bdb6b5768-4nkg8"
+      "name": "istio-cni-node-smrqk"
     },
     "message": "success",
     "properties": {
@@ -748,7 +916,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "ztunnel-rprrk"
+      "name": "istiod-bdb6b5768-9w78q"
     },
     "message": "success",
     "properties": {
@@ -762,7 +930,63 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "ztunnel-sjvz6"
+      "name": "ztunnel-8t88n"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-network",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "ztunnel-9fb6x"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-network",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "ztunnel-c8d2b"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-network",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "payments",
+      "name": "restart-probe-76fdfff77d-pxlfx"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-network",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "storefront",
+      "name": "restart-probe-f4687c98-8r74c"
     },
     "message": "success",
     "properties": {
@@ -805,34 +1029,6 @@
       "kind": "ReplicaSet",
       "namespace": "cert-manager",
       "name": "cert-manager-webhook-7c95bf7c89"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-host-network",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cloudflared",
-      "name": "cloudflared-554b98466b"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-host-network",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cloudflared",
-      "name": "cloudflared-7f6d4555f6"
     },
     "message": "success",
     "properties": {
@@ -889,6 +1085,62 @@
       "kind": "ReplicaSet",
       "namespace": "istio-system",
       "name": "istiod-bdb6b5768"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-network",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "payments",
+      "name": "restart-probe-54fb699b94"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-network",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "payments",
+      "name": "restart-probe-64b47f7478"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-network",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "payments",
+      "name": "restart-probe-76fdfff77d"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-network",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "storefront",
+      "name": "restart-probe-f4687c98"
     },
     "message": "success",
     "properties": {
@@ -1026,6 +1278,34 @@
     "rule": "validation",
     "result": "pass",
     "scope": {
+      "kind": "Deployment",
+      "namespace": "payments",
+      "name": "restart-probe"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-pid",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "storefront",
+      "name": "restart-probe"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-pid",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
       "kind": "Job",
       "namespace": "flux-operator-bootstrap",
       "name": "flux-operator-bootstrap"
@@ -1042,7 +1322,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cert-manager",
-      "name": "cert-manager-795d4855fc-z6wtg"
+      "name": "cert-manager-795d4855fc-r2psw"
     },
     "message": "success",
     "properties": {
@@ -1056,7 +1336,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cert-manager",
-      "name": "cert-manager-cainjector-78b9b7f87f-dxg48"
+      "name": "cert-manager-cainjector-78b9b7f87f-9x8g4"
     },
     "message": "success",
     "properties": {
@@ -1070,7 +1350,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cert-manager",
-      "name": "cert-manager-webhook-7c95bf7c89-nsfj2"
+      "name": "cert-manager-webhook-7c95bf7c89-cllx8"
     },
     "message": "success",
     "properties": {
@@ -1084,7 +1364,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cloudflared",
-      "name": "cloudflared-7fc87bb9c5-cvj4k"
+      "name": "cloudflared-7fc87bb9c5-zcfh6"
     },
     "message": "success",
     "properties": {
@@ -1098,7 +1378,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-operator-bootstrap",
-      "name": "flux-operator-bootstrap-f779p"
+      "name": "flux-operator-bootstrap-rmnxs"
     },
     "message": "success",
     "properties": {
@@ -1112,7 +1392,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-web",
-      "name": "flux-web-6c95bf868b-c44l6"
+      "name": "flux-web-6c95bf868b-snwhk"
     },
     "message": "success",
     "properties": {
@@ -1126,7 +1406,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "gateway",
-      "name": "gateway-istio-766c7f6f49-5fwl7"
+      "name": "gateway-istio-766c7f6f49-p28l6"
     },
     "message": "success",
     "properties": {
@@ -1140,7 +1420,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istio-cni-node-g7q8j"
+      "name": "istio-cni-node-2kbh4"
     },
     "message": "success",
     "properties": {
@@ -1154,7 +1434,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istio-cni-node-z9fmf"
+      "name": "istio-cni-node-7rqbn"
     },
     "message": "success",
     "properties": {
@@ -1168,7 +1448,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istiod-bdb6b5768-4nkg8"
+      "name": "istio-cni-node-smrqk"
     },
     "message": "success",
     "properties": {
@@ -1182,7 +1462,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "ztunnel-rprrk"
+      "name": "istiod-bdb6b5768-9w78q"
     },
     "message": "success",
     "properties": {
@@ -1196,7 +1476,63 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "ztunnel-sjvz6"
+      "name": "ztunnel-8t88n"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-pid",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "ztunnel-9fb6x"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-pid",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "ztunnel-c8d2b"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-pid",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "payments",
+      "name": "restart-probe-76fdfff77d-pxlfx"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-pid",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "storefront",
+      "name": "restart-probe-f4687c98-8r74c"
     },
     "message": "success",
     "properties": {
@@ -1239,34 +1575,6 @@
       "kind": "ReplicaSet",
       "namespace": "cert-manager",
       "name": "cert-manager-webhook-7c95bf7c89"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-host-pid",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cloudflared",
-      "name": "cloudflared-554b98466b"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-host-pid",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cloudflared",
-      "name": "cloudflared-7f6d4555f6"
     },
     "message": "success",
     "properties": {
@@ -1323,6 +1631,62 @@
       "kind": "ReplicaSet",
       "namespace": "istio-system",
       "name": "istiod-bdb6b5768"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-pid",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "payments",
+      "name": "restart-probe-54fb699b94"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-pid",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "payments",
+      "name": "restart-probe-64b47f7478"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-pid",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "payments",
+      "name": "restart-probe-76fdfff77d"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-host-pid",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "storefront",
+      "name": "restart-probe-f4687c98"
     },
     "message": "success",
     "properties": {
@@ -1558,6 +1922,34 @@
     "rule": "validation",
     "result": "pass",
     "scope": {
+      "kind": "Deployment",
+      "namespace": "payments",
+      "name": "restart-probe"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-mesh-opt-out",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "storefront",
+      "name": "restart-probe"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-mesh-opt-out",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
       "kind": "Job",
       "namespace": "flux-operator-bootstrap",
       "name": "flux-operator-bootstrap"
@@ -1574,7 +1966,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cert-manager",
-      "name": "cert-manager-795d4855fc-z6wtg"
+      "name": "cert-manager-795d4855fc-r2psw"
     },
     "message": "success",
     "properties": {
@@ -1588,7 +1980,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cert-manager",
-      "name": "cert-manager-cainjector-78b9b7f87f-dxg48"
+      "name": "cert-manager-cainjector-78b9b7f87f-9x8g4"
     },
     "message": "success",
     "properties": {
@@ -1602,7 +1994,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cert-manager",
-      "name": "cert-manager-webhook-7c95bf7c89-nsfj2"
+      "name": "cert-manager-webhook-7c95bf7c89-cllx8"
     },
     "message": "success",
     "properties": {
@@ -1616,7 +2008,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cloudflared",
-      "name": "cloudflared-7fc87bb9c5-cvj4k"
+      "name": "cloudflared-7fc87bb9c5-zcfh6"
     },
     "message": "success",
     "properties": {
@@ -1630,7 +2022,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-operator-bootstrap",
-      "name": "flux-operator-bootstrap-f779p"
+      "name": "flux-operator-bootstrap-rmnxs"
     },
     "message": "success",
     "properties": {
@@ -1644,7 +2036,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-system",
-      "name": "flux-operator-77dc47bf49-vhmsh"
+      "name": "flux-operator-77dc47bf49-dvbfb"
     },
     "message": "success",
     "properties": {
@@ -1658,7 +2050,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-system",
-      "name": "helm-controller-6cddd88cf9-2rz79"
+      "name": "helm-controller-6cddd88cf9-xg9dm"
     },
     "message": "success",
     "properties": {
@@ -1672,7 +2064,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-system",
-      "name": "kustomize-controller-6d68955cc4-22k4l"
+      "name": "kustomize-controller-6d68955cc4-8p7st"
     },
     "message": "success",
     "properties": {
@@ -1686,7 +2078,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-system",
-      "name": "notification-controller-6c6fb7d545-cg9m9"
+      "name": "notification-controller-6c6fb7d545-4kp49"
     },
     "message": "success",
     "properties": {
@@ -1700,7 +2092,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-system",
-      "name": "source-controller-66f499ffc-q894j"
+      "name": "source-controller-66f499ffc-tzfp8"
     },
     "message": "success",
     "properties": {
@@ -1714,7 +2106,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-web",
-      "name": "flux-web-6c95bf868b-c44l6"
+      "name": "flux-web-6c95bf868b-snwhk"
     },
     "message": "success",
     "properties": {
@@ -1728,7 +2120,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "gateway",
-      "name": "gateway-istio-766c7f6f49-5fwl7"
+      "name": "gateway-istio-766c7f6f49-p28l6"
     },
     "message": "success",
     "properties": {
@@ -1742,7 +2134,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istio-cni-node-g7q8j"
+      "name": "istio-cni-node-2kbh4"
     },
     "message": "success",
     "properties": {
@@ -1756,7 +2148,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istio-cni-node-z9fmf"
+      "name": "istio-cni-node-7rqbn"
     },
     "message": "success",
     "properties": {
@@ -1770,7 +2162,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istiod-bdb6b5768-4nkg8"
+      "name": "istio-cni-node-smrqk"
     },
     "message": "success",
     "properties": {
@@ -1784,7 +2176,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "ztunnel-rprrk"
+      "name": "istiod-bdb6b5768-9w78q"
     },
     "message": "success",
     "properties": {
@@ -1798,7 +2190,35 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "ztunnel-sjvz6"
+      "name": "ztunnel-8t88n"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-mesh-opt-out",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "ztunnel-9fb6x"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-mesh-opt-out",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "ztunnel-c8d2b"
     },
     "message": "success",
     "properties": {
@@ -1812,7 +2232,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "kyverno",
-      "name": "kyverno-admission-controller-5c5778b-272v6"
+      "name": "kyverno-admission-controller-5c5778b-9wjdh"
     },
     "message": "success",
     "properties": {
@@ -1826,7 +2246,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "kyverno",
-      "name": "kyverno-admission-controller-5c5778b-cm28g"
+      "name": "kyverno-admission-controller-5c5778b-zh2wv"
     },
     "message": "success",
     "properties": {
@@ -1840,7 +2260,35 @@
     "scope": {
       "kind": "Pod",
       "namespace": "kyverno",
-      "name": "kyverno-reports-controller-57c6d45784-jv24s"
+      "name": "kyverno-reports-controller-57c6d45784-br8rm"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-mesh-opt-out",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "payments",
+      "name": "restart-probe-76fdfff77d-pxlfx"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-mesh-opt-out",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "storefront",
+      "name": "restart-probe-f4687c98-8r74c"
     },
     "message": "success",
     "properties": {
@@ -1883,34 +2331,6 @@
       "kind": "ReplicaSet",
       "namespace": "cert-manager",
       "name": "cert-manager-webhook-7c95bf7c89"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-mesh-opt-out",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cloudflared",
-      "name": "cloudflared-554b98466b"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-mesh-opt-out",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cloudflared",
-      "name": "cloudflared-7f6d4555f6"
     },
     "message": "success",
     "properties": {
@@ -2008,6 +2428,20 @@
     "scope": {
       "kind": "ReplicaSet",
       "namespace": "flux-system",
+      "name": "source-controller-599795c475"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-mesh-opt-out",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "flux-system",
       "name": "source-controller-66f499ffc"
     },
     "message": "success",
@@ -2079,6 +2513,62 @@
       "kind": "ReplicaSet",
       "namespace": "kyverno",
       "name": "kyverno-reports-controller-57c6d45784"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-mesh-opt-out",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "payments",
+      "name": "restart-probe-54fb699b94"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-mesh-opt-out",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "payments",
+      "name": "restart-probe-64b47f7478"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-mesh-opt-out",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "payments",
+      "name": "restart-probe-76fdfff77d"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-mesh-opt-out",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "storefront",
+      "name": "restart-probe-f4687c98"
     },
     "message": "success",
     "properties": {
@@ -2314,6 +2804,34 @@
     "rule": "validation",
     "result": "pass",
     "scope": {
+      "kind": "Deployment",
+      "namespace": "payments",
+      "name": "restart-probe"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-privileged-containers",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "storefront",
+      "name": "restart-probe"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-privileged-containers",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
       "kind": "Job",
       "namespace": "flux-operator-bootstrap",
       "name": "flux-operator-bootstrap"
@@ -2330,7 +2848,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cert-manager",
-      "name": "cert-manager-795d4855fc-z6wtg"
+      "name": "cert-manager-795d4855fc-r2psw"
     },
     "message": "success",
     "properties": {
@@ -2344,7 +2862,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cert-manager",
-      "name": "cert-manager-cainjector-78b9b7f87f-dxg48"
+      "name": "cert-manager-cainjector-78b9b7f87f-9x8g4"
     },
     "message": "success",
     "properties": {
@@ -2358,7 +2876,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cert-manager",
-      "name": "cert-manager-webhook-7c95bf7c89-nsfj2"
+      "name": "cert-manager-webhook-7c95bf7c89-cllx8"
     },
     "message": "success",
     "properties": {
@@ -2372,7 +2890,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cloudflared",
-      "name": "cloudflared-7fc87bb9c5-cvj4k"
+      "name": "cloudflared-7fc87bb9c5-zcfh6"
     },
     "message": "success",
     "properties": {
@@ -2386,7 +2904,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-operator-bootstrap",
-      "name": "flux-operator-bootstrap-f779p"
+      "name": "flux-operator-bootstrap-rmnxs"
     },
     "message": "success",
     "properties": {
@@ -2400,7 +2918,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-web",
-      "name": "flux-web-6c95bf868b-c44l6"
+      "name": "flux-web-6c95bf868b-snwhk"
     },
     "message": "success",
     "properties": {
@@ -2414,7 +2932,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "gateway",
-      "name": "gateway-istio-766c7f6f49-5fwl7"
+      "name": "gateway-istio-766c7f6f49-p28l6"
     },
     "message": "success",
     "properties": {
@@ -2428,7 +2946,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istio-cni-node-g7q8j"
+      "name": "istio-cni-node-2kbh4"
     },
     "message": "success",
     "properties": {
@@ -2442,7 +2960,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istio-cni-node-z9fmf"
+      "name": "istio-cni-node-7rqbn"
     },
     "message": "success",
     "properties": {
@@ -2456,7 +2974,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istiod-bdb6b5768-4nkg8"
+      "name": "istio-cni-node-smrqk"
     },
     "message": "success",
     "properties": {
@@ -2470,7 +2988,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "ztunnel-rprrk"
+      "name": "istiod-bdb6b5768-9w78q"
     },
     "message": "success",
     "properties": {
@@ -2484,7 +3002,63 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "ztunnel-sjvz6"
+      "name": "ztunnel-8t88n"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-privileged-containers",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "ztunnel-9fb6x"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-privileged-containers",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "ztunnel-c8d2b"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-privileged-containers",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "payments",
+      "name": "restart-probe-76fdfff77d-pxlfx"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-privileged-containers",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "storefront",
+      "name": "restart-probe-f4687c98-8r74c"
     },
     "message": "success",
     "properties": {
@@ -2527,34 +3101,6 @@
       "kind": "ReplicaSet",
       "namespace": "cert-manager",
       "name": "cert-manager-webhook-7c95bf7c89"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-privileged-containers",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cloudflared",
-      "name": "cloudflared-554b98466b"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-privileged-containers",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cloudflared",
-      "name": "cloudflared-7f6d4555f6"
     },
     "message": "success",
     "properties": {
@@ -2611,6 +3157,2721 @@
       "kind": "ReplicaSet",
       "namespace": "istio-system",
       "name": "istiod-bdb6b5768"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-privileged-containers",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "payments",
+      "name": "restart-probe-54fb699b94"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-privileged-containers",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "payments",
+      "name": "restart-probe-64b47f7478"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-privileged-containers",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "payments",
+      "name": "restart-probe-76fdfff77d"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-privileged-containers",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "storefront",
+      "name": "restart-probe-f4687c98"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "DaemonSet",
+      "namespace": "istio-system",
+      "name": "istio-cni-node"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "DaemonSet",
+      "namespace": "istio-system",
+      "name": "ztunnel"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "cert-manager",
+      "name": "cert-manager"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "cert-manager",
+      "name": "cert-manager-cainjector"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "cert-manager",
+      "name": "cert-manager-webhook"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "cloudflared",
+      "name": "cloudflared"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "flux-system",
+      "name": "flux-operator"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "flux-system",
+      "name": "helm-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "flux-system",
+      "name": "kustomize-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "flux-system",
+      "name": "notification-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "flux-system",
+      "name": "source-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "flux-web",
+      "name": "flux-web"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "gateway",
+      "name": "gateway-istio"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "istio-system",
+      "name": "istiod"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "kyverno",
+      "name": "kyverno-admission-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "kyverno",
+      "name": "kyverno-reports-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "payments",
+      "name": "restart-probe"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "storefront",
+      "name": "restart-probe"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Job",
+      "namespace": "flux-operator-bootstrap",
+      "name": "flux-operator-bootstrap"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "cert-manager",
+      "name": "cert-manager-795d4855fc-r2psw"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "cert-manager",
+      "name": "cert-manager-cainjector-78b9b7f87f-9x8g4"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "cert-manager",
+      "name": "cert-manager-webhook-7c95bf7c89-cllx8"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "cloudflared",
+      "name": "cloudflared-7fc87bb9c5-zcfh6"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "flux-operator-bootstrap",
+      "name": "flux-operator-bootstrap-rmnxs"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "flux-system",
+      "name": "flux-operator-77dc47bf49-dvbfb"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "flux-system",
+      "name": "helm-controller-6cddd88cf9-xg9dm"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "flux-system",
+      "name": "kustomize-controller-6d68955cc4-8p7st"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "flux-system",
+      "name": "notification-controller-6c6fb7d545-4kp49"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "flux-system",
+      "name": "source-controller-66f499ffc-tzfp8"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "flux-web",
+      "name": "flux-web-6c95bf868b-snwhk"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "gateway",
+      "name": "gateway-istio-766c7f6f49-p28l6"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "istio-cni-node-2kbh4"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "istio-cni-node-7rqbn"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "istio-cni-node-smrqk"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "istiod-bdb6b5768-9w78q"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "ztunnel-8t88n"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "ztunnel-9fb6x"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "ztunnel-c8d2b"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "kyverno",
+      "name": "kyverno-admission-controller-5c5778b-9wjdh"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "kyverno",
+      "name": "kyverno-admission-controller-5c5778b-zh2wv"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "kyverno",
+      "name": "kyverno-reports-controller-57c6d45784-br8rm"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "payments",
+      "name": "restart-probe-76fdfff77d-pxlfx"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "storefront",
+      "name": "restart-probe-f4687c98-8r74c"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "cert-manager",
+      "name": "cert-manager-795d4855fc"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "cert-manager",
+      "name": "cert-manager-cainjector-78b9b7f87f"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "cert-manager",
+      "name": "cert-manager-webhook-7c95bf7c89"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "cloudflared",
+      "name": "cloudflared-7fc87bb9c5"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "flux-system",
+      "name": "flux-operator-77dc47bf49"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "flux-system",
+      "name": "flux-operator-8b469d787"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "flux-system",
+      "name": "helm-controller-6cddd88cf9"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "flux-system",
+      "name": "kustomize-controller-6d68955cc4"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "flux-system",
+      "name": "notification-controller-6c6fb7d545"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "flux-system",
+      "name": "source-controller-599795c475"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "flux-system",
+      "name": "source-controller-66f499ffc"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "flux-web",
+      "name": "flux-web-6c95bf868b"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "gateway",
+      "name": "gateway-istio-766c7f6f49"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "istio-system",
+      "name": "istiod-bdb6b5768"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "kyverno",
+      "name": "kyverno-admission-controller-5c5778b"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "kyverno",
+      "name": "kyverno-reports-controller-57c6d45784"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "payments",
+      "name": "restart-probe-54fb699b94"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "payments",
+      "name": "restart-probe-64b47f7478"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "payments",
+      "name": "restart-probe-76fdfff77d"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-default-service-account",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "storefront",
+      "name": "restart-probe-f4687c98"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "DaemonSet",
+      "namespace": "istio-system",
+      "name": "istio-cni-node"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "DaemonSet",
+      "namespace": "istio-system",
+      "name": "ztunnel"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "cert-manager",
+      "name": "cert-manager"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "cert-manager",
+      "name": "cert-manager-cainjector"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "cert-manager",
+      "name": "cert-manager-webhook"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "cloudflared",
+      "name": "cloudflared"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "flux-system",
+      "name": "flux-operator"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "flux-system",
+      "name": "helm-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "flux-system",
+      "name": "kustomize-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "flux-system",
+      "name": "notification-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "flux-system",
+      "name": "source-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "flux-web",
+      "name": "flux-web"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "gateway",
+      "name": "gateway-istio"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "istio-system",
+      "name": "istiod"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "kyverno",
+      "name": "kyverno-admission-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "kyverno",
+      "name": "kyverno-reports-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "payments",
+      "name": "restart-probe"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "storefront",
+      "name": "restart-probe"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Job",
+      "namespace": "flux-operator-bootstrap",
+      "name": "flux-operator-bootstrap"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "cert-manager",
+      "name": "cert-manager-795d4855fc-r2psw"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "cert-manager",
+      "name": "cert-manager-cainjector-78b9b7f87f-9x8g4"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "cert-manager",
+      "name": "cert-manager-webhook-7c95bf7c89-cllx8"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "cloudflared",
+      "name": "cloudflared-7fc87bb9c5-zcfh6"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "flux-operator-bootstrap",
+      "name": "flux-operator-bootstrap-rmnxs"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "flux-system",
+      "name": "flux-operator-77dc47bf49-dvbfb"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "flux-system",
+      "name": "helm-controller-6cddd88cf9-xg9dm"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "flux-system",
+      "name": "kustomize-controller-6d68955cc4-8p7st"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "flux-system",
+      "name": "notification-controller-6c6fb7d545-4kp49"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "flux-system",
+      "name": "source-controller-66f499ffc-tzfp8"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "flux-web",
+      "name": "flux-web-6c95bf868b-snwhk"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "gateway",
+      "name": "gateway-istio-766c7f6f49-p28l6"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "istio-cni-node-2kbh4"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "istio-cni-node-7rqbn"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "istio-cni-node-smrqk"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "istiod-bdb6b5768-9w78q"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "ztunnel-8t88n"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "ztunnel-9fb6x"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "ztunnel-c8d2b"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "kyverno",
+      "name": "kyverno-admission-controller-5c5778b-9wjdh"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "kyverno",
+      "name": "kyverno-admission-controller-5c5778b-zh2wv"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "kyverno",
+      "name": "kyverno-reports-controller-57c6d45784-br8rm"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "payments",
+      "name": "restart-probe-76fdfff77d-pxlfx"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "storefront",
+      "name": "restart-probe-f4687c98-8r74c"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "cert-manager",
+      "name": "cert-manager-795d4855fc"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "cert-manager",
+      "name": "cert-manager-cainjector-78b9b7f87f"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "cert-manager",
+      "name": "cert-manager-webhook-7c95bf7c89"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "cloudflared",
+      "name": "cloudflared-7fc87bb9c5"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "flux-system",
+      "name": "flux-operator-77dc47bf49"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "flux-system",
+      "name": "flux-operator-8b469d787"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "flux-system",
+      "name": "helm-controller-6cddd88cf9"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "flux-system",
+      "name": "kustomize-controller-6d68955cc4"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "flux-system",
+      "name": "notification-controller-6c6fb7d545"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "flux-system",
+      "name": "source-controller-599795c475"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "flux-system",
+      "name": "source-controller-66f499ffc"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "flux-web",
+      "name": "flux-web-6c95bf868b"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "gateway",
+      "name": "gateway-istio-766c7f6f49"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "istio-system",
+      "name": "istiod-bdb6b5768"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "kyverno",
+      "name": "kyverno-admission-controller-5c5778b"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "kyverno",
+      "name": "kyverno-reports-controller-57c6d45784"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "payments",
+      "name": "restart-probe-54fb699b94"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "payments",
+      "name": "restart-probe-64b47f7478"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "payments",
+      "name": "restart-probe-76fdfff77d"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-platform-pool",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "storefront",
+      "name": "restart-probe-f4687c98"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "DaemonSet",
+      "namespace": "istio-system",
+      "name": "istio-cni-node"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "DaemonSet",
+      "namespace": "istio-system",
+      "name": "ztunnel"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "cert-manager",
+      "name": "cert-manager"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "cert-manager",
+      "name": "cert-manager-cainjector"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "cert-manager",
+      "name": "cert-manager-webhook"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "cloudflared",
+      "name": "cloudflared"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "flux-system",
+      "name": "flux-operator"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "flux-system",
+      "name": "helm-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "flux-system",
+      "name": "kustomize-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "flux-system",
+      "name": "notification-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "flux-system",
+      "name": "source-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "flux-web",
+      "name": "flux-web"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "gateway",
+      "name": "gateway-istio"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "istio-system",
+      "name": "istiod"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "kyverno",
+      "name": "kyverno-admission-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "kyverno",
+      "name": "kyverno-reports-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "payments",
+      "name": "restart-probe"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "storefront",
+      "name": "restart-probe"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Job",
+      "namespace": "flux-operator-bootstrap",
+      "name": "flux-operator-bootstrap"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "cert-manager",
+      "name": "cert-manager-795d4855fc-r2psw"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "cert-manager",
+      "name": "cert-manager-cainjector-78b9b7f87f-9x8g4"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "cert-manager",
+      "name": "cert-manager-webhook-7c95bf7c89-cllx8"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "cloudflared",
+      "name": "cloudflared-7fc87bb9c5-zcfh6"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "flux-operator-bootstrap",
+      "name": "flux-operator-bootstrap-rmnxs"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "flux-system",
+      "name": "flux-operator-77dc47bf49-dvbfb"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "flux-system",
+      "name": "helm-controller-6cddd88cf9-xg9dm"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "flux-system",
+      "name": "kustomize-controller-6d68955cc4-8p7st"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "flux-system",
+      "name": "notification-controller-6c6fb7d545-4kp49"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "flux-system",
+      "name": "source-controller-66f499ffc-tzfp8"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "flux-web",
+      "name": "flux-web-6c95bf868b-snwhk"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "gateway",
+      "name": "gateway-istio-766c7f6f49-p28l6"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "istio-cni-node-2kbh4"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "istio-cni-node-7rqbn"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "istio-cni-node-smrqk"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "istiod-bdb6b5768-9w78q"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "ztunnel-8t88n"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "ztunnel-9fb6x"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "ztunnel-c8d2b"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "kyverno",
+      "name": "kyverno-admission-controller-5c5778b-9wjdh"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "kyverno",
+      "name": "kyverno-admission-controller-5c5778b-zh2wv"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "kyverno",
+      "name": "kyverno-reports-controller-57c6d45784-br8rm"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "payments",
+      "name": "restart-probe-76fdfff77d-pxlfx"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "storefront",
+      "name": "restart-probe-f4687c98-8r74c"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "cert-manager",
+      "name": "cert-manager-795d4855fc"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "cert-manager",
+      "name": "cert-manager-cainjector-78b9b7f87f"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "cert-manager",
+      "name": "cert-manager-webhook-7c95bf7c89"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "cloudflared",
+      "name": "cloudflared-7fc87bb9c5"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "flux-system",
+      "name": "flux-operator-77dc47bf49"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "flux-system",
+      "name": "flux-operator-8b469d787"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "flux-system",
+      "name": "helm-controller-6cddd88cf9"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "flux-system",
+      "name": "kustomize-controller-6d68955cc4"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "flux-system",
+      "name": "notification-controller-6c6fb7d545"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "flux-system",
+      "name": "source-controller-599795c475"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "flux-system",
+      "name": "source-controller-66f499ffc"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "flux-web",
+      "name": "flux-web-6c95bf868b"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "gateway",
+      "name": "gateway-istio-766c7f6f49"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "istio-system",
+      "name": "istiod-bdb6b5768"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "kyverno",
+      "name": "kyverno-admission-controller-5c5778b"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "kyverno",
+      "name": "kyverno-reports-controller-57c6d45784"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "payments",
+      "name": "restart-probe-54fb699b94"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "payments",
+      "name": "restart-probe-64b47f7478"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "payments",
+      "name": "restart-probe-76fdfff77d"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "disallow-team-pod-token-mount",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "storefront",
+      "name": "restart-probe-f4687c98"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-namespace-classification",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Namespace",
+      "name": "argocd"
     },
     "message": "success",
     "properties": {
@@ -2780,6 +6041,19 @@
     "scope": {
       "kind": "Namespace",
       "name": "storefront"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-namespace-psa-level",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Namespace",
+      "name": "argocd"
     },
     "message": "success",
     "properties": {
@@ -2966,7 +6240,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istio-cni-node-g7q8j"
+      "name": "istio-cni-node-2kbh4"
     },
     "message": "rule is skipped due to policy exception: kyverno/istio-no-privilege-escalation",
     "properties": {
@@ -2981,7 +6255,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istio-cni-node-z9fmf"
+      "name": "istio-cni-node-7rqbn"
     },
     "message": "rule is skipped due to policy exception: kyverno/istio-no-privilege-escalation",
     "properties": {
@@ -2996,7 +6270,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "ztunnel-rprrk"
+      "name": "istio-cni-node-smrqk"
     },
     "message": "rule is skipped due to policy exception: kyverno/istio-no-privilege-escalation",
     "properties": {
@@ -3011,7 +6285,37 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "ztunnel-sjvz6"
+      "name": "ztunnel-8t88n"
+    },
+    "message": "rule is skipped due to policy exception: kyverno/istio-no-privilege-escalation",
+    "properties": {
+      "exceptions": "istio-no-privilege-escalation",
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-no-privilege-escalation",
+    "rule": "exception",
+    "result": "skip",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "ztunnel-9fb6x"
+    },
+    "message": "rule is skipped due to policy exception: kyverno/istio-no-privilege-escalation",
+    "properties": {
+      "exceptions": "istio-no-privilege-escalation",
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-no-privilege-escalation",
+    "rule": "exception",
+    "result": "skip",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "ztunnel-c8d2b"
     },
     "message": "rule is skipped due to policy exception: kyverno/istio-no-privilege-escalation",
     "properties": {
@@ -3122,9 +6426,23 @@
     "rule": "validation",
     "result": "pass",
     "scope": {
-      "kind": "Pod",
-      "namespace": "cert-manager",
-      "name": "cert-manager-795d4855fc-z6wtg"
+      "kind": "Deployment",
+      "namespace": "payments",
+      "name": "restart-probe"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-no-privilege-escalation",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "storefront",
+      "name": "restart-probe"
     },
     "message": "success",
     "properties": {
@@ -3138,7 +6456,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cert-manager",
-      "name": "cert-manager-cainjector-78b9b7f87f-dxg48"
+      "name": "cert-manager-795d4855fc-r2psw"
     },
     "message": "success",
     "properties": {
@@ -3152,7 +6470,21 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cert-manager",
-      "name": "cert-manager-webhook-7c95bf7c89-nsfj2"
+      "name": "cert-manager-cainjector-78b9b7f87f-9x8g4"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-no-privilege-escalation",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "cert-manager",
+      "name": "cert-manager-webhook-7c95bf7c89-cllx8"
     },
     "message": "success",
     "properties": {
@@ -3166,7 +6498,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cloudflared",
-      "name": "cloudflared-7fc87bb9c5-cvj4k"
+      "name": "cloudflared-7fc87bb9c5-zcfh6"
     },
     "message": "success",
     "properties": {
@@ -3180,7 +6512,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-web",
-      "name": "flux-web-6c95bf868b-c44l6"
+      "name": "flux-web-6c95bf868b-snwhk"
     },
     "message": "success",
     "properties": {
@@ -3194,7 +6526,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "gateway",
-      "name": "gateway-istio-766c7f6f49-5fwl7"
+      "name": "gateway-istio-766c7f6f49-p28l6"
     },
     "message": "success",
     "properties": {
@@ -3208,7 +6540,35 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istiod-bdb6b5768-4nkg8"
+      "name": "istiod-bdb6b5768-9w78q"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-no-privilege-escalation",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "payments",
+      "name": "restart-probe-76fdfff77d-pxlfx"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-no-privilege-escalation",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "storefront",
+      "name": "restart-probe-f4687c98-8r74c"
     },
     "message": "success",
     "properties": {
@@ -3251,34 +6611,6 @@
       "kind": "ReplicaSet",
       "namespace": "cert-manager",
       "name": "cert-manager-webhook-7c95bf7c89"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "require-no-privilege-escalation",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cloudflared",
-      "name": "cloudflared-554b98466b"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "require-no-privilege-escalation",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cloudflared",
-      "name": "cloudflared-7f6d4555f6"
     },
     "message": "success",
     "properties": {
@@ -3342,7 +6674,2023 @@
     }
   },
   {
+    "policy": "require-no-privilege-escalation",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "payments",
+      "name": "restart-probe-54fb699b94"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-no-privilege-escalation",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "payments",
+      "name": "restart-probe-64b47f7478"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-no-privilege-escalation",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "payments",
+      "name": "restart-probe-76fdfff77d"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-no-privilege-escalation",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "storefront",
+      "name": "restart-probe-f4687c98"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "DaemonSet",
+      "namespace": "istio-system",
+      "name": "istio-cni-node"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "DaemonSet",
+      "namespace": "istio-system",
+      "name": "ztunnel"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "cert-manager",
+      "name": "cert-manager"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "cert-manager",
+      "name": "cert-manager-cainjector"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "cert-manager",
+      "name": "cert-manager-webhook"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "cloudflared",
+      "name": "cloudflared"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "flux-system",
+      "name": "flux-operator"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "flux-system",
+      "name": "helm-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "flux-system",
+      "name": "kustomize-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "flux-system",
+      "name": "notification-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "flux-system",
+      "name": "source-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "flux-web",
+      "name": "flux-web"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "gateway",
+      "name": "gateway-istio"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "istio-system",
+      "name": "istiod"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "kyverno",
+      "name": "kyverno-admission-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "kyverno",
+      "name": "kyverno-reports-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "payments",
+      "name": "restart-probe"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Deployment",
+      "namespace": "storefront",
+      "name": "restart-probe"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Job",
+      "namespace": "flux-operator-bootstrap",
+      "name": "flux-operator-bootstrap"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "cert-manager",
+      "name": "cert-manager-795d4855fc-r2psw"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "cert-manager",
+      "name": "cert-manager-cainjector-78b9b7f87f-9x8g4"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "cert-manager",
+      "name": "cert-manager-webhook-7c95bf7c89-cllx8"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "cloudflared",
+      "name": "cloudflared-7fc87bb9c5-zcfh6"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "flux-operator-bootstrap",
+      "name": "flux-operator-bootstrap-rmnxs"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "flux-system",
+      "name": "flux-operator-77dc47bf49-dvbfb"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "flux-system",
+      "name": "helm-controller-6cddd88cf9-xg9dm"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "flux-system",
+      "name": "kustomize-controller-6d68955cc4-8p7st"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "flux-system",
+      "name": "notification-controller-6c6fb7d545-4kp49"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "flux-system",
+      "name": "source-controller-66f499ffc-tzfp8"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "flux-web",
+      "name": "flux-web-6c95bf868b-snwhk"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "gateway",
+      "name": "gateway-istio-766c7f6f49-p28l6"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "istio-cni-node-2kbh4"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "istio-cni-node-7rqbn"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "istio-cni-node-smrqk"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "istiod-bdb6b5768-9w78q"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "ztunnel-8t88n"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "ztunnel-9fb6x"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "istio-system",
+      "name": "ztunnel-c8d2b"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "kyverno",
+      "name": "kyverno-admission-controller-5c5778b-9wjdh"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "kyverno",
+      "name": "kyverno-admission-controller-5c5778b-zh2wv"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "kyverno",
+      "name": "kyverno-reports-controller-57c6d45784-br8rm"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "payments",
+      "name": "restart-probe-76fdfff77d-pxlfx"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "Pod",
+      "namespace": "storefront",
+      "name": "restart-probe-f4687c98-8r74c"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "cert-manager",
+      "name": "cert-manager-795d4855fc"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "cert-manager",
+      "name": "cert-manager-cainjector-78b9b7f87f"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "cert-manager",
+      "name": "cert-manager-webhook-7c95bf7c89"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "cloudflared",
+      "name": "cloudflared-7fc87bb9c5"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "flux-system",
+      "name": "flux-operator-77dc47bf49"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "flux-system",
+      "name": "flux-operator-8b469d787"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "flux-system",
+      "name": "helm-controller-6cddd88cf9"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "flux-system",
+      "name": "kustomize-controller-6d68955cc4"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "flux-system",
+      "name": "notification-controller-6c6fb7d545"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "flux-system",
+      "name": "source-controller-599795c475"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "flux-system",
+      "name": "source-controller-66f499ffc"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "flux-web",
+      "name": "flux-web-6c95bf868b"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "gateway",
+      "name": "gateway-istio-766c7f6f49"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "istio-system",
+      "name": "istiod-bdb6b5768"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "kyverno",
+      "name": "kyverno-admission-controller-5c5778b"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "kyverno",
+      "name": "kyverno-reports-controller-57c6d45784"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "payments",
+      "name": "restart-probe-54fb699b94"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "payments",
+      "name": "restart-probe-64b47f7478"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "payments",
+      "name": "restart-probe-76fdfff77d"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-pod-resources",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ReplicaSet",
+      "namespace": "storefront",
+      "name": "restart-probe-f4687c98"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "argocd",
+      "name": "default"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "cert-manager",
+      "name": "cert-manager"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "cert-manager",
+      "name": "cert-manager-cainjector"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "cert-manager",
+      "name": "cert-manager-webhook"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "cert-manager",
+      "name": "default"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "cloudflared",
+      "name": "cloudflared"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "cloudflared",
+      "name": "default"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "default",
+      "name": "default"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "flux-operator-bootstrap",
+      "name": "default"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "flux-system",
+      "name": "default"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "flux-system",
+      "name": "flux-operator"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "flux-system",
+      "name": "helm-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "flux-system",
+      "name": "kustomize-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "flux-system",
+      "name": "notification-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "flux-system",
+      "name": "source-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "flux-web",
+      "name": "default"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "flux-web",
+      "name": "flux-web"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "gateway",
+      "name": "default"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "gateway",
+      "name": "gateway-istio"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "istio-system",
+      "name": "default"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "istio-system",
+      "name": "istio-cni"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "istio-system",
+      "name": "istio-reader-service-account"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "istio-system",
+      "name": "istiod"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "istio-system",
+      "name": "ztunnel"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "kube-node-lease",
+      "name": "default"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "kube-public",
+      "name": "default"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "kube-system",
+      "name": "attachdetach-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "kube-system",
+      "name": "aws-cloud-provider"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "kube-system",
+      "name": "certificate-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "kube-system",
+      "name": "clusterrole-aggregation-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "kube-system",
+      "name": "cronjob-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "kube-system",
+      "name": "daemon-set-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "kube-system",
+      "name": "default"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "kube-system",
+      "name": "deployment-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "kube-system",
+      "name": "device-taint-eviction-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "kube-system",
+      "name": "disruption-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "kube-system",
+      "name": "endpoint-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "kube-system",
+      "name": "endpointslice-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "kube-system",
+      "name": "endpointslicemirroring-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "kube-system",
+      "name": "ephemeral-volume-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "kube-system",
+      "name": "expand-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "kube-system",
+      "name": "generic-garbage-collector"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "kube-system",
+      "name": "horizontal-pod-autoscaler"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "kube-system",
+      "name": "job-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "kube-system",
+      "name": "kube-apiserver-serving-clustertrustbundle-publisher"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "kube-system",
+      "name": "legacy-service-account-token-cleaner"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "kube-system",
+      "name": "namespace-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "kube-system",
+      "name": "node-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "kube-system",
+      "name": "persistent-volume-binder"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "kube-system",
+      "name": "pod-garbage-collector"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "kube-system",
+      "name": "podcertificaterequestcleaner"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "kube-system",
+      "name": "pv-protection-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "kube-system",
+      "name": "pvc-protection-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "kube-system",
+      "name": "replicaset-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "kube-system",
+      "name": "replication-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "kube-system",
+      "name": "resource-claim-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "kube-system",
+      "name": "resourcequota-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "kube-system",
+      "name": "root-ca-cert-publisher"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "kube-system",
+      "name": "service-account-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "kube-system",
+      "name": "service-cidrs-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "kube-system",
+      "name": "service-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "kube-system",
+      "name": "statefulset-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "kube-system",
+      "name": "storage-version-migrator-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "kube-system",
+      "name": "tagging-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "kube-system",
+      "name": "ttl-after-finished-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "kube-system",
+      "name": "ttl-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "kube-system",
+      "name": "validatingadmissionpolicy-status-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "kube-system",
+      "name": "volumeattributesclass-protection-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "kyverno",
+      "name": "default"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "kyverno",
+      "name": "kyverno-admission-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "kyverno",
+      "name": "kyverno-reports-controller"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "payments",
+      "name": "default"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "payments",
+      "name": "payments"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "storefront",
+      "name": "default"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "require-team-service-account-token-decision",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ServiceAccount",
+      "namespace": "storefront",
+      "name": "storefront"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
     "policy": "restrict-anp-aws-endpoints",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ApplicationNetworkPolicy",
+      "namespace": "flux-system",
+      "name": "source-controller-quay"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "restrict-anp-aws-endpoints",
+    "rule": "validation",
+    "result": "pass",
+    "scope": {
+      "kind": "ApplicationNetworkPolicy",
+      "namespace": "payments",
+      "name": "pod-identity-smoke-egress"
+    },
+    "message": "success",
+    "properties": {
+      "process": "background scan"
+    }
+  },
+  {
+    "policy": "restrict-anp-domain-names",
     "rule": "validation",
     "result": "pass",
     "scope": {
@@ -3361,8 +8709,8 @@
     "result": "pass",
     "scope": {
       "kind": "ApplicationNetworkPolicy",
-      "namespace": "flux-system",
-      "name": "source-controller-quay"
+      "namespace": "payments",
+      "name": "pod-identity-smoke-egress"
     },
     "message": "success",
     "properties": {

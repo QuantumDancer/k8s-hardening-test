@@ -317,6 +317,17 @@ module "flux_operator_bootstrap" {
         api_server_cidr_b       = var.api_server_cidrs[1]
         kubernetes_service_cidr = "${cidrhost(var.service_ipv4_cidr, 1)}/32"
         test_domain             = var.test_domain
+
+        # `nonsensitive`: the bootstrap module iterates this map, which a sensitive value would break.
+        cluster_arn                   = var.cluster_arn
+        argocd_capability_role_arn    = var.argocd_capability_role_arn
+        argocd_capability_group       = var.argocd_capability_group
+        group_id_platform_engineer    = nonsensitive(var.group_ids["k8sht-platform-engineer"])
+        group_id_it_security          = nonsensitive(var.group_ids["k8sht-it-security"])
+        group_id_storefront_lead      = nonsensitive(var.group_ids["k8sht-storefront-lead"])
+        group_id_storefront_developer = nonsensitive(var.group_ids["k8sht-storefront-developer"])
+        group_id_payments_lead        = nonsensitive(var.group_ids["k8sht-payments-lead"])
+        group_id_payments_developer   = nonsensitive(var.group_ids["k8sht-payments-developer"])
       }
     }
   }

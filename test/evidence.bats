@@ -19,13 +19,16 @@ IPV6_PREFIX=2001:db8:7:7
 DOMAIN=lab.example.net
 EMAIL=owner@example.net
 CF_ACCOUNT=0123456789abcdef0123456789abcdef
+IT_GROUP=90670b4d3c-1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c01
+LEAD_GROUP=90670b4d3c-1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c02
+PE_GROUP=90670b4d3c-1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c03
 
 setup() {
   REPO="$BATS_TEST_TMPDIR/repo"
   mkdir -p "$REPO/docs"
   cp "$BATS_TEST_DIRNAME/../docs/coverage-matrix.md" "$REPO/docs/"
-  printf 'sandbox-account-id=%s\nworkstation-ip=%s\nworkstation-ipv6-prefix=%s\nsso-session=Example-SSO\ntest-domain=%s\nowner-email=%s\ncloudflare-account-id=%s\n' \
-    "$ACCOUNT" "$IP" "$IPV6_PREFIX" "$DOMAIN" "$EMAIL" "$CF_ACCOUNT" >"$REPO/confidential-values"
+  printf 'sandbox-account-id=%s\nworkstation-ip=%s\nworkstation-ipv6-prefix=%s\nsso-session=Example-SSO\ntest-domain=%s\nowner-email=%s\ncloudflare-account-id=%s\nit-security-group-id=%s\nstorefront-lead-group-id=%s\nplatform-engineer-group-id=%s\n' \
+    "$ACCOUNT" "$IP" "$IPV6_PREFIX" "$DOMAIN" "$EMAIL" "$CF_ACCOUNT" "$IT_GROUP" "$LEAD_GROUP" "$PE_GROUP" >"$REPO/confidential-values"
   git init --quiet "$REPO"
   git -C "$REPO" add docs
   git -C "$REPO" -c user.name=t -c user.email=t@example.com commit --quiet -m init
@@ -49,6 +52,23 @@ JSON
   cat >"$CANNED/policies-AWSReservedSSO_k8sht-it-security_0123abcd.json" <<JSON
 {"clusterName": "k8sht", "principalArn": "arn:aws:iam::$ACCOUNT:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_k8sht-it-security_0123abcd",
  "associatedAccessPolicies": []}
+JSON
+  cat >"$CANNED/describe-capability.json" <<JSON
+{"capability": {"capabilityName": "argocd", "arn": "arn:aws:eks:eu-central-1:$ACCOUNT:capability/k8sht/argocd/argocd/0a1b2c3d",
+  "clusterName": "k8sht", "type": "ARGOCD", "roleArn": "arn:aws:iam::$ACCOUNT:role/k8sht-session/k8sht-argocd-capability",
+  "status": "ACTIVE", "version": "3.1.7-eks-1", "deletePropagationPolicy": "RETAIN",
+  "configuration": {"argoCd": {"namespace": "argocd", "serverUrl": "https://example.eks-capabilities.test",
+    "awsIdc": {"idcInstanceArn": "arn:aws:sso:::instance/ssoins-0123456789abcdef", "idcRegion": "eu-central-1"},
+    "rbacRoleMappings": [{"role": "VIEWER", "identities": [{"id": "$IT_GROUP", "type": "SSO_GROUP"}, {"id": "$LEAD_GROUP", "type": "SSO_GROUP"}]}]}},
+  "createdAt": "2026-12-21T09:00:00+00:00", "modifiedAt": "2026-12-21T09:05:00+00:00"}}
+JSON
+  cat >"$CANNED/policies-k8sht-argocd-capability.json" <<JSON
+{"clusterName": "k8sht", "principalArn": "arn:aws:iam::$ACCOUNT:role/k8sht-session/k8sht-argocd-capability",
+ "associatedAccessPolicies": [
+  {"policyArn": "arn:aws:eks::aws:cluster-access-policy/AmazonEKSArgoCDPolicy", "accessScope": {"type": "namespace", "namespaces": ["argocd"]},
+   "associatedAt": "2026-12-21T09:00:00+00:00", "modifiedAt": "2026-12-21T09:00:00+00:00"},
+  {"policyArn": "arn:aws:eks::aws:cluster-access-policy/AmazonEKSArgoCDClusterPolicy", "accessScope": {"type": "cluster", "namespaces": []},
+   "associatedAt": "2026-12-21T09:00:00+00:00", "modifiedAt": "2026-12-21T09:00:00+00:00"}]}
 JSON
   cat >"$CANNED/list-attached-role-policies.json" <<'JSON'
 {"AttachedPolicies": [
@@ -85,6 +105,7 @@ arg() {
 case "$1 $2" in
   "eks describe-cluster") cat "$CANNED/describe-cluster.json" ;;
   "eks list-access-entries") cat "$CANNED/list-access-entries.json" ;;
+  "eks describe-capability") cat "$CANNED/describe-capability.json" ;;
   "eks list-associated-access-policies")
     principal=$(arg --principal-arn "$@")
     cat "$CANNED/policies-${principal##*/}.json"
@@ -129,6 +150,20 @@ exit 1
 STUB
   chmod +x "$BATS_TEST_TMPDIR/bin/kubescape"
 
+  # Stub, not recorded: cosign v3.1.6 printed `optional` empty live; capture its raw output next time.
+  export COSIGN_CALLS="$BATS_TEST_TMPDIR/cosign-calls"
+  cat >"$BATS_TEST_TMPDIR/bin/cosign" <<'STUB'
+#!/usr/bin/env bash
+printf '%s\n' "$*" >>"$COSIGN_CALLS"
+[[ "$1" == verify ]] || { echo "cosign stub: unexpected call: $*" >&2; exit 1; }
+[[ -n "${STUB_FAIL:-}" && "cosign" == "$STUB_FAIL" ]] && { echo "Error: no signatures found" >&2; exit 1; }
+ref=$2
+jq -n --arg ref "${ref%@*}" --arg digest "${ref#*@}" '[{
+  critical: {identity: {"docker-reference": $ref}, image: {"docker-manifest-digest": $digest}, type: "https://sigstore.dev/cosign/sign/v1"},
+  optional: {}}]'
+STUB
+  chmod +x "$BATS_TEST_TMPDIR/bin/cosign"
+
   export KSTATE="$BATS_TEST_TMPDIR/cluster" KUBECTL_CALLS="$BATS_TEST_TMPDIR/kubectl-calls"
   export KUBECTL_APPLIED="$BATS_TEST_TMPDIR/kubectl-applied"
   mkdir -p "$KSTATE"
@@ -136,6 +171,9 @@ STUB
   canned_nodes
   canned_kube_bench
   canned_can_i
+  canned_team_access
+  canned_tenancy
+  canned_pod_identity
   canned_webhooks
   canned_policy_reports
   canned_rejection
@@ -173,6 +211,22 @@ case "$1" in
   # "<user> <verb>", every other question from "<user> <verb> <resource>[.<group>][ <name>]".
   create)
     input=$(cat)
+    if [[ "$(jq -r '.items[0].spec.user' <<<"$input")" == evidence-argocd-capability ]]; then
+      printf '%s\n' "$input" >"$BATS_TEST_TMPDIR/reviews-capability.json"
+      jq -c --rawfile allowed "$CANNED/capability-allowed.txt" '.items[]
+          | .spec.resourceAttributes as $r
+          | "\($r.namespace // "-") \($r.verb) \($r.resource)\(if ($r.group // "") != "" then "." + $r.group else "" end)" as $full
+          | .status.allowed = ($allowed | split("\n") | index($full) != null)' <<<"$input"
+      exit 0
+    fi
+    if [[ "$(jq -r '.items[0].spec.user' <<<"$input")" == evidence-k8sht-* ]]; then
+      printf '%s\n' "$input" >"$BATS_TEST_TMPDIR/reviews-team.json"
+      jq -c --rawfile allowed "$CANNED/team-allowed.txt" '.items[]
+          | .spec.resourceAttributes as $r
+          | "\(.spec.user) \($r.namespace) \($r.verb) \($r.resource)\(if $r.subresource then "/" + $r.subresource else "" end)\(if ($r.group // "") != "" then "." + $r.group else "" end)" as $full
+          | .status.allowed = ($allowed | split("\n") | index($full) != null)' <<<"$input"
+      exit 0
+    fi
     reviews="$BATS_TEST_TMPDIR/reviews.json"
     [[ -e "$reviews" ]] && reviews="$BATS_TEST_TMPDIR/reviews-flux-web.json"
     printf '%s\n' "$input" >"$reviews"
@@ -195,6 +249,9 @@ case "$1" in
       nodeclasses.eks.amazonaws.com) cat "$CANNED/nodeclasses.json" ;;
       nodepools.karpenter.sh) cat "$CANNED/nodepools.json" ;;
       validatingwebhookconfigurations) cat "$CANNED/webhooks.json" ;;
+      applications.argoproj.io) cat "$CANNED/applications.json" ;;
+      appprojects.argoproj.io) cat "$CANNED/appprojects.json" ;;
+      configmap) cat "$CANNED/flux-runtime-info.json" ;;
       policyreports.wgpolicyk8s.io,clusterpolicyreports.wgpolicyk8s.io) cat "$CANNED/policy-reports.json" ;;
       # STUB_UNMESHED is 1 for every pod, or the name of the one pod that is not redirected.
       pod) jq --arg meshed "${STUB_UNMESHED:-}" '.spec.nodeName = "i-0" + .spec.nodeSelector["karpenter.sh/nodepool"]
@@ -222,6 +279,7 @@ case "$1" in
   # `kubectl logs` merges stderr into stdout, so kube-bench's warnings come before its one-line
   # JSON report (seen live on 2026-12-06: the log's first line was not JSON).
   logs)
+    [[ "$*" == *"job/pod-identity-smoke"* ]] && { cat "$CANNED/pod-identity-smoke.log"; exit 0; }
     if [[ "$*" == *"app=ztunnel"* ]]; then
       grep -v -e "${STUB_DROP_ZTUNNEL:-no-such-line-placeholder}" "$CANNED/ztunnel.log" || true
       exit 0
@@ -279,6 +337,8 @@ case "$1" in
     ;;
   delete)
     if [[ "$2" == pod ]]; then rm -f "$KSTATE/Pod-$3.json"; exit 0; fi
+    [[ "$2" == job/pod-identity-smoke ]] && exit 0
+    if [[ "$2" == serviceaccount ]]; then rm -f "$KSTATE/ServiceAccount-$3.json"; exit 0; fi
     if [[ "$2" == networkpolicy ]]; then rm -f "$KSTATE/NetworkPolicy-$3.json"; exit 0; fi
     if [[ "$2" == clusternetworkpolicies.networking.k8s.aws ]]; then
       for name in "${@:3}"; do [[ "$name" == --* ]] || rm -f "$KSTATE/ClusterNetworkPolicy-$name.json"; done
@@ -433,6 +493,64 @@ Resources   Non-Resource URLs   Resource Names   Verbs
 *.*         []                  []               [*]
             [*]                 []               [*]
 TABLE
+}
+
+# Replays the 2026-12-22 answers as lines "<user> <namespace> <verb> <resource>" (fixtures README).
+canned_team_access() {
+  jq -r '.[] | select(.allowed) | "evidence-k8sht-\(.persona) \(.namespace) \(.verb) \(.resource)"' \
+    "$BATS_TEST_DIRNAME/fixtures/kubectl/team-access-answers.json" >"$CANNED/team-allowed.txt"
+}
+
+# Stub, not recorded: shaped from Argo CD's Application and AppProject CRDs; for an `oci://` source
+# `status.sync.revision` is assumed to be the manifest digest, to be confirmed live.
+canned_tenancy() {
+  local team digest
+  for team in storefront payments; do
+    digest="sha256:$(printf '%s' "$team" | sha256sum | cut -c1-64)"
+    printf '%s\n' "$digest" >"$CANNED/digest-$team.txt"
+  done
+  jq -n --rawfile s "$CANNED/digest-storefront.txt" --rawfile p "$CANNED/digest-payments.txt" '
+    def app($name; $digest): {apiVersion: "argoproj.io/v1alpha1", kind: "Application",
+      metadata: {name: $name, namespace: "argocd", uid: "0a1b2c3d", resourceVersion: "123", finalizers: ["resources-finalizer.argocd.argoproj.io"]},
+      spec: {project: $name, source: {repoURL: "oci://ghcr.io/quantumdancer/k8s-hardening-test-team-\($name)", path: ".", targetRevision: "main"},
+             destination: {name: "in-cluster", namespace: $name}},
+      status: {sync: {status: "Synced", revision: $digest, comparedTo: {source: {repoURL: "oci://ghcr.io/quantumdancer/k8s-hardening-test-team-\($name)", targetRevision: "main"}}},
+               health: {status: "Healthy"}, reconciledAt: "2026-12-21T10:00:00Z"}};
+    {apiVersion: "v1", kind: "List", items: [app("storefront"; $s | rtrimstr("\n")), app("payments"; $p | rtrimstr("\n"))]}' >"$CANNED/applications.json"
+  jq -n --arg lead "$LEAD_GROUP" --arg pe "$PE_GROUP" --arg it "$IT_GROUP" '
+    def project($name): {apiVersion: "argoproj.io/v1alpha1", kind: "AppProject",
+      metadata: {name: $name, namespace: "argocd", uid: "9f8e7d", resourceVersion: "77"},
+      spec: {sourceRepos: ["oci://ghcr.io/quantumdancer/k8s-hardening-test-team-\($name)"], sourceNamespaces: ["argocd"],
+             destinations: [{name: "in-cluster", namespace: $name}], clusterResourceWhitelist: [],
+             namespaceResourceWhitelist: [{group: "apps", kind: "Deployment"}], orphanedResources: {warn: true},
+             roles: [{name: "lead", groups: [$lead, $pe], policies: ["p, proj:\($name):lead, applications, get, \($name)/*, allow"]},
+                     {name: "developer", groups: [$it], policies: ["p, proj:\($name):developer, applications, get, \($name)/*, allow"]}]}};
+    {apiVersion: "v1", kind: "List", items: [project("storefront"), project("payments")]}' >"$CANNED/appprojects.json"
+  jq -n '{apiVersion: "v1", kind: "ConfigMap", metadata: {name: "flux-runtime-info", namespace: "flux-system"},
+          data: {argocd_capability_group: "k8sht:argocd", cluster_name: "k8sht"}}' >"$CANNED/flux-runtime-info.json"
+  : >"$CANNED/capability-allowed.txt"
+  local namespace item
+  for namespace in storefront payments; do
+    for item in "create deployments.apps" "delete deployments.apps" "create statefulsets.apps" "create jobs.batch" \
+      "create cronjobs.batch" "create services" "create configmaps" "create serviceaccounts" \
+      "create applicationnetworkpolicies.networking.k8s.aws" "create authorizationpolicies.security.istio.io" \
+      "create httproutes.gateway.networking.k8s.io" "create horizontalpodautoscalers.autoscaling" \
+      "create poddisruptionbudgets.policy"; do
+      echo "$namespace $item" >>"$CANNED/capability-allowed.txt"
+    done
+  done
+  printf '%s\n' "- list deployments.apps" "- get nodes" "- list namespaces" >>"$CANNED/capability-allowed.txt"
+}
+
+# Stub, not recorded: from the docs; evidence keeps only the live ARN, not the Job's log. Capture the log.
+canned_pod_identity() {
+  cat >"$CANNED/pod-identity-smoke.log" <<JSON
+{
+    "UserId": "AROAEXAMPLEEXAMPLE1:eks-k8sht-pod-identity-smoke-0a1b2c3d-4e5f",
+    "Account": "$ACCOUNT",
+    "Arn": "arn:aws:sts::$ACCOUNT:assumed-role/k8sht-payments-payments/eks-k8sht-pod-identity-smoke-0a1b2c3d-4e5f"
+}
+JSON
 }
 
 canned_kubescape() {
@@ -625,6 +743,14 @@ TEXT
   cat >"$CANNED/rejection-Deployment-no-escalation-probe.txt" <<'TEXT'
 Error from server (Forbidden): error when creating "STDIN": admission webhook "vpol.validate.kyverno.svc-fail" denied the request: Policy require-no-privilege-escalation failed: CIS-EKSAM-1.1.0 4.2.5: Deployment no-escalation-probe has a container without allowPrivilegeEscalation set to false (probe). Fix: set securityContext.allowPrivilegeEscalation to false on every container.
 TEXT
+  # Recordings of 2026-12-22: each case's message as `kubectl apply --dry-run=server` printed it.
+  local probe fixture
+  for probe in no-requests:Deployment-no-requests-probe default-sa:Deployment-default-sa-probe \
+    platform-toleration:Deployment-platform-toleration-probe token-mount:Deployment-token-probe \
+    mesh-opt-out:Deployment-mesh-opt-out; do
+    fixture=$BATS_TEST_DIRNAME/fixtures/kubectl/apply-team-deployment-${probe%%:*}-rejected.txt
+    cp "$fixture" "$CANNED/rejection-${probe#*:}.txt"
+  done
   # Stubs, not recorded: written from the ApplicationNetworkPolicy shape policies' messageExpressions
   # (platform/policies/*-anp-*.yaml); the first live run of the cases they serve records the real
   # answers in evidence/, capture them into test/fixtures/ then.
@@ -649,9 +775,6 @@ $anp restrict-anp-aws-endpoints failed: OWASP-K8S-2025 K08: ApplicationNetworkPo
 TEXT
   cat >"$CANNED/rejection-ApplicationNetworkPolicy-platform-egress.txt" <<TEXT
 $anp disallow-anp-platform-name failed: OWASP-K8S-2025 K07: ApplicationNetworkPolicy platform-egress starts with platform-, a prefix reserved for the platform NetworkPolicys in the namespace. Fix: rename it without the platform- prefix, so that it cannot collide with, and corrupt, a platform NetworkPolicy.
-TEXT
-  cat >"$CANNED/rejection-Pod-mesh-opt-out.txt" <<TEXT
-$anp disallow-mesh-opt-out failed: OWASP-K8S-2025 K07: Pod mesh-opt-out sets istio.io/dataplane-mode to none, which takes it out of the mesh, so it would accept and send plaintext. Fix: remove the istio.io/dataplane-mode label from the pod, so that it keeps the namespace's ambient enrollment.
 TEXT
   # Stub, not recorded: from restrict-ingress-ca-issuer's messageExpression; capture at the next session.
   cat >"$CANNED/rejection-Certificate-storefront-listener.txt" <<TEXT
@@ -1255,6 +1378,20 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
   [[ "$(jq -r '.. | strings' "$entries")" != *associatedAt* && "$(cat "$entries")" != *2026-12-06T09* ]]
 }
 
+@test "the Argo CD capability export records its version and role mappings, and the role's associated access policies" {
+  run "$EVIDENCE"
+  ((status == 0))
+  local capability="$REPO/evidence/aws/argocd-capability.json"
+  grep -q -- "eks describe-capability --cluster-name k8sht --capability-name argocd" "$AWS_CALLS"
+  grep -q -- "eks list-associated-access-policies --cluster-name k8sht --principal-arn arn:aws:iam::$ACCOUNT:role/k8sht-session/k8sht-argocd-capability" "$AWS_CALLS"
+  [[ "$(jq -r '"\(.capabilityName) \(.status) \(.version)"' "$capability")" == "argocd ACTIVE 3.1.7-eks-1" ]]
+  [[ "$(jq -r '.roleArn' "$capability")" == "arn:aws:iam::<sandbox-account-id>:role/k8sht-session/k8sht-argocd-capability" ]]
+  [[ "$(jq -c '.rbacRoleMappings' "$capability")" == '[{"role":"VIEWER","identities":[{"id":"<it-security-group-id>","type":"SSO_GROUP"},{"id":"<storefront-lead-group-id>","type":"SSO_GROUP"}]}]' ]]
+  [[ "$(jq -r '.accessPolicies[] | "\(.policyArn | split("/")[-1]) \(.accessScope.type)"' "$capability")" == \
+    $'AmazonEKSArgoCDClusterPolicy cluster\nAmazonEKSArgoCDPolicy namespace' ]]
+  [[ "$(cat "$capability")" != *"$IT_GROUP"* && "$(cat "$capability")" != *"$LEAD_GROUP"* && "$(cat "$capability")" != *associatedAt* ]]
+}
+
 @test "the node role export lists its attached and inline policies" {
   run "$EVIDENCE"
   ((status == 0))
@@ -1408,7 +1545,7 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
   ((status == 0))
   grep -q -- "--context k8sht apply --dry-run=server -f -" "$KUBECTL_CALLS"
   local rejections="$REPO/evidence/kyverno/dry-run-rejections.json"
-  [[ "$(jq -r '.[] | .case' "$rejections")" == $'a Certificate from the ingress-ca issuer in a team namespace\na Deployment in default\na Deployment without allowPrivilegeEscalation in the kube-bench namespace\na Namespace without a PSA level\na Namespace without a type and owner\na NodePort Service in default\na Pod that opts out of the mesh in a team namespace\na hostPID Pod under another name in the kube-bench namespace\na privileged Pod in default\nan ApplicationNetworkPolicy named platform-egress in a team namespace\nan ApplicationNetworkPolicy with *.amazonaws.com in a team namespace\nan ApplicationNetworkPolicy with an AWS host and no Pod Identity opt-in in a team namespace\nan ApplicationNetworkPolicy with an ipBlock in a team namespace\nan ApplicationNetworkPolicy with the domain name * in a team namespace (rejected by the CRD schema)\nan ApplicationNetworkPolicy with the domain name *.com in a team namespace (rejected by the CRD schema)' ]]
+  [[ "$(jq -r '.[] | .case' "$rejections")" == $'a Certificate from the ingress-ca issuer in a team namespace\na Deployment in default\na Deployment on the default ServiceAccount in a team namespace\na Deployment setting automountServiceAccountToken itself in a team namespace\na Deployment that opts out of the mesh in a team namespace\na Deployment tolerating the platform taint in a team namespace\na Deployment without allowPrivilegeEscalation in the kube-bench namespace\na Deployment without requests in a team namespace\na Namespace without a PSA level\na Namespace without a type and owner\na NodePort Service in default\na hostPID Pod under another name in the kube-bench namespace\na privileged Pod in default\nan ApplicationNetworkPolicy named platform-egress in a team namespace\nan ApplicationNetworkPolicy with *.amazonaws.com in a team namespace\nan ApplicationNetworkPolicy with an AWS host and no Pod Identity opt-in in a team namespace\nan ApplicationNetworkPolicy with an ipBlock in a team namespace\nan ApplicationNetworkPolicy with the domain name * in a team namespace (rejected by the CRD schema)\nan ApplicationNetworkPolicy with the domain name *.com in a team namespace (rejected by the CRD schema)' ]]
   [[ "$(jq -r '.[] | select(.case | startswith("a hostPID Pod")) | .message' "$rejections")" == *'Policy disallow-host-pid failed: CIS-EKSAM-1.1.0 4.2.2: '*'. Fix: remove hostPID'* ]]
   [[ "$(jq -c '.[] | select(.case | startswith("a hostPID Pod")) | .request | [.metadata.namespace, .metadata.name, .spec.hostPID]' "$rejections")" == '["k8sht-evidence-kube-bench","host-pid-probe",true]' ]]
   [[ "$(jq -c '.[] | select(.case == "a NodePort Service in default") | .request | [.kind, .metadata.namespace, .spec.type]' "$rejections")" == '["Service","default","NodePort"]' ]]
@@ -1418,9 +1555,58 @@ files() { (cd "$REPO" && find evidence -type f | sort); }
   [[ "$(jq -c '.[] | select(.case == "a Namespace without a PSA level") | .request.metadata.labels' "$rejections")" == '{"k8s-hardening-test/namespace-type":"platform","k8s-hardening-test/owner":"platform-engineering"}' ]]
   [[ "$(jq -c '.[] | select(.case == "a Namespace without a type and owner") | .request.metadata.labels | keys' "$rejections")" == '["pod-security.kubernetes.io/enforce","pod-security.kubernetes.io/enforce-version"]' ]]
   [[ "$(jq -r '.[] | select(.case == "a Deployment in default") | .message' "$rejections")" == *'Policy disallow-workloads-in-default failed: CIS-EKSAM-1.1.0 4.5.2: '*'. Fix: deploy it in a namespace'* ]]
-  [[ "$(jq -r '.[] | select(.case | startswith("a Deployment without")) | .message' "$rejections")" == *'Policy require-no-privilege-escalation failed: CIS-EKSAM-1.1.0 4.2.5: '*'. Fix: set securityContext.allowPrivilegeEscalation to false'* ]]
-  [[ "$(jq -c '.[] | select(.case | startswith("a Deployment without")) | .request | [.kind, .metadata.namespace, (.spec.template.spec.containers[0].securityContext | has("allowPrivilegeEscalation"))]' "$rejections")" == '["Deployment","k8sht-evidence-kube-bench",false]' ]]
+  [[ "$(jq -r '.[] | select(.case | startswith("a Deployment without allow")) | .message' "$rejections")" == *'Policy require-no-privilege-escalation failed: CIS-EKSAM-1.1.0 4.2.5: '*'. Fix: set securityContext.allowPrivilegeEscalation to false'* ]]
+  [[ "$(jq -c '.[] | select(.case | startswith("a Deployment without allow")) | .request | [.kind, .metadata.namespace, (.spec.template.spec.containers[0].securityContext | has("allowPrivilegeEscalation"))]' "$rejections")" == '["Deployment","k8sht-evidence-kube-bench",false]' ]]
   [[ ! -e "$KSTATE/Service-nodeport-service.json" ]]
+}
+
+@test "each team pod rule is demonstrated by a Deployment in a team namespace that only that rule rejects" {
+  run "$EVIDENCE"
+  ((status == 0))
+  local rejections="$REPO/evidence/kyverno/dry-run-rejections.json"
+  [[ "$(jq -r '.[] | select(.case | endswith("in a team namespace")) | select(.request.kind == "Deployment") | .request.metadata.namespace' "$rejections" | sort -u)" == storefront ]]
+  [[ "$(jq -r '.[] | select(.case == "a Deployment without requests in a team namespace") | .message' "$rejections")" == *'Policy require-team-pod-resources failed: OWASP-K8S-2025 K01: '*'. Fix: set resources.requests.cpu'* ]]
+  [[ "$(jq -c '.[] | select(.case == "a Deployment without requests in a team namespace") | .request.spec.template.spec.containers[0] | has("resources")' "$rejections")" == false ]]
+  [[ "$(jq -r '.[] | select(.case == "a Deployment on the default ServiceAccount in a team namespace") | .message' "$rejections")" == *'Policy disallow-team-default-service-account failed: CIS-EKSAM-1.1.0 4.1.5: '* ]]
+  [[ "$(jq -c '.[] | select(.case | startswith("a Deployment on the default")) | .request.spec.template.spec | has("serviceAccountName")' "$rejections")" == false ]]
+  [[ "$(jq -r '.[] | select(.case | startswith("a Deployment tolerating")) | .message' "$rejections")" == *'Policy disallow-team-platform-pool failed: OWASP-K8S-2025 K07: '* ]]
+  [[ "$(jq -c '.[] | select(.case | startswith("a Deployment tolerating")) | .request.spec.template.spec.tolerations[0].key' "$rejections")" == '"k8s-hardening-test/pool"' ]]
+  [[ "$(jq -r '.[] | select(.case | startswith("a Deployment setting")) | .message' "$rejections")" == *'Policy disallow-team-pod-token-mount failed: CIS-EKSAM-1.1.0 4.1.6: '* ]]
+  [[ "$(jq -c '.[] | select(.case | startswith("a Deployment setting")) | .request.spec.template.spec.automountServiceAccountToken' "$rejections")" == true ]]
+  [[ "$(jq -r '.[] | select(.case | startswith("a Deployment that opts out")) | .message' "$rejections")" == *'Policy disallow-mesh-opt-out failed: OWASP-K8S-2025 K07: '* ]]
+  [[ "$(jq -c '.[] | select(.case | startswith("a Deployment that opts out")) | .request.spec.template | [.metadata.labels["istio.io/dataplane-mode"], .spec.serviceAccountName, (.spec.containers[0].resources | keys)]' "$rejections")" == '["none","evidence-probe",["limits","requests"]]' ]]
+  [[ "$(jq -c '.[] | select(.case | startswith("a Deployment that opts out")) | .request.metadata.labels // "none"' "$rejections")" == '"none"' ]]
+}
+
+@test "each team's lead and developer are asked the same questions of both team namespaces, and the answers must match the tenancy contract" {
+  run "$EVIDENCE"
+  ((status == 0))
+  local access="$REPO/evidence/kubectl/team-access.json"
+  [[ "$(jq -r '[.[] | .persona] | unique | join(" ")' "$access")" == "payments-developer payments-lead storefront-developer storefront-lead" ]]
+  [[ "$(jq -r '[.[] | .namespace] | unique | join(" ")' "$access")" == "payments storefront" ]]
+  # Each persona is asked every question in each namespace.
+  [[ "$(jq '[group_by(.persona + .namespace)[] | length] | unique | length' "$access")" -eq 1 ]]
+  [[ "$(jq -c '[.[] | select(.persona == "payments-lead" and .namespace == "payments" and .allowed) | "\(.verb) \(.resource)"] | sort' "$access")" == \
+    '["get deployments.apps","get pods","get pods/log","list configmaps","list deployments.apps","list pods","list services"]' ]]
+  [[ "$(jq -c '[.[] | select(.namespace != .persona[0:(.persona | index("-"))] and .allowed)] | length' "$access")" -eq 0 ]]
+  [[ "$(jq -c '[.[] | select(.resource == "secrets" and .allowed)] | length' "$access")" -eq 0 ]]
+  [[ "$(jq -c '[.[] | select(.verb == "delete" or .verb == "create" or .verb == "patch") | select(.allowed)] | length' "$access")" -eq 0 ]]
+  [[ "$(jq -c '[.items[] | .spec.groups] | unique | length' "$BATS_TEST_TMPDIR/reviews-team.json")" -eq 4 ]]
+  [[ "$(jq -c '[.items[] | select(.spec.user == "evidence-k8sht-payments-lead") | .spec.groups] | unique' "$BATS_TEST_TMPDIR/reviews-team.json")" == '[["k8sht:payments:lead","system:authenticated"]]' ]]
+}
+
+@test "a team persona who can read Secrets, or read the other team's namespace, fails the run and writes no team access file" {
+  echo "evidence-k8sht-storefront-lead storefront get secrets" >>"$CANNED/team-allowed.txt"
+  run "$EVIDENCE"
+  ((status != 0))
+  [[ "$output" == *"storefront-lead"*"secrets"* ]]
+  [[ ! -e "$REPO/evidence/kubectl/team-access.json" ]]
+  canned_team_access
+  echo "evidence-k8sht-storefront-developer payments get pods" >>"$CANNED/team-allowed.txt"
+  run "$EVIDENCE"
+  ((status != 0))
+  [[ "$output" == *"storefront-developer"*"payments"* ]]
+  [[ ! -e "$REPO/evidence/kubectl/team-access.json" ]]
 }
 
 @test "the privileged Pod in default is recorded with Pod Security Admission's own message, not Kyverno's" {
@@ -1742,6 +1928,16 @@ TEXT
   [[ "$namespace" == '{"pod-security.kubernetes.io/enforce":"privileged","pod-security.kubernetes.io/enforce-version":"latest","k8s-hardening-test/namespace-type":"platform","k8s-hardening-test/owner":"platform-engineering"}' ]]
 }
 
+@test "the probe and its target run as a token-less ServiceAccount of their own, removed with them, never as the default one" {
+  run "$EVIDENCE"
+  ((status == 0))
+  [[ "$(jq -r '.items[] | select(.kind == "Pod" and (.metadata.namespace | IN("storefront", "payments"))) | .spec.serviceAccountName' "$KUBECTL_APPLIED")" == $'evidence-probe\nevidence-probe' ]]
+  [[ "$(jq -r '.items[] | select(.kind == "ServiceAccount") | "\(.metadata.namespace)/\(.metadata.name) \(.automountServiceAccountToken)"' "$KUBECTL_APPLIED")" == \
+    $'storefront/evidence-probe false\npayments/evidence-probe false' ]]
+  grep -q -- "--context k8sht delete serviceaccount evidence-probe -n storefront" "$KUBECTL_CALLS"
+  grep -q -- "--context k8sht delete serviceaccount evidence-probe -n payments" "$KUBECTL_CALLS"
+}
+
 @test "the probe and its target meet PSA restricted in their team namespaces, on the product pool, with images pinned by digest" {
   run "$EVIDENCE"
   ((status == 0))
@@ -1838,4 +2034,132 @@ TEXT
   ((status != 0))
   [[ "$output" == *"k8sht owner from the workstation"* ]]
   [[ ! -e "$REPO/evidence/cloudflare/access-policies.json" ]]
+}
+
+@test "both Applications are exported with the digest they synced and their sync and health, without churn fields" {
+  run "$EVIDENCE"
+  ((status == 0))
+  local apps="$REPO/evidence/kubectl/argocd-applications.json"
+  grep -q -- "--context k8sht get applications.argoproj.io -n argocd -o json" "$KUBECTL_CALLS"
+  [[ "$(jq -r '.[] | "\(.name) \(.project) \(.syncStatus) \(.healthStatus) \(.source.repoURL) \(.source.targetRevision) \(.syncedDigest)"' "$apps")" == \
+    "payments payments Synced Healthy oci://ghcr.io/quantumdancer/k8s-hardening-test-team-payments main $(cat "$CANNED/digest-payments.txt")"$'\n'"storefront storefront Synced Healthy oci://ghcr.io/quantumdancer/k8s-hardening-test-team-storefront main $(cat "$CANNED/digest-storefront.txt")" ]]
+  [[ "$(cat "$apps")" != *resourceVersion* && "$(cat "$apps")" != *reconciledAt* ]]
+}
+
+@test "an Application that is not Synced and Healthy fails the run, named, and writes no file" {
+  jq '.items[0].status.sync.status = "OutOfSync" | .items[1].status.health.status = "Progressing"' "$CANNED/applications.json" >"$CANNED/applications.tmp"
+  mv "$CANNED/applications.tmp" "$CANNED/applications.json"
+  run "$EVIDENCE"
+  ((status != 0))
+  [[ "$output" == *"storefront"*"OutOfSync"* && "$output" == *"payments"*"Progressing"* ]]
+  [[ ! -e "$REPO/evidence/kubectl/argocd-applications.json" ]]
+}
+
+@test "a missing team Application fails the run instead of writing one row" {
+  jq '.items |= map(select(.metadata.name == "payments"))' "$CANNED/applications.json" >"$CANNED/applications.tmp"
+  mv "$CANNED/applications.tmp" "$CANNED/applications.json"
+  run "$EVIDENCE"
+  ((status != 0))
+  [[ "$output" == *"storefront"* ]]
+  [[ ! -e "$REPO/evidence/kubectl/argocd-applications.json" ]]
+}
+
+@test "each synced digest is verified with cosign against the publish workflow's identity, and the result is exported" {
+  run "$EVIDENCE"
+  ((status == 0))
+  for team in storefront payments; do
+    grep -q -- "^verify ghcr.io/quantumdancer/k8s-hardening-test-team-$team@$(cat "$CANNED/digest-$team.txt") " "$COSIGN_CALLS"
+  done
+  grep -q -- "--certificate-oidc-issuer https://token.actions.githubusercontent.com" "$COSIGN_CALLS"
+  grep -qF -- "--certificate-identity-regexp ^https://github[.]com/QuantumDancer/k8s-hardening-test/[.]github/workflows/publish[.]yml@refs/heads/" "$COSIGN_CALLS"
+  local verified="$REPO/evidence/cosign/team-artifacts.json"
+  [[ "$(jq -r '.[] | "\(.team) \(.digest)"' "$verified")" == \
+    "payments $(cat "$CANNED/digest-payments.txt")"$'\n'"storefront $(cat "$CANNED/digest-storefront.txt")" ]]
+  [[ "$(jq -r '[.[] | "\(.verifiedIdentity) \(.verifiedIssuer)"] | unique[]' "$verified")" == \
+    '^https://github[.]com/QuantumDancer/k8s-hardening-test/[.]github/workflows/publish[.]yml@refs/heads/.+$ https://token.actions.githubusercontent.com' ]]
+  [[ "$(jq -r '.[0] | has("signedBy")' "$verified")" == false ]]
+}
+
+@test "a team artifact digest that cosign cannot verify fails the run, and writes no signature file" {
+  STUB_FAIL=cosign run "$EVIDENCE"
+  ((status != 0))
+  [[ ! -e "$REPO/evidence/cosign/team-artifacts.json" ]]
+}
+
+@test "the AppProject specs are exported without metadata noise, with the group IDs as placeholders" {
+  run "$EVIDENCE"
+  ((status == 0))
+  local projects="$REPO/evidence/kubectl/argocd-appprojects.json"
+  [[ "$(jq -r '.[].name' "$projects")" == $'payments\nstorefront' ]]
+  [[ "$(jq -c '.[] | select(.name == "storefront") | .spec.roles | map({name, groups})' "$projects")" == \
+    '[{"name":"lead","groups":["<storefront-lead-group-id>","<platform-engineer-group-id>"]},{"name":"developer","groups":["<it-security-group-id>"]}]' ]]
+  [[ "$(jq -c '.[0].spec.sourceNamespaces' "$projects")" == '["argocd"]' ]]
+  [[ "$(cat "$projects")" != *"$LEAD_GROUP"* && "$(cat "$projects")" != *resourceVersion* && "$(cat "$projects")" != *uid* ]]
+}
+
+@test "the capability's reach is reviewed as the group Flux wrote, and recorded: allowlisted kinds in team namespaces, nothing else" {
+  run "$EVIDENCE"
+  ((status == 0))
+  grep -q -- "--context k8sht get configmap flux-runtime-info -n flux-system -o json" "$KUBECTL_CALLS"
+  [[ "$(jq -c '.items[0].spec | [.user, .groups]' "$BATS_TEST_TMPDIR/reviews-capability.json")" == '["evidence-argocd-capability",["k8sht:argocd","system:authenticated"]]' ]]
+  local access="$REPO/evidence/kubectl/argocd-capability-access.json"
+  [[ "$(jq -r '.[] | select(.namespace == "payments" and .verb == "create" and .resource == "deployments.apps") | .allowed' "$access")" == true ]]
+  [[ "$(jq -r '.[] | select(.namespace == "payments" and .verb == "create" and .resource == "secrets") | .allowed' "$access")" == false ]]
+  [[ "$(jq -r '.[] | select(.namespace == "storefront" and .resource == "rolebindings.rbac.authorization.k8s.io") | .allowed' "$access")" == false ]]
+  [[ "$(jq -r '.[] | select(.namespace == "kube-system" and .resource == "deployments.apps") | .allowed' "$access")" == false ]]
+  [[ "$(jq -r '.[] | select(.namespace == "storefront" and .resource == "applications.argoproj.io") | .allowed' "$access")" == false ]]
+  [[ "$(jq -r '.[] | select(.namespace == "all" and .verb == "list" and .resource == "deployments.apps") | .allowed' "$access")" == true ]]
+  [[ "$(jq -r '.[] | select(.namespace == "all" and .verb == "list" and .resource == "secrets") | .allowed' "$access")" == false ]]
+}
+
+@test "a capability that may write a forbidden kind, or cannot write an allowlisted one, fails the run, named" {
+  echo "payments create secrets" >>"$CANNED/capability-allowed.txt"
+  grep -v '^storefront create jobs.batch$' "$CANNED/capability-allowed.txt" >"$CANNED/capability-allowed.tmp"
+  mv "$CANNED/capability-allowed.tmp" "$CANNED/capability-allowed.txt"
+  run "$EVIDENCE"
+  ((status != 0))
+  [[ "$output" == *"create secrets in payments is allowed"* && "$output" == *"create jobs.batch in storefront is refused"* ]]
+  [[ ! -e "$REPO/evidence/kubectl/argocd-capability-access.json" ]]
+}
+
+@test "each team's lead and developer are refused the platform namespaces, recorded" {
+  run "$EVIDENCE"
+  ((status == 0))
+  local access="$REPO/evidence/kubectl/team-platform-access.json"
+  [[ "$(jq -r '[.[] | .namespace] | unique | join(",")' "$access")" == "argocd,flux-system,kube-system" ]]
+  [[ "$(jq -r '[.[] | .allowed] | unique | join(",")' "$access")" == false ]]
+  [[ "$(jq -r '[.[] | .persona] | unique | join(",")' "$access")" == "payments-developer,payments-lead,storefront-developer,storefront-lead" ]]
+}
+
+@test "the smoke Job's caller identity is exported: the payments role, the account redacted, the session name left out" {
+  run "$EVIDENCE"
+  ((status == 0))
+  grep -q -- "--context k8sht wait --for=condition=Complete job/pod-identity-smoke -n payments" "$KUBECTL_CALLS"
+  local identity="$REPO/evidence/aws/pod-identity-caller-identity.json"
+  [[ "$(jq -r '"\(.job) \(.serviceAccount) \(.role) \(.arn)"' "$identity")" == \
+    "payments/pod-identity-smoke payments k8sht-payments-payments arn:aws:sts::<sandbox-account-id>:assumed-role/k8sht-payments-payments/<session>" ]]
+  [[ "$(cat "$identity")" != *eks-k8sht-pod-identity-smoke* ]]
+  run ! grep -e "$ACCOUNT" "$identity"
+}
+
+@test "the smoke Job is re-run for the evidence, since a finished pod goes with its consolidated node" {
+  run "$EVIDENCE"
+  ((status == 0))
+  local delete create complete
+  delete=$(grep -n -- "--context k8sht delete job/pod-identity-smoke -n payments" "$KUBECTL_CALLS" | cut -d: -f1)
+  create=$(grep -n -- "--context k8sht wait --for=create job/pod-identity-smoke -n payments" "$KUBECTL_CALLS" | cut -d: -f1)
+  complete=$(grep -n -- "--context k8sht wait --for=condition=Complete job/pod-identity-smoke -n payments" "$KUBECTL_CALLS" | cut -d: -f1)
+  ((delete < create && create < complete))
+}
+
+@test "a smoke Job that ran as another role, or printed no identity, fails the run and writes no file" {
+  sed -i 's|assumed-role/k8sht-payments-payments|assumed-role/k8sht-node|' "$CANNED/pod-identity-smoke.log"
+  run "$EVIDENCE"
+  ((status != 0))
+  [[ "$output" == *"k8sht-payments-payments"* ]]
+  [[ ! -e "$REPO/evidence/aws/pod-identity-caller-identity.json" ]]
+  echo 'Unable to locate credentials. You can configure credentials by running "aws configure".' >"$CANNED/pod-identity-smoke.log"
+  run "$EVIDENCE"
+  ((status != 0))
+  [[ ! -e "$REPO/evidence/aws/pod-identity-caller-identity.json" ]]
 }

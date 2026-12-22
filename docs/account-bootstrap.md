@@ -259,6 +259,16 @@ terragrunt plan -detailed-exitcode
 
 The re-plan's exit code 0 means no changes.
 
+The unit's `group_ids` output holds the six groups' IDs. Each session's `argocd` unit reads it
+from this unit's local state, so a session needs no shared-services profile, but only after this
+apply has added the output (an apply from before increment 6 has none: apply once more). Copy the
+six IDs into the `*-group-id` keys of `confidential-values` (see `confidential-values.example`):
+they are confidential, so evidence shows them as placeholders and the hooks block them.
+
+```sh
+terragrunt output -json group_ids
+```
+
 The unit creates six permission sets, one per group and named after it, each assigned to the
 sandbox for its own group only. Every set carries the same 1-hour session and the same inline
 policy. Identity Center gives each its own role in the sandbox, `AWSReservedSSO_<group>_<suffix>`,

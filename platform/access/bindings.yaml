@@ -67,3 +67,19 @@ subjects:
   - apiGroup: rbac.authorization.k8s.io
     kind: Group
     name: platform-elevated
+---
+# The group name is set once, in infra/modules/flux/main.tf.
+#
+# Controls: OWASP-K8S-2025 K02, CIS-EKSAM-1.1.0 4.1.1
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: k8sht:argocd-read-no-secrets
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: k8sht:read-no-secrets
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: Group
+    name: ${argocd_capability_group}

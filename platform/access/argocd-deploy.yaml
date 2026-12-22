@@ -1,0 +1,30 @@
+# Controls: OWASP-K8S-2025 K02, CIS-EKSAM-1.1.0 4.1.1
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: k8sht:argocd-deploy
+rules:
+  - apiGroups: [apps]
+    resources: [deployments, statefulsets]
+    verbs: &verbs [get, list, watch, create, update, patch, delete]
+  - apiGroups: [batch]
+    resources: [jobs, cronjobs]
+    verbs: *verbs
+  - apiGroups: [""]
+    resources: [services, configmaps, serviceaccounts]
+    verbs: *verbs
+  - apiGroups: [networking.k8s.aws]
+    resources: [applicationnetworkpolicies]
+    verbs: *verbs
+  - apiGroups: [gateway.networking.k8s.io]
+    resources: [httproutes]
+    verbs: *verbs
+  - apiGroups: [autoscaling]
+    resources: [horizontalpodautoscalers]
+    verbs: *verbs
+  - apiGroups: [policy]
+    resources: [poddisruptionbudgets]
+    verbs: *verbs
+  - apiGroups: [security.istio.io]
+    resources: [authorizationpolicies]
+    verbs: *verbs

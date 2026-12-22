@@ -107,7 +107,7 @@ STUB
   : >"$KUBECTL_CALLS"
   unset STUB_KUBECTL_EXIT STUB_KUBECONFIG STUB_CLUSTERS STUB_WAIT_EXIT STUB_LAYERS STUB_INSTANCE_REF
   unset STUB_STATE_LIST STUB_STATE_RM_EXIT K8SHT_FLUX_REF K8SHT_FLUX_WAIT STUB_CONTEXTS STUB_CURRENT_CONTEXT
-  unset STUB_SUSPEND_INSTANCE_EXIT STUB_SUSPEND_ROOT_EXIT STUB_DELETE_FAIL STUB_WEBHOOKS STUB_WEBHOOK_DELETE_EXIT
+  unset STUB_SUSPEND_FLUX_EXIT STUB_SUSPEND_INSTANCE_EXIT STUB_SUSPEND_ROOT_EXIT STUB_DELETE_FAIL STUB_WEBHOOKS STUB_WEBHOOK_DELETE_EXIT
   cat >"$BATS_TEST_TMPDIR/bin/kubectl" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >>"$KUBECTL_CALLS"
@@ -131,6 +131,10 @@ case "$*" in
   *" annotate fluxinstance "*)
     echo suspend-instance >>"$ORDER_CALLS"
     exit "${STUB_SUSPEND_INSTANCE_EXIT:-0}"
+    ;;
+  *" patch kustomization flux --type"*)
+    echo suspend-flux >>"$ORDER_CALLS"
+    exit "${STUB_SUSPEND_FLUX_EXIT:-0}"
     ;;
   *" patch kustomization flux-system "*)
     echo suspend-root >>"$ORDER_CALLS"
@@ -173,7 +177,7 @@ STUB
   # exist, and exits 1 for a package GHCR denies (missing or still private).
   export STUB_ORIGIN_COMMIT_DEFAULT=aaaa1111
   unset STUB_ORIGIN_COMMIT STUB_ARTIFACT_COMMIT STUB_FLUX_EXIT STUB_ARTIFACT_MISSING STUB_LOCAL_COMMIT \
-    STUB_LS_REMOTE_EXIT STUB_IS_ANCESTOR_EXIT STUB_DIFF_EXIT
+    STUB_LS_REMOTE_EXIT STUB_IS_ANCESTOR_EXIT STUB_DIFF_EXIT STUB_CHANGED_PATHS
   export FLUX_CALLS="$BATS_TEST_TMPDIR/flux-calls"
   export GIT_CALLS="$BATS_TEST_TMPDIR/git-calls"
   : >"$FLUX_CALLS"
@@ -181,6 +185,10 @@ STUB
   cat >"$BATS_TEST_TMPDIR/bin/flux" <<'STUB'
 #!/usr/bin/env bash
 printf '%s|docker=%s\n' "$*" "${DOCKER_CONFIG:-}" >>"$FLUX_CALLS"
+# STUB_ONLY_URL limits the STUB_* overrides to the artifact whose URL holds that text.
+if [[ -n "${STUB_ONLY_URL:-}" && "$3" != *"$STUB_ONLY_URL"* ]]; then
+  unset STUB_FLUX_EXIT STUB_ARTIFACT_MISSING STUB_ARTIFACT_COMMIT
+fi
 if [[ -n "${STUB_FLUX_EXIT:-}" ]]; then
   echo "✗ listing tags failed: DENIED: requested access to the resource is denied" >&2
   exit "$STUB_FLUX_EXIT"
@@ -212,7 +220,14 @@ case "$*" in
     [[ "${*: -2:1}" != "${*: -1}" ]] || exit 0
     exit "${STUB_IS_ANCESTOR_EXIT:-1}"
     ;;
-  *"diff --quiet "*" -- clusters platform")
+  *"diff --quiet "*" -- "*)
+    # With STUB_CHANGED_PATHS set, the diff is dirty when any path after `--` is listed there.
+    if [[ -n "${STUB_CHANGED_PATHS+x}" ]]; then
+      for path in ${*##* -- }; do
+        [[ " $STUB_CHANGED_PATHS " != *" $path "* ]] || exit 1
+      done
+      exit 0
+    fi
     exit "${STUB_DIFF_EXIT:-1}"
     ;;
 esac
@@ -381,6 +396,7 @@ kubernetes_namespace_v1.bootstrap
 # The list is deliberately out of order.
 STOP_LAYERS='{"items":[
   {"metadata":{"name":"tenants"},"spec":{"timeout":"5m","dependsOn":[{"name":"mesh"}]}},
+  {"metadata":{"name":"tenant-apps"},"spec":{"timeout":"10m","dependsOn":[{"name":"tenants"}]}},
   {"metadata":{"name":"mesh"},"spec":{"timeout":"5m","dependsOn":[{"name":"platform-services"}]}},
   {"metadata":{"name":"flux"},"spec":{"timeout":"10m"}},
   {"metadata":{"name":"kyverno"},"spec":{"timeout":"10m"}},
@@ -394,7 +410,7 @@ STOP_LAYERS='{"items":[
   STUB_CLUSTERS='["k8sht"]' STUB_LAYERS="$STOP_LAYERS" run "$STOP"
   echo "$output"
   ((status == 0))
-  [[ "$(cat "$ORDER_CALLS")" == $'suspend-instance\nsuspend-root\ndelete-tenants\ndelete-mesh\ndelete-platform-services\ndelete-policies\ndelete-kyverno\ndestroy' ]]
+  [[ "$(cat "$ORDER_CALLS")" == $'suspend-flux\nsuspend-instance\nsuspend-root\ndelete-tenant-apps\ndelete-tenants\ndelete-mesh\ndelete-platform-services\ndelete-policies\ndelete-kyverno\ndestroy' ]]
 }
 
 @test "stop suspends through the operator's reconcile annotation and the Kustomization's suspend field" {
@@ -413,7 +429,7 @@ STOP_LAYERS='{"items":[
   ]}'
   STUB_CLUSTERS='["k8sht"]' STUB_LAYERS="$layers" run "$STOP"
   ((status == 0))
-  [[ "$(cat "$ORDER_CALLS")" == $'suspend-instance\nsuspend-root\ndelete-ingress\ndelete-tenants\ndelete-mesh\ndelete-platform-services\ndestroy' ]]
+  [[ "$(cat "$ORDER_CALLS")" == $'suspend-flux\nsuspend-instance\nsuspend-root\ndelete-ingress\ndelete-tenants\ndelete-mesh\ndelete-platform-services\ndestroy' ]]
 }
 
 @test "stop orders a layer it has never heard of by its dependsOn" {
@@ -424,7 +440,35 @@ STOP_LAYERS='{"items":[
   ]}'
   STUB_CLUSTERS='["k8sht"]' STUB_LAYERS="$layers" run "$STOP"
   ((status == 0))
-  [[ "$(cat "$ORDER_CALLS")" == $'suspend-instance\nsuspend-root\ndelete-tenants\ndelete-mesh\ndelete-kyverno\ndestroy' ]]
+  [[ "$(cat "$ORDER_CALLS")" == $'suspend-flux\nsuspend-instance\nsuspend-root\ndelete-tenants\ndelete-mesh\ndelete-kyverno\ndestroy' ]]
+}
+
+@test "stop removes the tenant-apps layer, and the Applications' foreground finalizers with it, before the tenants layer and before the destroy takes the Argo CD capability down" {
+  local layer="$BATS_TEST_DIRNAME/../clusters/sandbox/tenant-apps.yaml"
+  grep -qx '  deletionPolicy: WaitForTermination' "$layer"
+  grep -qx '  prune: true' "$layer"
+  [[ "$(grep -A3 '^  dependsOn:' "$layer" | grep -- '- name:')" == '    - name: tenants' ]]
+  grep -qx '  timeout: 10m' "$layer"
+  grep -qx '  - tenant-apps.yaml' "$BATS_TEST_DIRNAME/../clusters/sandbox/kustomization.yaml"
+  [[ -d "$BATS_TEST_DIRNAME/../infra/sandbox/eu-central-1/argocd" ]]
+  STUB_CLUSTERS='["k8sht"]' STUB_LAYERS="$STOP_LAYERS" run "$STOP"
+  ((status == 0))
+  [[ "$(cat "$ORDER_CALLS")" == *$'delete-tenant-apps\ndelete-tenants\n'*$'\ndestroy' ]]
+  grep -q 'run --all' "$TERRAGRUNT_CALLS"
+}
+
+@test "stop suspends the kept flux layer too, so that it cannot apply the FluxInstance again mid-teardown" {
+  STUB_CLUSTERS='["k8sht"]' STUB_LAYERS="$STOP_LAYERS" run "$STOP"
+  ((status == 0))
+  grep -qF -- '--context k8sht -n flux-system patch kustomization flux --type=merge -p {"spec":{"suspend":true}}' "$KUBECTL_CALLS"
+  run ! grep -E 'delete kustomization flux ' "$KUBECTL_CALLS"
+}
+
+@test "a failed suspension of the flux layer skips the layer deletions with a warning, and the destroy still runs" {
+  STUB_CLUSTERS='["k8sht"]' STUB_LAYERS="$STOP_LAYERS" STUB_SUSPEND_FLUX_EXIT=1 run "$STOP"
+  ((status == 0))
+  [[ "$output" == *"warn"* ]]
+  [[ "$(cat "$ORDER_CALLS")" == $'suspend-flux\ndestroy' ]]
 }
 
 @test "stop never deletes access, flux or flux-system" {
@@ -436,6 +480,7 @@ STOP_LAYERS='{"items":[
   STUB_CLUSTERS='["k8sht"]' STUB_LAYERS="$STOP_LAYERS" run "$STOP"
   ((status == 0))
   grep -q -- '--context k8sht -n flux-system delete kustomization tenants --wait --timeout=360s' "$KUBECTL_CALLS"
+  grep -q -- '--context k8sht -n flux-system delete kustomization tenant-apps --wait --timeout=660s' "$KUBECTL_CALLS"
   grep -q -- '--context k8sht -n flux-system delete kustomization kyverno --wait --timeout=660s' "$KUBECTL_CALLS"
 }
 
@@ -449,7 +494,7 @@ STOP_LAYERS='{"items":[
   echo "$output"
   ((status == 0))
   [[ "$output" == *"policies"* && "$output" == *"warn"* ]]
-  [[ "$(cat "$ORDER_CALLS")" == $'suspend-instance\nsuspend-root\ndelete-tenants\ndelete-mesh\ndelete-platform-services\ndelete-policies\ndelete-kyverno\ndestroy' ]]
+  [[ "$(cat "$ORDER_CALLS")" == $'suspend-flux\nsuspend-instance\nsuspend-root\ndelete-tenant-apps\ndelete-tenants\ndelete-mesh\ndelete-platform-services\ndelete-policies\ndelete-kyverno\ndestroy' ]]
 }
 
 @test "stop deletes Kyverno's webhook configurations after the layers, before the destroy, and no others" {
@@ -458,7 +503,7 @@ mutatingwebhookconfiguration.admissionregistration.k8s.io/kyverno-resource-mutat
 validatingwebhookconfiguration.admissionregistration.k8s.io/aws-load-balancer-webhook
 ' run "$STOP"
   ((status == 0))
-  [[ "$(cat "$ORDER_CALLS")" == $'suspend-instance\nsuspend-root\ndelete-tenants\ndelete-mesh\ndelete-platform-services\ndelete-policies\ndelete-kyverno\ndelete-webhooks:validatingwebhookconfiguration.admissionregistration.k8s.io/kyverno-resource-validating-webhook-cfg mutatingwebhookconfiguration.admissionregistration.k8s.io/kyverno-resource-mutating-webhook-cfg\ndestroy' ]]
+  [[ "$(cat "$ORDER_CALLS")" == $'suspend-flux\nsuspend-instance\nsuspend-root\ndelete-tenant-apps\ndelete-tenants\ndelete-mesh\ndelete-platform-services\ndelete-policies\ndelete-kyverno\ndelete-webhooks:validatingwebhookconfiguration.admissionregistration.k8s.io/kyverno-resource-validating-webhook-cfg mutatingwebhookconfiguration.admissionregistration.k8s.io/kyverno-resource-mutating-webhook-cfg\ndestroy' ]]
 }
 
 @test "a webhook configuration that cannot be deleted is a warning, and the destroy still runs" {
@@ -473,13 +518,13 @@ validatingwebhookconfiguration.admissionregistration.k8s.io/aws-load-balancer-we
   STUB_CLUSTERS='["k8sht"]' STUB_LAYERS="$STOP_LAYERS" STUB_SUSPEND_ROOT_EXIT=1 run "$STOP"
   ((status == 0))
   [[ "$output" == *"warn"* ]]
-  [[ "$(cat "$ORDER_CALLS")" == $'suspend-instance\nsuspend-root\ndestroy' ]]
+  [[ "$(cat "$ORDER_CALLS")" == $'suspend-flux\nsuspend-instance\nsuspend-root\ndestroy' ]]
 }
 
 @test "a cluster without Flux layers is torn down with a warning-free destroy" {
   STUB_CLUSTERS='["k8sht"]' run "$STOP"
   ((status == 0))
-  [[ "$(cat "$ORDER_CALLS")" == $'suspend-instance\nsuspend-root\ndestroy' ]]
+  [[ "$(cat "$ORDER_CALLS")" == $'suspend-flux\nsuspend-instance\nsuspend-root\ndestroy' ]]
 }
 
 @test "a stop with no cluster running skips the Flux teardown and still succeeds" {
@@ -510,7 +555,7 @@ validatingwebhookconfiguration.admissionregistration.k8s.io/aws-load-balancer-we
 # policy mirrors `prune` and does not wait, so the next layer's removal would start too early.
 @test "every pruned layer in the platform waits for termination, and access and flux do not" {
   local layer
-  for layer in kyverno policies platform-services tenants; do
+  for layer in kyverno policies platform-services tenants tenant-apps; do
     grep -qx '  deletionPolicy: WaitForTermination' "$BATS_TEST_DIRNAME/../clusters/sandbox/$layer.yaml"
   done
   run ! grep -l 'deletionPolicy' "$BATS_TEST_DIRNAME/../clusters/sandbox/access.yaml" "$BATS_TEST_DIRNAME/../clusters/sandbox/flux.yaml"
@@ -547,6 +592,7 @@ LAYERS_READY='{"items":[
   [[ "$output" == *"policies: Ready"* ]]
   [[ "$output" == *"platform-services: Ready"* ]]
   [[ "$output" == *"tenants: not found"* ]]
+  [[ "$output" == *"tenant-apps: not found"* ]]
   [[ "$output" == *"ingress: not found"* ]]
   run ! grep -E ' wait .*(kyverno|policies|platform-services|ingress|tenants)' "$KUBECTL_CALLS"
 }
@@ -892,6 +938,85 @@ assert_artifact_refused() {
   STUB_ARTIFACT_COMMIT=bbbb2222 run --separate-stderr "$START"
   [[ "$stderr" == *"SSO token"* ]]
   [[ ! -s "$FLUX_CALLS" ]]
+}
+
+# Each team artifact is guarded against its own deploy directory. The guard itself is tested below
+# on a sourced library.
+TEAM_PREFIX=oci://ghcr.io/quantumdancer/k8s-hardening-test-team
+
+@test "start guards both team artifacts, each in its own package" {
+  run --separate-stderr "$START"
+  ((status == 0))
+  grep -q "^list artifacts $TEAM_PREFIX-storefront --filter-regex ^main\$|" "$FLUX_CALLS"
+  grep -q "^list artifacts $TEAM_PREFIX-payments --filter-regex ^main\$|" "$FLUX_CALLS"
+}
+
+@test "start refuses a missing team artifact and names it" {
+  STUB_ONLY_URL=team-payments STUB_ARTIFACT_MISSING=1 run --separate-stderr "$START"
+  echo "$stderr"
+  assert_artifact_refused main "$status" "$stderr"
+  [[ "$stderr" == *"There is no payments team artifact for main yet."* ]]
+}
+
+@test "start refuses a private or absent team package and names it" {
+  STUB_ONLY_URL=team-storefront STUB_FLUX_EXIT=1 run --separate-stderr "$START"
+  echo "$stderr"
+  assert_artifact_refused main "$status" "$stderr"
+  [[ "$stderr" == *"The storefront team artifact for main could not be read"* ]]
+}
+
+@test "start refuses a team artifact older than a change to that team's deploy directory" {
+  STUB_ONLY_URL=team-payments STUB_ARTIFACT_COMMIT=bbbb2222 STUB_CHANGED_PATHS="teams/payments/deploy" run --separate-stderr "$START"
+  echo "$stderr"
+  assert_artifact_refused main "$status" "$stderr"
+  [[ "$stderr" == *"The payments team artifact for main was built from commit bbbb2222"* ]]
+}
+
+@test "start accepts a team artifact whose deploy directory did not change since its commit" {
+  STUB_ONLY_URL=team-payments STUB_ARTIFACT_COMMIT=bbbb2222 STUB_CHANGED_PATHS="clusters platform teams/storefront/deploy" run --separate-stderr "$START"
+  echo "$stderr"
+  ((status == 0))
+  grep -q '^-C .* diff --quiet bbbb2222 aaaa1111 -- teams/payments/deploy$' "$GIT_CALLS"
+  [[ -s "$TERRAGRUNT_CALLS" ]]
+}
+
+# The guard takes any artifact: `session_artifact_guard <script> <name> <url> <path>...`; these
+# tests source the library.
+TEAM_URL=oci://ghcr.io/quantumdancer/k8s-hardening-test-payments
+
+guard_team_artifact() {
+  run --separate-stderr bash -c 'source "$1/scripts/session-lib.sh"
+    session_artifact_guard probe.sh "payments team artifact" "$2" teams/payments' _ "$BATS_TEST_DIRNAME/.." "$TEAM_URL"
+  echo "$output $stderr"
+}
+
+@test "the guard reads the given artifact's tag anonymously and names it in its refusal" {
+  STUB_ARTIFACT_MISSING=1 guard_team_artifact
+  ((status != 0))
+  grep -q "^list artifacts $TEAM_URL --filter-regex ^main\$|" "$FLUX_CALLS"
+  [[ "$stderr" == *"There is no payments team artifact for main yet."* ]]
+  [[ "$stderr" == *"gh workflow run publish.yml --ref main"* ]]
+}
+
+@test "the guard is stale when only a given path changed since the artifact's commit" {
+  STUB_ARTIFACT_COMMIT=bbbb2222 STUB_CHANGED_PATHS="teams/payments" guard_team_artifact
+  ((status != 0))
+  grep -q '^-C .* diff --quiet bbbb2222 aaaa1111 -- teams/payments$' "$GIT_CALLS"
+  [[ "$stderr" == *"The payments team artifact for main was built from commit bbbb2222"* ]]
+}
+
+@test "the guard is current when only another path changed since the artifact's commit" {
+  STUB_ARTIFACT_COMMIT=bbbb2222 STUB_CHANGED_PATHS="platform clusters teams/orders" guard_team_artifact
+  ((status == 0))
+}
+
+@test "the guard names the artifact for denied, unpushed and unreachable states too" {
+  STUB_FLUX_EXIT=1 guard_team_artifact
+  [[ "$stderr" == *"The payments team artifact for main could not be read"* ]]
+  STUB_ORIGIN_COMMIT='' guard_team_artifact
+  [[ "$stderr" == *"not on origin"* ]]
+  STUB_LS_REMOTE_EXIT=128 guard_team_artifact
+  [[ "$stderr" == *"could not be read from"* ]]
 }
 
 @test "status shows the artifact's revision and the head on origin, and never refuses on them" {

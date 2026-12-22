@@ -93,10 +93,10 @@ above: it would be a second authorization method. The coverage matrix records th
 CRD rights as an **exception**, with `list-associated-access-policies` as evidence. If a live
 check shows the policies can be disassociated without breaking the capability, they are removed.
 
-The deploy RBAC binds the `k8sht:argocd` group if the access entry EKS creates accepts
-`kubernetesGroups`. Otherwise it binds the group AWS documents for the entry,
-`eks-access-entry:<capability role ARN>`, which reaches the manifests through `flux-runtime-info`
-because the ARN holds the account ID.
+The deploy RBAC binds the `k8sht:argocd` group. The access entry EKS creates accepts
+`kubernetesGroups` (live check, #151), but creates the entry with none, so the `argocd` unit sets the
+group on it after the capability exists (an AWS CLI call from a `terraform_data`, not an
+`aws_eks_access_entry`, which cannot adopt an entry that appears during apply).
 
 The six Identity Center group IDs that the Argo CD role mappings and the AppProjects use are
 **confidential values**: they are listed in `confidential-values.example`, and evidence shows them

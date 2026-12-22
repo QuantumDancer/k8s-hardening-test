@@ -38,7 +38,7 @@ JSON
   mkdir -p "$BATS_TEST_TMPDIR/bin"
   PATH="$BATS_TEST_TMPDIR/bin:$PATH"
   unset K8SHT_PERSONA_PROFILE STUB_NO_PROFILE STUB_ROLE STUB_CLOBBER STUB_S3_OK STUB_PODS_OK \
-    STUB_GROUP STUB_SECRETS_OK STUB_RESTART_OPEN STUB_AUDIT_EMPTY STUB_AUDIT_FROM STUB_AUDIT_OTHER_USER STUB_CAN_I_PATCH
+    STUB_GROUP STUB_OWN_NS STUB_LOG_NO STUB_CAN_I_DELETE STUB_SECRETS_OK STUB_RESTART_OPEN STUB_AUDIT_EMPTY STUB_AUDIT_FROM STUB_AUDIT_OTHER_USER STUB_CAN_I_PATCH
   export K8SHT_AUDIT_INTERVAL=0 K8SHT_AUDIT_ATTEMPTS=3
 
   cat >"$BATS_TEST_TMPDIR/bin/aws" <<'STUB'
@@ -128,12 +128,25 @@ case "$*" in
     # that the live run of 2026-12-12 found (#107).
     cat "$FIXTURES/kubectl/rollout-restart-forbidden.txt" >&2
     exit 1 ;;
+  *"auth can-i get pods/log"*)
+    [[ -n "$STUB_LOG_NO" ]] && { echo no; exit 1; }
+    echo yes ;;
+  *"auth can-i delete pods"*)
+    [[ -n "$STUB_CAN_I_DELETE" ]] && { echo yes; exit 0; }
+    echo no; exit 1 ;;
   *"auth can-i patch deployments"*)
     [[ -n "$STUB_CAN_I_PATCH" ]] && { echo yes; exit 0; }
     echo no; exit 1 ;;
   *"get secrets"*)
     [[ -n "$STUB_SECRETS_OK" ]] && { echo "No resources found"; exit 0; }
     replay "$FIXTURES/kubectl/get-secrets-forbidden.txt" >&2
+    exit 1 ;;
+  *"get pods -n "*)
+    # A team persona's RoleBinding reaches its own namespace only (storefront unless STUB_OWN_NS).
+    all="$*"
+    namespace=${all##*"get pods -n "}
+    [[ -n "$STUB_PODS_OK" || "$namespace" == "${STUB_OWN_NS:-storefront}" ]] && { echo "NAME   READY"; exit 0; }
+    echo "Error from server (Forbidden): pods is forbidden: User \"test-user\" cannot list resource \"pods\" in API group \"\" in the namespace \"$namespace\"" >&2
     exit 1 ;;
   *"get pods"*)
     case "${STUB_GROUP:-}" in k8sht:platform-engineer | k8sht:it-security) STUB_PODS_OK=1 ;; esac
@@ -241,7 +254,7 @@ STUB
   run ! grep -q "auth whoami" "$CALLS"
 }
 
-@test "runs whoami and the persona's checks: Forbidden in the cluster, AccessDenied in AWS" {
+@test "runs whoami and the persona's checks: Forbidden outside its namespace, AccessDenied in AWS" {
   run "$CHECK" "$PERSONA" <<<"$ENTERS"
   [ "$status" -eq 0 ]
   grep -qxF "kubectl --context $PERSONA auth whoami" "$CALLS"
@@ -252,7 +265,7 @@ STUB
   [[ "$output" == *"AccessDenied"* ]]
 }
 
-@test "fails when the persona can list pods, which RBAC does not yet allow" {
+@test "fails when the persona can list pods in the other team's namespace" {
   STUB_PODS_OK=1 run "$CHECK" "$PERSONA" <<<"$ENTERS"
   [ "$status" -eq 1 ]
   [[ "$output" == *"MISMATCH"* ]]
@@ -411,8 +424,50 @@ it_run() { STUB_ROLE=k8sht-it-security STUB_GROUP=k8sht:it-security run "$CHECK"
   [ "$status" -eq 1 ]
 }
 
-@test "a persona without bindings yet (increment 6) still has pods Forbidden and no elevation checks" {
+@test "a team persona has no elevation, restart or audit checks" {
   run "$CHECK" "$PERSONA" <<<"$ENTERS"
   [ "$status" -eq 0 ]
   run ! grep -qE "rollout restart|aws logs|--as " "$CALLS"
+}
+
+@test "every team persona is checked against its own namespace, the other team's and a platform namespace" {
+  for entry in k8sht-storefront-lead:storefront:payments k8sht-storefront-developer:storefront:payments \
+    k8sht-payments-lead:payments:storefront k8sht-payments-developer:payments:storefront; do
+    IFS=: read -r persona own other <<<"$entry"
+    : >"$CALLS"
+    STUB_ROLE=$persona STUB_GROUP="k8sht:$own:${persona##*-}" STUB_OWN_NS=$own run "$CHECK" "$persona" <<<"$ENTERS"
+    [ "$status" -eq 0 ]
+    grep -qxF "kubectl --context $persona get pods -n $own" "$CALLS"
+    grep -qxF "kubectl --context $persona auth can-i get pods/log -n $own" "$CALLS"
+    grep -qxF "kubectl --context $persona get pods -n $other" "$CALLS"
+    grep -qxF "kubectl --context $persona get pods -n flux-system" "$CALLS"
+    grep -qxF "kubectl --context $persona get secrets -n $own" "$CALLS"
+    grep -qxF "kubectl --context $persona auth can-i patch deployments -n $own" "$CALLS"
+    grep -qxF "kubectl --context $persona auth can-i delete pods -n $own" "$CALLS"
+  done
+}
+
+@test "team persona: fails when it can read Secrets in its own namespace" {
+  STUB_SECRETS_OK=1 run "$CHECK" "$PERSONA" <<<"$ENTERS"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"MISMATCH"* ]]
+}
+
+@test "team persona: fails when it cannot read pod logs in its own namespace" {
+  STUB_LOG_NO=1 run "$CHECK" "$PERSONA" <<<"$ENTERS"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"MISMATCH"* ]]
+}
+
+@test "team persona: fails when it can write in its own namespace" {
+  STUB_CAN_I_PATCH=1 run "$CHECK" "$PERSONA" <<<"$ENTERS"
+  [ "$status" -eq 1 ]
+  STUB_CAN_I_DELETE=1 run "$CHECK" "$PERSONA" <<<"$ENTERS"
+  [ "$status" -eq 1 ]
+}
+
+@test "team persona: the old expectation of no RBAC grants is gone" {
+  run "$CHECK" "$PERSONA" <<<"$ENTERS"
+  [ "$status" -eq 0 ]
+  [[ "$output" != *"until increment 6"* ]]
 }

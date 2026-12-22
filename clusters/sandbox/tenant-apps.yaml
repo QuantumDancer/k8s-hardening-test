@@ -1,0 +1,28 @@
+# Layer `tenant-apps` (ADR 0006, ADR 0007): each team's Argo CD `Application`, apart from the
+# `tenants` layer that holds what its finalizer needs (AppProject, cluster Secret, `argocd-cm`,
+# deploy RoleBinding), so stop.sh deletes this layer first and the cascade can still run.
+#
+# `timeout: 10m`: emptying the team namespaces took about 3.5 minutes live (2026-12-22); stop.sh
+# waits this long plus a minute.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: tenant-apps
+  namespace: flux-system
+spec:
+  interval: 10m
+  retryInterval: 1m
+  timeout: 10m
+  dependsOn:
+    - name: tenants
+  sourceRef:
+    kind: OCIRepository
+    name: flux-system
+  path: ./platform/tenant-apps
+  prune: true
+  deletionPolicy: WaitForTermination
+  wait: true
+  postBuild:
+    substituteFrom:
+      - kind: ConfigMap
+        name: flux-runtime-info

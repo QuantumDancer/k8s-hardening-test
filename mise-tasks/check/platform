@@ -26,6 +26,15 @@ declare -A placeholders=(
   [api_server_cidr_b]='192.0.2.128/25'
   [kubernetes_service_cidr]='198.51.100.1/32'
   [test_domain]=test.example
+  [cluster_arn]='arn:aws:eks:eu-example-1:example-account:cluster/example-cluster'
+  [argocd_capability_role_arn]='arn:aws:iam::example-account:role/example-capability'
+  [argocd_capability_group]='k8sht:argocd'
+  [group_id_platform_engineer]=00000000-0000-0000-0000-000000000001
+  [group_id_it_security]=00000000-0000-0000-0000-000000000002
+  [group_id_storefront_lead]=00000000-0000-0000-0000-000000000003
+  [group_id_storefront_developer]=00000000-0000-0000-0000-000000000004
+  [group_id_payments_lead]=00000000-0000-0000-0000-000000000005
+  [group_id_payments_developer]=00000000-0000-0000-0000-000000000006
 )
 
 rendered=$(mktemp)

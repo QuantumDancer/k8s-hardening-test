@@ -1,0 +1,21 @@
+# Controls: OWASP-K8S-2025 K08, CIS-EKSAM-1.1.0 4.3.2
+apiVersion: networking.k8s.aws/v1alpha1
+kind: ApplicationNetworkPolicy
+metadata:
+  name: pod-identity-smoke-egress
+  namespace: payments
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  podSelector:
+    matchLabels:
+      app: pod-identity-smoke
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - domainNames:
+            - sts.eu-central-1.amazonaws.com
+      ports:
+        - protocol: TCP
+          port: 443

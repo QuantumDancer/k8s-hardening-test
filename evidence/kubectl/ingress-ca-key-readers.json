@@ -3,7 +3,7 @@
     "namespace": "cert-manager",
     "name": "ingress-ca"
   },
-  "serviceAccountsReviewed": 72,
+  "serviceAccountsReviewed": 75,
   "mustNotRead": [
     "cloudflared",
     "flux-web",

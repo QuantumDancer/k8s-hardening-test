@@ -236,3 +236,24 @@ enter_linked_worktree() {
 
   assert_blocked_naming "notes.md" "<test-domain>"
 }
+
+GROUP_ID_KEYS="platform-engineer-group-id it-security-group-id storefront-lead-group-id storefront-developer-group-id payments-lead-group-id payments-developer-group-id"
+FAKE_GROUP_ID="90670b4d3c-1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d"
+
+@test "the example values file lists a key for each of the six group IDs" {
+  local key
+  for key in $GROUP_ID_KEYS; do
+    grep -q "^$key=\$" "$BATS_TEST_DIRNAME/../confidential-values.example"
+  done
+}
+
+@test "a staged group ID blocks the commit, naming its key and not the value" {
+  local key=storefront-lead-group-id
+  printf '%s=%s\n' "$key" "$FAKE_GROUP_ID" >>confidential-values
+  stage notes.md "The lead group is $FAKE_GROUP_ID."
+
+  run git commit --quiet --message "docs: add notes"
+
+  assert_blocked_naming "notes.md" "<$key>"
+  [[ "$output" != *"$FAKE_GROUP_ID"* ]]
+}

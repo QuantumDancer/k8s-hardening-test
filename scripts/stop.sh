@@ -44,10 +44,10 @@ fi
 # (clusters/sandbox/), in the reverse of its `dependsOn` read from the cluster, so that a new layer
 # needs no change here.
 #
-# First the root `flux-system` Kustomization and the FluxInstance are suspended, or one of them
-# would apply a deleted layer again from the artifact: the root Kustomization applies the layers
-# and the operator re-creates the root. `access` (RBAC only: no pods, no budget, and people keep
-# their rights during teardown), `flux` and the root are not deleted.
+# First the `flux` layer, the FluxInstance and the root `flux-system` Kustomization are suspended, or
+# one would apply a deleted layer again: the kept `flux` layer re-applies the FluxInstance and drops
+# the annotation and the root's `spec.suspend` (seen live, 2026-12-22: `ingress` came back), so it
+# goes first and the root last. `access` (RBAC only), `flux` and the root are not deleted.
 #
 # Only while the cluster is up and the `k8sht` context exists, so that a second stop, which finds
 # neither, still succeeds; an `unknown` cluster state is taken as up. A step that fails or times
@@ -65,9 +65,10 @@ flux_delete_margin_seconds=60
 # the Flux teardown silently (shellcheck SC2337).
 if ((status == 0)) && [[ $(session_cluster_state) != not-running ]] && grep -qxF "$session_cluster" < <(kubectl config get-contexts -o name 2>/dev/null); then
   kubectl_flux=(kubectl --context "$session_cluster" -n flux-system)
-  # Suspended through the operator's `reconcile` annotation (Flux Operator docs, FluxInstance
-  # "Reconciliation configuration") and the Kustomization's `spec.suspend`.
-  if ! "${kubectl_flux[@]}" annotate fluxinstance flux fluxcd.controlplane.io/reconcile=disabled --overwrite ||
+  # Suspended through the Kustomizations' `spec.suspend` and the operator's `reconcile` annotation
+  # (Flux Operator docs, FluxInstance "Reconciliation configuration").
+  if ! "${kubectl_flux[@]}" patch kustomization flux --type=merge -p '{"spec":{"suspend":true}}' ||
+    ! "${kubectl_flux[@]}" annotate fluxinstance flux fluxcd.controlplane.io/reconcile=disabled --overwrite ||
     ! "${kubectl_flux[@]}" patch kustomization flux-system --type=merge -p '{"spec":{"suspend":true}}'; then
     echo "stop.sh: warning: could not suspend Flux's sync, so its layers were not removed first; going on to the destroy." >&2
   elif ! layers=$("${kubectl_flux[@]}" get kustomizations -o json); then
