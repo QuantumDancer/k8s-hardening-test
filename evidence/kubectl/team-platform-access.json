@@ -1,0 +1,422 @@
+[
+  {
+    "persona": "payments-developer",
+    "namespace": "argocd",
+    "verb": "get",
+    "resource": "applications.argoproj.io",
+    "allowed": false
+  },
+  {
+    "persona": "payments-developer",
+    "namespace": "argocd",
+    "verb": "list",
+    "resource": "deployments.apps",
+    "allowed": false
+  },
+  {
+    "persona": "payments-developer",
+    "namespace": "argocd",
+    "verb": "get",
+    "resource": "pods",
+    "allowed": false
+  },
+  {
+    "persona": "payments-developer",
+    "namespace": "argocd",
+    "verb": "list",
+    "resource": "pods",
+    "allowed": false
+  },
+  {
+    "persona": "payments-developer",
+    "namespace": "argocd",
+    "verb": "get",
+    "resource": "secrets",
+    "allowed": false
+  },
+  {
+    "persona": "payments-developer",
+    "namespace": "flux-system",
+    "verb": "get",
+    "resource": "applications.argoproj.io",
+    "allowed": false
+  },
+  {
+    "persona": "payments-developer",
+    "namespace": "flux-system",
+    "verb": "list",
+    "resource": "deployments.apps",
+    "allowed": false
+  },
+  {
+    "persona": "payments-developer",
+    "namespace": "flux-system",
+    "verb": "get",
+    "resource": "pods",
+    "allowed": false
+  },
+  {
+    "persona": "payments-developer",
+    "namespace": "flux-system",
+    "verb": "list",
+    "resource": "pods",
+    "allowed": false
+  },
+  {
+    "persona": "payments-developer",
+    "namespace": "flux-system",
+    "verb": "get",
+    "resource": "secrets",
+    "allowed": false
+  },
+  {
+    "persona": "payments-developer",
+    "namespace": "kube-system",
+    "verb": "get",
+    "resource": "applications.argoproj.io",
+    "allowed": false
+  },
+  {
+    "persona": "payments-developer",
+    "namespace": "kube-system",
+    "verb": "list",
+    "resource": "deployments.apps",
+    "allowed": false
+  },
+  {
+    "persona": "payments-developer",
+    "namespace": "kube-system",
+    "verb": "get",
+    "resource": "pods",
+    "allowed": false
+  },
+  {
+    "persona": "payments-developer",
+    "namespace": "kube-system",
+    "verb": "list",
+    "resource": "pods",
+    "allowed": false
+  },
+  {
+    "persona": "payments-developer",
+    "namespace": "kube-system",
+    "verb": "get",
+    "resource": "secrets",
+    "allowed": false
+  },
+  {
+    "persona": "payments-lead",
+    "namespace": "argocd",
+    "verb": "get",
+    "resource": "applications.argoproj.io",
+    "allowed": false
+  },
+  {
+    "persona": "payments-lead",
+    "namespace": "argocd",
+    "verb": "list",
+    "resource": "deployments.apps",
+    "allowed": false
+  },
+  {
+    "persona": "payments-lead",
+    "namespace": "argocd",
+    "verb": "get",
+    "resource": "pods",
+    "allowed": false
+  },
+  {
+    "persona": "payments-lead",
+    "namespace": "argocd",
+    "verb": "list",
+    "resource": "pods",
+    "allowed": false
+  },
+  {
+    "persona": "payments-lead",
+    "namespace": "argocd",
+    "verb": "get",
+    "resource": "secrets",
+    "allowed": false
+  },
+  {
+    "persona": "payments-lead",
+    "namespace": "flux-system",
+    "verb": "get",
+    "resource": "applications.argoproj.io",
+    "allowed": false
+  },
+  {
+    "persona": "payments-lead",
+    "namespace": "flux-system",
+    "verb": "list",
+    "resource": "deployments.apps",
+    "allowed": false
+  },
+  {
+    "persona": "payments-lead",
+    "namespace": "flux-system",
+    "verb": "get",
+    "resource": "pods",
+    "allowed": false
+  },
+  {
+    "persona": "payments-lead",
+    "namespace": "flux-system",
+    "verb": "list",
+    "resource": "pods",
+    "allowed": false
+  },
+  {
+    "persona": "payments-lead",
+    "namespace": "flux-system",
+    "verb": "get",
+    "resource": "secrets",
+    "allowed": false
+  },
+  {
+    "persona": "payments-lead",
+    "namespace": "kube-system",
+    "verb": "get",
+    "resource": "applications.argoproj.io",
+    "allowed": false
+  },
+  {
+    "persona": "payments-lead",
+    "namespace": "kube-system",
+    "verb": "list",
+    "resource": "deployments.apps",
+    "allowed": false
+  },
+  {
+    "persona": "payments-lead",
+    "namespace": "kube-system",
+    "verb": "get",
+    "resource": "pods",
+    "allowed": false
+  },
+  {
+    "persona": "payments-lead",
+    "namespace": "kube-system",
+    "verb": "list",
+    "resource": "pods",
+    "allowed": false
+  },
+  {
+    "persona": "payments-lead",
+    "namespace": "kube-system",
+    "verb": "get",
+    "resource": "secrets",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-developer",
+    "namespace": "argocd",
+    "verb": "get",
+    "resource": "applications.argoproj.io",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-developer",
+    "namespace": "argocd",
+    "verb": "list",
+    "resource": "deployments.apps",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-developer",
+    "namespace": "argocd",
+    "verb": "get",
+    "resource": "pods",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-developer",
+    "namespace": "argocd",
+    "verb": "list",
+    "resource": "pods",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-developer",
+    "namespace": "argocd",
+    "verb": "get",
+    "resource": "secrets",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-developer",
+    "namespace": "flux-system",
+    "verb": "get",
+    "resource": "applications.argoproj.io",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-developer",
+    "namespace": "flux-system",
+    "verb": "list",
+    "resource": "deployments.apps",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-developer",
+    "namespace": "flux-system",
+    "verb": "get",
+    "resource": "pods",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-developer",
+    "namespace": "flux-system",
+    "verb": "list",
+    "resource": "pods",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-developer",
+    "namespace": "flux-system",
+    "verb": "get",
+    "resource": "secrets",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-developer",
+    "namespace": "kube-system",
+    "verb": "get",
+    "resource": "applications.argoproj.io",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-developer",
+    "namespace": "kube-system",
+    "verb": "list",
+    "resource": "deployments.apps",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-developer",
+    "namespace": "kube-system",
+    "verb": "get",
+    "resource": "pods",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-developer",
+    "namespace": "kube-system",
+    "verb": "list",
+    "resource": "pods",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-developer",
+    "namespace": "kube-system",
+    "verb": "get",
+    "resource": "secrets",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-lead",
+    "namespace": "argocd",
+    "verb": "get",
+    "resource": "applications.argoproj.io",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-lead",
+    "namespace": "argocd",
+    "verb": "list",
+    "resource": "deployments.apps",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-lead",
+    "namespace": "argocd",
+    "verb": "get",
+    "resource": "pods",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-lead",
+    "namespace": "argocd",
+    "verb": "list",
+    "resource": "pods",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-lead",
+    "namespace": "argocd",
+    "verb": "get",
+    "resource": "secrets",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-lead",
+    "namespace": "flux-system",
+    "verb": "get",
+    "resource": "applications.argoproj.io",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-lead",
+    "namespace": "flux-system",
+    "verb": "list",
+    "resource": "deployments.apps",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-lead",
+    "namespace": "flux-system",
+    "verb": "get",
+    "resource": "pods",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-lead",
+    "namespace": "flux-system",
+    "verb": "list",
+    "resource": "pods",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-lead",
+    "namespace": "flux-system",
+    "verb": "get",
+    "resource": "secrets",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-lead",
+    "namespace": "kube-system",
+    "verb": "get",
+    "resource": "applications.argoproj.io",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-lead",
+    "namespace": "kube-system",
+    "verb": "list",
+    "resource": "deployments.apps",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-lead",
+    "namespace": "kube-system",
+    "verb": "get",
+    "resource": "pods",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-lead",
+    "namespace": "kube-system",
+    "verb": "list",
+    "resource": "pods",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-lead",
+    "namespace": "kube-system",
+    "verb": "get",
+    "resource": "secrets",
+    "allowed": false
+  }
+]

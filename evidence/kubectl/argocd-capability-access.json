@@ -1,0 +1,356 @@
+[
+  {
+    "namespace": "all",
+    "verb": "list",
+    "resource": "deployments.apps",
+    "allowed": true
+  },
+  {
+    "namespace": "all",
+    "verb": "create",
+    "resource": "namespaces",
+    "allowed": false
+  },
+  {
+    "namespace": "all",
+    "verb": "list",
+    "resource": "namespaces",
+    "allowed": true
+  },
+  {
+    "namespace": "all",
+    "verb": "get",
+    "resource": "nodes",
+    "allowed": true
+  },
+  {
+    "namespace": "all",
+    "verb": "list",
+    "resource": "secrets",
+    "allowed": false
+  },
+  {
+    "namespace": "argocd",
+    "verb": "create",
+    "resource": "configmaps",
+    "allowed": false
+  },
+  {
+    "namespace": "argocd",
+    "verb": "create",
+    "resource": "deployments.apps",
+    "allowed": false
+  },
+  {
+    "namespace": "flux-system",
+    "verb": "create",
+    "resource": "configmaps",
+    "allowed": false
+  },
+  {
+    "namespace": "flux-system",
+    "verb": "create",
+    "resource": "deployments.apps",
+    "allowed": false
+  },
+  {
+    "namespace": "kube-system",
+    "verb": "create",
+    "resource": "configmaps",
+    "allowed": false
+  },
+  {
+    "namespace": "kube-system",
+    "verb": "create",
+    "resource": "deployments.apps",
+    "allowed": false
+  },
+  {
+    "namespace": "payments",
+    "verb": "create",
+    "resource": "applicationnetworkpolicies.networking.k8s.aws",
+    "allowed": true
+  },
+  {
+    "namespace": "payments",
+    "verb": "create",
+    "resource": "applications.argoproj.io",
+    "allowed": false
+  },
+  {
+    "namespace": "payments",
+    "verb": "create",
+    "resource": "appprojects.argoproj.io",
+    "allowed": false
+  },
+  {
+    "namespace": "payments",
+    "verb": "create",
+    "resource": "authorizationpolicies.security.istio.io",
+    "allowed": true
+  },
+  {
+    "namespace": "payments",
+    "verb": "create",
+    "resource": "configmaps",
+    "allowed": true
+  },
+  {
+    "namespace": "payments",
+    "verb": "create",
+    "resource": "cronjobs.batch",
+    "allowed": true
+  },
+  {
+    "namespace": "payments",
+    "verb": "create",
+    "resource": "deployments.apps",
+    "allowed": true
+  },
+  {
+    "namespace": "payments",
+    "verb": "delete",
+    "resource": "deployments.apps",
+    "allowed": true
+  },
+  {
+    "namespace": "payments",
+    "verb": "create",
+    "resource": "horizontalpodautoscalers.autoscaling",
+    "allowed": true
+  },
+  {
+    "namespace": "payments",
+    "verb": "create",
+    "resource": "httproutes.gateway.networking.k8s.io",
+    "allowed": true
+  },
+  {
+    "namespace": "payments",
+    "verb": "create",
+    "resource": "jobs.batch",
+    "allowed": true
+  },
+  {
+    "namespace": "payments",
+    "verb": "create",
+    "resource": "limitranges",
+    "allowed": false
+  },
+  {
+    "namespace": "payments",
+    "verb": "create",
+    "resource": "networkpolicies.networking.k8s.io",
+    "allowed": false
+  },
+  {
+    "namespace": "payments",
+    "verb": "create",
+    "resource": "poddisruptionbudgets.policy",
+    "allowed": true
+  },
+  {
+    "namespace": "payments",
+    "verb": "create",
+    "resource": "pods",
+    "allowed": false
+  },
+  {
+    "namespace": "payments",
+    "verb": "create",
+    "resource": "policyexceptions.kyverno.io",
+    "allowed": false
+  },
+  {
+    "namespace": "payments",
+    "verb": "create",
+    "resource": "resourcequotas",
+    "allowed": false
+  },
+  {
+    "namespace": "payments",
+    "verb": "create",
+    "resource": "rolebindings.rbac.authorization.k8s.io",
+    "allowed": false
+  },
+  {
+    "namespace": "payments",
+    "verb": "create",
+    "resource": "roles.rbac.authorization.k8s.io",
+    "allowed": false
+  },
+  {
+    "namespace": "payments",
+    "verb": "create",
+    "resource": "secrets",
+    "allowed": false
+  },
+  {
+    "namespace": "payments",
+    "verb": "get",
+    "resource": "secrets",
+    "allowed": false
+  },
+  {
+    "namespace": "payments",
+    "verb": "create",
+    "resource": "serviceaccounts",
+    "allowed": true
+  },
+  {
+    "namespace": "payments",
+    "verb": "create",
+    "resource": "services",
+    "allowed": true
+  },
+  {
+    "namespace": "payments",
+    "verb": "create",
+    "resource": "statefulsets.apps",
+    "allowed": true
+  },
+  {
+    "namespace": "storefront",
+    "verb": "create",
+    "resource": "applicationnetworkpolicies.networking.k8s.aws",
+    "allowed": true
+  },
+  {
+    "namespace": "storefront",
+    "verb": "create",
+    "resource": "applications.argoproj.io",
+    "allowed": false
+  },
+  {
+    "namespace": "storefront",
+    "verb": "create",
+    "resource": "appprojects.argoproj.io",
+    "allowed": false
+  },
+  {
+    "namespace": "storefront",
+    "verb": "create",
+    "resource": "authorizationpolicies.security.istio.io",
+    "allowed": true
+  },
+  {
+    "namespace": "storefront",
+    "verb": "create",
+    "resource": "configmaps",
+    "allowed": true
+  },
+  {
+    "namespace": "storefront",
+    "verb": "create",
+    "resource": "cronjobs.batch",
+    "allowed": true
+  },
+  {
+    "namespace": "storefront",
+    "verb": "create",
+    "resource": "deployments.apps",
+    "allowed": true
+  },
+  {
+    "namespace": "storefront",
+    "verb": "delete",
+    "resource": "deployments.apps",
+    "allowed": true
+  },
+  {
+    "namespace": "storefront",
+    "verb": "create",
+    "resource": "horizontalpodautoscalers.autoscaling",
+    "allowed": true
+  },
+  {
+    "namespace": "storefront",
+    "verb": "create",
+    "resource": "httproutes.gateway.networking.k8s.io",
+    "allowed": true
+  },
+  {
+    "namespace": "storefront",
+    "verb": "create",
+    "resource": "jobs.batch",
+    "allowed": true
+  },
+  {
+    "namespace": "storefront",
+    "verb": "create",
+    "resource": "limitranges",
+    "allowed": false
+  },
+  {
+    "namespace": "storefront",
+    "verb": "create",
+    "resource": "networkpolicies.networking.k8s.io",
+    "allowed": false
+  },
+  {
+    "namespace": "storefront",
+    "verb": "create",
+    "resource": "poddisruptionbudgets.policy",
+    "allowed": true
+  },
+  {
+    "namespace": "storefront",
+    "verb": "create",
+    "resource": "pods",
+    "allowed": false
+  },
+  {
+    "namespace": "storefront",
+    "verb": "create",
+    "resource": "policyexceptions.kyverno.io",
+    "allowed": false
+  },
+  {
+    "namespace": "storefront",
+    "verb": "create",
+    "resource": "resourcequotas",
+    "allowed": false
+  },
+  {
+    "namespace": "storefront",
+    "verb": "create",
+    "resource": "rolebindings.rbac.authorization.k8s.io",
+    "allowed": false
+  },
+  {
+    "namespace": "storefront",
+    "verb": "create",
+    "resource": "roles.rbac.authorization.k8s.io",
+    "allowed": false
+  },
+  {
+    "namespace": "storefront",
+    "verb": "create",
+    "resource": "secrets",
+    "allowed": false
+  },
+  {
+    "namespace": "storefront",
+    "verb": "get",
+    "resource": "secrets",
+    "allowed": false
+  },
+  {
+    "namespace": "storefront",
+    "verb": "create",
+    "resource": "serviceaccounts",
+    "allowed": true
+  },
+  {
+    "namespace": "storefront",
+    "verb": "create",
+    "resource": "services",
+    "allowed": true
+  },
+  {
+    "namespace": "storefront",
+    "verb": "create",
+    "resource": "statefulsets.apps",
+    "allowed": true
+  }
+]

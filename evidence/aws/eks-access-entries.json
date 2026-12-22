@@ -142,6 +142,27 @@
     ]
   },
   {
+    "principalArn": "arn:aws:iam::<sandbox-account-id>:role/k8sht-session/k8sht-argocd-capability",
+    "associatedAccessPolicies": [
+      {
+        "policyArn": "arn:aws:eks::aws:cluster-access-policy/AmazonEKSArgoCDClusterPolicy",
+        "accessScope": {
+          "type": "cluster",
+          "namespaces": []
+        }
+      },
+      {
+        "policyArn": "arn:aws:eks::aws:cluster-access-policy/AmazonEKSArgoCDPolicy",
+        "accessScope": {
+          "type": "namespace",
+          "namespaces": [
+            "argocd"
+          ]
+        }
+      }
+    ]
+  },
+  {
     "principalArn": "arn:aws:iam::<sandbox-account-id>:role/k8sht-session/k8sht-eks-node",
     "associatedAccessPolicies": [
       {

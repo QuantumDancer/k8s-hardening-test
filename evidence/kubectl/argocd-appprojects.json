@@ -1,0 +1,220 @@
+[
+  {
+    "name": "payments",
+    "spec": {
+      "clusterResourceWhitelist": [],
+      "description": "Team deploys its signed team artifact into its own namespace.",
+      "destinations": [
+        {
+          "name": "in-cluster",
+          "namespace": "payments"
+        }
+      ],
+      "namespaceResourceWhitelist": [
+        {
+          "group": "apps",
+          "kind": "Deployment"
+        },
+        {
+          "group": "apps",
+          "kind": "StatefulSet"
+        },
+        {
+          "group": "batch",
+          "kind": "Job"
+        },
+        {
+          "group": "batch",
+          "kind": "CronJob"
+        },
+        {
+          "group": "",
+          "kind": "Service"
+        },
+        {
+          "group": "",
+          "kind": "ConfigMap"
+        },
+        {
+          "group": "",
+          "kind": "ServiceAccount"
+        },
+        {
+          "group": "networking.k8s.aws",
+          "kind": "ApplicationNetworkPolicy"
+        },
+        {
+          "group": "gateway.networking.k8s.io",
+          "kind": "HTTPRoute"
+        },
+        {
+          "group": "autoscaling",
+          "kind": "HorizontalPodAutoscaler"
+        },
+        {
+          "group": "policy",
+          "kind": "PodDisruptionBudget"
+        },
+        {
+          "group": "security.istio.io",
+          "kind": "AuthorizationPolicy"
+        }
+      ],
+      "orphanedResources": {
+        "warn": true
+      },
+      "roles": [
+        {
+          "description": "Get, sync, restart a Deployment and delete Pods in the team's project.",
+          "groups": [
+            "<payments-lead-group-id>",
+            "<platform-engineer-group-id>"
+          ],
+          "name": "lead",
+          "policies": [
+            "p, proj:payments:lead, applications, get, payments/*, allow",
+            "p, proj:payments:lead, applications, sync, payments/*, allow",
+            "p, proj:payments:lead, applications, action/apps/Deployment/restart, payments/*, allow",
+            "p, proj:payments:lead, applications, delete/*/Pod/*/*, payments/*, allow"
+          ]
+        },
+        {
+          "description": "Get and sync in the team's project.",
+          "groups": [
+            "<payments-developer-group-id>"
+          ],
+          "name": "developer",
+          "policies": [
+            "p, proj:payments:developer, applications, get, payments/*, allow",
+            "p, proj:payments:developer, applications, sync, payments/*, allow"
+          ]
+        },
+        {
+          "description": "Read the team's project.",
+          "groups": [
+            "<it-security-group-id>"
+          ],
+          "name": "auditor",
+          "policies": [
+            "p, proj:payments:auditor, applications, get, payments/*, allow"
+          ]
+        }
+      ],
+      "sourceNamespaces": [
+        "argocd"
+      ],
+      "sourceRepos": [
+        "oci://ghcr.io/quantumdancer/k8s-hardening-test-team-payments"
+      ]
+    }
+  },
+  {
+    "name": "storefront",
+    "spec": {
+      "clusterResourceWhitelist": [],
+      "description": "Team deploys its signed team artifact into its own namespace.",
+      "destinations": [
+        {
+          "name": "in-cluster",
+          "namespace": "storefront"
+        }
+      ],
+      "namespaceResourceWhitelist": [
+        {
+          "group": "apps",
+          "kind": "Deployment"
+        },
+        {
+          "group": "apps",
+          "kind": "StatefulSet"
+        },
+        {
+          "group": "batch",
+          "kind": "Job"
+        },
+        {
+          "group": "batch",
+          "kind": "CronJob"
+        },
+        {
+          "group": "",
+          "kind": "Service"
+        },
+        {
+          "group": "",
+          "kind": "ConfigMap"
+        },
+        {
+          "group": "",
+          "kind": "ServiceAccount"
+        },
+        {
+          "group": "networking.k8s.aws",
+          "kind": "ApplicationNetworkPolicy"
+        },
+        {
+          "group": "gateway.networking.k8s.io",
+          "kind": "HTTPRoute"
+        },
+        {
+          "group": "autoscaling",
+          "kind": "HorizontalPodAutoscaler"
+        },
+        {
+          "group": "policy",
+          "kind": "PodDisruptionBudget"
+        },
+        {
+          "group": "security.istio.io",
+          "kind": "AuthorizationPolicy"
+        }
+      ],
+      "orphanedResources": {
+        "warn": true
+      },
+      "roles": [
+        {
+          "description": "Get, sync, restart a Deployment and delete Pods in the team's project.",
+          "groups": [
+            "<storefront-lead-group-id>",
+            "<platform-engineer-group-id>"
+          ],
+          "name": "lead",
+          "policies": [
+            "p, proj:storefront:lead, applications, get, storefront/*, allow",
+            "p, proj:storefront:lead, applications, sync, storefront/*, allow",
+            "p, proj:storefront:lead, applications, action/apps/Deployment/restart, storefront/*, allow",
+            "p, proj:storefront:lead, applications, delete/*/Pod/*/*, storefront/*, allow"
+          ]
+        },
+        {
+          "description": "Get and sync in the team's project.",
+          "groups": [
+            "<storefront-developer-group-id>"
+          ],
+          "name": "developer",
+          "policies": [
+            "p, proj:storefront:developer, applications, get, storefront/*, allow",
+            "p, proj:storefront:developer, applications, sync, storefront/*, allow"
+          ]
+        },
+        {
+          "description": "Read the team's project.",
+          "groups": [
+            "<it-security-group-id>"
+          ],
+          "name": "auditor",
+          "policies": [
+            "p, proj:storefront:auditor, applications, get, storefront/*, allow"
+          ]
+        }
+      ],
+      "sourceNamespaces": [
+        "argocd"
+      ],
+      "sourceRepos": [
+        "oci://ghcr.io/quantumdancer/k8s-hardening-test-team-storefront"
+      ]
+    }
+  }
+]

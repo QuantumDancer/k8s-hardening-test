@@ -1,0 +1,58 @@
+{
+  "capabilityName": "argocd",
+  "type": "ARGOCD",
+  "status": "ACTIVE",
+  "version": "3.5.4-eks-5",
+  "deletePropagationPolicy": "RETAIN",
+  "roleArn": "arn:aws:iam::<sandbox-account-id>:role/k8sht-session/k8sht-argocd-capability",
+  "namespace": "argocd",
+  "rbacRoleMappings": [
+    {
+      "role": "VIEWER",
+      "identities": [
+        {
+          "id": "<storefront-lead-group-id>",
+          "type": "SSO_GROUP"
+        },
+        {
+          "id": "<platform-engineer-group-id>",
+          "type": "SSO_GROUP"
+        },
+        {
+          "id": "<storefront-developer-group-id>",
+          "type": "SSO_GROUP"
+        },
+        {
+          "id": "<payments-lead-group-id>",
+          "type": "SSO_GROUP"
+        },
+        {
+          "id": "<payments-developer-group-id>",
+          "type": "SSO_GROUP"
+        },
+        {
+          "id": "<it-security-group-id>",
+          "type": "SSO_GROUP"
+        }
+      ]
+    }
+  ],
+  "accessPolicies": [
+    {
+      "policyArn": "arn:aws:eks::aws:cluster-access-policy/AmazonEKSArgoCDClusterPolicy",
+      "accessScope": {
+        "type": "cluster",
+        "namespaces": []
+      }
+    },
+    {
+      "policyArn": "arn:aws:eks::aws:cluster-access-policy/AmazonEKSArgoCDPolicy",
+      "accessScope": {
+        "type": "namespace",
+        "namespaces": [
+          "argocd"
+        ]
+      }
+    }
+  ]
+}

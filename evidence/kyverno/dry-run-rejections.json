@@ -73,6 +73,255 @@
     "message": "Error from server: error when creating \"STDIN\": admission webhook \"vpol.validate.kyverno.svc-fail-7ddc4899\" denied the request: Policy disallow-workloads-in-default failed: CIS-EKSAM-1.1.0 4.5.2: Deployment web-in-default is in the default namespace. Fix: deploy it in a namespace that belongs to its team."
   },
   {
+    "case": "a Deployment on the default ServiceAccount in a team namespace",
+    "request": {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "default-sa-probe",
+        "namespace": "storefront"
+      },
+      "spec": {
+        "replicas": 1,
+        "selector": {
+          "matchLabels": {
+            "app": "default-sa-probe"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "default-sa-probe"
+            }
+          },
+          "spec": {
+            "securityContext": {
+              "runAsNonRoot": true,
+              "runAsUser": 65535,
+              "seccompProfile": {
+                "type": "RuntimeDefault"
+              }
+            },
+            "containers": [
+              {
+                "name": "app",
+                "image": "registry.k8s.io/pause:3.10.1",
+                "securityContext": {
+                  "allowPrivilegeEscalation": false,
+                  "capabilities": {
+                    "drop": [
+                      "ALL"
+                    ]
+                  }
+                },
+                "resources": {
+                  "requests": {
+                    "cpu": "10m",
+                    "memory": "16Mi"
+                  },
+                  "limits": {
+                    "memory": "16Mi"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "message": "Error from server: error when creating \"STDIN\": admission webhook \"vpol.validate.kyverno.svc-fail-493cb1a3\" denied the request: Policy disallow-team-default-service-account failed: CIS-EKSAM-1.1.0 4.1.5: Pod default-sa-probe runs as the default ServiceAccount of namespace storefront. Fix: create a ServiceAccount for the workload and set serviceAccountName to it."
+  },
+  {
+    "case": "a Deployment setting automountServiceAccountToken itself in a team namespace",
+    "request": {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "token-probe",
+        "namespace": "storefront"
+      },
+      "spec": {
+        "replicas": 1,
+        "selector": {
+          "matchLabels": {
+            "app": "token-probe"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "token-probe"
+            }
+          },
+          "spec": {
+            "securityContext": {
+              "runAsNonRoot": true,
+              "runAsUser": 65535,
+              "seccompProfile": {
+                "type": "RuntimeDefault"
+              }
+            },
+            "containers": [
+              {
+                "name": "app",
+                "image": "registry.k8s.io/pause:3.10.1",
+                "securityContext": {
+                  "allowPrivilegeEscalation": false,
+                  "capabilities": {
+                    "drop": [
+                      "ALL"
+                    ]
+                  }
+                },
+                "resources": {
+                  "requests": {
+                    "cpu": "10m",
+                    "memory": "16Mi"
+                  },
+                  "limits": {
+                    "memory": "16Mi"
+                  }
+                }
+              }
+            ],
+            "serviceAccountName": "evidence-probe",
+            "automountServiceAccountToken": true
+          }
+        }
+      }
+    },
+    "message": "Error from server: error when creating \"STDIN\": admission webhook \"vpol.validate.kyverno.svc-fail-493cb1a3\" denied the request: Policy disallow-team-pod-token-mount failed: CIS-EKSAM-1.1.0 4.1.6: Pod token-probe sets automountServiceAccountToken to true, which overrides its ServiceAccount's choice. Fix: remove the field from the pod and, if the workload needs the API, set automountServiceAccountToken: true on its own ServiceAccount."
+  },
+  {
+    "case": "a Deployment that opts out of the mesh in a team namespace",
+    "request": {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "mesh-opt-out",
+        "namespace": "storefront"
+      },
+      "spec": {
+        "replicas": 1,
+        "selector": {
+          "matchLabels": {
+            "app": "mesh-opt-out"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "mesh-opt-out",
+              "istio.io/dataplane-mode": "none"
+            }
+          },
+          "spec": {
+            "securityContext": {
+              "runAsNonRoot": true,
+              "runAsUser": 65535,
+              "seccompProfile": {
+                "type": "RuntimeDefault"
+              }
+            },
+            "containers": [
+              {
+                "name": "app",
+                "image": "registry.k8s.io/pause:3.10.1",
+                "securityContext": {
+                  "allowPrivilegeEscalation": false,
+                  "capabilities": {
+                    "drop": [
+                      "ALL"
+                    ]
+                  }
+                },
+                "resources": {
+                  "requests": {
+                    "cpu": "10m",
+                    "memory": "16Mi"
+                  },
+                  "limits": {
+                    "memory": "16Mi"
+                  }
+                }
+              }
+            ],
+            "serviceAccountName": "evidence-probe"
+          }
+        }
+      }
+    },
+    "message": "Error from server: error when creating \"STDIN\": admission webhook \"vpol.validate.kyverno.svc-fail-493cb1a3\" denied the request: Policy disallow-mesh-opt-out failed: OWASP-K8S-2025 K07: Pod mesh-opt-out sets istio.io/dataplane-mode to none, which takes it out of the mesh, so it would accept and send plaintext. Fix: remove the istio.io/dataplane-mode label from the pod, so that it keeps the namespace's ambient enrollment."
+  },
+  {
+    "case": "a Deployment tolerating the platform taint in a team namespace",
+    "request": {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "platform-toleration-probe",
+        "namespace": "storefront"
+      },
+      "spec": {
+        "replicas": 1,
+        "selector": {
+          "matchLabels": {
+            "app": "platform-toleration-probe"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "platform-toleration-probe"
+            }
+          },
+          "spec": {
+            "securityContext": {
+              "runAsNonRoot": true,
+              "runAsUser": 65535,
+              "seccompProfile": {
+                "type": "RuntimeDefault"
+              }
+            },
+            "containers": [
+              {
+                "name": "app",
+                "image": "registry.k8s.io/pause:3.10.1",
+                "securityContext": {
+                  "allowPrivilegeEscalation": false,
+                  "capabilities": {
+                    "drop": [
+                      "ALL"
+                    ]
+                  }
+                },
+                "resources": {
+                  "requests": {
+                    "cpu": "10m",
+                    "memory": "16Mi"
+                  },
+                  "limits": {
+                    "memory": "16Mi"
+                  }
+                }
+              }
+            ],
+            "serviceAccountName": "evidence-probe",
+            "tolerations": [
+              {
+                "key": "k8s-hardening-test/pool",
+                "operator": "Equal",
+                "value": "platform",
+                "effect": "NoSchedule"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "message": "Error from server: error when creating \"STDIN\": admission webhook \"vpol.validate.kyverno.svc-fail-493cb1a3\" denied the request: Policy disallow-team-platform-pool failed: OWASP-K8S-2025 K07: Pod platform-toleration-probe tolerates the platform pool's taint (k8s-hardening-test/pool), which would let it run beside the platform's controllers. Fix: remove the toleration; team pods run on the product pool."
+  },
+  {
     "case": "a Deployment without allowPrivilegeEscalation in the kube-bench namespace",
     "request": {
       "apiVersion": "apps/v1",
@@ -106,6 +355,57 @@
       }
     },
     "message": "Error from server: error when creating \"STDIN\": admission webhook \"vpol.validate.kyverno.svc-fail-ffb7f9d4\" denied the request: Policy require-no-privilege-escalation failed: CIS-EKSAM-1.1.0 4.2.5: Deployment no-escalation-probe has a container without allowPrivilegeEscalation set to false (probe). Fix: set securityContext.allowPrivilegeEscalation to false on every container."
+  },
+  {
+    "case": "a Deployment without requests in a team namespace",
+    "request": {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "no-requests-probe",
+        "namespace": "storefront"
+      },
+      "spec": {
+        "replicas": 1,
+        "selector": {
+          "matchLabels": {
+            "app": "no-requests-probe"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "no-requests-probe"
+            }
+          },
+          "spec": {
+            "securityContext": {
+              "runAsNonRoot": true,
+              "runAsUser": 65535,
+              "seccompProfile": {
+                "type": "RuntimeDefault"
+              }
+            },
+            "containers": [
+              {
+                "name": "app",
+                "image": "registry.k8s.io/pause:3.10.1",
+                "securityContext": {
+                  "allowPrivilegeEscalation": false,
+                  "capabilities": {
+                    "drop": [
+                      "ALL"
+                    ]
+                  }
+                }
+              }
+            ],
+            "serviceAccountName": "evidence-probe"
+          }
+        }
+      }
+    },
+    "message": "Error from server: error when creating \"STDIN\": admission webhook \"vpol.validate.kyverno.svc-fail-493cb1a3\" denied the request: Policy require-team-pod-resources failed: OWASP-K8S-2025 K01: Pod no-requests-probe has containers without CPU and memory requests and a memory limit (app). Fix: set resources.requests.cpu, resources.requests.memory and resources.limits.memory on every container and init container."
   },
   {
     "case": "a Namespace without a PSA level",
@@ -159,44 +459,6 @@
       }
     },
     "message": "Error from server: error when creating \"STDIN\": admission webhook \"vpol.validate.kyverno.svc-fail-a80457fe\" denied the request: Policy disallow-node-exposing-services failed: OWASP-K8S-2025 K06: Service nodeport-service has type NodePort, which exposes it outside the platform Gateway. Fix: use type ClusterIP and expose the service through the platform Gateway."
-  },
-  {
-    "case": "a Pod that opts out of the mesh in a team namespace",
-    "request": {
-      "apiVersion": "v1",
-      "kind": "Pod",
-      "metadata": {
-        "name": "mesh-opt-out",
-        "namespace": "storefront",
-        "labels": {
-          "istio.io/dataplane-mode": "none"
-        }
-      },
-      "spec": {
-        "securityContext": {
-          "runAsNonRoot": true,
-          "runAsUser": 65535,
-          "seccompProfile": {
-            "type": "RuntimeDefault"
-          }
-        },
-        "containers": [
-          {
-            "name": "app",
-            "image": "registry.k8s.io/pause:3.10.1",
-            "securityContext": {
-              "allowPrivilegeEscalation": false,
-              "capabilities": {
-                "drop": [
-                  "ALL"
-                ]
-              }
-            }
-          }
-        ]
-      }
-    },
-    "message": "Error from server: error when creating \"STDIN\": admission webhook \"vpol.validate.kyverno.svc-fail-493cb1a3\" denied the request: Policy disallow-mesh-opt-out failed: OWASP-K8S-2025 K07: Pod mesh-opt-out sets istio.io/dataplane-mode to none, which takes it out of the mesh, so it would accept and send plaintext. Fix: remove the istio.io/dataplane-mode label from the pod, so that it keeps the namespace's ambient enrollment."
   },
   {
     "case": "a hostPID Pod under another name in the kube-bench namespace",
