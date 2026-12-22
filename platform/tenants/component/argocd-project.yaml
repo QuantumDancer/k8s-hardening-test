@@ -51,6 +51,12 @@ spec:
       policies:
         - p, proj:team:developer, applications, get, team/*, allow
         - p, proj:team:developer, applications, sync, team/*, allow
+    - name: auditor
+      description: Read the team's project.
+      groups:
+        - ${group_id_it_security}
+      policies:
+        - p, proj:team:auditor, applications, get, team/*, allow
 ---
 # The foreground finalizer deletes what the Application deployed before the Application itself, so
 # stop.sh's deletion of `tenants` empties each team namespace while the capability still runs.

@@ -52,6 +52,7 @@ replacements:
           - spec.roles.0.policies.3
           - spec.roles.1.policies.0
           - spec.roles.1.policies.1
+          - spec.roles.2.policies.0
         options:
           delimiter: ":"
           index: 1
@@ -100,6 +101,7 @@ replacements:
           - spec.roles.0.policies.3
           - spec.roles.1.policies.0
           - spec.roles.1.policies.1
+          - spec.roles.2.policies.0
         options:
           delimiter: ", "
           index: 4

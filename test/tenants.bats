@@ -138,6 +138,15 @@ namespace_doc() {
   done
 }
 
+@test "IT security only reads each team's project, bound to the IT security group" {
+  for team in storefront payments; do
+    project=$(doc AppProject "$team" argocd)
+    [[ "$(yq -r '.spec.roles[] | select(.name == "auditor") | .groups | join(",")' "$project")" == '${group_id_it_security}' ]]
+    policies=$(yq -r '.spec.roles[] | select(.name == "auditor") | .policies[]' "$project")
+    [[ "$policies" == "p, proj:$team:auditor, applications, get, $team/*, allow" ]]
+  done
+}
+
 @test "each team's Application follows the branch tag of its own artifact and syncs with prune and self-heal, without creating the namespace" {
   for team in storefront payments; do
     app=$(doc Application "$team" argocd)
