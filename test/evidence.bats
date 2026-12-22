@@ -338,6 +338,7 @@ case "$1" in
     ;;
   delete)
     if [[ "$2" == pod ]]; then rm -f "$KSTATE/Pod-$3.json"; exit 0; fi
+    [[ "$2" == job/pod-identity-smoke ]] && exit 0
     if [[ "$2" == networkpolicy ]]; then rm -f "$KSTATE/NetworkPolicy-$3.json"; exit 0; fi
     if [[ "$2" == clusternetworkpolicies.networking.k8s.aws ]]; then
       for name in "${@:3}"; do [[ "$name" == --* ]] || rm -f "$KSTATE/ClusterNetworkPolicy-$name.json"; done
@@ -2144,6 +2145,16 @@ TEXT
     "payments/pod-identity-smoke payments k8sht-payments-payments arn:aws:sts::<sandbox-account-id>:assumed-role/k8sht-payments-payments/<session>" ]]
   [[ "$(cat "$identity")" != *eks-k8sht-pod-identity-smoke* ]]
   run ! grep -e "$ACCOUNT" "$identity"
+}
+
+@test "the smoke Job is re-run for the evidence, since a finished pod goes with its consolidated node" {
+  run "$EVIDENCE"
+  ((status == 0))
+  local delete create complete
+  delete=$(grep -n -- "--context k8sht delete job/pod-identity-smoke -n payments" "$KUBECTL_CALLS" | cut -d: -f1)
+  create=$(grep -n -- "--context k8sht wait --for=create job/pod-identity-smoke -n payments" "$KUBECTL_CALLS" | cut -d: -f1)
+  complete=$(grep -n -- "--context k8sht wait --for=condition=Complete job/pod-identity-smoke -n payments" "$KUBECTL_CALLS" | cut -d: -f1)
+  ((delete < create && create < complete))
 }
 
 @test "a smoke Job that ran as another role, or printed no identity, fails the run and writes no file" {

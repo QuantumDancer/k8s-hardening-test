@@ -281,6 +281,10 @@ evidence_write kubectl/argocd-applications.json <<<"$applications"
 # Controls: OWASP-K8S-2025 K08
 pod_identity_job=pod-identity-smoke
 pod_identity_role=k8sht-payments-payments
+# Auto Mode consolidates the node a finished Job ran on, and its pod and log go with it (seen live
+# 2026-12-22), so the Job runs again: Argo CD's self-heal recreates it within seconds.
+kubectl_session delete "job/$pod_identity_job" -n payments --wait=true
+kubectl_session wait --for=create "job/$pod_identity_job" -n payments --timeout=3m
 kubectl_session wait --for=condition=Complete "job/$pod_identity_job" -n payments --timeout=5m
 pod_identity_log=$(kubectl_session logs "job/$pod_identity_job" -n payments)
 pod_identity_caller=$(jq -n --arg job "payments/$pod_identity_job" --arg role "$pod_identity_role" --argjson caller "$pod_identity_log" '
