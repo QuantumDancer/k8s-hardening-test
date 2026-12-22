@@ -13,6 +13,8 @@ Monitor, re-armed while the script runs. That is the one place this agent detach
 run under the harness's task tracking, which `nohup`, `setsid` or a trailing `&` would escape.
 Never cap a start or stop with `timeout`: an interrupt during an apply leaves state half-built.
 
+An expired or short SSO token is yours to refresh, as `live-phases.md`, "Gating", says.
+
 You diagnose with read-only commands. A fix to code, manifests or state is the orchestrator's:
 record the diagnosis with its evidence (log lines, command output) in the handover file and stop.
 

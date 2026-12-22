@@ -78,3 +78,15 @@ setup() {
   [[ "$output" != *"ok 1 a failing"* ]]
   [[ "$output" != *"ok 2 error handling"* ]]
 }
+
+@test "the default check covers what the ticket changed: check-changed from the old tip" {
+  before=$(git rev-parse integration)
+  unset INTEGRATE_CHECK
+  mkdir -p "$BATS_TEST_TMPDIR/bin"
+  # shellcheck disable=SC2016 # the stub expands them
+  printf '#!/usr/bin/env bash\necho "$*" >"$BATS_TEST_TMPDIR/mise-calls"\n' >"$BATS_TEST_TMPDIR/bin/mise"
+  chmod +x "$BATS_TEST_TMPDIR/bin/mise"
+  PATH="$BATS_TEST_TMPDIR/bin:$PATH" run "$INTEGRATE" ticket integration
+  [ "$status" -eq 0 ]
+  [ "$(cat "$BATS_TEST_TMPDIR/mise-calls")" = "run check-changed $before" ]
+}

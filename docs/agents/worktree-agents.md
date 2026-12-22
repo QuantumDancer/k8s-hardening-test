@@ -13,8 +13,8 @@ prefixes, Git with `-C`, `-c` or `GIT_CONFIG_*`, and any chain that contains Git
 pass:
 
 - **Commands:** one simple command per Bash call, run from the worktree root. A pipe into a filter
-  passes (`mise run check 2>&1 | tail -15`); Git always runs alone (`git log -1`, not
-  `mise run check; git log -1`).
+  passes (`mise run check-changed 2>&1 | tail -15`); Git always runs alone (`git log -1`, not
+  `mise run check-changed; git log -1`).
 - **Files:** read with Read, create with Write and change with Edit, not `cat`, `sed -i` or
   `python3 - <<EOF`.
 - **Commits:** write the message to `tmp/<name>.txt` with Write, then run
@@ -41,5 +41,6 @@ checkout that has the integration branch checked out:
 
 It refuses unless that branch is checked out and the tree is clean, fast-forwards (when it cannot,
 it names the fix: the implementer merges the integration tip into the ticket branch first), runs
-`mise run check`, and pushes only after a pass. It prints one line, plus the failing lines when the
-check fails.
+`mise run check-changed` over what the ticket changed, and pushes only after a pass. It prints one
+line, plus the failing lines when the check fails. An implementer runs the same check, not the full
+suite: CI runs that on each push, and the orchestrator once at the end of the increment.

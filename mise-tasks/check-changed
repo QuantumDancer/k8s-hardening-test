@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+#MISE description="Run the quick checks and only the bats files a change affects: check-changed [base]"
+set -euo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+affected=$(scripts/affected-tests.sh "$@")
+
+tasks=()
+for task in mise-tasks/check/*; do
+  [[ "$task" == */test ]] || tasks+=("check:$(basename "$task")" :::)
+done
+mise run "${tasks[@]:0:${#tasks[@]}-1}"
+
+if [[ -n "$affected" ]]; then
+  mapfile -t files <<<"$affected"
+  echo "check-changed: running ${files[*]}"
+  bats --jobs "$(nproc)" --parallel-binary-name rush "${files[@]}"
+else
+  echo "check-changed: no bats file names what changed."
+fi
+echo "check-changed: passed. The full suite is \`mise run check\`, run once at the end."

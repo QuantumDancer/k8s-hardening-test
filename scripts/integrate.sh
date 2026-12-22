@@ -3,7 +3,6 @@ set -euo pipefail
 
 ticket=${1:?usage: integrate.sh <ticket-branch> <integration-branch>}
 integration=${2:?usage: integrate.sh <ticket-branch> <integration-branch>}
-check=${INTEGRATE_CHECK:-mise run check}
 
 current=$(git branch --show-current)
 if [[ $current != "$integration" ]]; then
@@ -25,6 +24,7 @@ if ! git merge-base --is-ancestor "$integration" "$ticket"; then
   echo "then its checks, and integrate again." >&2
   exit 1
 fi
+check=${INTEGRATE_CHECK:-mise run check-changed $(git rev-parse HEAD)}
 git merge --ff-only --quiet "$ticket"
 
 log=$(mktemp)

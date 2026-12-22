@@ -72,6 +72,10 @@ if [[ "$1 $2" == "configure get" ]]; then
     printf '%s\n' "$STUB_SSO_SESSION"
     exit 0
   fi
+  if [[ "$*" == "configure get sso_session --profile k8sht-"*-test && "$5" != "${STUB_NO_PROFILE:-}" ]]; then
+    echo example-test-sso
+    exit 0
+  fi
   exit 1
 fi
 case "$1 $2" in
@@ -203,6 +207,7 @@ STUB
 #!/usr/bin/env bash
 echo "$*" >>"$GIT_CALLS"
 case "$*" in
+  *"--git-common-dir") echo "$BATS_TEST_TMPDIR/checkout/.git" && exit 0 ;;
   *"ls-remote https://"*" refs/heads/"*)
     if [[ -n "${STUB_LS_REMOTE_EXIT:-}" ]]; then
       echo "fatal: unable to access: Could not resolve host" >&2
@@ -233,7 +238,16 @@ case "$*" in
 esac
 exit 1
 STUB
-  chmod +x "$BATS_TEST_TMPDIR/bin/flux" "$BATS_TEST_TMPDIR/bin/git"
+  mkdir -p "$BATS_TEST_TMPDIR/checkout"
+  echo 'workstation-ip=203.0.113.7' >"$BATS_TEST_TMPDIR/checkout/confidential-values"
+  unset STUB_EGRESS_IP STUB_CURL_EXIT STUB_NO_PROFILE
+  cat >"$BATS_TEST_TMPDIR/bin/curl" <<'STUB'
+#!/usr/bin/env bash
+[[ "${*: -1}" == https://checkip.amazonaws.com ]] || { echo "curl stub: unexpected call: $*" >&2; exit 1; }
+[[ -z "${STUB_CURL_EXIT:-}" ]] || exit "$STUB_CURL_EXIT"
+echo "${STUB_EGRESS_IP:-203.0.113.7}"
+STUB
+  chmod +x "$BATS_TEST_TMPDIR/bin/flux" "$BATS_TEST_TMPDIR/bin/git" "$BATS_TEST_TMPDIR/bin/curl"
   PATH="$BATS_TEST_TMPDIR/bin:$PATH"
 }
 
@@ -318,6 +332,29 @@ assert_refused() {
 @test "a sandbox profile without an sso_session is refused" {
   STUB_SSO_SESSION="" run "$START"
   assert_refused
+}
+
+@test "start refuses an egress IP that is not the workstation-ip value, printing neither, before anything is built" {
+  STUB_EGRESS_IP=203.0.113.99 run "$START"
+  ((status != 0))
+  [[ "$output" == *"Nothing was changed"*"<workstation-ip>"* && "$output" != *"203.0.113."* ]]
+  [[ ! -s "$TERRAGRUNT_CALLS" && -e "$CACHE" ]]
+}
+
+@test "start refuses when the egress IP or its expected value cannot be read" {
+  STUB_CURL_EXIT=28 run "$START"
+  ((status != 0))
+  [[ "$output" == *"checkip.amazonaws.com did not answer"* ]]
+  : >"$BATS_TEST_TMPDIR/checkout/confidential-values"
+  run "$START"
+  ((status != 0))
+  [[ "$output" == *"no value for <workstation-ip>"* ]]
+  [[ ! -s "$TERRAGRUNT_CALLS" ]]
+}
+
+@test "stop does not ask for the egress IP: a changed one must not keep the cluster running" {
+  STUB_EGRESS_IP=203.0.113.99 run "$STOP"
+  ((status == 0))
 }
 
 @test "start and stop refuse without a Cloudflare API token, naming where to get it, and change nothing" {
@@ -748,6 +785,27 @@ kubeconfig_with_profile() {
   echo "$output"
   ((status != 0))
   [[ "$output" == *"Could not read the SSO token's expiry"* ]]
+}
+
+@test "status says start.sh would refuse on a changed egress IP, without failing: a stop still runs" {
+  STUB_EGRESS_IP=203.0.113.99 run "$STATUS"
+  ((status == 0))
+  [[ "$output" == *"Workstation IP: start.sh would refuse."*"<workstation-ip>"* && "$output" != *"203.0.113."* ]]
+}
+
+@test "status names each persona whose test profile is missing" {
+  run "$STATUS"
+  [[ "$output" == *"Persona test profiles: all 6 present"* ]]
+  STUB_NO_PROFILE=k8sht-payments-lead-test run "$STATUS"
+  ((status == 0))
+  [[ "$output" == *"Persona test profiles: missing k8sht-payments-lead-test;"* ]]
+}
+
+@test "the personas are the identity unit's groups and the ones persona-check.sh knows" {
+  root="$BATS_TEST_DIRNAME/.."
+  personas=$(bash -c 'source "$1/scripts/session-lib.sh"; printf "%s\n" "${session_personas[@]}" | sort' _ "$root")
+  [[ "$personas" == "$(grep -oP '^\s+"\Kk8sht-[a-z-]+(?="\s+= ")' "$root/infra/modules/identity/main.tf" | sort -u)" ]]
+  [[ "$personas" == "$(grep -oP '^\s+\[\Kk8sht-[a-z-]+(?=\]=k8sht:)' "$root/scripts/persona-check.sh" | sort)" ]]
 }
 
 @test "status reports whether the cluster is up" {

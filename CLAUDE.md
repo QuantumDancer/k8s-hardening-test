@@ -31,6 +31,13 @@ extracted from them, to the repo; local extracts go in the gitignored `tmp/`. Is
 comments and the coverage matrix cite controls by ID and title (with the benchmark version) and
 quote at most a sentence where the wording matters.
 
+## Checks
+
+Prove a fix where it broke first: the one failing test, or the running cluster. Before a commit run
+`mise run check-changed` (the quick checks plus the bats files the change affects; pass a base commit
+to cover earlier commits). Run the full `mise run check` once, after the last commit of the work; CI
+runs it on every push to a PR, so open the draft PR early.
+
 ## Platform artifact
 
 A session's Flux syncs its branch's signed **platform artifact**, which CI publishes for `main` on
