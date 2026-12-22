@@ -339,6 +339,7 @@ case "$1" in
   delete)
     if [[ "$2" == pod ]]; then rm -f "$KSTATE/Pod-$3.json"; exit 0; fi
     [[ "$2" == job/pod-identity-smoke ]] && exit 0
+    if [[ "$2" == serviceaccount ]]; then rm -f "$KSTATE/ServiceAccount-$3.json"; exit 0; fi
     if [[ "$2" == networkpolicy ]]; then rm -f "$KSTATE/NetworkPolicy-$3.json"; exit 0; fi
     if [[ "$2" == clusternetworkpolicies.networking.k8s.aws ]]; then
       for name in "${@:3}"; do [[ "$name" == --* ]] || rm -f "$KSTATE/ClusterNetworkPolicy-$name.json"; done
@@ -1944,6 +1945,16 @@ TEXT
   local namespace
   namespace=$(jq -c 'select(.kind == "Namespace" and .metadata.name == "k8sht-evidence-netpol") | .metadata.labels' <<<"$(jq -c '.items[]' "$KUBECTL_APPLIED")")
   [[ "$namespace" == '{"pod-security.kubernetes.io/enforce":"privileged","pod-security.kubernetes.io/enforce-version":"latest","k8s-hardening-test/namespace-type":"platform","k8s-hardening-test/owner":"platform-engineering"}' ]]
+}
+
+@test "the probe and its target run as a token-less ServiceAccount of their own, removed with them, never as the default one" {
+  run "$EVIDENCE"
+  ((status == 0))
+  [[ "$(jq -r '.items[] | select(.kind == "Pod" and (.metadata.namespace | IN("storefront", "payments"))) | .spec.serviceAccountName' "$KUBECTL_APPLIED")" == $'evidence-probe\nevidence-probe' ]]
+  [[ "$(jq -r '.items[] | select(.kind == "ServiceAccount") | "\(.metadata.namespace)/\(.metadata.name) \(.automountServiceAccountToken)"' "$KUBECTL_APPLIED")" == \
+    $'storefront/evidence-probe false\npayments/evidence-probe false' ]]
+  grep -q -- "--context k8sht delete serviceaccount evidence-probe -n storefront" "$KUBECTL_CALLS"
+  grep -q -- "--context k8sht delete serviceaccount evidence-probe -n payments" "$KUBECTL_CALLS"
 }
 
 @test "the probe and its target meet PSA restricted in their team namespaces, on the product pool, with images pinned by digest" {

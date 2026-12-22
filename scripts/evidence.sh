@@ -714,12 +714,15 @@ segmentation_probe_namespace=storefront
 segmentation_target_namespace=payments
 segmentation_probe_pod=netpol-probe
 segmentation_target_pod=netpol-target
+segmentation_service_account=evidence-probe
 ordering_accept_policy=evidence-ordering-accept
 ordering_deny_policy=evidence-ordering-deny
 delete_segmentation_objects() {
   kubectl_session delete clusternetworkpolicies.networking.k8s.aws "$ordering_accept_policy" "$ordering_deny_policy" --ignore-not-found &&
     kubectl_session delete pod "$segmentation_probe_pod" -n "$segmentation_probe_namespace" --ignore-not-found --wait=true --timeout=5m &&
-    kubectl_session delete pod "$segmentation_target_pod" -n "$segmentation_target_namespace" --ignore-not-found --wait=true --timeout=5m
+    kubectl_session delete pod "$segmentation_target_pod" -n "$segmentation_target_namespace" --ignore-not-found --wait=true --timeout=5m &&
+    kubectl_session delete serviceaccount "$segmentation_service_account" -n "$segmentation_probe_namespace" --ignore-not-found &&
+    kubectl_session delete serviceaccount "$segmentation_service_account" -n "$segmentation_target_namespace" --ignore-not-found
 }
 
 segmentation_started=1
@@ -727,8 +730,14 @@ segmentation_started=1
   jq -n --argjson classification "$classification_labels" --arg netpol_namespace "$netpol_namespace" '{
     apiVersion: "v1", kind: "Namespace",
     metadata: {name: $netpol_namespace, labels: ({"pod-security.kubernetes.io/enforce": "privileged", "pod-security.kubernetes.io/enforce-version": "latest"} + $classification)}}'
-  session_restricted_pod "$segmentation_probe_pod" "$segmentation_probe_namespace" "$session_curl_image" 100 '["sleep", "3600"]'
-  session_restricted_pod "$segmentation_target_pod" "$segmentation_target_namespace" "$pause_image" 65535 null
+  for namespace in "$segmentation_probe_namespace" "$segmentation_target_namespace"; do
+    jq -n --arg name "$segmentation_service_account" --arg namespace "$namespace" \
+      '{apiVersion: "v1", kind: "ServiceAccount", metadata: {name: $name, namespace: $namespace}, automountServiceAccountToken: false}'
+  done
+  session_restricted_pod "$segmentation_probe_pod" "$segmentation_probe_namespace" "$session_curl_image" 100 '["sleep", "3600"]' |
+    jq --arg sa "$segmentation_service_account" '.spec.serviceAccountName = $sa'
+  session_restricted_pod "$segmentation_target_pod" "$segmentation_target_namespace" "$pause_image" 65535 null |
+    jq --arg sa "$segmentation_service_account" '.spec.serviceAccountName = $sa'
 } | jq -s '{apiVersion: "v1", kind: "List", items: .}' | kubectl_session apply -f -
 kubectl_session wait --for=condition=Ready "pod/$segmentation_probe_pod" -n "$segmentation_probe_namespace" --timeout=10m
 kubectl_session wait --for=condition=Ready "pod/$segmentation_target_pod" -n "$segmentation_target_namespace" --timeout=10m
