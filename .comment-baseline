@@ -27,6 +27,7 @@
 48 infra/modules/node-pools/main.tf
 18 infra/modules/provisioner/alert.tf
 25 infra/modules/provisioner/main.tf
+4 infra/modules/team-access/main.tf
 14 infra/modules/tunnel/main.tf
 23 infra/root.hcl
 2 infra/sandbox/account.hcl

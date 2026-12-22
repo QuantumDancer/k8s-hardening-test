@@ -174,6 +174,7 @@ STUB
   canned_can_i
   canned_team_access
   canned_tenancy
+  canned_pod_identity
   canned_webhooks
   canned_policy_reports
   canned_rejection
@@ -279,6 +280,7 @@ case "$1" in
   # `kubectl logs` merges stderr into stdout, so kube-bench's warnings come before its one-line
   # JSON report (seen live on 2026-12-06: the log's first line was not JSON).
   logs)
+    [[ "$*" == *"job/pod-identity-smoke"* ]] && { cat "$CANNED/pod-identity-smoke.log"; exit 0; }
     if [[ "$*" == *"app=ztunnel"* ]]; then
       grep -v -e "${STUB_DROP_ZTUNNEL:-no-such-line-placeholder}" "$CANNED/ztunnel.log" || true
       exit 0
@@ -546,6 +548,17 @@ canned_tenancy() {
     done
   done
   printf '%s\n' "- list deployments.apps" "- get nodes" "- list namespaces" >>"$CANNED/capability-allowed.txt"
+}
+
+# Stub, not recorded: `aws sts get-caller-identity`'s JSON from the docs; capture the real log next session.
+canned_pod_identity() {
+  cat >"$CANNED/pod-identity-smoke.log" <<JSON
+{
+    "UserId": "AROAEXAMPLEEXAMPLE1:eks-k8sht-pod-identity-smoke-0a1b2c3d-4e5f",
+    "Account": "$ACCOUNT",
+    "Arn": "arn:aws:sts::$ACCOUNT:assumed-role/k8sht-payments-payments/eks-k8sht-pod-identity-smoke-0a1b2c3d-4e5f"
+}
+JSON
 }
 
 canned_kubescape() {
@@ -2120,4 +2133,27 @@ TEXT
   [[ "$(jq -r '[.[] | .namespace] | unique | join(",")' "$access")" == "argocd,flux-system,kube-system" ]]
   [[ "$(jq -r '[.[] | .allowed] | unique | join(",")' "$access")" == false ]]
   [[ "$(jq -r '[.[] | .persona] | unique | join(",")' "$access")" == "payments-developer,payments-lead,storefront-developer,storefront-lead" ]]
+}
+
+@test "the smoke Job's caller identity is exported: the payments role, the account redacted, the session name left out" {
+  run "$EVIDENCE"
+  ((status == 0))
+  grep -q -- "--context k8sht wait --for=condition=Complete job/pod-identity-smoke -n payments" "$KUBECTL_CALLS"
+  local identity="$REPO/evidence/aws/pod-identity-caller-identity.json"
+  [[ "$(jq -r '"\(.job) \(.serviceAccount) \(.role) \(.arn)"' "$identity")" == \
+    "payments/pod-identity-smoke payments k8sht-payments-payments arn:aws:sts::<sandbox-account-id>:assumed-role/k8sht-payments-payments/<session>" ]]
+  [[ "$(cat "$identity")" != *eks-k8sht-pod-identity-smoke* ]]
+  run ! grep -e "$ACCOUNT" "$identity"
+}
+
+@test "a smoke Job that ran as another role, or printed no identity, fails the run and writes no file" {
+  sed -i 's|assumed-role/k8sht-payments-payments|assumed-role/k8sht-node|' "$CANNED/pod-identity-smoke.log"
+  run "$EVIDENCE"
+  ((status != 0))
+  [[ "$output" == *"k8sht-payments-payments"* ]]
+  [[ ! -e "$REPO/evidence/aws/pod-identity-caller-identity.json" ]]
+  echo 'Unable to locate credentials. You can configure credentials by running "aws configure".' >"$CANNED/pod-identity-smoke.log"
+  run "$EVIDENCE"
+  ((status != 0))
+  [[ ! -e "$REPO/evidence/aws/pod-identity-caller-identity.json" ]]
 }

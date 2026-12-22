@@ -50,9 +50,9 @@ dependency "tunnel" {
 # The network policies this unit applies are `ClusterNetworkPolicy`s, a CRD that only exists once
 # the `node-pools` unit has switched on Auto Mode's network policy controller (assumed, as the
 # docs do not say when the CRDs appear: `kubernetes_manifest` needs the CRD at plan time, so this
-# ordering is also the safe one). Nothing is read from that unit.
+# ordering is also the safe one). `team-access`: Pod Identity injects only into later pods.
 dependencies {
-  paths = ["../node-pools"]
+  paths = ["../node-pools", "../team-access"]
 }
 
 # Also orders the units: the capability's CRDs must exist before the `tenants` layer.

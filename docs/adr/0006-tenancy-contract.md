@@ -115,3 +115,14 @@ Application, so each team sees the other's Applications and live manifests (neve
 the Argo CD UI. The capability offers no narrower global role, so the coverage matrix records this
 cross-team read as an **exception**. Kubernetes RBAC still confines each team to its own namespace,
 and the evidence shows it.
+
+As amended in increment 6 (#153), the Pod Identity grant is the `team-access` unit: a map of team to
+ServiceAccount to an optional policy, with one IAM role and one association per entry. A role's
+trust admits `pods.eks.amazonaws.com` only when the session tags `kubernetes-namespace` and
+`kubernetes-service-account` name the entry, so another ServiceAccount or namespace cannot assume
+it even if it learns the role's ARN. The unit applies before the `flux` unit, because the Pod
+Identity webhook injects credentials only into pods created after their association exists. `payments`
+has the opt-in label and its one entry, `payments/payments`, has no permission policy yet. Its
+deploy directory holds a smoke Job (a pinned `aws-cli` image running `sts get-caller-identity`) and
+the `ApplicationNetworkPolicy` to the regional STS endpoint that only an opted-in namespace may
+write. Increment 7 (#36) removes or replaces the Job once team image admission lands.

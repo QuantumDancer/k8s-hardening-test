@@ -121,8 +121,12 @@ Istio ambient runs from the upstream Helm charts through Flux, with no platform 
   - the Admin `Deny`/`Accept` ordering: priority alone decides, see above
     ([admin-rule-ordering.json](../../evidence/network-policy/admin-rule-ordering.json))
   - the CPU cost of event logs on a node: measured in the integration session, 3 to 4 millicores
-  - still unverified: Pod Identity credentials from an ambient pod (no namespace carries the opt-in
-    label before increment 6), and SELinux on Bottlerocket with the chart defaults (not run)
+  - Pod Identity credentials from an ambient pod: built in increment 6 (#153), not yet observed.
+    `payments` carries the opt-in label and a smoke Job (`teams/payments/deploy/`) runs
+    `sts get-caller-identity` through an egress rule to the regional STS endpoint. The result goes
+    here after the first live run, and `mise run evidence` records the caller identity in
+    `evidence/aws/pod-identity-caller-identity.json`
+  - still unverified: SELinux on Bottlerocket with the chart defaults (not run)
 
 ## Considered Options
 

@@ -278,6 +278,17 @@ applications=$(jq "$jq_defs"'
     else $apps end' <<<"$applications_json")
 evidence_write kubectl/argocd-applications.json <<<"$applications"
 
+# Controls: OWASP-K8S-2025 K08
+pod_identity_job=pod-identity-smoke
+pod_identity_role=k8sht-payments-payments
+kubectl_session wait --for=condition=Complete "job/$pod_identity_job" -n payments --timeout=5m
+pod_identity_log=$(kubectl_session logs "job/$pod_identity_job" -n payments)
+pod_identity_caller=$(jq -n --arg job "payments/$pod_identity_job" --arg role "$pod_identity_role" --argjson caller "$pod_identity_log" '
+  if ($caller.Arn | test(":assumed-role/" + $role + "/[^/]+$")) then
+    {job: $job, serviceAccount: "payments", role: $role, arn: ($caller.Arn | sub("/[^/]+$"; "/<session>"))}
+  else error("the smoke Job did not run as the \($role) role: its caller is \($caller.Arn)") end')
+evidence_write aws/pod-identity-caller-identity.json <<<"$pod_identity_caller"
+
 projects_json=$(kubectl_session get appprojects.argoproj.io -n argocd -o json)
 jq '[.items[] | select(.metadata.name | IN("payments", "storefront")) | {name: .metadata.name, spec}] | sort_by(.name)' \
   <<<"$projects_json" | evidence_write kubectl/argocd-appprojects.json

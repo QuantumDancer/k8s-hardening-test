@@ -1,0 +1,13 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Value
+metadata:
+  name: values
+namespaces:
+  - apiVersion: v1
+    kind: Namespace
+    metadata:
+      name: payments
+      labels:
+        k8s-hardening-test/namespace-type: team
+        k8s-hardening-test/owner: payments
+        istio.io/dataplane-mode: ambient
