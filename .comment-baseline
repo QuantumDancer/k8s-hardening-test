@@ -113,6 +113,7 @@
 4 platform/tenants/component/persona-access.yaml
 8 platform/tenants/component/resource-bounds.yaml
 9 renovate.json5
+6 scripts/affected-tests.sh
 26 scripts/apply-github-settings.sh
 6 scripts/comment-ratchet.sh
 23 scripts/confidentiality-scan.sh

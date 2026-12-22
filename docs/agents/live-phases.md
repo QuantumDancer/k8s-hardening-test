@@ -43,9 +43,32 @@ run; the agent reports its diagnosis and records it in the handover file. `docs/
 
 ## Gating
 
-Every live phase starts with `mise run session:status`. A failure is the owner's to fix (usually
-`aws sso login --profile k8sht-sandbox`): the agent reports it and stops without starting the
-phase.
+Every live phase starts with `mise run session:status`.
+
+When the SSO token is expired or too short for the phase, the agent signs in itself:
+
+    timeout 90 aws sso login --profile k8sht-sandbox
+
+It opens the owner's browser, whose Identity Center session usually completes the sign-in unattended
+(7 seconds, 2026-12-22). When it times out, or the new token is still too short, the browser needs
+the owner: report it and stop without starting the phase. This holds for the sandbox profile only. A
+persona's test profile is always the owner's to sign in, in a private window.
+
+Any other line that says `start.sh` would refuse, or a missing persona profile before persona checks,
+is reported the same way before the phase starts.
+
+## Fixing what a live run finds
+
+The cluster is the fastest test there is, and its time is what costs. The orchestrator, in order:
+
+1. Applies the fix to the running cluster by hand and sees it work. Flux reverts a hand change to an
+   object it manages at its next reconcile, so look before that.
+2. Makes the same change in the repo, with a test that fails without it where one is possible, and
+   runs `mise run check-changed`.
+3. Pushes, and publishes only when the fix touches `clusters/`, `platform/` or `teams/`. A fix to a
+   script needs no publish.
+
+The full suite runs once, when the session is over.
 
 ## The handover file
 
