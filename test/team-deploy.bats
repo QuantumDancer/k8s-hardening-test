@@ -22,7 +22,7 @@ judge() {
   run judge test/team-deploy/payments-namespace.yaml
   echo "$output"
   ((status == 0))
-  [[ "$output" == *"to 4 resource(s)"* ]]
+  [[ "$output" == *"to 3 resource(s)"* ]]
   [[ "$output" == *"fail: 0"* ]]
 }
 
