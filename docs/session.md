@@ -117,8 +117,10 @@ the apply, `start.sh` waits up to 5 minutes (`K8SHT_FLUX_WAIT`) for the `access`
 and fails naming it otherwise; the other layers' states are printed, not waited for.
 `stop.sh` removes the `flux` unit from state instead of destroying it. While the cluster is up and
 the `k8sht` context exists, it also has Flux remove the platform layers first (ADR 0007): it
-suspends the `FluxInstance` and the root `flux-system` Kustomization, then deletes the `ingress` and `tenants`, `mesh`,
-`platform-services`, `policies` and `kyverno` Kustomizations in reverse `dependsOn` order, each
+suspends the `flux` layer, the `FluxInstance` and the root `flux-system` Kustomization, then
+deletes the `ingress`, `tenant-apps`, `tenants`, `mesh`, `platform-services`, `policies` and
+`kyverno` Kustomizations in reverse `dependsOn` order (`tenant-apps` before `tenants`, so that the
+Applications' finalizers empty the team namespaces while their AppProjects exist), each
 waiting until what it applied is gone. Otherwise a PodDisruptionBudget such as Kyverno's would
 block the nodes' drain once the NodePools are gone, and the NodeClass destroy would time out. A
 layer that does not finish within its `spec.timeout` plus a minute, or a failed suspension, is a
@@ -254,7 +256,7 @@ session name beside `impersonatedUser.username=platform-elevated`. The log arriv
 so it asks again for about three minutes (`K8SHT_AUDIT_ATTEMPTS` times `K8SHT_AUDIT_INTERVAL`
 seconds).
 
-To record at a session, with a cluster up and the `access` and `tenants` layers synced, for each
+To record at a session, with a cluster up and the `access`, `tenants` and `tenant-apps` layers synced, for each
 persona:
 
 ```sh

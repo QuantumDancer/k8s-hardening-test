@@ -1,0 +1,26 @@
+# Controls: OWASP-K8S-2025 K01, OWASP-K8S-2025 K02
+# `team` is replaced by the team's name (each team's kustomization.yaml).
+#
+# The foreground finalizer deletes what the Application deployed before the Application itself, so
+# stop.sh's deletion of this layer empties each team namespace while the capability still runs, and
+# while the `tenants` layer's AppProject, cluster Secret, `argocd-cm` and RoleBinding it needs exist.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: team
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: team
+  source:
+    repoURL: oci://ghcr.io/quantumdancer/k8s-hardening-test-team-team
+    path: .
+    targetRevision: ${flux_sync_tag}
+  destination:
+    name: in-cluster
+    namespace: team
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

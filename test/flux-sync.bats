@@ -93,7 +93,7 @@ module_labels() {
     grep -q 'name: flux-runtime-info' "$layer" || continue
     grep -q 'substituteFrom' "$layer"
   done
-  [[ "$(grep -l 'name: flux-runtime-info' clusters/sandbox/*.yaml | wc -l)" -eq 7 ]]
+  [[ "$(grep -l 'name: flux-runtime-info' clusters/sandbox/*.yaml | wc -l)" -eq 8 ]]
 }
 
 @test "no GitRepository source remains in clusters/ or platform/" {

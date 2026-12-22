@@ -11,7 +11,7 @@
   session_iam_path=/k8sht-session/
 
   # The names are declared in clusters/sandbox/; change both together.
-  session_flux_layers=(access kyverno policies platform-services mesh ingress tenants)
+  session_flux_layers=(access kyverno policies platform-services mesh ingress tenants tenant-apps)
   session_flux_wait_layer=access
   # infra/sandbox/eu-central-1/flux keeps its own copy of this default.
   session_flux_default_ref=main
@@ -140,7 +140,7 @@ session_begin() {
 # The artifact URL and the tag derivation (the branch with `/` replaced by `-`) are also written in
 # .github/workflows/publish.yml, infra/sandbox/eu-central-1/flux/terragrunt.hcl and
 # infra/modules/flux/main.tf; they cannot share code across languages, so change them together.
-# The platform artifact is the guard's one caller so far: its name, URL and the paths it holds.
+# The platform artifact: its name, URL and the paths it holds.
 session_platform_artifact_name='platform artifact'
 session_platform_artifact_url=oci://ghcr.io/quantumdancer/k8s-hardening-test-manifests
 session_platform_artifact_paths=(clusters platform)
@@ -148,6 +148,11 @@ session_platform_artifact_paths=(clusters platform)
 # directory (ADR 0006). The package names are also written in publish.yml; change them together.
 session_team_artifact_prefix=oci://ghcr.io/quantumdancer/k8s-hardening-test-team
 session_teams=(storefront payments)
+
+# Sets `session_team_artifact_args` to <team>'s artifact as `session_artifact_read` takes it.
+session_team_artifact() {
+  session_team_artifact_args=("$1 team artifact" "$session_team_artifact_prefix-$1" "teams/$1/deploy")
+}
 session_artifact_origin_url=https://github.com/QuantumDancer/k8s-hardening-test.git
 session_artifact_repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 
@@ -199,8 +204,8 @@ session_artifact_read() {
     return 0
   fi
   artifact_commit=${rev##*:}
-  # The artifact holds only the given paths (the platform artifact: clusters/ and platform/, see
-  # publish.yml), so a head that changed none of them needs no republish. `git diff` exits 128 when a commit is not in the local clone: stale.
+  # The artifact holds only the given paths: a head that changed none of them needs no republish.
+  # `git diff` exits 128 when a commit is not in the local clone: stale.
   if [[ "$artifact_commit" == "$origin_commit" ]] ||
     git -C "$session_artifact_repo_root" diff --quiet "$artifact_commit" "$origin_commit" -- "${artifact_paths[@]}" 2>/dev/null; then
     artifact_state=current
@@ -220,7 +225,7 @@ session_artifact_refusal() {
 }
 
 # There is no override, so the check cannot be left switched off.
-# `session_artifact_guard <script> <name> <url> <path>...`; start.sh passes the platform artifact.
+# `session_artifact_guard <script> <name> <url> <path>...`; start.sh passes each artifact in turn.
 session_artifact_guard() {
   local script=$1 why local_commit relation
   shift
@@ -246,10 +251,9 @@ session_artifact_guard() {
 
 # The budget is about 1.3 times the measured create time of the EKS cluster (696 s), twice its
 # destroy (189 s), the capability's create (363 s, its destroy is unmeasured), and 5 minutes for the
-# rest (every other resource took under two minutes). The
-# bootstrap's Helm release gets 5: its module's `timeout` is 4 minutes (infra/modules/flux), and
-# the watchdog should speak just after OpenTofu's own timeout does; test/session-watch.bats fails
-# when the two drift apart. A resource over its budget is reported, not stopped; only a known
+# rest (every other resource took under two minutes). The bootstrap's Helm release gets 5: its
+# module's `timeout` is 4 minutes (infra/modules/flux), and the watchdog should speak just after
+# OpenTofu's own timeout does; test/session-watch.bats fails when the two drift apart. A resource over its budget is reported, not stopped; only a known
 # failure in the cluster stops a run.
 session_resource_budget_seconds() {
   case "$1/$2" in

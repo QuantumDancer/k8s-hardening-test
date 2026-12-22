@@ -15,7 +15,8 @@ session_cloudflare_guard start.sh
 session_artifact_guard start.sh "$session_platform_artifact_name" "$session_platform_artifact_url" \
   "${session_platform_artifact_paths[@]}"
 for team in "${session_teams[@]}"; do
-  session_artifact_guard start.sh "$team team artifact" "$session_team_artifact_prefix-$team" "teams/$team/deploy"
+  session_team_artifact "$team"
+  session_artifact_guard start.sh "${session_team_artifact_args[@]}"
 done
 session_begin start
 

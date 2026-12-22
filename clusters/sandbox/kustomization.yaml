@@ -9,3 +9,4 @@ resources:
   - mesh.yaml
   - ingress.yaml
   - tenants.yaml
+  - tenant-apps.yaml

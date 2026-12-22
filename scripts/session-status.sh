@@ -96,7 +96,8 @@ esac
   echo "start.sh would refuse. $(session_artifact_refusal) Push the branch if needed, then publish it with: $artifact_dispatch"
 
 for team in "${session_teams[@]}"; do
-  session_artifact_read "$team team artifact" "$session_team_artifact_prefix-$team" "teams/$team/deploy"
+  session_team_artifact "$team"
+  session_artifact_read "${session_team_artifact_args[@]}"
   echo "Team artifact $team, $artifact_branch: ${artifact_commit:-none} ($artifact_state)"
   [[ "$artifact_state" == current ]] ||
     echo "start.sh would refuse. $(session_artifact_refusal) Push the branch if needed, then publish it with: $artifact_dispatch"

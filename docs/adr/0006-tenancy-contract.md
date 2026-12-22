@@ -79,8 +79,8 @@ the same failure that moved Flux to the platform artifact (ADR 0007). So:
   Git-review **exception** above stands.
 - **The Application** points at `oci://<team artifact>` with `path: .` and `targetRevision` set
   to the session's branch tag. It carries Argo CD's resources finalizer, so deleting the
-  `tenants` layer at `stop.sh` removes the team's workloads, PodDisruptionBudgets included,
-  while the capability still runs.
+  `tenant-apps` layer at `stop.sh` removes the team's workloads, PodDisruptionBudgets included,
+  while the capability still runs (see the amendment on the layer split below).
 - **Signatures are checked in evidence only.** Argo CD's source integrity covers GPG-signed Git
   commits and Helm provenance, not cosign. `mise run evidence` runs `cosign verify` on the synced
   digests, and the coverage matrix records `OWASP-K8S-2025 K04` as partial for team sources.
@@ -124,6 +124,18 @@ cache failed on the first forbidden list and nothing synced. `resource.respectRB
 user-created `argocd-cm` drops a kind the capability may not read instead of failing the cache.
 `strict` was not chosen because it still errors for a kind allowed in one namespace and forbidden
 in another, and widening the read to `*` would give the capability Secrets everywhere.
+
+As amended after the increment 6 closing gate (#152), the Applications are their own Flux layer,
+`tenant-apps`, which depends on `tenants`, and `tenants` keeps the AppProjects, the cluster Secret,
+`argocd-cm`, the deploy RoleBindings and the namespaces. The first live stop (2026-12-22) deleted
+all of them in one layer: Flux pruned the AppProjects with the Applications, each Application's
+finalizer then failed with `app project not found`, and the layer ran into its 5 minute timeout,
+so the workloads went with the namespace prune, not through Argo CD. With the split, `stop.sh`
+deletes `tenant-apps` first (reverse `dependsOn`, `deletionPolicy: WaitForTermination`, timeout 10
+minutes against about 3.5 minutes seen for the cascade), and the finalizers empty the team
+namespaces while the AppProject, the cluster registration and the capability's RBAC still exist.
+This has not run live yet: the next stop must show the Applications gone before `tenants` starts
+deleting, and no `DeletionError`.
 
 As amended in increment 6 (#153), the Pod Identity grant is the `team-access` unit: a map of team to
 ServiceAccount to an optional policy, with one IAM role and one association per entry. A role's

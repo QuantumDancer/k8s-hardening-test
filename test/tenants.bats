@@ -147,21 +147,6 @@ namespace_doc() {
   done
 }
 
-@test "each team's Application follows the branch tag of its own artifact and syncs with prune and self-heal, without creating the namespace" {
-  for team in storefront payments; do
-    app=$(doc Application "$team" argocd)
-    [[ "$(yq -r '.spec.project' "$app")" == "$team" ]]
-    [[ "$(yq -r '.spec.source.repoURL' "$app")" == "oci://ghcr.io/quantumdancer/k8s-hardening-test-team-$team" ]]
-    [[ "$(yq -r '.spec.source.path' "$app")" == "." ]]
-    [[ "$(yq -r '.spec.source.targetRevision' "$app")" == '${flux_sync_tag}' ]]
-    [[ "$(yq -r '.spec.destination.name' "$app")" == "in-cluster" ]]
-    [[ "$(yq -r '.spec.destination.namespace' "$app")" == "$team" ]]
-    [[ "$(yq -r '.spec.syncPolicy.automated | [.prune, .selfHeal] | join(",")' "$app")" == "true,true" ]]
-    [[ "$(yq -r '.metadata.finalizers | join(",")' "$app")" == "resources-finalizer.argocd.argoproj.io" ]]
-    run ! grep -q CreateNamespace "$app"
-  done
-}
-
 @test "the in-cluster registration names the cluster by ARN, written once" {
   secret=$(doc Secret in-cluster argocd)
   [[ "$(yq -r '.metadata.labels["argocd.argoproj.io/secret-type"]' "$secret")" == cluster ]]

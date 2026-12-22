@@ -18,7 +18,6 @@ replacements:
         reject:
           - kind: Namespace
           - kind: AppProject
-          - kind: Application
         fieldPaths:
           - metadata.namespace
         options:
@@ -28,12 +27,6 @@ replacements:
         fieldPaths:
           - metadata.name
           - spec.destinations.0.namespace
-      - select:
-          kind: Application
-        fieldPaths:
-          - metadata.name
-          - spec.project
-          - spec.destination.namespace
       - select:
           kind: RoleBinding
         reject:
@@ -60,13 +53,6 @@ replacements:
           kind: AppProject
         fieldPaths:
           - spec.sourceRepos.0
-        options:
-          delimiter: -team-
-          index: 1
-      - select:
-          kind: Application
-        fieldPaths:
-          - spec.source.repoURL
         options:
           delimiter: -team-
           index: 1
