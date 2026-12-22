@@ -150,7 +150,7 @@ exit 1
 STUB
   chmod +x "$BATS_TEST_TMPDIR/bin/kubescape"
 
-  # Stub, not recorded: shaped as cosign v3.1.6 printed live (2026-12-22), `optional` empty.
+  # Stub, not recorded: cosign v3.1.6 printed `optional` empty live; capture its raw output next time.
   export COSIGN_CALLS="$BATS_TEST_TMPDIR/cosign-calls"
   cat >"$BATS_TEST_TMPDIR/bin/cosign" <<'STUB'
 #!/usr/bin/env bash
@@ -495,19 +495,10 @@ Resources   Non-Resource URLs   Resource Names   Verbs
 TABLE
 }
 
-# Stub, not recorded: what a team's own namespace should answer once platform/tenants binds the
-# personas; lines "<user> <namespace> <verb> <resource>". Capture the real answers at the next session.
+# Replays the 2026-12-22 answers as lines "<user> <namespace> <verb> <resource>" (fixtures README).
 canned_team_access() {
-  : >"$CANNED/team-allowed.txt"
-  local team role item
-  for team in storefront payments; do
-    for role in lead developer; do
-      for item in "get pods" "list pods" "get pods/log" "list deployments.apps" "get deployments.apps" \
-        "list services" "list configmaps"; do
-        echo "evidence-k8sht-$team-$role $team $item" >>"$CANNED/team-allowed.txt"
-      done
-    done
-  done
+  jq -r '.[] | select(.allowed) | "evidence-k8sht-\(.persona) \(.namespace) \(.verb) \(.resource)"' \
+    "$BATS_TEST_DIRNAME/fixtures/kubectl/team-access-answers.json" >"$CANNED/team-allowed.txt"
 }
 
 # Stub, not recorded: shaped from Argo CD's Application and AppProject CRDs; for an `oci://` source
@@ -551,7 +542,7 @@ canned_tenancy() {
   printf '%s\n' "- list deployments.apps" "- get nodes" "- list namespaces" >>"$CANNED/capability-allowed.txt"
 }
 
-# Stub, not recorded: `aws sts get-caller-identity`'s JSON from the docs; capture the real log next session.
+# Stub, not recorded: from the docs; evidence keeps only the live ARN, not the Job's log. Capture the log.
 canned_pod_identity() {
   cat >"$CANNED/pod-identity-smoke.log" <<JSON
 {
@@ -752,20 +743,14 @@ TEXT
   cat >"$CANNED/rejection-Deployment-no-escalation-probe.txt" <<'TEXT'
 Error from server (Forbidden): error when creating "STDIN": admission webhook "vpol.validate.kyverno.svc-fail" denied the request: Policy require-no-privilege-escalation failed: CIS-EKSAM-1.1.0 4.2.5: Deployment no-escalation-probe has a container without allowPrivilegeEscalation set to false (probe). Fix: set securityContext.allowPrivilegeEscalation to false on every container.
 TEXT
-  # Stubs, not recorded: from the team pod policies' messageExpressions; capture at the next session.
-  local team_pod="Error from server (Forbidden): error when creating \"STDIN\": admission webhook \"vpol.validate.kyverno.svc-fail\" denied the request: Policy"
-  cat >"$CANNED/rejection-Deployment-no-requests-probe.txt" <<TEXT
-$team_pod require-team-pod-resources failed: OWASP-K8S-2025 K01: Pod no-requests-probe has containers without CPU and memory requests and a memory limit (app). Fix: set resources.requests.cpu, resources.requests.memory and resources.limits.memory on every container and init container.
-TEXT
-  cat >"$CANNED/rejection-Deployment-default-sa-probe.txt" <<TEXT
-$team_pod disallow-team-default-service-account failed: CIS-EKSAM-1.1.0 4.1.5: Pod default-sa-probe runs as the default ServiceAccount of namespace storefront. Fix: create a ServiceAccount for the workload and set serviceAccountName to it.
-TEXT
-  cat >"$CANNED/rejection-Deployment-platform-toleration-probe.txt" <<TEXT
-$team_pod disallow-team-platform-pool failed: OWASP-K8S-2025 K07: Pod platform-toleration-probe tolerates the platform pool's taint (k8s-hardening-test/pool), which would let it run beside the platform's controllers. Fix: remove the toleration; team pods run on the product pool.
-TEXT
-  cat >"$CANNED/rejection-Deployment-token-probe.txt" <<TEXT
-$team_pod disallow-team-pod-token-mount failed: CIS-EKSAM-1.1.0 4.1.6: Pod token-probe sets automountServiceAccountToken to true, which overrides its ServiceAccount's choice. Fix: remove the field from the pod and, if the workload needs the API, set automountServiceAccountToken: true on its own ServiceAccount.
-TEXT
+  # Recordings of 2026-12-22: each case's message as `kubectl apply --dry-run=server` printed it.
+  local probe fixture
+  for probe in no-requests:Deployment-no-requests-probe default-sa:Deployment-default-sa-probe \
+    platform-toleration:Deployment-platform-toleration-probe token-mount:Deployment-token-probe \
+    mesh-opt-out:Deployment-mesh-opt-out; do
+    fixture=$BATS_TEST_DIRNAME/fixtures/kubectl/apply-team-deployment-${probe%%:*}-rejected.txt
+    cp "$fixture" "$CANNED/rejection-${probe#*:}.txt"
+  done
   # Stubs, not recorded: written from the ApplicationNetworkPolicy shape policies' messageExpressions
   # (platform/policies/*-anp-*.yaml); the first live run of the cases they serve records the real
   # answers in evidence/, capture them into test/fixtures/ then.
@@ -790,9 +775,6 @@ $anp restrict-anp-aws-endpoints failed: OWASP-K8S-2025 K08: ApplicationNetworkPo
 TEXT
   cat >"$CANNED/rejection-ApplicationNetworkPolicy-platform-egress.txt" <<TEXT
 $anp disallow-anp-platform-name failed: OWASP-K8S-2025 K07: ApplicationNetworkPolicy platform-egress starts with platform-, a prefix reserved for the platform NetworkPolicys in the namespace. Fix: rename it without the platform- prefix, so that it cannot collide with, and corrupt, a platform NetworkPolicy.
-TEXT
-  cat >"$CANNED/rejection-Deployment-mesh-opt-out.txt" <<TEXT
-$team_pod disallow-mesh-opt-out failed: OWASP-K8S-2025 K07: Pod mesh-opt-out sets istio.io/dataplane-mode to none, which takes it out of the mesh, so it would accept and send plaintext. Fix: remove the istio.io/dataplane-mode label from the pod, so that it keeps the namespace's ambient enrollment.
 TEXT
   # Stub, not recorded: from restrict-ingress-ca-issuer's messageExpression; capture at the next session.
   cat >"$CANNED/rejection-Certificate-storefront-listener.txt" <<TEXT

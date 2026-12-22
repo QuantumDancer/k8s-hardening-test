@@ -1,0 +1,674 @@
+[
+  {
+    "persona": "payments-developer",
+    "namespace": "payments",
+    "verb": "list",
+    "resource": "configmaps",
+    "allowed": true
+  },
+  {
+    "persona": "payments-developer",
+    "namespace": "payments",
+    "verb": "get",
+    "resource": "deployments.apps",
+    "allowed": true
+  },
+  {
+    "persona": "payments-developer",
+    "namespace": "payments",
+    "verb": "list",
+    "resource": "deployments.apps",
+    "allowed": true
+  },
+  {
+    "persona": "payments-developer",
+    "namespace": "payments",
+    "verb": "patch",
+    "resource": "deployments.apps",
+    "allowed": false
+  },
+  {
+    "persona": "payments-developer",
+    "namespace": "payments",
+    "verb": "create",
+    "resource": "pods",
+    "allowed": false
+  },
+  {
+    "persona": "payments-developer",
+    "namespace": "payments",
+    "verb": "delete",
+    "resource": "pods",
+    "allowed": false
+  },
+  {
+    "persona": "payments-developer",
+    "namespace": "payments",
+    "verb": "get",
+    "resource": "pods",
+    "allowed": true
+  },
+  {
+    "persona": "payments-developer",
+    "namespace": "payments",
+    "verb": "list",
+    "resource": "pods",
+    "allowed": true
+  },
+  {
+    "persona": "payments-developer",
+    "namespace": "payments",
+    "verb": "get",
+    "resource": "pods/log",
+    "allowed": true
+  },
+  {
+    "persona": "payments-developer",
+    "namespace": "payments",
+    "verb": "get",
+    "resource": "secrets",
+    "allowed": false
+  },
+  {
+    "persona": "payments-developer",
+    "namespace": "payments",
+    "verb": "list",
+    "resource": "secrets",
+    "allowed": false
+  },
+  {
+    "persona": "payments-developer",
+    "namespace": "payments",
+    "verb": "list",
+    "resource": "services",
+    "allowed": true
+  },
+  {
+    "persona": "payments-developer",
+    "namespace": "storefront",
+    "verb": "list",
+    "resource": "configmaps",
+    "allowed": false
+  },
+  {
+    "persona": "payments-developer",
+    "namespace": "storefront",
+    "verb": "get",
+    "resource": "deployments.apps",
+    "allowed": false
+  },
+  {
+    "persona": "payments-developer",
+    "namespace": "storefront",
+    "verb": "list",
+    "resource": "deployments.apps",
+    "allowed": false
+  },
+  {
+    "persona": "payments-developer",
+    "namespace": "storefront",
+    "verb": "patch",
+    "resource": "deployments.apps",
+    "allowed": false
+  },
+  {
+    "persona": "payments-developer",
+    "namespace": "storefront",
+    "verb": "create",
+    "resource": "pods",
+    "allowed": false
+  },
+  {
+    "persona": "payments-developer",
+    "namespace": "storefront",
+    "verb": "delete",
+    "resource": "pods",
+    "allowed": false
+  },
+  {
+    "persona": "payments-developer",
+    "namespace": "storefront",
+    "verb": "get",
+    "resource": "pods",
+    "allowed": false
+  },
+  {
+    "persona": "payments-developer",
+    "namespace": "storefront",
+    "verb": "list",
+    "resource": "pods",
+    "allowed": false
+  },
+  {
+    "persona": "payments-developer",
+    "namespace": "storefront",
+    "verb": "get",
+    "resource": "pods/log",
+    "allowed": false
+  },
+  {
+    "persona": "payments-developer",
+    "namespace": "storefront",
+    "verb": "get",
+    "resource": "secrets",
+    "allowed": false
+  },
+  {
+    "persona": "payments-developer",
+    "namespace": "storefront",
+    "verb": "list",
+    "resource": "secrets",
+    "allowed": false
+  },
+  {
+    "persona": "payments-developer",
+    "namespace": "storefront",
+    "verb": "list",
+    "resource": "services",
+    "allowed": false
+  },
+  {
+    "persona": "payments-lead",
+    "namespace": "payments",
+    "verb": "list",
+    "resource": "configmaps",
+    "allowed": true
+  },
+  {
+    "persona": "payments-lead",
+    "namespace": "payments",
+    "verb": "get",
+    "resource": "deployments.apps",
+    "allowed": true
+  },
+  {
+    "persona": "payments-lead",
+    "namespace": "payments",
+    "verb": "list",
+    "resource": "deployments.apps",
+    "allowed": true
+  },
+  {
+    "persona": "payments-lead",
+    "namespace": "payments",
+    "verb": "patch",
+    "resource": "deployments.apps",
+    "allowed": false
+  },
+  {
+    "persona": "payments-lead",
+    "namespace": "payments",
+    "verb": "create",
+    "resource": "pods",
+    "allowed": false
+  },
+  {
+    "persona": "payments-lead",
+    "namespace": "payments",
+    "verb": "delete",
+    "resource": "pods",
+    "allowed": false
+  },
+  {
+    "persona": "payments-lead",
+    "namespace": "payments",
+    "verb": "get",
+    "resource": "pods",
+    "allowed": true
+  },
+  {
+    "persona": "payments-lead",
+    "namespace": "payments",
+    "verb": "list",
+    "resource": "pods",
+    "allowed": true
+  },
+  {
+    "persona": "payments-lead",
+    "namespace": "payments",
+    "verb": "get",
+    "resource": "pods/log",
+    "allowed": true
+  },
+  {
+    "persona": "payments-lead",
+    "namespace": "payments",
+    "verb": "get",
+    "resource": "secrets",
+    "allowed": false
+  },
+  {
+    "persona": "payments-lead",
+    "namespace": "payments",
+    "verb": "list",
+    "resource": "secrets",
+    "allowed": false
+  },
+  {
+    "persona": "payments-lead",
+    "namespace": "payments",
+    "verb": "list",
+    "resource": "services",
+    "allowed": true
+  },
+  {
+    "persona": "payments-lead",
+    "namespace": "storefront",
+    "verb": "list",
+    "resource": "configmaps",
+    "allowed": false
+  },
+  {
+    "persona": "payments-lead",
+    "namespace": "storefront",
+    "verb": "get",
+    "resource": "deployments.apps",
+    "allowed": false
+  },
+  {
+    "persona": "payments-lead",
+    "namespace": "storefront",
+    "verb": "list",
+    "resource": "deployments.apps",
+    "allowed": false
+  },
+  {
+    "persona": "payments-lead",
+    "namespace": "storefront",
+    "verb": "patch",
+    "resource": "deployments.apps",
+    "allowed": false
+  },
+  {
+    "persona": "payments-lead",
+    "namespace": "storefront",
+    "verb": "create",
+    "resource": "pods",
+    "allowed": false
+  },
+  {
+    "persona": "payments-lead",
+    "namespace": "storefront",
+    "verb": "delete",
+    "resource": "pods",
+    "allowed": false
+  },
+  {
+    "persona": "payments-lead",
+    "namespace": "storefront",
+    "verb": "get",
+    "resource": "pods",
+    "allowed": false
+  },
+  {
+    "persona": "payments-lead",
+    "namespace": "storefront",
+    "verb": "list",
+    "resource": "pods",
+    "allowed": false
+  },
+  {
+    "persona": "payments-lead",
+    "namespace": "storefront",
+    "verb": "get",
+    "resource": "pods/log",
+    "allowed": false
+  },
+  {
+    "persona": "payments-lead",
+    "namespace": "storefront",
+    "verb": "get",
+    "resource": "secrets",
+    "allowed": false
+  },
+  {
+    "persona": "payments-lead",
+    "namespace": "storefront",
+    "verb": "list",
+    "resource": "secrets",
+    "allowed": false
+  },
+  {
+    "persona": "payments-lead",
+    "namespace": "storefront",
+    "verb": "list",
+    "resource": "services",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-developer",
+    "namespace": "payments",
+    "verb": "list",
+    "resource": "configmaps",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-developer",
+    "namespace": "payments",
+    "verb": "get",
+    "resource": "deployments.apps",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-developer",
+    "namespace": "payments",
+    "verb": "list",
+    "resource": "deployments.apps",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-developer",
+    "namespace": "payments",
+    "verb": "patch",
+    "resource": "deployments.apps",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-developer",
+    "namespace": "payments",
+    "verb": "create",
+    "resource": "pods",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-developer",
+    "namespace": "payments",
+    "verb": "delete",
+    "resource": "pods",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-developer",
+    "namespace": "payments",
+    "verb": "get",
+    "resource": "pods",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-developer",
+    "namespace": "payments",
+    "verb": "list",
+    "resource": "pods",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-developer",
+    "namespace": "payments",
+    "verb": "get",
+    "resource": "pods/log",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-developer",
+    "namespace": "payments",
+    "verb": "get",
+    "resource": "secrets",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-developer",
+    "namespace": "payments",
+    "verb": "list",
+    "resource": "secrets",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-developer",
+    "namespace": "payments",
+    "verb": "list",
+    "resource": "services",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-developer",
+    "namespace": "storefront",
+    "verb": "list",
+    "resource": "configmaps",
+    "allowed": true
+  },
+  {
+    "persona": "storefront-developer",
+    "namespace": "storefront",
+    "verb": "get",
+    "resource": "deployments.apps",
+    "allowed": true
+  },
+  {
+    "persona": "storefront-developer",
+    "namespace": "storefront",
+    "verb": "list",
+    "resource": "deployments.apps",
+    "allowed": true
+  },
+  {
+    "persona": "storefront-developer",
+    "namespace": "storefront",
+    "verb": "patch",
+    "resource": "deployments.apps",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-developer",
+    "namespace": "storefront",
+    "verb": "create",
+    "resource": "pods",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-developer",
+    "namespace": "storefront",
+    "verb": "delete",
+    "resource": "pods",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-developer",
+    "namespace": "storefront",
+    "verb": "get",
+    "resource": "pods",
+    "allowed": true
+  },
+  {
+    "persona": "storefront-developer",
+    "namespace": "storefront",
+    "verb": "list",
+    "resource": "pods",
+    "allowed": true
+  },
+  {
+    "persona": "storefront-developer",
+    "namespace": "storefront",
+    "verb": "get",
+    "resource": "pods/log",
+    "allowed": true
+  },
+  {
+    "persona": "storefront-developer",
+    "namespace": "storefront",
+    "verb": "get",
+    "resource": "secrets",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-developer",
+    "namespace": "storefront",
+    "verb": "list",
+    "resource": "secrets",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-developer",
+    "namespace": "storefront",
+    "verb": "list",
+    "resource": "services",
+    "allowed": true
+  },
+  {
+    "persona": "storefront-lead",
+    "namespace": "payments",
+    "verb": "list",
+    "resource": "configmaps",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-lead",
+    "namespace": "payments",
+    "verb": "get",
+    "resource": "deployments.apps",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-lead",
+    "namespace": "payments",
+    "verb": "list",
+    "resource": "deployments.apps",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-lead",
+    "namespace": "payments",
+    "verb": "patch",
+    "resource": "deployments.apps",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-lead",
+    "namespace": "payments",
+    "verb": "create",
+    "resource": "pods",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-lead",
+    "namespace": "payments",
+    "verb": "delete",
+    "resource": "pods",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-lead",
+    "namespace": "payments",
+    "verb": "get",
+    "resource": "pods",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-lead",
+    "namespace": "payments",
+    "verb": "list",
+    "resource": "pods",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-lead",
+    "namespace": "payments",
+    "verb": "get",
+    "resource": "pods/log",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-lead",
+    "namespace": "payments",
+    "verb": "get",
+    "resource": "secrets",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-lead",
+    "namespace": "payments",
+    "verb": "list",
+    "resource": "secrets",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-lead",
+    "namespace": "payments",
+    "verb": "list",
+    "resource": "services",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-lead",
+    "namespace": "storefront",
+    "verb": "list",
+    "resource": "configmaps",
+    "allowed": true
+  },
+  {
+    "persona": "storefront-lead",
+    "namespace": "storefront",
+    "verb": "get",
+    "resource": "deployments.apps",
+    "allowed": true
+  },
+  {
+    "persona": "storefront-lead",
+    "namespace": "storefront",
+    "verb": "list",
+    "resource": "deployments.apps",
+    "allowed": true
+  },
+  {
+    "persona": "storefront-lead",
+    "namespace": "storefront",
+    "verb": "patch",
+    "resource": "deployments.apps",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-lead",
+    "namespace": "storefront",
+    "verb": "create",
+    "resource": "pods",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-lead",
+    "namespace": "storefront",
+    "verb": "delete",
+    "resource": "pods",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-lead",
+    "namespace": "storefront",
+    "verb": "get",
+    "resource": "pods",
+    "allowed": true
+  },
+  {
+    "persona": "storefront-lead",
+    "namespace": "storefront",
+    "verb": "list",
+    "resource": "pods",
+    "allowed": true
+  },
+  {
+    "persona": "storefront-lead",
+    "namespace": "storefront",
+    "verb": "get",
+    "resource": "pods/log",
+    "allowed": true
+  },
+  {
+    "persona": "storefront-lead",
+    "namespace": "storefront",
+    "verb": "get",
+    "resource": "secrets",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-lead",
+    "namespace": "storefront",
+    "verb": "list",
+    "resource": "secrets",
+    "allowed": false
+  },
+  {
+    "persona": "storefront-lead",
+    "namespace": "storefront",
+    "verb": "list",
+    "resource": "services",
+    "allowed": true
+  }
+]
