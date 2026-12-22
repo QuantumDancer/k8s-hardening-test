@@ -1,12 +1,9 @@
 # Layer `tenant-apps` (ADR 0006, ADR 0007): each team's Argo CD `Application`, apart from the
-# `tenants` layer that holds what the Application needs: the AppProject, the cluster Secret,
-# `argocd-cm` and the deploy RoleBinding. stop.sh deletes this layer first, and the Applications'
-# foreground finalizers then empty the team namespaces while all four still exist. In one layer
-# Flux pruned them together, the finalizers failed on a missing AppProject and held until the
-# timeout (seen live on 2026-12-22).
+# `tenants` layer that holds what its finalizer needs (AppProject, cluster Secret, `argocd-cm`,
+# deploy RoleBinding), so stop.sh deletes this layer first and the cascade can still run.
 #
-# `timeout: 10m`: the cascade (Argo CD deleting each workload, a PodDisruptionBudget among them,
-# then the Application) took about 3.5 minutes in that run; stop.sh waits this long plus a minute.
+# `timeout: 10m`: emptying the team namespaces took about 3.5 minutes live (2026-12-22); stop.sh
+# waits this long plus a minute.
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:

@@ -1,10 +1,6 @@
 #!/usr/bin/env bats
 # shellcheck disable=SC2016
-# What the rendered `tenant-apps` layer gives each team: one Argo CD Application (ADR 0006). It is its
-# own layer so that stop.sh deletes it while the `tenants` layer's AppProjects, cluster Secret,
-# `argocd-cm` and deploy RoleBindings still exist: the Application's finalizer needs all four to empty
-# the team namespace (seen live on 2026-12-22, when one layer held them and the finalizers hung).
-#
+# What the rendered `tenant-apps` layer gives each team: one Argo CD Application (ADR 0006).
 # Controls: OWASP-K8S-2025 K01, OWASP-K8S-2025 K02
 
 bats_require_minimum_version 1.5.0

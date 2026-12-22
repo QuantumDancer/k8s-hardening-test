@@ -7,6 +7,7 @@
 2 clusters/sandbox/kyverno.yaml
 4 clusters/sandbox/mesh.yaml
 2 clusters/sandbox/platform-services.yaml
+6 clusters/sandbox/tenant-apps.yaml
 3 clusters/sandbox/tenants.yaml
 4 confidential-values.example
 9 .githooks/commit-msg
@@ -102,6 +103,7 @@
 12 platform/policies/restrict-anp-aws-endpoints.yaml
 25 platform/policies/restrict-anp-domain-names.yaml
 4 platform/policies/restrict-ingress-ca-issuer.yaml
+1 platform/tenant-apps/application/application.yaml
 1 platform/tenants/argocd-cluster.yaml
 2 platform/tenants/argocd-cm.yaml
 2 platform/tenants/component/argocd-project.yaml
@@ -165,4 +167,5 @@
 18 test/session-watch.bats
 4 test/state-passphrase.bats
 3 test/team-artifact.bats
+1 test/tenant-apps.bats
 3 test/tenants.bats
