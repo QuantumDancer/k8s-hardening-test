@@ -161,6 +161,12 @@ namespace_doc() {
   [[ "$(grep -l 'kind: Secret' "$DOCS"/*.yaml | wc -l)" -eq 1 ]]
 }
 
+@test "the capability's controller watches only the kinds its RBAC lets it read" {
+  cm=$(doc ConfigMap argocd-cm argocd)
+  [[ "$(yq -r '.metadata.labels["app.kubernetes.io/part-of"]' "$cm")" == argocd ]]
+  [[ "$(yq -r '.data["resource.respectRBAC"]' "$cm")" == normal ]]
+}
+
 @test "the capability can write the allowlisted kinds in each team namespace, bound by RoleBinding" {
   for team in storefront payments; do
     binding=$(doc RoleBinding platform-argocd-deploy "$team")

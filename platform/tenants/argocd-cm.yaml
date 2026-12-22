@@ -1,0 +1,12 @@
+# The capability's read stops short of Secrets, Leases and most CRDs; without respectRBAC one
+# forbidden list fails the whole cluster cache (EKS user guide, "Configure Argo CD settings").
+# Controls: OWASP-K8S-2025 K02
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argocd-cm
+  namespace: argocd
+  labels:
+    app.kubernetes.io/part-of: argocd
+data:
+  resource.respectRBAC: normal
