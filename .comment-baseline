@@ -140,7 +140,9 @@
 2 test/access-rbac.bats
 2 test/confidentiality-hooks.bats
 3 test/control-cross-check.bats
-66 test/evidence.bats
+13 test/evidence.bats
+57 test/evidence-harness.sh
+12 test/evidence-probes.bats
 3 test/fixtures.bats
 9 test/flux-sync.bats
 2 test/gh-text-scan.bats
