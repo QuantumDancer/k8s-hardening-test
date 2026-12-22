@@ -150,7 +150,7 @@ exit 1
 STUB
   chmod +x "$BATS_TEST_TMPDIR/bin/kubescape"
 
-  # Stub, not recorded: cosign docs, "verify": a JSON array with `optional.{Issuer,Subject}` per signature.
+  # Stub, not recorded: shaped as cosign v3.1.6 printed live (2026-12-22), `optional` empty.
   export COSIGN_CALLS="$BATS_TEST_TMPDIR/cosign-calls"
   cat >"$BATS_TEST_TMPDIR/bin/cosign" <<'STUB'
 #!/usr/bin/env bash
@@ -158,12 +158,11 @@ printf '%s\n' "$*" >>"$COSIGN_CALLS"
 [[ "$1" == verify ]] || { echo "cosign stub: unexpected call: $*" >&2; exit 1; }
 [[ -n "${STUB_FAIL:-}" && "cosign" == "$STUB_FAIL" ]] && { echo "Error: no signatures found" >&2; exit 1; }
 ref=$2
-jq -n --arg ref "${ref%@*}" --arg digest "${ref#*@}" --arg subject "$STUB_COSIGN_SUBJECT" '[{
+jq -n --arg ref "${ref%@*}" --arg digest "${ref#*@}" '[{
   critical: {identity: {"docker-reference": $ref}, image: {"docker-manifest-digest": $digest}, type: "https://sigstore.dev/cosign/sign/v1"},
-  optional: {Issuer: "https://token.actions.githubusercontent.com", Subject: $subject}}]'
+  optional: {}}]'
 STUB
   chmod +x "$BATS_TEST_TMPDIR/bin/cosign"
-  export STUB_COSIGN_SUBJECT="https://github.com/QuantumDancer/k8s-hardening-test/.github/workflows/publish.yml@refs/heads/main"
 
   export KSTATE="$BATS_TEST_TMPDIR/cluster" KUBECTL_CALLS="$BATS_TEST_TMPDIR/kubectl-calls"
   export KUBECTL_APPLIED="$BATS_TEST_TMPDIR/kubectl-applied"
@@ -2092,8 +2091,11 @@ TEXT
   grep -q -- "--certificate-oidc-issuer https://token.actions.githubusercontent.com" "$COSIGN_CALLS"
   grep -qF -- "--certificate-identity-regexp ^https://github[.]com/QuantumDancer/k8s-hardening-test/[.]github/workflows/publish[.]yml@refs/heads/" "$COSIGN_CALLS"
   local verified="$REPO/evidence/cosign/team-artifacts.json"
-  [[ "$(jq -r '.[] | "\(.team) \(.digest) \(.signedBy)"' "$verified")" == \
-    "payments $(cat "$CANNED/digest-payments.txt") $STUB_COSIGN_SUBJECT"$'\n'"storefront $(cat "$CANNED/digest-storefront.txt") $STUB_COSIGN_SUBJECT" ]]
+  [[ "$(jq -r '.[] | "\(.team) \(.digest)"' "$verified")" == \
+    "payments $(cat "$CANNED/digest-payments.txt")"$'\n'"storefront $(cat "$CANNED/digest-storefront.txt")" ]]
+  [[ "$(jq -r '[.[] | "\(.verifiedIdentity) \(.verifiedIssuer)"] | unique[]' "$verified")" == \
+    '^https://github[.]com/QuantumDancer/k8s-hardening-test/[.]github/workflows/publish[.]yml@refs/heads/.+$ https://token.actions.githubusercontent.com' ]]
+  [[ "$(jq -r '.[0] | has("signedBy")' "$verified")" == false ]]
 }
 
 @test "a team artifact digest that cosign cannot verify fails the run, and writes no signature file" {

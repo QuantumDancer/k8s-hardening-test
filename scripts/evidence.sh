@@ -299,14 +299,19 @@ jq '[.items[] | select(.metadata.name | IN("payments", "storefront")) | {name: .
 
 # Argo CD checks no cosign signature (ADR 0006), so it is checked here. Any branch's publish run is
 # accepted: which branch a session follows is the session's choice.
+# cosign v3.1.6 prints no signer subject (`optional` is empty, live 2026-12-22), so the record holds
+# what the verification enforced.
+team_signer_identity='^https://github[.]com/QuantumDancer/k8s-hardening-test/[.]github/workflows/publish[.]yml@refs/heads/.+$'
+team_signer_issuer=https://token.actions.githubusercontent.com
 team_signatures=()
 while read -r team repository digest; do
   verification=$(cosign verify "${repository#oci://}@$digest" \
-    --certificate-identity-regexp '^https://github[.]com/QuantumDancer/k8s-hardening-test/[.]github/workflows/publish[.]yml@refs/heads/.+$' \
-    --certificate-oidc-issuer https://token.actions.githubusercontent.com)
-  team_signatures+=("$(jq -c --arg team "$team" --arg repository "$repository" --arg digest "$digest" '
+    --certificate-identity-regexp "$team_signer_identity" \
+    --certificate-oidc-issuer "$team_signer_issuer")
+  team_signatures+=("$(jq -c --arg team "$team" --arg repository "$repository" --arg digest "$digest" \
+    --arg identity "$team_signer_identity" --arg issuer "$team_signer_issuer" '
     if (.[0].critical.image["docker-manifest-digest"]) == $digest
-    then {team: $team, artifact: $repository, digest: $digest, signedBy: .[0].optional.Subject, issuer: .[0].optional.Issuer}
+    then {team: $team, artifact: $repository, digest: $digest, verifiedIdentity: $identity, verifiedIssuer: $issuer}
     else error("cosign verified a different digest than \($digest) for \($team)") end' <<<"$verification")")
 done < <(jq -r '.[] | "\(.name) \(.source.repoURL) \(.syncedDigest)"' <<<"$applications")
 printf '%s\n' "${team_signatures[@]}" | jq -s 'sort_by(.team)' | evidence_write cosign/team-artifacts.json
