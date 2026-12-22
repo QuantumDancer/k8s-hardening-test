@@ -109,12 +109,21 @@ Kubernetes forbids `resources` on an ephemeral container, so including them woul
 `kubectl debug` and the toolbox (ADR 0015). RBAC on `pods/ephemeralcontainers` governs those. The
 rule also rejects pod-level `spec.resources`, so resources have one form to check.
 
-Every team group also holds Argo CD's global VIEWER role, because the managed capability admits no
-user without a global role, project roles notwithstanding. VIEWER reads every project and
-Application, so each team sees the other's Applications and live manifests (never Secrets) in
-the Argo CD UI. The capability offers no narrower global role, so the coverage matrix records this
-cross-team read as an **exception**. Kubernetes RBAC still confines each team to its own namespace,
-and the evidence shows it.
+As amended in increment 6 (#153), there is no cross-team read in Argo CD. This ADR first expected
+every team group to hold the global VIEWER role, because the managed capability admits no user
+without a global role, and VIEWER to let each team read the other's Applications. Every group still
+holds it, but live on 2026-12-22 it only admitted the user and granted no read of any project's
+Applications. Each team saw
+only its own project through its project role, and platform engineering saw both through the lead
+roles. IT security saw nothing until an `auditor` role (`get` only) was added to both AppProjects,
+which it now reads without being able to sync. Kubernetes RBAC still confines each team to its own
+namespace, and the evidence shows it.
+
+The capability's controller reads most kinds cluster-wide but no Secrets, so Argo CD's cluster
+cache failed on the first forbidden list and nothing synced. `resource.respectRBAC: normal` in a
+user-created `argocd-cm` drops a kind the capability may not read instead of failing the cache.
+`strict` was not chosen because it still errors for a kind allowed in one namespace and forbidden
+in another, and widening the read to `*` would give the capability Secrets everywhere.
 
 As amended in increment 6 (#153), the Pod Identity grant is the `team-access` unit: a map of team to
 ServiceAccount to an optional policy, with one IAM role and one association per entry. A role's
