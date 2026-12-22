@@ -21,8 +21,8 @@ locals {
   capability_group = "k8sht:argocd"
 }
 
-# Looked up, never named, so the ID stays out of the repo. Whether ListInstances shows the
-# organization instance to the sandbox, a member account, is a first live check (#151).
+# Looked up, never named, so the ID stays out of the repo. ListInstances shows the organization
+# instance to the sandbox, a member account (checked live, #151 check 2).
 data "aws_ssoadmin_instances" "this" {
   region = var.identity_center_region
 
@@ -60,8 +60,8 @@ resource "time_sleep" "role_propagation" {
 }
 
 # VIEWER goes to every group, since the capability admits no one without a role; ADMIN to nobody, so
-# projects and Applications change only through Git. Whether the capability can be created with no
-# ADMIN mapping is the first live check (#151): if not, stop and report, do not work around it.
+# projects and Applications change only through Git. The capability is created and goes ACTIVE with
+# no ADMIN mapping (checked live, #151 check 1).
 resource "aws_eks_capability" "argocd" {
   cluster_name              = var.cluster_name
   capability_name           = "argocd"
