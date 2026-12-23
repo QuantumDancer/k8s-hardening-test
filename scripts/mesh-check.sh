@@ -26,8 +26,13 @@ allowed_host=example.com
 other_host=example.org
 poll_interval=${K8SHT_MESH_CHECK_POLL_INTERVAL:-5}
 
-# shellcheck disable=SC2064 # the names are fixed now, deliberately
-trap "kubectl --context $session_cluster delete applicationnetworkpolicies.networking.k8s.aws $policy -n $namespace --ignore-not-found >/dev/null || true; kubectl --context $session_cluster delete pod $pod -n $namespace --ignore-not-found --wait=true --timeout=2m >/dev/null || true" EXIT
+# shellcheck disable=SC2329 # run by the trap
+cleanup() {
+  kubectl_session delete applicationnetworkpolicies.networking.k8s.aws "$policy" -n "$namespace" --ignore-not-found >/dev/null || true
+  kubectl_session delete pod "$pod" -n "$namespace" --ignore-not-found --wait=true --timeout=2m >/dev/null || true
+  kubectl_session delete serviceaccount "$pod" -n "$namespace" --ignore-not-found >/dev/null || true
+}
+trap cleanup EXIT
 
 failed=0
 verdict() {
@@ -40,11 +45,14 @@ verdict() {
 # Admission takes only the team's own images in storefront (restrict-team-image-repositories).
 toolbox_image=$(<"$session_artifact_repo_root/teams/toolbox-image")
 
-# The pod carries no mesh label, as no team pod may (disallow-mesh-opt-out).
+# No mesh label, and a ServiceAccount of its own: admission refuses a team pod otherwise.
 {
+  jq -n --arg name "$pod" --arg namespace "$namespace" \
+    '{apiVersion: "v1", kind: "ServiceAccount", metadata: {name: $name, namespace: $namespace}, automountServiceAccountToken: false}'
   session_restricted_pod "$pod" "$namespace" "$toolbox_image" 65532 \
     '["sh", "-c", "while true; do nc -l -p 8080 >/dev/null 2>&1; done"]' \
-    '{"readinessProbe": {"tcpSocket": {"port": 8080}, "periodSeconds": 2, "failureThreshold": 3}}'
+    '{"readinessProbe": {"tcpSocket": {"port": 8080}, "periodSeconds": 2, "failureThreshold": 3}}' |
+    jq --arg sa "$pod" '.spec.serviceAccountName = $sa'
   jq -n --arg name "$policy" --arg namespace "$namespace" --arg pod "$pod" --arg host "$allowed_host" '{
     apiVersion: "networking.k8s.aws/v1alpha1", kind: "ApplicationNetworkPolicy",
     metadata: {name: $name, namespace: $namespace},

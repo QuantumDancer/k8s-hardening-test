@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
 # Stub, not recorded: every kubectl answer below (`wait`, the pod's annotation, curl's exit status per
-# host) is hand-written, as no live run has made these checks yet; capture them at the first live
-# session (ADR 0011, "First-session checks").
+# host) is hand-written. The live run of 2026-12-23 (ADR 0011, "First-session checks") kept the
+# script's own output only, both checks passing; capture the kubectl answers at the next session.
 #
 # Controls: OWASP-K8S-2025 K07
 
@@ -57,6 +57,16 @@ EOF
     '["mesh-check-fqdn",{"app":"mesh-check"},["example.com"]]' ]]
   # Neither name starts with the platform's prefix, which a team policy may not use.
   [[ "$(jq -r '.items[].metadata.name' "$applied")" != *platform-* ]]
+}
+
+@test "the pod runs as a token-less ServiceAccount of its own, applied before it and deleted on exit" {
+  run scripts/mesh-check.sh
+  ((status == 0))
+  local applied="$BATS_TEST_TMPDIR/applied.json"
+  [[ "$(jq -c '[.items[] | .kind][:2]' "$applied")" == '["ServiceAccount","Pod"]' ]]
+  [[ "$(jq -c '.items[0] | [.metadata.name, .metadata.namespace, .automountServiceAccountToken]' "$applied")" == '["mesh-check","storefront",false]' ]]
+  [[ "$(jq -r '.items[1].spec.serviceAccountName' "$applied")" == mesh-check ]]
+  grep -q -- 'delete serviceaccount mesh-check -n storefront' "$CALLS"
 }
 
 @test "a pod that never becomes Ready fails the probe check, skips the FQDN check, and is still deleted" {
