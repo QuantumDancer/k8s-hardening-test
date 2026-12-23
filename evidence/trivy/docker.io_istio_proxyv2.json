@@ -1,0 +1,201 @@
+{
+  "image": "docker.io/istio/proxyv2@sha256:5976dcf69ffe7e8881d940e26ff9db8d7f293db1beb9a97ad29c64956a40ca67",
+  "os": {
+    "Family": "wolfi",
+    "Name": "20230201"
+  },
+  "scanned": [
+    {
+      "class": "lang-pkgs",
+      "type": "gobinary"
+    },
+    {
+      "class": "os-pkgs",
+      "type": "wolfi"
+    }
+  ],
+  "counts": {
+    "CRITICAL": 0,
+    "HIGH": 21,
+    "MEDIUM": 15,
+    "LOW": 0,
+    "UNKNOWN": 0
+  },
+  "fixable": {
+    "CRITICAL": 0,
+    "HIGH": 21,
+    "MEDIUM": 15,
+    "LOW": 0,
+    "UNKNOWN": 0
+  },
+  "findings": [
+    {
+      "id": "CVE-2019-14993",
+      "severity": "HIGH",
+      "package": "istio.io/istio",
+      "type": "gobinary",
+      "installed": "v0.0.0-20261201184548-bb2b5b93fe0e",
+      "fixed": "1.1.13, 1.2.4"
+    },
+    {
+      "id": "CVE-2021-39155",
+      "severity": "HIGH",
+      "package": "istio.io/istio",
+      "type": "gobinary",
+      "installed": "v0.0.0-20261201184548-bb2b5b93fe0e",
+      "fixed": "1.9.8, 1.10.4, 1.11.1"
+    },
+    {
+      "id": "CVE-2021-39156",
+      "severity": "HIGH",
+      "package": "istio.io/istio",
+      "type": "gobinary",
+      "installed": "v0.0.0-20261201184548-bb2b5b93fe0e",
+      "fixed": "1.9.8, 1.10.4, 1.11.1"
+    },
+    {
+      "id": "CVE-2022-23635",
+      "severity": "HIGH",
+      "package": "istio.io/istio",
+      "type": "gobinary",
+      "installed": "v0.0.0-20261201184548-bb2b5b93fe0e",
+      "fixed": "1.13.1, 1.12.4, 1.11.7"
+    },
+    {
+      "id": "CVE-2026-136270",
+      "severity": "HIGH",
+      "package": "glibc-2.44",
+      "type": "wolfi",
+      "installed": "2.44-r28",
+      "fixed": "2.44-r34"
+    },
+    {
+      "id": "CVE-2026-136270",
+      "severity": "HIGH",
+      "package": "glibc-2.44-locale-posix",
+      "type": "wolfi",
+      "installed": "2.44-r28",
+      "fixed": "2.44-r34"
+    },
+    {
+      "id": "CVE-2026-136270",
+      "severity": "HIGH",
+      "package": "ld-linux-2.44",
+      "type": "wolfi",
+      "installed": "2.44-r28",
+      "fixed": "2.44-r34"
+    },
+    {
+      "id": "CVE-2026-145366",
+      "severity": "HIGH",
+      "package": "istio.io/istio",
+      "type": "gobinary",
+      "installed": "v0.0.0-20261201184548-bb2b5b93fe0e",
+      "fixed": "0.0.0-20261202212950-4c5fb90c6cb8"
+    },
+    {
+      "id": "CVE-2026-145368",
+      "severity": "HIGH",
+      "package": "istio.io/istio",
+      "type": "gobinary",
+      "installed": "v0.0.0-20261201184548-bb2b5b93fe0e",
+      "fixed": "0.0.0-20261203004201-f36614deb086"
+    },
+    {
+      "id": "CVE-2026-145370",
+      "severity": "HIGH",
+      "package": "istio.io/istio",
+      "type": "gobinary",
+      "installed": "v0.0.0-20261201184548-bb2b5b93fe0e",
+      "fixed": "0.0.0-20261202224451-323fcd3afbb9"
+    },
+    {
+      "id": "CVE-2026-145371",
+      "severity": "HIGH",
+      "package": "istio.io/istio",
+      "type": "gobinary",
+      "installed": "v0.0.0-20261201184548-bb2b5b93fe0e",
+      "fixed": "0.0.0-20261203004151-e22a6713da06"
+    },
+    {
+      "id": "CVE-2026-145372",
+      "severity": "HIGH",
+      "package": "istio.io/istio",
+      "type": "gobinary",
+      "installed": "v0.0.0-20261201184548-bb2b5b93fe0e",
+      "fixed": "0.0.0-20261203004201-f36614deb086"
+    },
+    {
+      "id": "CVE-2026-146838",
+      "severity": "HIGH",
+      "package": "glibc-2.44",
+      "type": "wolfi",
+      "installed": "2.44-r28",
+      "fixed": "2.44-r34"
+    },
+    {
+      "id": "CVE-2026-146838",
+      "severity": "HIGH",
+      "package": "glibc-2.44-locale-posix",
+      "type": "wolfi",
+      "installed": "2.44-r28",
+      "fixed": "2.44-r34"
+    },
+    {
+      "id": "CVE-2026-146838",
+      "severity": "HIGH",
+      "package": "ld-linux-2.44",
+      "type": "wolfi",
+      "installed": "2.44-r28",
+      "fixed": "2.44-r34"
+    },
+    {
+      "id": "CVE-2026-97044",
+      "severity": "HIGH",
+      "package": "golang.org/x/net",
+      "type": "gobinary",
+      "installed": "v0.63.0",
+      "fixed": "0.64.0"
+    },
+    {
+      "id": "CVE-2026-97044",
+      "severity": "HIGH",
+      "package": "stdlib",
+      "type": "gobinary",
+      "installed": "v1.27.3",
+      "fixed": "1.26.12, 1.27.5"
+    },
+    {
+      "id": "CVE-2026-97048",
+      "severity": "HIGH",
+      "package": "stdlib",
+      "type": "gobinary",
+      "installed": "v1.27.3",
+      "fixed": "1.26.12, 1.27.5"
+    },
+    {
+      "id": "CVE-2026-97049",
+      "severity": "HIGH",
+      "package": "stdlib",
+      "type": "gobinary",
+      "installed": "v1.27.3",
+      "fixed": "1.26.12, 1.27.5"
+    },
+    {
+      "id": "CVE-2026-97050",
+      "severity": "HIGH",
+      "package": "stdlib",
+      "type": "gobinary",
+      "installed": "v1.27.3",
+      "fixed": "1.27.5"
+    },
+    {
+      "id": "CVE-2026-97053",
+      "severity": "HIGH",
+      "package": "stdlib",
+      "type": "gobinary",
+      "installed": "v1.27.3",
+      "fixed": "1.26.12, 1.27.5"
+    }
+  ]
+}

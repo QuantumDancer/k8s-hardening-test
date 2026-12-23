@@ -1,0 +1,443 @@
+{
+  "platform": "linux/amd64",
+  "database": {
+    "version": 2,
+    "updatedAt": "2026-12-23T07:13:21.357012472Z"
+  },
+  "kubeSystem": "no pod runs in kube-system: EKS Auto Mode runs its components outside of pods",
+  "images": [
+    {
+      "image": "docker.io/cloudflare/cloudflared@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254",
+      "tags": [
+        "2026.12.0"
+      ],
+      "usedBy": [
+        "cloudflared/cloudflared"
+      ],
+      "file": "docker.io_cloudflare_cloudflared.json",
+      "counts": {
+        "CRITICAL": 0,
+        "HIGH": 10,
+        "MEDIUM": 17,
+        "LOW": 15,
+        "UNKNOWN": 1
+      },
+      "fixable": {
+        "CRITICAL": 0,
+        "HIGH": 9,
+        "MEDIUM": 13,
+        "LOW": 7,
+        "UNKNOWN": 0
+      }
+    },
+    {
+      "image": "docker.io/istio/install-cni@sha256:ffe623c9d4742a4694fa248b03341f533ad9e038debe78e289213d1bcbe9cd3a",
+      "tags": [
+        "1.32.1-distroless"
+      ],
+      "usedBy": [
+        "istio-system/install-cni"
+      ],
+      "file": "docker.io_istio_install-cni.json",
+      "counts": {
+        "CRITICAL": 0,
+        "HIGH": 36,
+        "MEDIUM": 21,
+        "LOW": 0,
+        "UNKNOWN": 0
+      },
+      "fixable": {
+        "CRITICAL": 0,
+        "HIGH": 36,
+        "MEDIUM": 21,
+        "LOW": 0,
+        "UNKNOWN": 0
+      }
+    },
+    {
+      "image": "docker.io/istio/pilot@sha256:15caa91e49ec980a1af89548969ca910463b4741a8877577eb4505e431dd03a5",
+      "tags": [
+        "1.32.1-distroless"
+      ],
+      "usedBy": [
+        "istio-system/discovery"
+      ],
+      "file": "docker.io_istio_pilot.json",
+      "counts": {
+        "CRITICAL": 0,
+        "HIGH": 15,
+        "MEDIUM": 6,
+        "LOW": 0,
+        "UNKNOWN": 0
+      },
+      "fixable": {
+        "CRITICAL": 0,
+        "HIGH": 15,
+        "MEDIUM": 6,
+        "LOW": 0,
+        "UNKNOWN": 0
+      }
+    },
+    {
+      "image": "docker.io/istio/proxyv2@sha256:5976dcf69ffe7e8881d940e26ff9db8d7f293db1beb9a97ad29c64956a40ca67",
+      "tags": [
+        "1.32.1-distroless"
+      ],
+      "usedBy": [
+        "gateway/istio-proxy"
+      ],
+      "file": "docker.io_istio_proxyv2.json",
+      "counts": {
+        "CRITICAL": 0,
+        "HIGH": 21,
+        "MEDIUM": 15,
+        "LOW": 0,
+        "UNKNOWN": 0
+      },
+      "fixable": {
+        "CRITICAL": 0,
+        "HIGH": 21,
+        "MEDIUM": 15,
+        "LOW": 0,
+        "UNKNOWN": 0
+      }
+    },
+    {
+      "image": "docker.io/istio/ztunnel@sha256:9a372db65e04b6c864673db960f43855c18556aa662f88011dd04a99af63749e",
+      "tags": [
+        "1.32.1-distroless"
+      ],
+      "usedBy": [
+        "istio-system/istio-proxy"
+      ],
+      "file": "docker.io_istio_ztunnel.json",
+      "counts": {
+        "CRITICAL": 0,
+        "HIGH": 6,
+        "MEDIUM": 9,
+        "LOW": 0,
+        "UNKNOWN": 0
+      },
+      "fixable": {
+        "CRITICAL": 0,
+        "HIGH": 6,
+        "MEDIUM": 9,
+        "LOW": 0,
+        "UNKNOWN": 0
+      }
+    },
+    {
+      "image": "ghcr.io/controlplaneio-fluxcd/flux-operator-bootstrap@sha256:741e20d2fa1e73597e59edf1743585645bcc5894c3d2819a107dcc8215dd3202",
+      "tags": [
+        "v0.11.0"
+      ],
+      "usedBy": [
+        "flux-operator-bootstrap/bootstrap"
+      ],
+      "file": "ghcr.io_controlplaneio-fluxcd_flux-operator-bootstrap.json",
+      "counts": {
+        "CRITICAL": 0,
+        "HIGH": 44,
+        "MEDIUM": 38,
+        "LOW": 1,
+        "UNKNOWN": 7
+      },
+      "fixable": {
+        "CRITICAL": 0,
+        "HIGH": 44,
+        "MEDIUM": 38,
+        "LOW": 1,
+        "UNKNOWN": 7
+      }
+    },
+    {
+      "image": "ghcr.io/controlplaneio-fluxcd/flux-operator@sha256:fbf840bbdfbb3224674eeb5d5d0634a552e62b86797ce60ec958d0abb630d5b8",
+      "tags": [
+        "v0.64.1"
+      ],
+      "usedBy": [
+        "flux-system/manager",
+        "flux-web/manager"
+      ],
+      "file": "ghcr.io_controlplaneio-fluxcd_flux-operator.json",
+      "counts": {
+        "CRITICAL": 0,
+        "HIGH": 6,
+        "MEDIUM": 2,
+        "LOW": 0,
+        "UNKNOWN": 0
+      },
+      "fixable": {
+        "CRITICAL": 0,
+        "HIGH": 6,
+        "MEDIUM": 2,
+        "LOW": 0,
+        "UNKNOWN": 0
+      }
+    },
+    {
+      "image": "ghcr.io/fluxcd/helm-controller@sha256:cc944eff709767f9a4d22de6b52dfa330f872962465868ed7787320b056b84f8",
+      "tags": [
+        "v1.7.2"
+      ],
+      "usedBy": [
+        "flux-system/manager"
+      ],
+      "file": "ghcr.io_fluxcd_helm-controller.json",
+      "counts": {
+        "CRITICAL": 0,
+        "HIGH": 20,
+        "MEDIUM": 20,
+        "LOW": 13,
+        "UNKNOWN": 1
+      },
+      "fixable": {
+        "CRITICAL": 0,
+        "HIGH": 20,
+        "MEDIUM": 20,
+        "LOW": 13,
+        "UNKNOWN": 1
+      }
+    },
+    {
+      "image": "ghcr.io/fluxcd/kustomize-controller@sha256:e122808057ef0f6a3cb7fbd8e256b5a528d8a59f41d237f2d6664f54481c26d9",
+      "tags": [
+        "v1.10.2"
+      ],
+      "usedBy": [
+        "flux-system/manager"
+      ],
+      "file": "ghcr.io_fluxcd_kustomize-controller.json",
+      "counts": {
+        "CRITICAL": 0,
+        "HIGH": 24,
+        "MEDIUM": 29,
+        "LOW": 14,
+        "UNKNOWN": 1
+      },
+      "fixable": {
+        "CRITICAL": 0,
+        "HIGH": 24,
+        "MEDIUM": 29,
+        "LOW": 14,
+        "UNKNOWN": 1
+      }
+    },
+    {
+      "image": "ghcr.io/fluxcd/notification-controller@sha256:229b0685768aec0adf7f0d9536890c93bcffc06b17336e1c1fdd4372c4c27dca",
+      "tags": [
+        "v1.10.1"
+      ],
+      "usedBy": [
+        "flux-system/manager"
+      ],
+      "file": "ghcr.io_fluxcd_notification-controller.json",
+      "counts": {
+        "CRITICAL": 0,
+        "HIGH": 21,
+        "MEDIUM": 20,
+        "LOW": 13,
+        "UNKNOWN": 1
+      },
+      "fixable": {
+        "CRITICAL": 0,
+        "HIGH": 21,
+        "MEDIUM": 20,
+        "LOW": 13,
+        "UNKNOWN": 1
+      }
+    },
+    {
+      "image": "ghcr.io/fluxcd/source-controller@sha256:1405a9e460833df9aff920664243c0df271f42be05e0bf38db31d2b7e9ebbaab",
+      "tags": [
+        "v1.10.2"
+      ],
+      "usedBy": [
+        "flux-system/manager"
+      ],
+      "file": "ghcr.io_fluxcd_source-controller.json",
+      "counts": {
+        "CRITICAL": 0,
+        "HIGH": 20,
+        "MEDIUM": 19,
+        "LOW": 13,
+        "UNKNOWN": 0
+      },
+      "fixable": {
+        "CRITICAL": 0,
+        "HIGH": 20,
+        "MEDIUM": 19,
+        "LOW": 13,
+        "UNKNOWN": 0
+      }
+    },
+    {
+      "image": "ghcr.io/quantumdancer/k8s-hardening-test/payments/payments@sha256:17e7ce20ae6604da4fd635976b4d92b5ce55d8685b85bf9381bf92f9dafd34a4",
+      "tags": [
+        "main"
+      ],
+      "usedBy": [
+        "payments/payments"
+      ],
+      "file": "ghcr.io_quantumdancer_k8s-hardening-test_payments_payments.json",
+      "counts": {
+        "CRITICAL": 0,
+        "HIGH": 0,
+        "MEDIUM": 0,
+        "LOW": 0,
+        "UNKNOWN": 4
+      },
+      "fixable": {
+        "CRITICAL": 0,
+        "HIGH": 0,
+        "MEDIUM": 0,
+        "LOW": 0,
+        "UNKNOWN": 4
+      }
+    },
+    {
+      "image": "quay.io/jetstack/cert-manager-cainjector@sha256:083d0e906f8eb44e255fe4ff817ae54e49f9ed82e22f1011bb4e9e4f4b8a641f",
+      "tags": [
+        "v1.21.3"
+      ],
+      "usedBy": [
+        "cert-manager/cert-manager-cainjector"
+      ],
+      "file": "quay.io_jetstack_cert-manager-cainjector.json",
+      "counts": {
+        "CRITICAL": 0,
+        "HIGH": 7,
+        "MEDIUM": 5,
+        "LOW": 0,
+        "UNKNOWN": 1
+      },
+      "fixable": {
+        "CRITICAL": 0,
+        "HIGH": 7,
+        "MEDIUM": 5,
+        "LOW": 0,
+        "UNKNOWN": 1
+      }
+    },
+    {
+      "image": "quay.io/jetstack/cert-manager-controller@sha256:9f4f96a33c7774cef24466fcd85031997531a03a8d117f151126baa8d1290dcc",
+      "tags": [
+        "v1.21.3"
+      ],
+      "usedBy": [
+        "cert-manager/cert-manager-controller"
+      ],
+      "file": "quay.io_jetstack_cert-manager-controller.json",
+      "counts": {
+        "CRITICAL": 0,
+        "HIGH": 8,
+        "MEDIUM": 8,
+        "LOW": 0,
+        "UNKNOWN": 1
+      },
+      "fixable": {
+        "CRITICAL": 0,
+        "HIGH": 8,
+        "MEDIUM": 8,
+        "LOW": 0,
+        "UNKNOWN": 1
+      }
+    },
+    {
+      "image": "quay.io/jetstack/cert-manager-webhook@sha256:055ac8e9de6a0ba6763794838fe38944acc650f68ebe1b01dd8be079e580f458",
+      "tags": [
+        "v1.21.3"
+      ],
+      "usedBy": [
+        "cert-manager/cert-manager-webhook"
+      ],
+      "file": "quay.io_jetstack_cert-manager-webhook.json",
+      "counts": {
+        "CRITICAL": 0,
+        "HIGH": 7,
+        "MEDIUM": 6,
+        "LOW": 0,
+        "UNKNOWN": 1
+      },
+      "fixable": {
+        "CRITICAL": 0,
+        "HIGH": 7,
+        "MEDIUM": 6,
+        "LOW": 0,
+        "UNKNOWN": 1
+      }
+    },
+    {
+      "image": "reg.kyverno.io/kyverno/kyverno@sha256:9de49c5416ea536f00a205527197ac048abdf32c5a75d633cd9afff8928f359d",
+      "tags": [
+        "v1.20.0"
+      ],
+      "usedBy": [
+        "kyverno/kyverno"
+      ],
+      "file": "reg.kyverno.io_kyverno_kyverno.json",
+      "counts": {
+        "CRITICAL": 0,
+        "HIGH": 8,
+        "MEDIUM": 5,
+        "LOW": 0,
+        "UNKNOWN": 1
+      },
+      "fixable": {
+        "CRITICAL": 0,
+        "HIGH": 8,
+        "MEDIUM": 5,
+        "LOW": 0,
+        "UNKNOWN": 1
+      }
+    },
+    {
+      "image": "reg.kyverno.io/kyverno/kyvernopre@sha256:339067e083430e0c97007541bef9cfdbac89bee13f7228772c77ae8aead14b8b",
+      "tags": [
+        "v1.20.0"
+      ],
+      "usedBy": [
+        "kyverno/kyverno-pre"
+      ],
+      "file": "reg.kyverno.io_kyverno_kyvernopre.json",
+      "counts": {
+        "CRITICAL": 0,
+        "HIGH": 8,
+        "MEDIUM": 5,
+        "LOW": 0,
+        "UNKNOWN": 1
+      },
+      "fixable": {
+        "CRITICAL": 0,
+        "HIGH": 8,
+        "MEDIUM": 5,
+        "LOW": 0,
+        "UNKNOWN": 1
+      }
+    },
+    {
+      "image": "reg.kyverno.io/kyverno/reports-controller@sha256:f54e3cc106fadb1a615d0ec11c42f741f51d3580a5f70dfbe7bd7ec58864ef03",
+      "tags": [
+        "v1.20.0"
+      ],
+      "usedBy": [
+        "kyverno/controller"
+      ],
+      "file": "reg.kyverno.io_kyverno_reports-controller.json",
+      "counts": {
+        "CRITICAL": 0,
+        "HIGH": 8,
+        "MEDIUM": 5,
+        "LOW": 0,
+        "UNKNOWN": 1
+      },
+      "fixable": {
+        "CRITICAL": 0,
+        "HIGH": 8,
+        "MEDIUM": 5,
+        "LOW": 0,
+        "UNKNOWN": 1
+      }
+    }
+  ]
+}

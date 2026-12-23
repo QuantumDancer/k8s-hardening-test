@@ -175,7 +175,7 @@
 2 test/confidentiality-hooks.bats
 3 test/control-cross-check.bats
 13 test/evidence.bats
-55 test/evidence-harness.sh
+54 test/evidence-harness.sh
 13 test/evidence-probes.bats
 3 test/fixtures.bats
 9 test/flux-sync.bats

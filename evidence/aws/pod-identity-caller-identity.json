@@ -1,5 +1,5 @@
 {
-  "job": "payments/pod-identity-smoke",
+  "deployment": "payments/payments",
   "serviceAccount": "payments",
   "role": "k8sht-payments-payments",
   "arn": "arn:aws:sts::<sandbox-account-id>:assumed-role/k8sht-payments-payments/<session>"

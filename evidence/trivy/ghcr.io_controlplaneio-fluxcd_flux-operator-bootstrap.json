@@ -1,0 +1,321 @@
+{
+  "image": "ghcr.io/controlplaneio-fluxcd/flux-operator-bootstrap@sha256:741e20d2fa1e73597e59edf1743585645bcc5894c3d2819a107dcc8215dd3202",
+  "os": {
+    "Family": "debian",
+    "Name": "12.15"
+  },
+  "scanned": [
+    {
+      "class": "lang-pkgs",
+      "type": "gobinary"
+    },
+    {
+      "class": "os-pkgs",
+      "type": "debian"
+    }
+  ],
+  "counts": {
+    "CRITICAL": 0,
+    "HIGH": 44,
+    "MEDIUM": 38,
+    "LOW": 1,
+    "UNKNOWN": 7
+  },
+  "fixable": {
+    "CRITICAL": 0,
+    "HIGH": 44,
+    "MEDIUM": 38,
+    "LOW": 1,
+    "UNKNOWN": 7
+  },
+  "findings": [
+    {
+      "id": "CVE-2026-111943",
+      "severity": "HIGH",
+      "package": "stdlib",
+      "type": "gobinary",
+      "installed": "v1.27.1",
+      "fixed": "1.26.10, 1.27.3"
+    },
+    {
+      "id": "CVE-2026-111943",
+      "severity": "HIGH",
+      "package": "stdlib",
+      "type": "gobinary",
+      "installed": "v1.27.2",
+      "fixed": "1.26.10, 1.27.3"
+    },
+    {
+      "id": "CVE-2026-116591",
+      "severity": "HIGH",
+      "package": "github.com/klauspost/compress",
+      "type": "gobinary",
+      "installed": "v1.20.1",
+      "fixed": "1.20.2"
+    },
+    {
+      "id": "CVE-2026-56851",
+      "severity": "HIGH",
+      "package": "golang.org/x/text",
+      "type": "gobinary",
+      "installed": "v0.40.0",
+      "fixed": "0.41.0"
+    },
+    {
+      "id": "CVE-2026-78661",
+      "severity": "HIGH",
+      "package": "golang.org/x/net",
+      "type": "gobinary",
+      "installed": "v0.57.0",
+      "fixed": "0.62.0"
+    },
+    {
+      "id": "CVE-2026-78661",
+      "severity": "HIGH",
+      "package": "golang.org/x/net",
+      "type": "gobinary",
+      "installed": "v0.59.0",
+      "fixed": "0.62.0"
+    },
+    {
+      "id": "CVE-2026-78661",
+      "severity": "HIGH",
+      "package": "golang.org/x/net",
+      "type": "gobinary",
+      "installed": "v0.60.0",
+      "fixed": "0.62.0"
+    },
+    {
+      "id": "CVE-2026-78661",
+      "severity": "HIGH",
+      "package": "golang.org/x/net",
+      "type": "gobinary",
+      "installed": "v0.61.0",
+      "fixed": "0.62.0"
+    },
+    {
+      "id": "CVE-2026-78667",
+      "severity": "HIGH",
+      "package": "stdlib",
+      "type": "gobinary",
+      "installed": "v1.27.1",
+      "fixed": "1.26.9, 1.27.2"
+    },
+    {
+      "id": "CVE-2026-78669",
+      "severity": "HIGH",
+      "package": "golang.org/x/net",
+      "type": "gobinary",
+      "installed": "v0.57.0",
+      "fixed": "0.60.0"
+    },
+    {
+      "id": "CVE-2026-78669",
+      "severity": "HIGH",
+      "package": "golang.org/x/net",
+      "type": "gobinary",
+      "installed": "v0.59.0",
+      "fixed": "0.60.0"
+    },
+    {
+      "id": "CVE-2026-78669",
+      "severity": "HIGH",
+      "package": "stdlib",
+      "type": "gobinary",
+      "installed": "v1.27.1",
+      "fixed": "1.26.9, 1.27.2"
+    },
+    {
+      "id": "CVE-2026-97031",
+      "severity": "HIGH",
+      "package": "stdlib",
+      "type": "gobinary",
+      "installed": "v1.27.1",
+      "fixed": "1.26.9, 1.27.2"
+    },
+    {
+      "id": "CVE-2026-97044",
+      "severity": "HIGH",
+      "package": "golang.org/x/net",
+      "type": "gobinary",
+      "installed": "v0.57.0",
+      "fixed": "0.64.0"
+    },
+    {
+      "id": "CVE-2026-97044",
+      "severity": "HIGH",
+      "package": "golang.org/x/net",
+      "type": "gobinary",
+      "installed": "v0.59.0",
+      "fixed": "0.64.0"
+    },
+    {
+      "id": "CVE-2026-97044",
+      "severity": "HIGH",
+      "package": "golang.org/x/net",
+      "type": "gobinary",
+      "installed": "v0.60.0",
+      "fixed": "0.64.0"
+    },
+    {
+      "id": "CVE-2026-97044",
+      "severity": "HIGH",
+      "package": "golang.org/x/net",
+      "type": "gobinary",
+      "installed": "v0.61.0",
+      "fixed": "0.64.0"
+    },
+    {
+      "id": "CVE-2026-97044",
+      "severity": "HIGH",
+      "package": "stdlib",
+      "type": "gobinary",
+      "installed": "v1.26.10",
+      "fixed": "1.26.12, 1.27.5"
+    },
+    {
+      "id": "CVE-2026-97044",
+      "severity": "HIGH",
+      "package": "stdlib",
+      "type": "gobinary",
+      "installed": "v1.27.1",
+      "fixed": "1.26.12, 1.27.5"
+    },
+    {
+      "id": "CVE-2026-97044",
+      "severity": "HIGH",
+      "package": "stdlib",
+      "type": "gobinary",
+      "installed": "v1.27.2",
+      "fixed": "1.26.12, 1.27.5"
+    },
+    {
+      "id": "CVE-2026-97044",
+      "severity": "HIGH",
+      "package": "stdlib",
+      "type": "gobinary",
+      "installed": "v1.27.3",
+      "fixed": "1.26.12, 1.27.5"
+    },
+    {
+      "id": "CVE-2026-97048",
+      "severity": "HIGH",
+      "package": "stdlib",
+      "type": "gobinary",
+      "installed": "v1.26.10",
+      "fixed": "1.26.12, 1.27.5"
+    },
+    {
+      "id": "CVE-2026-97048",
+      "severity": "HIGH",
+      "package": "stdlib",
+      "type": "gobinary",
+      "installed": "v1.27.1",
+      "fixed": "1.26.12, 1.27.5"
+    },
+    {
+      "id": "CVE-2026-97048",
+      "severity": "HIGH",
+      "package": "stdlib",
+      "type": "gobinary",
+      "installed": "v1.27.2",
+      "fixed": "1.26.12, 1.27.5"
+    },
+    {
+      "id": "CVE-2026-97048",
+      "severity": "HIGH",
+      "package": "stdlib",
+      "type": "gobinary",
+      "installed": "v1.27.3",
+      "fixed": "1.26.12, 1.27.5"
+    },
+    {
+      "id": "CVE-2026-97049",
+      "severity": "HIGH",
+      "package": "stdlib",
+      "type": "gobinary",
+      "installed": "v1.26.10",
+      "fixed": "1.26.12, 1.27.5"
+    },
+    {
+      "id": "CVE-2026-97049",
+      "severity": "HIGH",
+      "package": "stdlib",
+      "type": "gobinary",
+      "installed": "v1.27.1",
+      "fixed": "1.26.12, 1.27.5"
+    },
+    {
+      "id": "CVE-2026-97049",
+      "severity": "HIGH",
+      "package": "stdlib",
+      "type": "gobinary",
+      "installed": "v1.27.2",
+      "fixed": "1.26.12, 1.27.5"
+    },
+    {
+      "id": "CVE-2026-97049",
+      "severity": "HIGH",
+      "package": "stdlib",
+      "type": "gobinary",
+      "installed": "v1.27.3",
+      "fixed": "1.26.12, 1.27.5"
+    },
+    {
+      "id": "CVE-2026-97050",
+      "severity": "HIGH",
+      "package": "stdlib",
+      "type": "gobinary",
+      "installed": "v1.27.1",
+      "fixed": "1.27.5"
+    },
+    {
+      "id": "CVE-2026-97050",
+      "severity": "HIGH",
+      "package": "stdlib",
+      "type": "gobinary",
+      "installed": "v1.27.2",
+      "fixed": "1.27.5"
+    },
+    {
+      "id": "CVE-2026-97050",
+      "severity": "HIGH",
+      "package": "stdlib",
+      "type": "gobinary",
+      "installed": "v1.27.3",
+      "fixed": "1.27.5"
+    },
+    {
+      "id": "CVE-2026-97053",
+      "severity": "HIGH",
+      "package": "stdlib",
+      "type": "gobinary",
+      "installed": "v1.26.10",
+      "fixed": "1.26.12, 1.27.5"
+    },
+    {
+      "id": "CVE-2026-97053",
+      "severity": "HIGH",
+      "package": "stdlib",
+      "type": "gobinary",
+      "installed": "v1.27.1",
+      "fixed": "1.26.12, 1.27.5"
+    },
+    {
+      "id": "CVE-2026-97053",
+      "severity": "HIGH",
+      "package": "stdlib",
+      "type": "gobinary",
+      "installed": "v1.27.2",
+      "fixed": "1.26.12, 1.27.5"
+    },
+    {
+      "id": "CVE-2026-97053",
+      "severity": "HIGH",
+      "package": "stdlib",
+      "type": "gobinary",
+      "installed": "v1.27.3",
+      "fixed": "1.26.12, 1.27.5"
+    }
+  ]
+}

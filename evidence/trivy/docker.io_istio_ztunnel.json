@@ -1,0 +1,77 @@
+{
+  "image": "docker.io/istio/ztunnel@sha256:9a372db65e04b6c864673db960f43855c18556aa662f88011dd04a99af63749e",
+  "os": {
+    "Family": "wolfi",
+    "Name": "20230201"
+  },
+  "scanned": [
+    {
+      "class": "os-pkgs",
+      "type": "wolfi"
+    }
+  ],
+  "counts": {
+    "CRITICAL": 0,
+    "HIGH": 6,
+    "MEDIUM": 9,
+    "LOW": 0,
+    "UNKNOWN": 0
+  },
+  "fixable": {
+    "CRITICAL": 0,
+    "HIGH": 6,
+    "MEDIUM": 9,
+    "LOW": 0,
+    "UNKNOWN": 0
+  },
+  "findings": [
+    {
+      "id": "CVE-2026-136270",
+      "severity": "HIGH",
+      "package": "glibc-2.44",
+      "type": "wolfi",
+      "installed": "2.44-r28",
+      "fixed": "2.44-r34"
+    },
+    {
+      "id": "CVE-2026-136270",
+      "severity": "HIGH",
+      "package": "glibc-2.44-locale-posix",
+      "type": "wolfi",
+      "installed": "2.44-r28",
+      "fixed": "2.44-r34"
+    },
+    {
+      "id": "CVE-2026-136270",
+      "severity": "HIGH",
+      "package": "ld-linux-2.44",
+      "type": "wolfi",
+      "installed": "2.44-r28",
+      "fixed": "2.44-r34"
+    },
+    {
+      "id": "CVE-2026-146838",
+      "severity": "HIGH",
+      "package": "glibc-2.44",
+      "type": "wolfi",
+      "installed": "2.44-r28",
+      "fixed": "2.44-r34"
+    },
+    {
+      "id": "CVE-2026-146838",
+      "severity": "HIGH",
+      "package": "glibc-2.44-locale-posix",
+      "type": "wolfi",
+      "installed": "2.44-r28",
+      "fixed": "2.44-r34"
+    },
+    {
+      "id": "CVE-2026-146838",
+      "severity": "HIGH",
+      "package": "ld-linux-2.44",
+      "type": "wolfi",
+      "installed": "2.44-r28",
+      "fixed": "2.44-r34"
+    }
+  ]
+}

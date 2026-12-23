@@ -1,0 +1,1 @@
+Error from server: error when creating "STDIN": admission webhook "vpol.validate.kyverno.svc-fail-a80457fe" denied the request: Policy disallow-image-volumes failed: CIS-EKSAM-1.1.0 5.1.4: Deployment image-volume-probe mounts an image volume (payload), whose content no image policy checks. Fix: put the content in an image this namespace admits and run it, or mount a ConfigMap.

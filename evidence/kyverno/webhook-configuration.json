@@ -43,6 +43,207 @@
     "name": "kyverno-resource-validating-webhook-cfg",
     "webhooks": [
       {
+        "name": "ivpol.validate.kyverno.svc-fail-finegrained-require-cert-manager-image-signature",
+        "failurePolicy": "Fail",
+        "namespaceSelector": {
+          "matchExpressions": [
+            {
+              "key": "k8s-hardening-test/namespace-type",
+              "operator": "NotIn",
+              "values": [
+                "team"
+              ]
+            },
+            {
+              "key": "kubernetes.io/metadata.name",
+              "operator": "NotIn",
+              "values": [
+                "kube-system",
+                "flux-system",
+                "kyverno"
+              ]
+            },
+            {
+              "key": "kubernetes.io/metadata.name",
+              "operator": "NotIn",
+              "values": [
+                "kyverno"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "name": "ivpol.validate.kyverno.svc-fail-finegrained-require-flux-operator-image-signature",
+        "failurePolicy": "Fail",
+        "namespaceSelector": {
+          "matchExpressions": [
+            {
+              "key": "k8s-hardening-test/namespace-type",
+              "operator": "NotIn",
+              "values": [
+                "team"
+              ]
+            },
+            {
+              "key": "kubernetes.io/metadata.name",
+              "operator": "NotIn",
+              "values": [
+                "kube-system",
+                "flux-system",
+                "kyverno"
+              ]
+            },
+            {
+              "key": "kubernetes.io/metadata.name",
+              "operator": "NotIn",
+              "values": [
+                "kyverno"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "name": "ivpol.validate.kyverno.svc-fail-finegrained-require-istio-image-signature",
+        "failurePolicy": "Fail",
+        "namespaceSelector": {
+          "matchExpressions": [
+            {
+              "key": "k8s-hardening-test/namespace-type",
+              "operator": "NotIn",
+              "values": [
+                "team"
+              ]
+            },
+            {
+              "key": "kubernetes.io/metadata.name",
+              "operator": "NotIn",
+              "values": [
+                "kube-system",
+                "flux-system",
+                "kyverno"
+              ]
+            },
+            {
+              "key": "kubernetes.io/metadata.name",
+              "operator": "NotIn",
+              "values": [
+                "kyverno"
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "name": "ivpol.validate.kyverno.svc-fail-finegrained-require-team-image-provenance",
+        "failurePolicy": "Fail",
+        "namespaceSelector": {
+          "matchExpressions": [
+            {
+              "key": "kubernetes.io/metadata.name",
+              "operator": "NotIn",
+              "values": [
+                "kube-system",
+                "flux-system",
+                "kyverno"
+              ]
+            },
+            {
+              "key": "kubernetes.io/metadata.name",
+              "operator": "NotIn",
+              "values": [
+                "kyverno"
+              ]
+            }
+          ],
+          "matchLabels": {
+            "k8s-hardening-test/namespace-type": "team"
+          }
+        }
+      },
+      {
+        "name": "ivpol.validate.kyverno.svc-fail-finegrained-require-team-image-sbom",
+        "failurePolicy": "Fail",
+        "namespaceSelector": {
+          "matchExpressions": [
+            {
+              "key": "kubernetes.io/metadata.name",
+              "operator": "NotIn",
+              "values": [
+                "kube-system",
+                "flux-system",
+                "kyverno"
+              ]
+            },
+            {
+              "key": "kubernetes.io/metadata.name",
+              "operator": "NotIn",
+              "values": [
+                "kyverno"
+              ]
+            }
+          ],
+          "matchLabels": {
+            "k8s-hardening-test/namespace-type": "team"
+          }
+        }
+      },
+      {
+        "name": "ivpol.validate.kyverno.svc-fail-finegrained-require-team-image-test-result",
+        "failurePolicy": "Fail",
+        "namespaceSelector": {
+          "matchExpressions": [
+            {
+              "key": "kubernetes.io/metadata.name",
+              "operator": "NotIn",
+              "values": [
+                "kube-system",
+                "flux-system",
+                "kyverno"
+              ]
+            },
+            {
+              "key": "kubernetes.io/metadata.name",
+              "operator": "NotIn",
+              "values": [
+                "kyverno"
+              ]
+            }
+          ],
+          "matchLabels": {
+            "k8s-hardening-test/namespace-type": "team"
+          }
+        }
+      },
+      {
+        "name": "ivpol.validate.kyverno.svc-fail-finegrained-require-team-image-vulnerability-scan",
+        "failurePolicy": "Fail",
+        "namespaceSelector": {
+          "matchExpressions": [
+            {
+              "key": "kubernetes.io/metadata.name",
+              "operator": "NotIn",
+              "values": [
+                "kube-system",
+                "flux-system",
+                "kyverno"
+              ]
+            },
+            {
+              "key": "kubernetes.io/metadata.name",
+              "operator": "NotIn",
+              "values": [
+                "kyverno"
+              ]
+            }
+          ],
+          "matchLabels": {
+            "k8s-hardening-test/namespace-type": "team"
+          }
+        }
+      },
+      {
         "name": "protect-generation-labels.kyverno.svc",
         "failurePolicy": "Fail",
         "namespaceSelector": {}
