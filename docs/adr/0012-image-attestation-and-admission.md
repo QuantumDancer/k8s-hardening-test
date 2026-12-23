@@ -124,3 +124,74 @@ around a locally managed tunnel with a credentials file, while this tunnel is ma
 reads `--token-file` (ADR 0004, ADR 0013). The image is pinned by tag and updated by Renovate like
 the other platform images; it falls under the image rules above, `OWASP-K8S-2025 K04` partial if
 upstream does not sign it.
+
+As amended in increment 7's grilling (#36), the design above stands and these points change or are
+filled in:
+
+- **The signer is `publish-image.yml`.** `publish.yml` became the workflow that signs the platform
+  and team artifacts (ADR 0008), so wherever this ADR names `publish.yml` as the image signer, read
+  `publish-image.yml`. The certificate names the workflow file, and Flux trusts whatever
+  `publish.yml` signs on the synced branch. With one file for each, the image signer cannot produce
+  a platform artifact Flux accepts, and the platform publisher cannot attest an image.
+- **The digest survives the push.** `oras cp --from-oci-layout` kept the manifest digest in a local
+  experiment, so the fallback is not needed. `artifact-metadata: write` is dropped: GitHub writes
+  storage records only for repositories an organization owns.
+- **Images are named `<team>/<image>`** under `ghcr.io/<owner>/<repo>/`. The `main` tag moves to a
+  digest only once all four attestations are attached. Deploy manifests use `:main@sha256:...`, and
+  Renovate opens the pull request that bumps the digest, without the 7-day hold: these are our own
+  images, and GHCR gives no release timestamp, so the hold would never lift.
+- **A team change takes two merges.** Admission accepts only images attested on `main`, so the
+  source merges first and the digest follows in a second pull request. No session can run an image
+  built from its own work branch.
+- **The rescan covers what is deployed.** It scans the digests pinned in `teams/*/deploy/` on
+  `main`, plus each team's newest image where that differs. Scanning only the newest image would
+  lock out a deployed digest that lags behind it, with no vulnerability found. An older digest is
+  not rescanned, so a rollback to one whose scan is more than 7 days old needs the rollback merged
+  and the rescan run by hand.
+- **Two kinds of policy.** The team path, the digest and the platform registry allowlist are
+  `ValidatingPolicy`s, which need no network. An `ImageValidatingPolicy` ignores an image that
+  matches none of its patterns, so it cannot enforce the path by itself, and its `verifyDigest`
+  covers matched images only. It checks the four attestations and the scan's age.
+- **Attestations are checked on creation and when an image changes**, added ephemeral containers
+  included. Checking every update would reject a relabelling or the removal of a finalizer on a pod
+  whose scan has expired, and so could block a teardown. "Locks the image out" therefore means at
+  admission; Kyverno's background scan reports running pods whose scan has expired.
+- **The platform allowlist names repository prefixes** (`docker.io/istio/`), not whole registries:
+  all of `docker.io` would admit almost anything. Images only the evidence run uses are allowed only
+  in the namespaces where it uses them. Signed platform images are pinned by digest where the chart
+  allows it, because Kyverno caches a verification only for a digest reference.
+- **`start.sh` refuses to build a cluster** when a deployed team image lacks an attestation or its
+  scan has less than 24 hours left, and names the rescan command. The margin keeps a scan from
+  expiring mid-session. The check needs the network, so it is not part of `mise run check`.
+
+Open until the first live session: four attestation checks took about 20 seconds in the Kyverno CLI,
+an admission webhook may take 30 at most, and every rescan adds an attestation to fetch. The time is
+measured in the cluster first. Above 20 seconds the design comes back for a decision.
+
+As amended after increment 7's research (#36), these are the upstream signatures the platform image
+policies verify. All three passed in the Kyverno 1.20.0 CLI, not yet on a cluster:
+
+- **Istio** (1.32.1, Docker Hub) signs its images with a key, although its charts are unsigned. The
+  key is `https://istio.io/misc/istio-key-v2.pub`, used since 1.31.1. `profile: ambient` renders the
+  `-distroless` images, so those are the digests to pin. The policy checks the key signature and
+  skips the transparency log (`ctlog.insecureIgnoreTlog`). With the log check Kyverno must also
+  reach Sigstore's TUF repository, and because it fails closed, a Sigstore outage would keep
+  `ztunnel` and `istio-cni` off every new node. What is lost is a public trace of a stolen key's
+  use, which nobody here watches for. Production alternative: check the log against an internal TUF
+  mirror, or mirror the images into a registry we sign.
+- **cert-manager** (v1.21.3, Quay) signs with its published key
+  (`https://cert-manager.io/public-keys/cert-manager-pubkey-2021-09-20.pem`) and SHA-512, and attaches
+  no log entry, so its policy needs `hashAlgorithm: sha512` and skips the log too. Only the index is
+  signed: a pinned platform digest would fail.
+- **Flux Operator** (v0.64.1, GHCR) signs keyless, as
+  `controlplaneio-fluxcd/flux-operator/.github/workflows/release.yaml` on a `v*` tag. The policy
+  covers the copy in `flux-web`; `flux-system` stays outside Kyverno.
+
+Consequences:
+
+- Kyverno's admission and reports controllers need egress to GHCR, Sigstore's TUF repository, Docker
+  Hub and Quay, with the CDN hosts of each. Docker's CDN host may change.
+- Docker Hub limits anonymous pulls per address, and a verification may count. This is unmeasured,
+  and is checked in the first live session.
+- Adding an ephemeral container checks every image in the pod again, so `kubectl debug` is refused
+  on a pod whose scan has expired.

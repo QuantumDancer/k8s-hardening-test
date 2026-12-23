@@ -72,3 +72,16 @@ TODO: three facts are unverified and are checked first in implementation:
   cannot fire the shell and Find AWS Credentials rules, which match process names.
 - **A shell in the app image**: makes every trigger trivial, but contradicts the minimal-image
   practice the blueprint shows.
+
+As amended in increment 7's grilling (#36), two pieces come forward from the team workloads
+increment, because image admission needs them:
+
+- **`payments`** starts as a minimal Go service: a health endpoint, and its STS caller identity
+  logged at startup. It replaces the Pod Identity smoke Job, whose `aws-cli` image admission would
+  reject. The charge API, DynamoDB and the waypoint follow in increment 8 (#37).
+- **The toolbox** is built now. The segmentation probe runs in the team namespaces, where admission
+  rejects its `curl` and `pause` images, so the toolbox becomes its client and `payments` its
+  target. The toolbox may therefore also run as a short-lived probe pod, not only as an ephemeral
+  container. It is still never part of a team's deploy manifests. The alternative, a policy
+  exemption in a team namespace, would weaken the rule being shown. The toolbox has no unit tests:
+  its test attestation records a smoke test that its tools run as non-root.
