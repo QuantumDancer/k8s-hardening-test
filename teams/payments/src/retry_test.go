@@ -16,7 +16,6 @@ import (
 
 var errRefused = errors.New("connection refused")
 
-// scriptedSTS refuses the first `failures` calls and then answers.
 type scriptedSTS struct {
 	failures int
 	calls    int
@@ -30,7 +29,6 @@ func (s *scriptedSTS) GetCallerIdentity(context.Context, *sts.GetCallerIdentityI
 	return &sts.GetCallerIdentityOutput{Arn: aws.String("arn:aws:sts::example-account:assumed-role/payments/session")}, nil
 }
 
-// resultLines returns the records a reader of the log takes as the outcome.
 func resultLines(t *testing.T, logs *bytes.Buffer) []map[string]any {
 	t.Helper()
 	var results []map[string]any
