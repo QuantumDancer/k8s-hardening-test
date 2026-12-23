@@ -1,0 +1,2 @@
+Error: no matching attestations: failed to verify certificate identity: no matching CertificateIdentity found, last error: expected GithubWorkflowRepository to be "fluxcd/helm-controller", got "fluxcd/source-controller"
+error during command execution: no matching attestations: failed to verify certificate identity: no matching CertificateIdentity found, last error: expected GithubWorkflowRepository to be "fluxcd/helm-controller", got "fluxcd/source-controller"

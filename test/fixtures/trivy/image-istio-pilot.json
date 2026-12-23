@@ -1,0 +1,172 @@
+{
+  "SchemaVersion": 2,
+  "ArtifactName": "docker.io/istio/pilot@sha256:15caa91e49ec980a1af89548969ca910463b4741a8877577eb4505e431dd03a5",
+  "ArtifactType": "container_image",
+  "Metadata": {
+    "OS": {
+      "Family": "wolfi",
+      "Name": "20230201"
+    }
+  },
+  "Results": [
+    {
+      "Target": "docker.io/istio/pilot@sha256:15caa91e49ec980a1af89548969ca910463b4741a8877577eb4505e431dd03a5 (wolfi 20230201)",
+      "Class": "os-pkgs",
+      "Type": "wolfi"
+    },
+    {
+      "Target": "usr/local/bin/pilot-discovery",
+      "Class": "lang-pkgs",
+      "Type": "gobinary",
+      "Vulnerabilities": [
+        {
+          "VulnerabilityID": "CVE-2026-97044",
+          "PkgName": "golang.org/x/net",
+          "InstalledVersion": "v0.63.0",
+          "FixedVersion": "0.64.0",
+          "Severity": "HIGH"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-97047",
+          "PkgName": "golang.org/x/net",
+          "InstalledVersion": "v0.63.0",
+          "FixedVersion": "0.64.0",
+          "Severity": "MEDIUM"
+        },
+        {
+          "VulnerabilityID": "CVE-2019-14993",
+          "PkgName": "istio.io/istio",
+          "InstalledVersion": "v0.0.0-20261201184548-bb2b5b93fe0e",
+          "FixedVersion": "1.1.13, 1.2.4",
+          "Severity": "HIGH"
+        },
+        {
+          "VulnerabilityID": "CVE-2021-39155",
+          "PkgName": "istio.io/istio",
+          "InstalledVersion": "v0.0.0-20261201184548-bb2b5b93fe0e",
+          "FixedVersion": "1.9.8, 1.10.4, 1.11.1",
+          "Severity": "HIGH"
+        },
+        {
+          "VulnerabilityID": "CVE-2021-39156",
+          "PkgName": "istio.io/istio",
+          "InstalledVersion": "v0.0.0-20261201184548-bb2b5b93fe0e",
+          "FixedVersion": "1.9.8, 1.10.4, 1.11.1",
+          "Severity": "HIGH"
+        },
+        {
+          "VulnerabilityID": "CVE-2022-23635",
+          "PkgName": "istio.io/istio",
+          "InstalledVersion": "v0.0.0-20261201184548-bb2b5b93fe0e",
+          "FixedVersion": "1.13.1, 1.12.4, 1.11.7",
+          "Severity": "HIGH"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-145366",
+          "PkgName": "istio.io/istio",
+          "InstalledVersion": "v0.0.0-20261201184548-bb2b5b93fe0e",
+          "FixedVersion": "0.0.0-20261202212950-4c5fb90c6cb8",
+          "Severity": "HIGH"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-145368",
+          "PkgName": "istio.io/istio",
+          "InstalledVersion": "v0.0.0-20261201184548-bb2b5b93fe0e",
+          "FixedVersion": "0.0.0-20261203004201-f36614deb086",
+          "Severity": "HIGH"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-145370",
+          "PkgName": "istio.io/istio",
+          "InstalledVersion": "v0.0.0-20261201184548-bb2b5b93fe0e",
+          "FixedVersion": "0.0.0-20261202224451-323fcd3afbb9",
+          "Severity": "HIGH"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-145371",
+          "PkgName": "istio.io/istio",
+          "InstalledVersion": "v0.0.0-20261201184548-bb2b5b93fe0e",
+          "FixedVersion": "0.0.0-20261203004151-e22a6713da06",
+          "Severity": "HIGH"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-145372",
+          "PkgName": "istio.io/istio",
+          "InstalledVersion": "v0.0.0-20261201184548-bb2b5b93fe0e",
+          "FixedVersion": "0.0.0-20261203004201-f36614deb086",
+          "Severity": "HIGH"
+        },
+        {
+          "VulnerabilityID": "CVE-2022-31045",
+          "PkgName": "istio.io/istio",
+          "InstalledVersion": "v0.0.0-20261201184548-bb2b5b93fe0e",
+          "FixedVersion": "1.12.18, 1.13.5, 1.14.1",
+          "Severity": "MEDIUM"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-145367",
+          "PkgName": "istio.io/istio",
+          "InstalledVersion": "v0.0.0-20261201184548-bb2b5b93fe0e",
+          "FixedVersion": "0.0.0-20261202191158-a07a301441fc",
+          "Severity": "MEDIUM"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-145369",
+          "PkgName": "istio.io/istio",
+          "InstalledVersion": "v0.0.0-20261201184548-bb2b5b93fe0e",
+          "FixedVersion": "0.0.0-20261202224500-02f27003a69d",
+          "Severity": "MEDIUM"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-97044",
+          "PkgName": "stdlib",
+          "InstalledVersion": "v1.27.3",
+          "FixedVersion": "1.26.12, 1.27.5",
+          "Severity": "HIGH"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-97048",
+          "PkgName": "stdlib",
+          "InstalledVersion": "v1.27.3",
+          "FixedVersion": "1.26.12, 1.27.5",
+          "Severity": "HIGH"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-97049",
+          "PkgName": "stdlib",
+          "InstalledVersion": "v1.27.3",
+          "FixedVersion": "1.26.12, 1.27.5",
+          "Severity": "HIGH"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-97050",
+          "PkgName": "stdlib",
+          "InstalledVersion": "v1.27.3",
+          "FixedVersion": "1.27.5",
+          "Severity": "HIGH"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-97053",
+          "PkgName": "stdlib",
+          "InstalledVersion": "v1.27.3",
+          "FixedVersion": "1.26.12, 1.27.5",
+          "Severity": "HIGH"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-97047",
+          "PkgName": "stdlib",
+          "InstalledVersion": "v1.27.3",
+          "FixedVersion": "1.26.12, 1.27.5",
+          "Severity": "MEDIUM"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-97054",
+          "PkgName": "stdlib",
+          "InstalledVersion": "v1.27.3",
+          "FixedVersion": "1.26.11, 1.27.4",
+          "Severity": "MEDIUM"
+        }
+      ]
+    }
+  ]
+}

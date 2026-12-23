@@ -1,0 +1,5 @@
+2026-12-23T13:19:24+01:00	INFO	[vuln] Vulnerability scanning is enabled
+2026-12-23T13:19:25+01:00	FATAL	Fatal error	run error: image scan error: scan error: unable to initialize a scan service: unable to initialize artifact: unable to initialize container image: unable to find the specified image "docker.io/istio/pilot@sha256:0000000000000000000000000000000000000000000000000000000000000000" in ["remote"]: 1 error occurred:
+	* remote error: GET https://index.docker.io/v2/istio/pilot/manifests/sha256:0000000000000000000000000000000000000000000000000000000000000000: MANIFEST_UNKNOWN: manifest unknown; unknown manifest name=istio/pilot revision=sha256:0000000000000000000000000000000000000000000000000000000000000000
+
+

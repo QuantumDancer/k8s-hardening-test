@@ -1,0 +1,3 @@
+📦 Supply Chain Security Related artifacts for an image: docker.io/cloudflare/cloudflared@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254
+No Supply Chain Security Related Artifacts found for image docker.io/cloudflare/cloudflared@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254,
+ start creating one with simply running$ cosign sign <img>

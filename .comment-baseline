@@ -124,8 +124,9 @@
 19 scripts/control-cross-check.sh
 5 scripts/evidence-check.sh
 7 scripts/evidence-lib.sh
-209 scripts/evidence.sh
+210 scripts/evidence.sh
 5 scripts/image-build.sh
+26 scripts/image-evidence.sh
 4 scripts/image-latest-attempt.sh
 6 scripts/image-push.sh
 1 scripts/image-rescan.sh
@@ -164,6 +165,7 @@
 9 test/flux-sync.bats
 2 test/gh-text-scan.bats
 4 test/gitleaks-allowlist.bats
+3 test/image-evidence.bats
 1 test/image-latest-attempt.bats
 2 test/image-push.bats
 2 test/image-rescan.bats
