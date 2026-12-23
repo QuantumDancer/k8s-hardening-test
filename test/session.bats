@@ -650,6 +650,10 @@ validatingwebhookconfiguration.admissionregistration.k8s.io/aws-load-balancer-we
   run ! grep -l 'deletionPolicy' "$BATS_TEST_DIRNAME/../clusters/sandbox/access.yaml" "$BATS_TEST_DIRNAME/../clusters/sandbox/flux.yaml"
 }
 
+@test "Flux leaves the GatewayClass, which istiod recreates, out of what the mesh layer waits to see gone" {
+  grep -qx '    kustomize.toolkit.fluxcd.io/prune: disabled' "$BATS_TEST_DIRNAME/../platform/mesh/gatewayclass.yaml"
+}
+
 LAYERS_READY='{"items":[
   {"metadata":{"name":"access"},"status":{"conditions":[{"type":"Ready","status":"True","message":"Applied revision"}]}},
   {"metadata":{"name":"kyverno"},"status":{"conditions":[{"type":"Ready","status":"False","message":"HelmRelease not ready"}]}},
