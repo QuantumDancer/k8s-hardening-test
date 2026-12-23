@@ -1,7 +1,8 @@
 # The hosts the image policies' CLI runs opened (logging proxy, December 2026): GHCR redirects
-# blobs to pkg-containers, Docker Hub to its CDN, Quay to cdn01. The other Quay CDN names are Quay's
-# further ones. Docker may change its CDN host: check its published allowlist first when an Istio
-# verification suddenly fails. Not pruned, like this layer's other rules.
+# blobs to pkg-containers, Docker Hub to its CDN, Quay to cdn01. The other Quay CDN names are from
+# Red Hat's firewall list (github.com/openshift/openshift-docs, modules/configuring-firewall.adoc).
+# Docker may change its CDN host: check its published allowlist first when an Istio verification
+# suddenly fails. Not pruned, like this layer's other rules.
 #
 # Controls: CIS-EKSAM-1.1.0 4.3.2, OWASP-K8S-2025 K07
 apiVersion: networking.k8s.aws/v1alpha1

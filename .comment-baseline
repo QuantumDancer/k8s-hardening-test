@@ -74,7 +74,7 @@
 25 platform/kyverno/helmrelease.yaml
 18 platform/kyverno/networkpolicy.yaml
 5 platform/kyverno/ocirepository.yaml
-5 platform/kyverno/registry-egress.yaml
+6 platform/kyverno/registry-egress.yaml
 5 platform/mesh/gatewayclass.yaml
 4 platform/mesh/peerauthentication.yaml
 12 platform/platform-services/cert-manager/helmrelease.yaml
