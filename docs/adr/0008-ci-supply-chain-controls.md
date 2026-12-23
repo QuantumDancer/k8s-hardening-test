@@ -24,7 +24,8 @@ scanner would mostly repeat those policies or flag rules we chose not to enforce
 Only a dedicated publish job holds `packages: write`, `id-token: write`, `attestations: write` and
 `artifact-metadata: write` (GHCR push and keyless signing of the image attestations, ADR 0012). It
 runs after the scan and test jobs pass and never runs a scanner, so a compromised tool cannot sign
-an image. A weekly scheduled run rescans the newest team images and re-attests the passing ones.
+an image. A scheduled run, twice a week (ADR 0012), rescans the newest team images and re-attests
+the passing ones.
 Every other job starts from `permissions: {}`.
 
 As amended in increment 3 (#92), a second publish job delivers the **platform**: the publish
@@ -61,7 +62,7 @@ own, `publish-image.yml`, separate from `publish.yml`, which signs the platform 
 (ADR 0012 has the reason). Its publish job holds `packages: write`, `id-token: write` and
 `attestations: write`; `artifact-metadata: write` is dropped, because it has no effect on a
 repository a user owns. A pull request that touches a team's source builds, tests and scans the
-image without publishing it. This is a required check, reported by a summary job that always runs,
+image without publishing it, and one that touches the pipeline does so for every image (ADR 0012). This is a required check, reported by a summary job that always runs,
 so that a pull request without image changes does not wait for a skipped job. The build job creates
 its BuildKit builder with `docker buildx create` from an image pinned by digest, which keeps
 `docker/setup-buildx-action` off the list of allowed actions. The publish job runs

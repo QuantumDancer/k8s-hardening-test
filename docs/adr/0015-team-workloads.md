@@ -63,7 +63,7 @@ TODO: three facts are unverified and are checked first in implementation:
   frontend would have forced `payments` to be exposed to the browser.
 - **React Router v7 framework mode**: smaller, and it writes nothing to disk. Next.js won because it
   is the common choice, which helps transfer to the workplace. Its CVE history also gives the
-  vulnerability attestation and the weekly rescan something real to catch.
+  vulnerability attestation and the scheduled rescan something real to catch.
 - **RDS instead of DynamoDB**: slower to create and destroy, it needs a subnet group, and it costs
   per hour. IAM authentication would teach little that Pod Identity on DynamoDB doesn't.
 - **A fake payment-provider API key**: would justify building ASCP, but a credential invented only
@@ -91,6 +91,6 @@ As built in increment 7 (#167), the toolbox is Alpine, pinned by digest, with `a
 carried a fixable HIGH busybox finding, which the Trivy gate blocks. So package versions float:
 two builds of one source can differ, and the attested SBOM records what each holds. Pinning them
 is no alternative, because Alpine removes old versions from its repositories. A finding that the
-rescan reports against the toolbox is fixed by a rebuild, which only a change under its source
-directory starts. The smoke test runs each tool under the team pod rules, from a throwaway
+rescan reports against the toolbox is fixed by a rebuild, which a change under its source
+directory or a dispatch by hand starts (ADR 0012). The smoke test runs each tool under the team pod rules, from a throwaway
 registry pinned by digest, because Docker cannot load an OCI layout.
