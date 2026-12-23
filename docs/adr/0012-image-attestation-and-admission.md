@@ -22,8 +22,9 @@ This is surprising, because a separate identity per stage looks stronger. The Fu
 names the workflow file, so separate identities would need one reusable workflow per stage. The
 scan workflow would then need `packages: write` to push its attestation, which is exactly what ADR
 0008 keeps away from scanners. In return, nothing would be gained: a compromised scanner can already
-lie in the result it hands on. Whether the digest survives the push is unverified. If it does not,
-the fallback is the documented order: push, then scan by digest, then attest.
+lie in the result it hands on. Whether the digest survives the push was open when this was written;
+it does (see "As amended in increment 7's grilling"), so the fallback, to push, then scan by digest,
+then attest, is not used.
 
 ## Admission
 
@@ -195,7 +196,8 @@ first, with a design decision due above 20 seconds. The measurements are below (
 first live measurement" and "As run live").
 
 As amended after increment 7's research (#36), these are the upstream signatures the platform image
-policies verify. All three passed in the Kyverno 1.20.0 CLI, not yet on a cluster:
+policies verify. All three passed in the Kyverno 1.20.0 CLI first, and later in a cluster ("As run
+live under #175"):
 
 - **Istio** (1.32.1, Docker Hub) signs its images with a key, although its charts are unsigned. The
   key is `https://istio.io/misc/istio-key-v2.pub`, used since 1.31.1. `profile: ambient` renders the
@@ -217,8 +219,8 @@ Consequences:
 
 - Kyverno's admission and reports controllers need egress to GHCR, Sigstore's TUF repository, Docker
   Hub and Quay, with the CDN hosts of each. Docker's CDN host may change.
-- Docker Hub limits anonymous pulls per address, and a verification may count. This is unmeasured,
-  and is checked in the first live session.
+- Docker Hub limits anonymous pulls per address, and a verification may count. Measured since: it
+  does not for `istio/*` ("As built (#175)"), and the live session logged no refusal.
 - Adding an ephemeral container checks every image in the pod again, so `kubectl debug` is refused
   on a pod whose scan has expired.
 
@@ -256,7 +258,7 @@ As amended when the guard was built (#173):
 - **It refuses a checkout whose team image policies differ** from those in the branch's platform
   artifact, since the check applies the checkout's files and the cluster the artifact's.
 
-As built (#175), measured on the workstation with the Kyverno 1.20.0 CLI, not yet in a cluster:
+As built (#175), measured on the workstation with the Kyverno 1.20.0 CLI:
 
 - **One policy per upstream signer** (`platform/policies/require-{istio,cert-manager,flux-operator}-image-signature.yaml`).
   Istio's and cert-manager's run in every namespace that is not a team's, since the allowlist lets
@@ -291,3 +293,31 @@ As run live (#164, 2026-12-23, four policies):
 - **An image without a digest is refused by two layers**, `restrict-team-image-repositories` and,
   through `verifyDigest: true`, the four image policies; the image policies answered 8 of 8 times.
   `verifyDigest` stays, and `scripts/evidence.sh` accepts either refusal.
+- **The image-changed condition holds in the API server**, as it did in Kyverno's engine tests:
+  relabelling a running team pod did not trigger the four policies.
+
+As run live under #175 (2026-12-23, seven image policies):
+
+- **The three signer policies are Ready**, the Istio, cert-manager, Gateway and `flux-web` pods
+  restart under them, and each refuses an unsigned image of its signer. `ztunnel` runs
+  `-distroless` and the mesh checks pass on it.
+- **Admission time,** server-side dry run of one Pod, wall time. Cold is the first check on each of
+  the two replicas; without an image policy the same request took 1.0 to 1.3 s. The webhook
+  timeout is 30 s.
+
+  | Signer | Cold | Warm |
+  | --- | --- | --- |
+  | Istio | 3.3 s, 3.5 s | about 2 s |
+  | cert-manager | 5.5 s, 4.6 s | about 3 s |
+  | Flux Operator | 7.6 s, 6.2 s | 1.8 s |
+
+- **A new node:** with a cold Kyverno cache, `istio-cni-node` and `ztunnel` on a new product node
+  were Ready 34 s after the old NodeClaim was deleted, 8 s after the node registered. Measured with
+  Docker Hub reachable and one node replaced at a time.
+- **No pull-limit errors** and no registry connection errors in the admission controller's logs.
+- **A new image policy lands before the digests it demands.** On a running cluster the `policies`
+  layer applies before the HelmRelease upgrades that pin those digests, and in that window the old
+  DaemonSet pods are refused (`does not have a digest`), so new nodes get none: one node that joined
+  then waited 42 s for `istio-cni-node` and about 100 s for `ztunnel`. The upgrades healed it. When
+  adding a signer, publish the pins first and the policy after them. A fresh start should not hit
+  this; that is untested.
