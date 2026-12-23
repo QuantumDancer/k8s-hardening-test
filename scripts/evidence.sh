@@ -420,6 +420,16 @@ dry_run_rejection "a privileged Pod in default" "violates PodSecurity" '{
   "metadata": {"name": "privileged-pod", "namespace": "default"},
   "spec": {"containers": [{"name": "app", "image": "registry.k8s.io/pause:3.10.1", "securityContext": {"privileged": true}}]}
 }'
+# Controls: CIS-EKSAM-1.1.0 5.1.4
+dry_run_rejection "a Pod with an image from an unlisted repository in a platform namespace" "Policy restrict-platform-image-repositories failed: CIS-EKSAM-1.1.0 5.1.4" '{
+  "apiVersion": "v1", "kind": "Pod",
+  "metadata": {"name": "unlisted-image-probe", "namespace": "cert-manager"},
+  "spec": {
+    "securityContext": {"runAsNonRoot": true, "runAsUser": 65535, "seccompProfile": {"type": "RuntimeDefault"}},
+    "containers": [{"name": "probe", "image": "docker.io/library/busybox:1.37.0",
+      "securityContext": {"allowPrivilegeEscalation": false, "capabilities": {"drop": ["ALL"]}}}]
+  }
+}'
 
 # Pools are targeted by the `karpenter.sh/nodepool` label Auto Mode sets on every node
 # (automode/associate-workload.adoc).

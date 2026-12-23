@@ -1,0 +1,60 @@
+# Repository prefixes, never a whole registry, so a new image source is a deliberate change. A name
+# without a registry does not match (ADR 0012).
+#
+# Keep `evidence` in step with what `mise run evidence` starts (scripts/evidence.sh,
+# scripts/netpol-node-log.sh). Team namespaces have image rules of their own.
+#
+# `pods/ephemeralcontainers` is listed because `kubectl debug` adds its container through that
+# subresource, which a rule on `pods` alone does not see.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: restrict-platform-image-repositories
+  annotations:
+    k8s-hardening-test/controls: "CIS-EKSAM-1.1.0 5.1.4, OWASP-K8S-2025 K04"
+spec:
+  validationActions: [Deny]
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods, pods/ephemeralcontainers]
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: NotIn
+          values: [kube-system, flux-system, kyverno]
+  variables:
+    - name: team
+      expression: "namespaceObject.?metadata.labels[?'k8s-hardening-test/namespace-type'].orValue('') == 'team'"
+    - name: platform
+      expression: >-
+        ['docker.io/cloudflare/cloudflared',
+         'docker.io/istio/',
+         'quay.io/jetstack/',
+         'ghcr.io/controlplaneio-fluxcd/flux-operator',
+         'ghcr.io/controlplaneio-fluxcd/flux-operator-bootstrap']
+    - name: evidence
+      expression: >-
+        {'registry.k8s.io/pause': ['default', 'k8sht-evidence-probe', 'k8sht-evidence-kube-bench'],
+         'docker.io/curlimages/curl': ['cloudflared', 'k8sht-evidence-flux-web'],
+         'docker.io/aquasec/kube-bench': ['k8sht-evidence-kube-bench'],
+         'public.ecr.aws/amazonlinux/amazonlinux': ['k8sht-evidence-netpol']}
+    - name: permitted
+      expression: "variables.platform + variables.evidence.filter(repository, request.namespace in variables.evidence[repository])"
+    - name: unlisted
+      expression: >-
+        (object.spec.containers +
+          object.spec.?initContainers.orValue([]) +
+          object.spec.?ephemeralContainers.orValue([])
+        ).map(c, c.image).filter(image,
+          !variables.permitted.exists(entry,
+            entry.endsWith('/') ? image.startsWith(entry) :
+              image == entry || image.startsWith(entry + ':') || image.startsWith(entry + '@')))
+  validations:
+    - expression: "variables.team || variables.unlisted.size() == 0"
+      messageExpression: >-
+        'CIS-EKSAM-1.1.0 5.1.4: ' + object.kind + ' ' + object.metadata.name + ' uses an image from a repository not allowed in namespace ' +
+        request.namespace + ' (' + variables.unlisted.join(', ') + '). ' +
+        'Fix: use an image from the platform allowlist, with its registry written out, or add the repository to restrict-platform-image-repositories.'

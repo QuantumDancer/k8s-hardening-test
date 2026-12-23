@@ -1,0 +1,398 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: cloudflared
+  namespace: cloudflared
+spec:
+  containers:
+    - name: app
+      image: docker.io/cloudflare/cloudflared:2026.12.0@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: istiod
+  namespace: istio-system
+spec:
+  containers:
+    - name: app
+      image: docker.io/istio/pilot:1.32.1-distroless
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: istio-cni
+  namespace: istio-system
+spec:
+  containers:
+    - name: app
+      image: docker.io/istio/install-cni:1.32.1-distroless
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: ztunnel
+  namespace: istio-system
+spec:
+  containers:
+    - name: app
+      image: docker.io/istio/ztunnel:1.32.1
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: injected-proxy
+  namespace: gateway
+spec:
+  containers:
+    - name: app
+      image: docker.io/istio/proxyv2:1.32.1-distroless
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: controller
+  namespace: cert-manager
+spec:
+  containers:
+    - name: app
+      image: quay.io/jetstack/cert-manager-controller:v1.21.3
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: digest-only
+  namespace: cert-manager
+spec:
+  containers:
+    - name: app
+      image: quay.io/jetstack/cert-manager-webhook@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: flux-web
+  namespace: flux-web
+spec:
+  containers:
+    - name: app
+      image: ghcr.io/controlplaneio-fluxcd/flux-operator:v0.64.1
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: bootstrap
+  namespace: flux-operator-bootstrap
+spec:
+  containers:
+    - name: app
+      image: ghcr.io/controlplaneio-fluxcd/flux-operator-bootstrap:v0.11.0
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pause-default
+  namespace: default
+spec:
+  containers:
+    - name: app
+      image: registry.k8s.io/pause:3.10.1
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pause-probe
+  namespace: k8sht-evidence-probe
+spec:
+  containers:
+    - name: app
+      image: registry.k8s.io/pause:3.10.1@sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pause-kube-bench
+  namespace: k8sht-evidence-kube-bench
+spec:
+  containers:
+    - name: app
+      image: registry.k8s.io/pause:3.10.1
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: kube-bench
+  namespace: k8sht-evidence-kube-bench
+spec:
+  containers:
+    - name: app
+      image: docker.io/aquasec/kube-bench:v0.17.0
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: node-debugger
+  namespace: k8sht-evidence-netpol
+spec:
+  containers:
+    - name: app
+      image: public.ecr.aws/amazonlinux/amazonlinux:2023
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: ingress-probe
+  namespace: cloudflared
+spec:
+  containers:
+    - name: app
+      image: docker.io/curlimages/curl:8.24.0
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: flux-web-probe
+  namespace: k8sht-evidence-flux-web
+spec:
+  containers:
+    - name: app
+      image: docker.io/curlimages/curl:8.24.0
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: team-anything
+  namespace: storefront
+spec:
+  containers:
+    - name: app
+      image: docker.io/library/nginx:1.29.0
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: unlisted
+  namespace: cert-manager
+spec:
+  containers:
+    - name: app
+      image: docker.io/library/nginx:1.29.0
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: alike-organisation
+  namespace: cert-manager
+spec:
+  containers:
+    - name: app
+      image: docker.io/istiox/pilot:1.32.1
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: alike-repository
+  namespace: cert-manager
+spec:
+  containers:
+    - name: app
+      image: docker.io/cloudflare/cloudflared-fips:2026.12.0
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: alike-chart
+  namespace: flux-web
+spec:
+  containers:
+    - name: app
+      image: ghcr.io/controlplaneio-fluxcd/flux-operator-mcp:v0.64.1
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: alike-registry
+  namespace: cert-manager
+spec:
+  containers:
+    - name: app
+      image: quay.io.example.com/jetstack/cert-manager-controller:v1.21.3
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: no-registry
+  namespace: cloudflared
+spec:
+  containers:
+    - name: app
+      image: cloudflare/cloudflared:2026.12.0
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: no-registry-istio
+  namespace: istio-system
+spec:
+  containers:
+    - name: app
+      image: istio/pilot:1.32.1
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pause-outside
+  namespace: cert-manager
+spec:
+  containers:
+    - name: app
+      image: registry.k8s.io/pause:3.10.1
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: curl-outside
+  namespace: cert-manager
+spec:
+  containers:
+    - name: app
+      image: docker.io/curlimages/curl:8.24.0
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: curl-in-default
+  namespace: default
+spec:
+  containers:
+    - name: app
+      image: docker.io/curlimages/curl:8.24.0
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: kube-bench-outside
+  namespace: istio-system
+spec:
+  containers:
+    - name: app
+      image: docker.io/aquasec/kube-bench:v0.17.0
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: debug-outside
+  namespace: kube-public
+spec:
+  containers:
+    - name: app
+      image: public.ecr.aws/amazonlinux/amazonlinux:2023
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: pause-in-netpol
+  namespace: k8sht-evidence-netpol
+spec:
+  containers:
+    - name: app
+      image: registry.k8s.io/pause:3.10.1
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: unlisted-init
+  namespace: cert-manager
+spec:
+  containers:
+    - name: app
+      image: docker.io/istio/pilot:1.32.1-distroless
+  initContainers:
+    - name: extra
+      image: docker.io/library/nginx:1.29.0
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: unlisted-ephemeral
+  namespace: cert-manager
+spec:
+  containers:
+    - name: app
+      image: docker.io/istio/pilot:1.32.1-distroless
+  ephemeralContainers:
+    - name: extra
+      image: docker.io/library/nginx:1.29.0
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: listed-init-and-ephemeral
+  namespace: cert-manager
+spec:
+  containers:
+    - name: app
+      image: docker.io/istio/pilot:1.32.1-distroless
+  initContainers:
+    - name: extra
+      image: docker.io/istio/pilot:1.32.1-distroless
+  ephemeralContainers:
+    - name: debug
+      image: docker.io/istio/pilot:1.32.1-distroless
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: listed-deployment
+  namespace: cert-manager
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: app
+          image: docker.io/istio/pilot:1.32.1-distroless
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: team-deployment
+  namespace: storefront
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: app
+          image: docker.io/library/nginx:1.29.0
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: unlisted-deployment
+  namespace: cert-manager
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: app
+          image: docker.io/library/nginx:1.29.0

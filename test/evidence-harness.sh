@@ -775,6 +775,11 @@ TEXT
   cat >"$CANNED/rejection-Deployment-web-in-default.txt" <<'TEXT'
 Error from server (Forbidden): error when creating "STDIN": admission webhook "vpol.validate.kyverno.svc-fail" denied the request: Policy disallow-workloads-in-default failed: CIS-EKSAM-1.1.0 4.5.2: Deployment web-in-default is in the default namespace. Fix: deploy it in a namespace that belongs to its team.
 TEXT
+  # Stub, not recorded: written from the policy's messageExpression
+  # (platform/policies/restrict-platform-image-repositories.yaml); capture at the next session.
+  cat >"$CANNED/rejection-Pod-unlisted-image-probe.txt" <<'TEXT'
+Error from server (Forbidden): error when creating "STDIN": admission webhook "vpol.validate.kyverno.svc-fail" denied the request: Policy restrict-platform-image-repositories failed: CIS-EKSAM-1.1.0 5.1.4: Pod unlisted-image-probe uses an image from a repository not allowed in namespace cert-manager (docker.io/library/busybox:1.37.0). Fix: use an image from the platform allowlist, with its registry written out, or add the repository to restrict-platform-image-repositories.
+TEXT
   # Stub, not recorded: this one is written from the policy's messageExpression
   # (platform/policies/require-no-privilege-escalation.yaml); the first live run of the case it
   # serves records the real answer in evidence/, capture it into test/fixtures/ then.
