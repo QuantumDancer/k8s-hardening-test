@@ -24,6 +24,14 @@
         "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n# gateway-api-version: (?<currentValue>\\S+)",
       ],
     },
+    {
+      // The BuildKit image every team image is built with.
+      customType: "regex",
+      managerFilePatterns: ["/^scripts/image-build\\.sh$/"],
+      matchStrings: [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\nbuildkit=(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]{64})",
+      ],
+    },
   ],
 
   // The kubernetes manager has no default file pattern.
@@ -51,6 +59,12 @@
       description: "mise tools",
       matchManagers: ["mise"],
       groupName: "mise tools",
+    },
+    {
+      // Tests run on mise's Go, the image is built by the golang base image. After the mise rule,
+      // so that this group wins for Go.
+      matchPackageNames: ["go", "golang"],
+      groupName: "go toolchain",
     },
   ],
 }

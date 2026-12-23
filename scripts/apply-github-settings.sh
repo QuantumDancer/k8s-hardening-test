@@ -12,10 +12,10 @@ definition="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/.github/rulesets/ma
 #   below switch the other two methods off as well, so the merge button does not offer them.
 # - `required_approving_review_count: 0`: the owner is the only maintainer, and GitHub does not
 #   let an author approve their own pull request. The gate is the PR, the check and the signature.
-# - `required_status_checks`: the `check` job of .github/workflows/check.yml, by job name, so
-#   adding a `check:` subtask never touches the ruleset. `integration_id` 15368 is the GitHub
-#   Actions app (GET /apps/github-actions): a commit status named `check` posted by anything else
-#   does not satisfy it. `strict_required_status_checks_policy` is off: requiring the branch to be
+# - `required_status_checks`: the jobs `check` (check.yml) and `image` (image.yml), by name, so
+#   adding a `check:` subtask or an image never touches the ruleset. `integration_id` 15368 is the
+#   GitHub Actions app (GET /apps/github-actions): a commit status of either name posted by
+#   anything else does not satisfy it. `strict_required_status_checks_policy` is off: requiring the branch to be
 #   up to date would make every queued Renovate PR wait for a rebase after each merge, and the
 #   `check` run on each push to `main` still catches a broken combination.
 # - Admin bypass, available but off by default: the admin role (RepositoryRole `actor_id` 5) with
