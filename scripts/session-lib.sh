@@ -308,7 +308,8 @@ session_image_check() (
   done
   ((failed == 0)) || exit 1
 
-  for policy in $("$root/scripts/admission-check.sh" --list-policies | grep require-team-image-); do
+  rules=(platform/policies/restrict-team-image-repositories.yaml platform/policies/disallow-image-volumes.yaml)
+  for policy in $("$root/scripts/admission-check.sh" --list-policies | grep require-team-image-) "${rules[@]}"; do
     cmp -s "$root/$policy" "$work/platform/$policy" && continue
     echo "The checkout's $policy differs from the one in the platform artifact for $branch, which the cluster will apply." \
       "Check out $branch at its published commit."
@@ -327,6 +328,34 @@ session_image_check() (
     echo "$unpinned"
     exit 1
   fi
+  # The list above drops another registry's image, and another team's passes on its attestations.
+  refused=0
+  for team in "${session_teams[@]}"; do
+    cat >"$work/values.yaml" <<YAML
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Value
+metadata: {name: values}
+namespaces:
+YAML
+    # The CLI puts a manifest without a namespace in `default`; Argo CD puts it in the team's.
+    for name in "$team" default; do
+      echo "  - {apiVersion: v1, kind: Namespace, metadata: {name: $name, labels: {kubernetes.io/metadata.name: $name," \
+        "k8s-hardening-test/namespace-type: team, k8s-hardening-test/owner: $team}}}" >>"$work/values.yaml"
+    done
+    status=0
+    report=$(kyverno apply "${rules[@]/#/$root/}" --resource "$work/tree/teams/$team/deploy" \
+      --values-file "$work/values.yaml" --policy-report --output-format json 2>"$work/rules.err") || status=$?
+    findings=$(jq -r '.results[] | select(.result != "pass") | .message' <<<"$report" 2>/dev/null)
+    if [[ -n "$findings" ]]; then
+      echo "$findings"
+      refused=1
+    elif ((status != 0)); then
+      echo "The $team team artifact for $branch could not be judged: $(cat "$work/rules.err" <(echo "$report") | grep . | tail -n 1)"
+      exit 1
+    fi
+  done
+  ((refused == 0)) || exit 1
+
   mapfile -t images < <(jq -r --arg repository "$session_image_repository" '.[] | "\($repository)/\(.name)@\(.digest)"' <<<"$deployed")
   # admission-check.sh without images would judge the checkout's.
   if ((${#images[@]} == 0)); then

@@ -202,7 +202,13 @@ if [[ "$1 $2" == "pull artifact" ]]; then
       cp -r "$REPO/platform" "$out/"
       [[ -z "${STUB_POLICY_DRIFT:-}" ]] || echo '# drift' >>"$out/platform/policies/require-team-image-sbom.yaml"
       ;;
-    *-team-payments:*) echo "image: ${STUB_DEPLOYED_REFERENCE:-$PAYMENTS_REFERENCE}" >"$out/deployment.yaml" ;;
+    *-team-payments:*)
+      sed "s|image: ghcr.*|image: ${STUB_DEPLOYED_REFERENCE:-$PAYMENTS_REFERENCE}|" \
+        "$REPO/teams/payments/deploy/payments-deployment.yaml" >"$out/deployment.yaml"
+      [[ -z "${STUB_NO_NAMESPACE:-}" ]] || sed -i '/^  namespace:/d' "$out/deployment.yaml"
+      [[ -z "${STUB_IMAGE_VOLUME:-}" ]] ||
+        printf '      volumes:\n        - name: payload\n          image:\n            reference: %s\n' "$STUB_IMAGE_VOLUME" >>"$out/deployment.yaml"
+      ;;
   esac
   exit 0
 fi
@@ -258,9 +264,13 @@ STUB
   TOOLBOX_IMAGE=$(sed 's/:main@/@/' "$REPO/teams/toolbox-image")
   export KYVERNO_CALLS="$BATS_TEST_TMPDIR/kyverno-calls"
   : >"$KYVERNO_CALLS"
-  unset STUB_PAYMENTS STUB_SCAN_AGE_HOURS STUB_PULL_FAIL STUB_DEPLOYED_REFERENCE STUB_POLICY_DRIFT
+  unset STUB_PAYMENTS STUB_SCAN_AGE_HOURS STUB_PULL_FAIL STUB_DEPLOYED_REFERENCE STUB_POLICY_DRIFT STUB_IMAGE_VOLUME STUB_NO_NAMESPACE
+  REAL_KYVERNO=$(command -v kyverno)
+  export REAL_KYVERNO
   cat >"$BATS_TEST_TMPDIR/bin/kyverno" <<'STUB'
 #!/usr/bin/env bash
+# The rules that need no registry are judged for real; only the image policies are replayed.
+[[ " $* " == *-image-signature.yaml* || " $* " == */require-team-image-* ]] || exec "$REAL_KYVERNO" "$@"
 while (($#)); do
   case $1 in
     --resource) resource=$2 && shift ;;
@@ -1229,6 +1239,28 @@ assert_image_refused() {
   STUB_DEPLOYED_REFERENCE=ghcr.io/quantumdancer/k8s-hardening-test/payments/payments:main run --separate-stderr "$START"
   assert_image_refused
   [[ "$stderr" == *"payments/payments"*"without a sha256 digest"* ]]
+}
+
+@test "start refuses another team's image, and one from outside the registry path, naming it" {
+  local other="${TOOLBOX_IMAGE/@/:main@}"
+  STUB_DEPLOYED_REFERENCE=$other run --separate-stderr "$START"
+  echo "$stderr"
+  assert_image_refused
+  [[ "$stderr" == *"outside the path of team payments ($other)"* ]]
+
+  local foreign
+  foreign="docker.io/library/nginx:1.29.0@sha256:$(printf 'c%.0s' {1..64})"
+  STUB_DEPLOYED_REFERENCE=$foreign STUB_NO_NAMESPACE=1 run --separate-stderr "$START"
+  echo "$stderr"
+  assert_image_refused
+  [[ "$stderr" == *"outside the path of team payments ($foreign)"* ]]
+}
+
+@test "start refuses a deployed image volume" {
+  STUB_IMAGE_VOLUME=$TOOLBOX_IMAGE run --separate-stderr "$START"
+  echo "$stderr"
+  assert_image_refused
+  [[ "$stderr" == *"mounts an image volume (payload)"* ]]
 }
 
 @test "start refuses when the checkout's team policies are not the ones the cluster will apply" {
