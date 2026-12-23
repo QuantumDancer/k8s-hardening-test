@@ -117,7 +117,6 @@
 12 renovate.json5
 6 scripts/affected-tests.sh
 26 scripts/apply-github-settings.sh
-1 scripts/changed-images.sh
 6 scripts/comment-ratchet.sh
 23 scripts/confidentiality-scan.sh
 7 scripts/confidential-value.sh
@@ -142,6 +141,7 @@
 5 scripts/push-team-artifact.sh
 22 scripts/redact.sh
 7 scripts/retro-digest.jq
+5 scripts/select-build-images.sh
 4 scripts/select-rescan-images.sh
 106 scripts/session-lib.sh
 10 scripts/session-status.sh

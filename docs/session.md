@@ -426,7 +426,8 @@ image's source (`teams/images.json`) builds, tests and scans it in `.github/work
 and `publish-image.yml` pushes it to `ghcr.io/quantumdancer/k8s-hardening-test/<team>/<image>`,
 tags it `sha-<commit>`, attests it and moves the `main` tag. Each image that passed its build, test
 and scan is published even when another one failed; the run stays red. To publish what is missing,
-re-run that run's failed jobs: a later push builds only what it changed itself. Each new package starts private, and Kyverno reads it anonymously, so
+re-run that run's failed jobs or rebuild the image (below): a later push builds only what it changed
+itself. Each new package starts private, and Kyverno reads it anonymously, so
 after an image's first publish the owner makes its package public once, by hand, under the
 package's settings (Danger Zone, Change visibility); GitHub cannot make it private again. Then
 check an anonymous read:
@@ -435,7 +436,7 @@ check an anonymous read:
 DOCKER_CONFIG=$(mktemp -d) oras resolve ghcr.io/quantumdancer/k8s-hardening-test/<team>/<image>:main
 ```
 
-**The weekly rescan** (`image.yml`, Mondays) scans each own image that a deploy manifest under
+**The rescan** (`image.yml`, Mondays and Thursdays) scans each own image that a deploy manifest under
 `teams/*/deploy/` or `teams/toolbox-image` names, and what each image's `main` tag points at, and
 attests a fresh vulnerability result to each one that passes. An image that fails, or has no
 readable `main` tag (never published), gets none and makes the run fail. Run it by hand:
@@ -448,6 +449,20 @@ gh workflow run image.yml --ref main
   whole workflow, the required `image` check included): first `gh workflow enable image.yml`.
 - **After a rollback** to an older digest, once the rollback is merged: that digest was not
   rescanned while nothing named it.
+
+**Rebuild by hand** when a rescan fails on a vulnerability that a new build of the same source
+fixes. That is the case for the toolbox's Alpine packages, which float (ADR 0015). A finding in a
+pinned base image or module needs a source change instead.
+
+```sh
+gh workflow run image.yml --ref main -f mode=rebuild -f image=storefront/toolbox
+```
+
+`image=all`, the default, rebuilds every image. The run builds, tests, scans and publishes from
+`main`, as a push does, and is refused on any other ref. It moves the image's `main` tag, and the
+commit's `sha-<commit>` tag if that commit was built before. A rescan still fails on an old digest
+that a file under `teams/` pins, so merge the bump of that pin to the new digest. Do not re-run an
+older run's publish jobs afterwards: that would move `main` back to the older build.
 
 `teams/toolbox-image` says which toolbox digest the evidence run uses, as one line,
 `ghcr.io/quantumdancer/k8s-hardening-test/storefront/toolbox:main@sha256:<digest>`. Until the file
