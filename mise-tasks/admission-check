@@ -11,9 +11,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
 toolbox=$(<teams/toolbox-image)
-# An attestation's own manifest: in the team's path, and nothing attests it.
-referrers=$(DOCKER_CONFIG="$work" oras discover --format json --depth 1 "$toolbox")
-unattested="${toolbox%%[:@]*}@$(jq -er '.referrers[0].digest' <<<"$referrers")"
+unattested=$(DOCKER_CONFIG="$work" scripts/unattested-image.sh "$toolbox")
 every=require-team-image-provenance,require-team-image-sbom,require-team-image-test-result,require-team-image-vulnerability-scan
 # One rejection per upstream signer. ztunnel 1.31.0 is signed with Istio's previous key. The other
 # two are one platform's manifest of a pinned index, which upstream does not sign.

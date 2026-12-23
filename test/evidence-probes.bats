@@ -60,10 +60,8 @@ judge_probes() {
   jq -s '{apiVersion: "v1", kind: "List", items: map(if .spec.template then .spec.template.metadata += {} else . end)}' \
     >"$BATS_TEST_TMPDIR/probes.json"
   local file
-  local -a arguments=()
-  for file in "$BATS_TEST_DIRNAME"/../platform/policies/*.yaml; do
-    [[ "$file" == */kustomization.yaml ]] || grep -q '^kind: ImageValidatingPolicy$' "$file" || arguments+=("$file")
-  done
+  local -a arguments
+  mapfile -t arguments < <("$BATS_TEST_DIRNAME/../scripts/offline-policies.sh")
   for file in "$BATS_TEST_DIRNAME"/../platform/policies/exceptions/*.yaml; do
     arguments+=(--exceptions "$file")
   done

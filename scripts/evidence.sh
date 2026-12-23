@@ -765,9 +765,7 @@ dry_run_rejection "a Deployment with an image volume in a team namespace" "Polic
   "$(team_deployment image-volume-probe \
     "$(jq -nc --arg image "$toolbox_image" '{serviceAccountName: "evidence-probe", volumes: [{name: "payload", image: {reference: $image}}]}')" \
     "$bounded_resources")"
-# An attestation's own manifest: in the team's path, and nothing attests it.
-toolbox_referrers=$(oras discover --format json --depth 1 "$toolbox_image")
-unattested_image="${toolbox_image%%[:@]*}@$(jq -er '.referrers[0].digest' <<<"$toolbox_referrers")"
+unattested_image=$("$script_dir/unattested-image.sh" "$toolbox_image")
 dry_run_rejection "a Deployment with an image without attestations in a team namespace" "signed by publish-image.yml on main" \
   "$(team_deployment unattested-image-probe '{"serviceAccountName": "evidence-probe"}' "$bounded_resources" '' "$unattested_image")"
 jq -s 'sort_by(.case)' <<<"${dry_run_cases[*]}" | evidence_write kyverno/dry-run-rejections.json

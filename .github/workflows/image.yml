@@ -78,7 +78,7 @@ jobs:
           images=$(scripts/select-build-images.sh "$EVENT" "$SELECTION")
           echo "images=$images" | tee -a "$GITHUB_OUTPUT"
           [[ "$EVENT" == workflow_dispatch ]] && exit 0
-          admission=$(scripts/select-build-images.sh admission "$SELECTION")
+          admission=$(scripts/select-build-images.sh needs-admission-check "$SELECTION")
           echo "admission=$admission" | tee -a "$GITHUB_OUTPUT"
 
   build:

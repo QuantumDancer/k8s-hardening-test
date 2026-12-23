@@ -44,9 +44,9 @@
 2 infra/shared-services/_global/identity/terraform.auto.tfvars.example
 13 infra/shared-services/_global/identity/terragrunt.hcl
 13 mise-tasks/account-bootstrap
-5 mise-tasks/admission-check
+4 mise-tasks/admission-check
 8 mise-tasks/check/iac
-17 mise-tasks/check/platform
+16 mise-tasks/check/platform
 5 mise-tasks/check/policies
 4 mise-tasks/check/shell
 5 mise-tasks/check/workflows
@@ -135,7 +135,7 @@
 19 scripts/control-cross-check.sh
 5 scripts/evidence-check.sh
 7 scripts/evidence-lib.sh
-212 scripts/evidence.sh
+211 scripts/evidence.sh
 6 scripts/image-attestation-count.sh
 5 scripts/image-build.sh
 26 scripts/image-evidence.sh
@@ -149,6 +149,7 @@
 3 scripts/layout-digest.sh
 21 scripts/mesh-check.sh
 30 scripts/netpol-node-log.sh
+3 scripts/offline-policies.sh
 66 scripts/orphan-check.sh
 73 scripts/persona-check.sh
 23 scripts/provisioner-credentials.sh
@@ -163,6 +164,7 @@
 18 scripts/start.sh
 13 scripts/state-passphrase.sh
 61 scripts/stop.sh
+3 scripts/unattested-image.sh
 2 .shellcheckrc
 1 teams/payments/deploy/payments-deployment.yaml
 6 teams/payments/src/main.go

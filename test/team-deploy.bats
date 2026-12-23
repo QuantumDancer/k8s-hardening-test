@@ -10,10 +10,7 @@ setup() {
   POLICY=$DEPLOY/payments-egress.yaml
   PAYMENTS_IMAGE=ghcr.io/quantumdancer/k8s-hardening-test/payments/payments
   TOOLBOX_IMAGE=ghcr.io/quantumdancer/k8s-hardening-test/storefront/toolbox
-  policies=()
-  for file in platform/policies/*.yaml; do
-    [[ "$file" == */kustomization.yaml ]] || grep -q '^kind: ImageValidatingPolicy$' "$file" || policies+=("$file")
-  done
+  mapfile -t policies < <(scripts/offline-policies.sh)
 }
 
 judge() {
