@@ -23,6 +23,9 @@ resources:
   - require-team-image-sbom.yaml
   - require-team-image-vulnerability-scan.yaml
   - require-team-image-test-result.yaml
+  - require-istio-image-signature.yaml
+  - require-cert-manager-image-signature.yaml
+  - require-flux-operator-image-signature.yaml
   - require-team-pod-resources.yaml
   - disallow-team-platform-pool.yaml
   - disallow-team-default-service-account.yaml

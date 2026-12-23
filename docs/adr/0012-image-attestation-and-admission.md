@@ -246,3 +246,28 @@ As amended by the first live measurement (#172, 2026-12-23):
   with time. The `image` workflow runs it with `contents: read` only, after a rescan, and on a pull
   request or push that changes what it judges or how, so that an expired scan or an outage does not
   block unrelated pull requests through the required `image` job.
+
+As built (#175), measured on the workstation with the Kyverno 1.20.0 CLI, not yet in a cluster:
+
+- **One policy per upstream signer** (`platform/policies/require-{istio,cert-manager,flux-operator}-image-signature.yaml`).
+  Istio's and cert-manager's run in every namespace that is not a team's, since the allowlist lets
+  their images into any platform namespace; the Flux Operator's in `flux-web`. No background scan:
+  a digest's signature does not change, and each scan would pull from the registry again.
+  Consequence: a pod admitted before a policy's webhook existed appears in no report.
+- **The keys are embedded in the policies** and held to `scripts/signers/`, which the evidence run
+  verifies with, by a test (`test/image-policies.bats`).
+- **`ztunnel` now runs the `-distroless` image.** Its chart release set no profile, so it ran the
+  default variant; upstream signs both.
+- **What `ztunnel` and `istio-cni` on a new node depend on:** Kyverno's webhook and, on a replica
+  whose cache is cold, Docker Hub (`index.docker.io`, `auth.docker.io` and its CDN). The CLI opened
+  no Sigstore host for an Istio image. If Docker Hub cannot be reached, the DaemonSet's pod is
+  refused until it can: the node has no `ztunnel` or CNI agent, which the node's image pull needs
+  Docker Hub for as well. Kyverno is outside the mesh and its namespace is excluded from its own
+  webhooks, so no mesh component has to be admitted before Kyverno can answer.
+- **Docker Hub's anonymous pull limit does not apply to `istio/*`.** A `HEAD` on the manifest of
+  each of the four images returns no `ratelimit-limit` or `ratelimit-remaining` header, while one
+  on `library/alpine` does. Docker's "Usage and limits" page: an image without these headers does
+  not count towards the limit (read with the measurement).
+- **Hosts opened** (logging proxy): Istio `index.docker.io`, `auth.docker.io`,
+  `production.cloudfront.docker.com`; cert-manager `quay.io`, `cdn01.quay.io`; Flux Operator
+  `ghcr.io`, `pkg-containers.githubusercontent.com`, `tuf-repo-cdn.sigstore.dev`.

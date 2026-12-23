@@ -33,3 +33,30 @@ https://slsa.dev/provenance/v1" ]
     grep -qxF "  - ${policy##*/}" "$POLICIES/kustomization.yaml"
   done
 }
+
+UPSTREAM=("$POLICIES"/require-{istio,cert-manager,flux-operator}-image-signature.yaml)
+
+embedded_key() {
+  sed -n '/BEGIN PUBLIC KEY/,/END PUBLIC KEY/s/^ *//p' "$1"
+}
+
+@test "the Istio and cert-manager policies hold the committed keys of their signers, and no key is unused" {
+  local signers="$BATS_TEST_DIRNAME/../scripts/signers"
+  diff <(embedded_key "$POLICIES/require-istio-image-signature.yaml") "$signers/istio-key-v2.pub"
+  diff <(embedded_key "$POLICIES/require-cert-manager-image-signature.yaml") "$signers/cert-manager-pubkey-2021-09-20.pem"
+  [ "$(ls "$signers")" = "cert-manager-pubkey-2021-09-20.pem
+istio-key-v2.pub" ]
+}
+
+@test "each upstream signer policy denies, never mutates, fails closed and runs when an image changes" {
+  local policy condition
+  condition=$(sed -n '/^  matchConditions:$/,/^  matchImageReferences:$/p' "$POLICIES/require-team-image-provenance.yaml")
+  for policy in "${UPSTREAM[@]}"; do
+    grep -qxF '  validationActions: [Deny]' "$policy"
+    grep -qxF '  failurePolicy: Fail' "$policy"
+    grep -qxF '    mutateDigest: false' "$policy"
+    grep -qxF '    verifyDigest: true' "$policy"
+    grep -qxF '        resources: [pods, pods/ephemeralcontainers]' "$policy"
+    diff <(echo "$condition") <(sed -n '/^  matchConditions:$/,/^  matchImageReferences:$/p' "$policy")
+  done
+}

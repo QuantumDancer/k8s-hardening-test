@@ -36,7 +36,7 @@ select_images() {
 
 # Only what admission judges, or how: an expired scan or a Sigstore outage must not block a change
 # that has nothing to do with either, through the required `image` check.
-judged='^(platform/policies/require-team-image-[^/]*|scripts/(admission-check|select-rescan-images|select-build-images)\.sh|mise-tasks/admission-check|\.github/workflows/image\.yml|teams/[^/]+/deploy/.*|teams/toolbox-image)$'
+judged='^(platform/policies/require-[^/]*-image-[^/]*|platform/(platform-services/(istio|cert-manager)|ingress/flux-web)/helmrelease\.yaml|scripts/(admission-check|select-rescan-images|select-build-images)\.sh|mise-tasks/admission-check|\.github/workflows/image\.yml|teams/[^/]+/deploy/.*|teams/toolbox-image)$'
 
 case $event in
   admission)

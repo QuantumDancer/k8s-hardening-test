@@ -1,5 +1,7 @@
-# The only hosts a CLI run of the require-team-image-* checks opened (logging proxy, December
-# 2026); GHCR redirects blobs to pkg-containers. Not pruned, like this layer's other rules.
+# The hosts the image policies' CLI runs opened (logging proxy, December 2026): GHCR redirects
+# blobs to pkg-containers, Docker Hub to its CDN, Quay to cdn01. The other Quay CDN names are Quay's
+# further ones. Docker may change its CDN host: check its published allowlist first when an Istio
+# verification suddenly fails. Not pruned, like this layer's other rules.
 #
 # Controls: CIS-EKSAM-1.1.0 4.3.2, OWASP-K8S-2025 K07
 apiVersion: networking.k8s.aws/v1alpha1
@@ -25,6 +27,17 @@ spec:
             - ghcr.io
             - pkg-containers.githubusercontent.com
             - tuf-repo-cdn.sigstore.dev
+            - index.docker.io
+            - auth.docker.io
+            - production.cloudfront.docker.com
+            - quay.io
+            - cdn.quay.io
+            - cdn01.quay.io
+            - cdn02.quay.io
+            - cdn03.quay.io
+            - cdn04.quay.io
+            - cdn05.quay.io
+            - cdn06.quay.io
       ports:
         - protocol: TCP
           port: 443

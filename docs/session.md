@@ -466,21 +466,29 @@ gh workflow run image.yml --ref main
 - **After a rollback** to an older digest, once the rollback is merged: that digest was not
   rescanned while nothing named it.
 
-**Check what admission would say**, without a cluster. It runs the cluster's four attestation
-policies (`platform/policies/require-team-image-*.yaml`) in the Kyverno CLI against the deployed
-digests and the toolbox, and needs only the network:
+**Check what admission would say**, without a cluster. It runs the cluster's image policies
+(`platform/policies/require-*-image-*.yaml`) in the Kyverno CLI, each image against the policies
+whose pattern covers it, and needs only the network:
 
 ```sh
 mise run admission-check
 scripts/admission-check.sh --max-scan-age-hours 144 <image>@sha256:<digest>
+scripts/admission-check.sh --platform
 ```
 
-The task also proves that the policies reject an unattested image, another signer and an expired
-scan. The script prints one line per image (`admitted`, `missing`, `expired` or `unreachable`,
-tab-separated from the image, the policies that rejected it and their message). The `image`
-workflow runs the task after a rescan, and on a pull request or push that changes a team policy,
-the check itself, a file under `teams/*/deploy/`, `teams/toolbox-image` or the Kyverno pin. When a
-pull request fails on an expired scan, run the rescan on `main`, then re-run the failed job.
+Without images, the script judges the deployed team images and the toolbox; with `--platform`, the
+Istio, cert-manager and Flux Operator images their HelmReleases pin. The task runs both, and proves
+that the policies reject an unattested image, another signer, an expired scan and, for each
+upstream signer, an image that signer did not sign. The script prints one line per image
+(`admitted`, `missing`, `expired` or `unreachable`, tab-separated from the image, the policies that
+rejected it and their message). The `image` workflow runs the task after a rescan, and on a pull
+request or push that changes an image policy, a HelmRelease that pins an upstream image, the check
+itself, a file under `teams/*/deploy/`, `teams/toolbox-image` or the Kyverno pin. When a pull
+request fails on an expired scan, run the rescan on `main`, then re-run the failed job.
+
+**Bump an upstream image** together with its chart, as the comment in its HelmRelease says
+(`platform/platform-services/istio`, `platform/platform-services/cert-manager`,
+`platform/ingress/flux-web`). `test/image-pins.bats` fails a chart bump that leaves the old image.
 
 **Rebuild by hand** when a rescan says so: a digest that has 10 attestations is close to what an
 admission can download within 30 s, so the rescan fails, having attested the fresh result first

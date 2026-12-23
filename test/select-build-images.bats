@@ -183,8 +183,10 @@ rebuild() { run --separate-stderr "$SELECT" workflow_dispatch "$1"; }
 }
 
 @test "admission is checked for a change to what it judges or how, and for no other" {
-  mkdir -p platform/policies mise-tasks
+  mkdir -p platform/policies platform/ingress/flux-web platform/platform-services/istio mise-tasks
   for file in teams/billing/deploy/app.yaml teams/toolbox-image platform/policies/require-team-image-sbom.yaml \
+    platform/policies/require-istio-image-signature.yaml platform/ingress/flux-web/helmrelease.yaml \
+    platform/platform-services/istio/helmrelease.yaml \
     scripts/admission-check.sh scripts/select-rescan-images.sh mise-tasks/admission-check .github/workflows/image.yml; do
     changed_after admission sh -c "echo >>'$file'"
 

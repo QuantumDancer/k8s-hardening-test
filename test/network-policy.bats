@@ -132,3 +132,20 @@ setup() {
     }
   done
 }
+
+@test "Kyverno reaches the signature registries and Sigstore, and no other host" {
+  [ "$(sed -n 's/^            - //p' platform/kyverno/registry-egress.yaml | LC_ALL=C sort)" = "auth.docker.io
+cdn.quay.io
+cdn01.quay.io
+cdn02.quay.io
+cdn03.quay.io
+cdn04.quay.io
+cdn05.quay.io
+cdn06.quay.io
+ghcr.io
+index.docker.io
+pkg-containers.githubusercontent.com
+production.cloudfront.docker.com
+quay.io
+tuf-repo-cdn.sigstore.dev" ]
+}

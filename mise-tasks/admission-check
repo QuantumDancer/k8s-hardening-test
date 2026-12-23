@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-#MISE description="Judge the real team images with the attestation policies (needs GHCR and Sigstore)"
+#MISE description="Judge the real images with the image policies (needs GHCR, Docker Hub, Quay and Sigstore)"
 # Outside `check:*`: it needs the network, and a scan expires while the code stays the same.
 #
 # Controls: CIS-EKSAM-1.1.0 5.1.4, OWASP-K8S-2025 K04
@@ -15,6 +15,18 @@ toolbox=$(<teams/toolbox-image)
 referrers=$(DOCKER_CONFIG="$work" oras discover --format json --depth 1 "$toolbox")
 unattested="${toolbox%%[:@]*}@$(jq -er '.referrers[0].digest' <<<"$referrers")"
 every=require-team-image-provenance,require-team-image-sbom,require-team-image-test-result,require-team-image-vulnerability-scan
+# One rejection per upstream signer. ztunnel 1.31.0 is signed with Istio's previous key. The other
+# two are one platform's manifest of a pinned index, which upstream does not sign.
+istio_previous_key=docker.io/istio/ztunnel@sha256:36632f26754ef3828f12c24d7d5f1c1573b1cfaf96ce4485539ceaaab793568b
+platform_manifest() {
+  local pinned reference index
+  pinned=$(scripts/admission-check.sh --list-platform-images)
+  reference=$(grep -m1 "^$1:" <<<"$pinned")
+  index=$(DOCKER_CONFIG="$work" oras manifest fetch "$1@${reference##*@}")
+  echo "$1@$(jq -er '[.manifests[] | select(.platform.os == "linux" and .platform.architecture == "amd64")][0].digest' <<<"$index")"
+}
+cert_manager_platform=$(platform_manifest quay.io/jetstack/cert-manager-controller)
+flux_operator_platform=$(platform_manifest ghcr.io/controlplaneio-fluxcd/flux-operator)
 
 cases=()
 declare -A expected=() pids=()
@@ -28,6 +40,10 @@ expect deployed admitted -
 expect unattested missing "$every" "$unattested"
 expect other-signer missing "$every" --signer publish.yml "$toolbox"
 expect expired expired require-team-image-vulnerability-scan --max-scan-age-hours 0 "$toolbox"
+expect upstream admitted - --platform
+expect istio-other-key missing require-istio-image-signature "$istio_previous_key"
+expect cert-manager-unsigned missing require-cert-manager-image-signature "$cert_manager_platform"
+expect flux-operator-unsigned missing require-flux-operator-image-signature "$flux_operator_platform"
 
 failed=0
 for case in "${cases[@]}"; do

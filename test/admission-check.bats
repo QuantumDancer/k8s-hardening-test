@@ -17,7 +17,7 @@ policies=()
 while (($#)); do
   case $1 in
     --resource) resource=$2 && shift ;;
-    *.yaml) [[ $1 == */require-team-image-* ]] && policies+=("$1") ;;
+    *.yaml) [[ $1 == */policies/require-* ]] && policies+=("$1") ;;
   esac
   shift
 done
@@ -26,6 +26,7 @@ cat "${policies[@]}" >"$CALLS.policies-${image:7:1}"
 echo "${#policies[@]} DOCKER_CONFIG=$(cat "${DOCKER_CONFIG:?}"/* 2>/dev/null)" >>"$CALLS"
 name=STUB_${image:7:1}
 recording=${!name:-admitted}
+[[ ${policies[0]} == */require-team-image-* ]] || recording=upstream-${!name:-admitted}
 [[ $recording == none ]] && { echo "Applying 0 policy rule(s) to 1 resource(s)..." ; exit 0; }
 cat "$RECORDINGS/image-$recording.json"
 STUB
@@ -37,7 +38,7 @@ check() { run --separate-stderr "$CHECK" "$@"; }
 
 verdicts() { cut -f1-3 <<<"$output"; }
 
-@test "admits an image that all four policies pass, judged without the caller's registry login" {
+@test "admits a team image that all four policies pass, judged without the caller's registry login" {
   check "$APP"
 
   ((status == 0))
@@ -112,12 +113,49 @@ unreachable" ]
   [ "$(cut -f2 <<<"$output" | sort)" = "$expected" ]
 }
 
+@test "judges an upstream image with its signer's policy alone, in a namespace that policy selects" {
+  local ztunnel
+  ztunnel="docker.io/istio/ztunnel:1.32.1-distroless@sha256:$(printf 'c%.0s' {1..64})"
+
+  check --signer publish.yml --max-scan-age-hours 0 "$ztunnel"
+
+  ((status == 0))
+  [ "$output" = "admitted	$ztunnel	-	" ]
+  [ "$(cat "$CALLS")" = "1 DOCKER_CONFIG={}" ]
+  grep -q '^  name: require-istio-image-signature$' "$CALLS.policies-c"
+}
+
+@test "reports an upstream image signed by another key as missing" {
+  local ztunnel
+  ztunnel="docker.io/istio/ztunnel@sha256:$(printf 'c%.0s' {1..64})"
+
+  STUB_c=other-key check "$ztunnel"
+
+  ((status == 1))
+  [ "$(verdicts)" = "missing	$ztunnel	require-istio-image-signature" ]
+}
+
+@test "refuses an image no policy covers" {
+  check "docker.io/curlimages/curl@sha256:$(printf 'c%.0s' {1..64})"
+
+  ((status == 2))
+  [[ $stderr == *"no image policy covers"* && -z $output ]]
+  [ ! -s "$CALLS" ]
+}
+
+@test "with --platform and no images, judges every pinned upstream image" {
+  check --platform
+
+  ((status == 0))
+  diff <(cut -f2 <<<"$output") <("$CHECK" --list-platform-images)
+}
+
 @test "check:policies takes a policy the networked check covers, and fails one with neither that nor fixtures" {
   local repo="$BATS_TEST_TMPDIR/repo" root="$BATS_TEST_DIRNAME/.."
   mkdir -p "$repo/mise-tasks/check" "$repo/scripts" "$repo/platform/policies" "$repo/test/policies"
   cp "$root/mise-tasks/check/policies" "$repo/mise-tasks/check/"
   cp "$CHECK" "$repo/scripts/"
-  cp "$root"/platform/policies/require-team-image-*.yaml "$repo/platform/policies/"
+  cp "$root"/platform/policies/require-*image-*.yaml "$repo/platform/policies/"
   printf '#!/usr/bin/env bash\n' >"$BATS_TEST_TMPDIR/bin/kyverno"
 
   run "$repo/mise-tasks/check/policies"

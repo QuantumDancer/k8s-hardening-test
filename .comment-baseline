@@ -44,7 +44,7 @@
 2 infra/shared-services/_global/identity/terraform.auto.tfvars.example
 13 infra/shared-services/_global/identity/terragrunt.hcl
 13 mise-tasks/account-bootstrap
-3 mise-tasks/admission-check
+5 mise-tasks/admission-check
 8 mise-tasks/check/iac
 17 mise-tasks/check/platform
 5 mise-tasks/check/policies
@@ -60,7 +60,7 @@
 10 platform/ingress/cloudflared/deployment.yaml
 10 platform/ingress/cloudflared/networkpolicy.yaml
 6 platform/ingress/flux-web/authorizationpolicy.yaml
-15 platform/ingress/flux-web/helmrelease.yaml
+17 platform/ingress/flux-web/helmrelease.yaml
 6 platform/ingress/flux-web/networkpolicy.yaml
 3 platform/ingress/flux-web/ocirepository.yaml
 14 platform/ingress/flux-web/rbac.yaml
@@ -74,14 +74,14 @@
 25 platform/kyverno/helmrelease.yaml
 18 platform/kyverno/networkpolicy.yaml
 5 platform/kyverno/ocirepository.yaml
-3 platform/kyverno/registry-egress.yaml
+5 platform/kyverno/registry-egress.yaml
 5 platform/mesh/gatewayclass.yaml
 4 platform/mesh/peerauthentication.yaml
-4 platform/platform-services/cert-manager/helmrelease.yaml
+12 platform/platform-services/cert-manager/helmrelease.yaml
 2 platform/platform-services/cert-manager/namespace.yaml
 9 platform/platform-services/cert-manager/networkpolicy.yaml
 12 platform/platform-services/cert-manager/ocirepository.yaml
-15 platform/platform-services/istio/helmrelease.yaml
+25 platform/platform-services/istio/helmrelease.yaml
 6 platform/platform-services/istio/namespace.yaml
 20 platform/platform-services/istio/networkpolicy.yaml
 13 platform/platform-services/istio/ocirepository.yaml
@@ -100,6 +100,9 @@
 24 platform/policies/exceptions/netpol-node-debug.yaml
 5 platform/policies/namespaces/namespace-labels.yaml
 29 platform/policies/network/cluster-network-policies.yaml
+3 platform/policies/require-cert-manager-image-signature.yaml
+2 platform/policies/require-flux-operator-image-signature.yaml
+6 platform/policies/require-istio-image-signature.yaml
 13 platform/policies/require-namespace-classification.yaml
 19 platform/policies/require-namespace-psa-level.yaml
 5 platform/policies/require-no-privilege-escalation.yaml
@@ -122,7 +125,7 @@
 4 platform/tenants/component/persona-access.yaml
 8 platform/tenants/component/resource-bounds.yaml
 12 renovate.json5
-12 scripts/admission-check.sh
+17 scripts/admission-check.sh
 6 scripts/affected-tests.sh
 26 scripts/apply-github-settings.sh
 6 scripts/comment-ratchet.sh
