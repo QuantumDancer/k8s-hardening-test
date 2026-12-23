@@ -150,6 +150,8 @@
 1 teams/payments/src/Dockerfile
 4 teams/payments/src/main.go
 4 teams/payments/src/test.sh
+3 teams/storefront/src/toolbox/Dockerfile
+6 teams/storefront/src/toolbox/test.sh
 2 test/access-rbac.bats
 2 test/confidentiality-hooks.bats
 3 test/control-cross-check.bats

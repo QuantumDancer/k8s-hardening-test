@@ -25,11 +25,11 @@
       ],
     },
     {
-      // The BuildKit image every team image is built with.
+      // The BuildKit and the registry images that the team image scripts run.
       customType: "regex",
-      managerFilePatterns: ["/^scripts/image-build\\.sh$/"],
+      managerFilePatterns: ["/^scripts/image-build\\.sh$/", "/^teams/storefront/src/toolbox/test\\.sh$/"],
       matchStrings: [
-        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\nbuildkit=(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]{64})",
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n(?:buildkit|registry)=(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]{64})",
       ],
     },
   ],

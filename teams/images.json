@@ -1,3 +1,4 @@
 [
-  { "name": "payments/payments", "source": "teams/payments/src" }
+  { "name": "payments/payments", "source": "teams/payments/src" },
+  { "name": "storefront/toolbox", "source": "teams/storefront/src/toolbox" }
 ]
