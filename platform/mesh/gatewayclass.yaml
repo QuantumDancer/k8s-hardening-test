@@ -1,12 +1,14 @@
-# istiod creates a class of this name itself when the Gateway API CRDs exist, and only if none
-# does ("will not continually reconcile", pilot/pkg/config/kube/gatewaycommon/gatewayclass.go,
-# 1.32.1); declaring it here puts it in Flux's inventory, so `stop.sh` prunes it with the layer
-# and the controller name is reviewed in Git.
+# istiod creates a class of this name itself when none exists (1.32.1,
+# pilot/pkg/config/kube/gatewaycommon/gatewayclass.go); declaring it has the controller name reviewed
+# in Git. `prune: disabled`, because istiod recreates it as soon as it is deleted, and Flux waited
+# out its timeout in `stop.sh` (live, 2026-12-23, #159). It goes with its CRD.
 #
 # Controls: OWASP-K8S-2025 K07
 apiVersion: gateway.networking.k8s.io/v1
 kind: GatewayClass
 metadata:
   name: istio
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
 spec:
   controllerName: istio.io/gateway-controller
