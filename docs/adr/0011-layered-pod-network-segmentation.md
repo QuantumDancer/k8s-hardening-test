@@ -82,7 +82,10 @@ Istio ambient runs from the upstream Helm charts through Flux, with no platform 
   and path which of `storefront`'s calls it accepts.
 - **New nodes.** Pods that start before istio-cni is ready bypass ztunnel. istio-cni's built-in
   repair catches them; the exposure is mTLS and authorization only, since network policy already
-  applies.
+  applies. A new node also has a gap the other way round: a pod whose redirect is in place before
+  ztunnel listens has its outbound traffic refused for about a second (seen 2026-12-23: a
+  `payments` pod's Pod Identity credential call failed with connection refused), so clients must
+  retry. `payments` retries its startup identity call with a bounded backoff.
 
 ## Exceptions, partials and evidence
 
