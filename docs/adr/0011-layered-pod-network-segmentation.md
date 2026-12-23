@@ -54,7 +54,8 @@ The mesh adds mTLS and authorization by workload identity.
 
 ## Istio ambient
 
-Istio ambient runs from the upstream Helm charts through Flux, with no platform overrides.
+Istio ambient runs from the upstream Helm charts through Flux. The platform's values set scheduling,
+`istiod`'s single replica and the image pins (ADR 0012), and override no mesh behaviour.
 
 - **Enrolled namespaces.** The two team namespaces, `gateway`, `cloudflared`'s namespace and
   `flux-web`, where the Flux UI runs (ADR 0004). Istio
@@ -136,9 +137,9 @@ Istio ambient runs from the upstream Helm charts through Flux, with no platform 
     admits the STS call for an opted-in namespace. Pods under another ServiceAccount and in
     `storefront` received no credentials
     ([pod-identity-caller-identity.json](../../evidence/aws/pod-identity-caller-identity.json)).
-    Auto Mode consolidated the Job's node and pod garbage collection removed the finished pod and
-    its log, so `mise run evidence` deletes the Job, waits for Flux to re-create it and reads the
-    new pod
+    Since #170 the `payments` service has replaced the Job: it makes the call at startup, and
+    `mise run evidence` reads the caller identity from the running pod's log. The linked file is the
+    Job's until the next run.
   - still unverified: SELinux on Bottlerocket with the chart defaults (not run)
 
 ## Considered Options

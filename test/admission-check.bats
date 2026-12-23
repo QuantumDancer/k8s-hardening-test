@@ -30,6 +30,7 @@ recording=${!name:-admitted}
 echo "$image" >>"$CALLS.attempts"
 [[ $recording == *-then-admitted ]] && { [[ $(grep -c "$image" "$CALLS.attempts") == 1 ]] && recording=${recording%-then-admitted} || recording=admitted; }
 [[ ${policies[0]} == */require-team-image-* ]] || recording=upstream-${!name:-admitted}
+# Stub, not recorded: a run that loads no policy is an error state no run has kept; hand-written.
 [[ $recording == none ]] && { echo "Applying 0 policy rule(s) to 1 resource(s)..." ; exit 0; }
 cat "$RECORDINGS/image-$recording.json"
 STUB

@@ -215,8 +215,11 @@ refused like an expired one. Each refusal names the image and the fix: the resca
 making the package public. A registry that cannot be reached is a refusal too, and there is no
 override.
 
+It also applies `restrict-team-image-repositories` and `disallow-image-volumes` to the pulled
+manifests, so an image from another team or registry, or an image volume, is refused by name.
+
 The check applies the checkout's policy files, so it also pulls the platform artifact and refuses
-when its team image policies differ: check out the branch the session syncs. It takes about 10
+when those or its team image policies differ: check out the branch the session syncs. It takes about 10
 seconds. `mise run session:status` prints the same result. To run it alone, for `main` or with
 `K8SHT_FLUX_REF`:
 
@@ -501,7 +504,7 @@ Without images, the script judges the deployed team images and the toolbox; with
 Istio, cert-manager and Flux Operator images their HelmReleases pin. The task runs both, and proves
 that the policies reject an unattested image, another signer, an expired scan and, for each
 upstream signer, an image that signer did not sign. The script prints one line per image
-(`admitted`, `missing`, `expired` or `unreachable`, tab-separated from the image, the policies that
+(`admitted`, `missing`, `expired`, `denied`, `absent` or `unreachable`, tab-separated from the image, the policies that
 rejected it and their message). The `image` workflow runs the task after a rescan, and on a pull
 request or push that changes an image policy, a HelmRelease that pins an upstream image, the check
 itself, a file under `teams/*/deploy/`, `teams/toolbox-image` or the Kyverno pin. When a pull
@@ -530,5 +533,4 @@ that a file under `teams/` pins, so merge the bump of that pin to the new digest
 older run's publish jobs afterwards: that would move `main` back to the older build.
 
 `teams/toolbox-image` says which toolbox digest the evidence run uses, as one line,
-`ghcr.io/quantumdancer/k8s-hardening-test/storefront/toolbox:main@sha256:<digest>`. Until the file
-exists, only the toolbox's `main` tag is rescanned.
+`ghcr.io/quantumdancer/k8s-hardening-test/storefront/toolbox:main@sha256:<digest>`.

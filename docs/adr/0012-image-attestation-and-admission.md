@@ -105,6 +105,24 @@ checked with `cosign verify` when the version is pinned, and the `flux` Kustomiz
 - `evidence/kyverno/`: dry-run rejections of an image without a digest, from a disallowed registry,
   and without attestations.
 
+As amended by the review of increment 7:
+
+- **No image volumes.** `spec.volumes[].image.reference` pulls an OCI artifact that no rule here
+  read, and a server-side dry run on 1.37.3 admitted `nginx:latest` mounted that way in a team and in
+  a platform namespace. Nothing uses image volumes, so
+  [`disallow-image-volumes`](../../platform/policies/disallow-image-volumes.yaml) refuses them
+  wherever the repository allowlists apply. Allowing them later means having both allowlists read
+  those references, the image policies verify them (not tried with Kyverno), and the start guard and
+  the evidence scans list them.
+- **The Flux Operator policy does not cover the bootstrap Job's image**
+  (`flux-operator-bootstrap`). The module runs it by tag, which `verifyDigest` refuses, and another
+  repository's workflow signs it. Admission checks its repository only; `mise run evidence` verifies
+  its signature. Production alternative: mirror it, pinned by digest, into a registry we sign.
+- **The guard also applies the team repository rule and the image volume rule** to the pulled
+  manifests, with the Kyverno CLI. The list of deployed images drops other registries, and another
+  team's image passes the attestation checks, so the guard could report every image admitted while
+  the cluster refused one.
+
 ## Considered Options
 
 - **ECR for team images**: makes 5.1.1 and 5.1.2 applicable, but AWS is torn down every session and
@@ -212,8 +230,8 @@ live under #175"):
   no log entry, so its policy needs `hashAlgorithm: sha512` and skips the log too. Only the index is
   signed: a pinned platform digest would fail.
 - **Flux Operator** (v0.64.1, GHCR) signs keyless, as
-  `controlplaneio-fluxcd/flux-operator/.github/workflows/release.yaml` on a `v*` tag. The policy
-  covers the copy in `flux-web`; `flux-system` stays outside Kyverno.
+  `controlplaneio-fluxcd/flux-operator/.github/workflows/release.yaml` on a `vX.Y.Z` tag. The policy
+  covers every namespace that is not a team's; `flux-system` stays outside Kyverno.
 
 Consequences:
 
@@ -261,8 +279,8 @@ As amended when the guard was built (#173):
 As built (#175), measured on the workstation with the Kyverno 1.20.0 CLI:
 
 - **One policy per upstream signer** (`platform/policies/require-{istio,cert-manager,flux-operator}-image-signature.yaml`).
-  Istio's and cert-manager's run in every namespace that is not a team's, since the allowlist lets
-  their images into any platform namespace; the Flux Operator's in `flux-web`. No background scan:
+  All three run in every namespace that is not a team's, since the allowlist lets their images into
+  any platform namespace (the Flux Operator's ran in `flux-web` only until the review below). No background scan:
   a digest's signature does not change, and each scan would pull from the registry again.
   Consequence: a pod admitted before a policy's webhook existed appears in no report.
 - **The keys are embedded in the policies** and held to `scripts/signers/`, which the evidence run

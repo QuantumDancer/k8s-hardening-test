@@ -1368,6 +1368,7 @@ TEXT
   run ! grep -e "$ACCOUNT" -e eks-k8sht-payments -e role-unique-id "$identity"
 }
 
+# Stub, not recorded: every live log has held the line; this log is hand-written.
 @test "a log without a caller identity line fails the run, saying how to get a fresh one, and writes no file" {
   echo '{"level":"INFO","msg":"something else"}' >"$CANNED/payments.log"
   run "$UNREDACTED"
@@ -1377,6 +1378,7 @@ TEXT
   [[ ! -e "$REPO/evidence/aws/pod-identity-caller-identity.json" ]]
 }
 
+# Stub, not recorded: no live call of the service has failed for good (capture at the next one).
 @test "a failed identity call in the log fails the run with the service's error, and writes no file" {
   echo '{"level":"ERROR","msg":"caller identity","error":"get identity: get credentials: failed to refresh"}' >"$CANNED/payments.log"
   run "$UNREDACTED"
