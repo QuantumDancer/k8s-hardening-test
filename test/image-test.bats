@@ -6,6 +6,7 @@ SOURCE="$BATS_TEST_DIRNAME/../teams/payments/src"
 PKG=github.com/QuantumDancer/k8s-hardening-test/teams/payments/src
 
 setup() {
+  # Replays `go test -count=1 -json ./...` in teams/payments/src (test/fixtures/go/), 2026-12-23.
   mkdir -p "$BATS_TEST_TMPDIR/bin"
   cat >"$BATS_TEST_TMPDIR/bin/go" <<'STUB'
 #!/usr/bin/env bash

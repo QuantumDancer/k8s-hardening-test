@@ -149,11 +149,10 @@
 13 scripts/state-passphrase.sh
 61 scripts/stop.sh
 2 .shellcheckrc
-1 teams/payments/src/Dockerfile
 4 teams/payments/src/main.go
 4 teams/payments/src/test.sh
 3 teams/storefront/src/toolbox/Dockerfile
-6 teams/storefront/src/toolbox/test.sh
+5 teams/storefront/src/toolbox/test.sh
 2 test/access-rbac.bats
 2 test/confidentiality-hooks.bats
 3 test/control-cross-check.bats
@@ -166,6 +165,7 @@
 4 test/gitleaks-allowlist.bats
 2 test/image-push.bats
 2 test/image-rescan.bats
+1 test/image-test.bats
 4 test/ingress.bats
 4 test/mesh-check.bats
 7 test/netpol-node-log.bats

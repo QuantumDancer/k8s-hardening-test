@@ -43,7 +43,6 @@ check() {
   fi
 }
 
-# The kubelet verifies `runAsNonRoot` against the image's user only when it is a number.
 numeric_non_root_user() {
   [[ "$(docker image inspect --format '{{.Config.User}}' "$image")" =~ ^[1-9][0-9]*(:[1-9][0-9]*)?$ ]]
 }

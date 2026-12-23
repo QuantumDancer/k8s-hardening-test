@@ -2,6 +2,7 @@
 # Usage: layout-digest.sh <layout-dir>
 # An index in place of the manifest means the build wrapped the image, and a scan or signature
 # would then not be about the image.
+# Controls: OWASP-K8S-2025 K04
 set -euo pipefail
 
 jq -er '
