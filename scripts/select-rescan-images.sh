@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
-# Usage: select-rescan-images.sh
-# Prints the rescan's matrix, `[{name, digest, slug}]`. What cannot be named by digest is
+# Usage: select-rescan-images.sh [--deployed [<root>]]
+# Prints the rescan's matrix, `[{name, digest, slug}]`; `--deployed` leaves out what only a `main`
+# tag names, and reads `teams/` under <root> instead of the checkout. What cannot be named by digest is
 # `unresolved`, not left out or fatal here, so that its own scan fails and the others still run.
 # Controls: OWASP-K8S-2025 K04, CIS-EKSAM-1.1.0 5.1.1
 set -euo pipefail
 shopt -s inherit_errexit
 
 prefix="${IMAGE_REPOSITORY:?}/"
-cd "$(dirname "${BASH_SOURCE[0]}")/.."
+cd "${2:-$(dirname "${BASH_SOURCE[0]}")/..}"
 
 references() {
   sed -E 's/(^|[[:space:]])#.*//' "$@" |
@@ -60,7 +61,7 @@ newest() {
 images=$(
   deployed
   toolbox
-  newest
+  [[ ${1-} == --deployed ]] || newest
 )
 jq -Rnc '
   [inputs | split(" ") | {name: .[0], digest: .[1], reason: .[2:] | join(" ")}]

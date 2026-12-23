@@ -105,7 +105,7 @@
             "containers": [
               {
                 "name": "app",
-                "image": "registry.k8s.io/pause:3.10.1",
+                "image": "ghcr.io/quantumdancer/k8s-hardening-test/storefront/toolbox:main@sha256:61df19f2749843bc591c42a40668c80145f9aefd84cd216d7777489e4b972b91",
                 "securityContext": {
                   "allowPrivilegeEscalation": false,
                   "capabilities": {
@@ -164,7 +164,7 @@
             "containers": [
               {
                 "name": "app",
-                "image": "registry.k8s.io/pause:3.10.1",
+                "image": "ghcr.io/quantumdancer/k8s-hardening-test/storefront/toolbox:main@sha256:61df19f2749843bc591c42a40668c80145f9aefd84cd216d7777489e4b972b91",
                 "securityContext": {
                   "allowPrivilegeEscalation": false,
                   "capabilities": {
@@ -226,7 +226,7 @@
             "containers": [
               {
                 "name": "app",
-                "image": "registry.k8s.io/pause:3.10.1",
+                "image": "ghcr.io/quantumdancer/k8s-hardening-test/storefront/toolbox:main@sha256:61df19f2749843bc591c42a40668c80145f9aefd84cd216d7777489e4b972b91",
                 "securityContext": {
                   "allowPrivilegeEscalation": false,
                   "capabilities": {
@@ -286,7 +286,7 @@
             "containers": [
               {
                 "name": "app",
-                "image": "registry.k8s.io/pause:3.10.1",
+                "image": "ghcr.io/quantumdancer/k8s-hardening-test/storefront/toolbox:main@sha256:61df19f2749843bc591c42a40668c80145f9aefd84cd216d7777489e4b972b91",
                 "securityContext": {
                   "allowPrivilegeEscalation": false,
                   "capabilities": {
@@ -320,6 +320,314 @@
       }
     },
     "message": "Error from server: error when creating \"STDIN\": admission webhook \"vpol.validate.kyverno.svc-fail-493cb1a3\" denied the request: Policy disallow-team-platform-pool failed: OWASP-K8S-2025 K07: Pod platform-toleration-probe tolerates the platform pool's taint (k8s-hardening-test/pool), which would let it run beside the platform's controllers. Fix: remove the toleration; team pods run on the product pool."
+  },
+  {
+    "case": "a Deployment with an image from a disallowed registry in a team namespace",
+    "request": {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "foreign-registry-image-probe",
+        "namespace": "storefront"
+      },
+      "spec": {
+        "replicas": 1,
+        "selector": {
+          "matchLabels": {
+            "app": "foreign-registry-image-probe"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "foreign-registry-image-probe"
+            }
+          },
+          "spec": {
+            "securityContext": {
+              "runAsNonRoot": true,
+              "runAsUser": 65535,
+              "seccompProfile": {
+                "type": "RuntimeDefault"
+              }
+            },
+            "containers": [
+              {
+                "name": "app",
+                "image": "docker.io/curlimages/curl:8.24.0@sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c",
+                "securityContext": {
+                  "allowPrivilegeEscalation": false,
+                  "capabilities": {
+                    "drop": [
+                      "ALL"
+                    ]
+                  }
+                },
+                "resources": {
+                  "requests": {
+                    "cpu": "10m",
+                    "memory": "16Mi"
+                  },
+                  "limits": {
+                    "memory": "16Mi"
+                  }
+                }
+              }
+            ],
+            "serviceAccountName": "evidence-probe"
+          }
+        }
+      }
+    },
+    "message": "Error from server: error when creating \"STDIN\": admission webhook \"vpol.validate.kyverno.svc-fail-493cb1a3\" denied the request: Policy restrict-team-image-repositories failed: CIS-EKSAM-1.1.0 5.1.4: Deployment foreign-registry-image-probe uses an image outside the path of team storefront (docker.io/curlimages/curl:8.24.0@sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c). Fix: use an image the pipeline published under ghcr.io/quantumdancer/k8s-hardening-test/storefront/, referenced by digest."
+  },
+  {
+    "case": "a Deployment with an image volume in a team namespace",
+    "request": {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "image-volume-probe",
+        "namespace": "storefront"
+      },
+      "spec": {
+        "replicas": 1,
+        "selector": {
+          "matchLabels": {
+            "app": "image-volume-probe"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "image-volume-probe"
+            }
+          },
+          "spec": {
+            "securityContext": {
+              "runAsNonRoot": true,
+              "runAsUser": 65535,
+              "seccompProfile": {
+                "type": "RuntimeDefault"
+              }
+            },
+            "containers": [
+              {
+                "name": "app",
+                "image": "ghcr.io/quantumdancer/k8s-hardening-test/storefront/toolbox:main@sha256:61df19f2749843bc591c42a40668c80145f9aefd84cd216d7777489e4b972b91",
+                "securityContext": {
+                  "allowPrivilegeEscalation": false,
+                  "capabilities": {
+                    "drop": [
+                      "ALL"
+                    ]
+                  }
+                },
+                "resources": {
+                  "requests": {
+                    "cpu": "10m",
+                    "memory": "16Mi"
+                  },
+                  "limits": {
+                    "memory": "16Mi"
+                  }
+                }
+              }
+            ],
+            "serviceAccountName": "evidence-probe",
+            "volumes": [
+              {
+                "name": "payload",
+                "image": {
+                  "reference": "ghcr.io/quantumdancer/k8s-hardening-test/storefront/toolbox:main@sha256:61df19f2749843bc591c42a40668c80145f9aefd84cd216d7777489e4b972b91"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "message": "Error from server: error when creating \"STDIN\": admission webhook \"vpol.validate.kyverno.svc-fail-a80457fe\" denied the request: Policy disallow-image-volumes failed: CIS-EKSAM-1.1.0 5.1.4: Deployment image-volume-probe mounts an image volume (payload), whose content no image policy checks. Fix: put the content in an image this namespace admits and run it, or mount a ConfigMap."
+  },
+  {
+    "case": "a Deployment with an image without a digest in a team namespace",
+    "request": {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "untagged-image-probe",
+        "namespace": "storefront"
+      },
+      "spec": {
+        "replicas": 1,
+        "selector": {
+          "matchLabels": {
+            "app": "untagged-image-probe"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "untagged-image-probe"
+            }
+          },
+          "spec": {
+            "securityContext": {
+              "runAsNonRoot": true,
+              "runAsUser": 65535,
+              "seccompProfile": {
+                "type": "RuntimeDefault"
+              }
+            },
+            "containers": [
+              {
+                "name": "app",
+                "image": "ghcr.io/quantumdancer/k8s-hardening-test/storefront/toolbox:main",
+                "securityContext": {
+                  "allowPrivilegeEscalation": false,
+                  "capabilities": {
+                    "drop": [
+                      "ALL"
+                    ]
+                  }
+                },
+                "resources": {
+                  "requests": {
+                    "cpu": "10m",
+                    "memory": "16Mi"
+                  },
+                  "limits": {
+                    "memory": "16Mi"
+                  }
+                }
+              }
+            ],
+            "serviceAccountName": "evidence-probe"
+          }
+        }
+      }
+    },
+    "message": "Error from server: error when creating \"STDIN\": admission webhook \"ivpol.validate.kyverno.svc-fail-finegrained-require-team-image-provenance\" denied the request: Policy require-team-image-provenance failed: image ghcr.io/quantumdancer/k8s-hardening-test/storefront/toolbox:main does not have a digest"
+  },
+  {
+    "case": "a Deployment with an image without attestations in a team namespace",
+    "request": {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "unattested-image-probe",
+        "namespace": "storefront"
+      },
+      "spec": {
+        "replicas": 1,
+        "selector": {
+          "matchLabels": {
+            "app": "unattested-image-probe"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "unattested-image-probe"
+            }
+          },
+          "spec": {
+            "securityContext": {
+              "runAsNonRoot": true,
+              "runAsUser": 65535,
+              "seccompProfile": {
+                "type": "RuntimeDefault"
+              }
+            },
+            "containers": [
+              {
+                "name": "app",
+                "image": "ghcr.io/quantumdancer/k8s-hardening-test/storefront/toolbox@sha256:7397697879a8aefe88a3aeee25c0184f5cee79a5111a06da3f57cadd14f0dd49",
+                "securityContext": {
+                  "allowPrivilegeEscalation": false,
+                  "capabilities": {
+                    "drop": [
+                      "ALL"
+                    ]
+                  }
+                },
+                "resources": {
+                  "requests": {
+                    "cpu": "10m",
+                    "memory": "16Mi"
+                  },
+                  "limits": {
+                    "memory": "16Mi"
+                  }
+                }
+              }
+            ],
+            "serviceAccountName": "evidence-probe"
+          }
+        }
+      }
+    },
+    "message": "Error from server: error when creating \"STDIN\": admission webhook \"ivpol.validate.kyverno.svc-fail-finegrained-require-team-image-test-result\" denied the request: Policy require-team-image-test-result failed: CIS-EKSAM-1.1.0 5.1.4: Deployment unattested-image-probe uses an image without a test result signed by publish-image.yml on main (ghcr.io/quantumdancer/k8s-hardening-test/storefront/toolbox@sha256:7397697879a8aefe88a3aeee25c0184f5cee79a5111a06da3f57cadd14f0dd49). Fix: use a digest that image.yml published from main.; verification details: image \"ghcr.io/quantumdancer/k8s-hardening-test/storefront/toolbox@sha256:7397697879a8aefe88a3aeee25c0184f5cee79a5111a06da3f57cadd14f0dd49\", attestor \"publisher\", attestation \"tests\": failed to verify cosign signatures: no matching attestations: "
+  },
+  {
+    "case": "a Deployment with the other team's image in a team namespace",
+    "request": {
+      "apiVersion": "apps/v1",
+      "kind": "Deployment",
+      "metadata": {
+        "name": "other-team-image-probe",
+        "namespace": "storefront"
+      },
+      "spec": {
+        "replicas": 1,
+        "selector": {
+          "matchLabels": {
+            "app": "other-team-image-probe"
+          }
+        },
+        "template": {
+          "metadata": {
+            "labels": {
+              "app": "other-team-image-probe"
+            }
+          },
+          "spec": {
+            "securityContext": {
+              "runAsNonRoot": true,
+              "runAsUser": 65535,
+              "seccompProfile": {
+                "type": "RuntimeDefault"
+              }
+            },
+            "containers": [
+              {
+                "name": "app",
+                "image": "ghcr.io/quantumdancer/k8s-hardening-test/payments/payments:main@sha256:17e7ce20ae6604da4fd635976b4d92b5ce55d8685b85bf9381bf92f9dafd34a4",
+                "securityContext": {
+                  "allowPrivilegeEscalation": false,
+                  "capabilities": {
+                    "drop": [
+                      "ALL"
+                    ]
+                  }
+                },
+                "resources": {
+                  "requests": {
+                    "cpu": "10m",
+                    "memory": "16Mi"
+                  },
+                  "limits": {
+                    "memory": "16Mi"
+                  }
+                }
+              }
+            ],
+            "serviceAccountName": "evidence-probe"
+          }
+        }
+      }
+    },
+    "message": "Error from server: error when creating \"STDIN\": admission webhook \"vpol.validate.kyverno.svc-fail-493cb1a3\" denied the request: Policy restrict-team-image-repositories failed: CIS-EKSAM-1.1.0 5.1.4: Deployment other-team-image-probe uses an image outside the path of team storefront (ghcr.io/quantumdancer/k8s-hardening-test/payments/payments:main@sha256:17e7ce20ae6604da4fd635976b4d92b5ce55d8685b85bf9381bf92f9dafd34a4). Fix: use an image the pipeline published under ghcr.io/quantumdancer/k8s-hardening-test/storefront/, referenced by digest."
   },
   {
     "case": "a Deployment without allowPrivilegeEscalation in the kube-bench namespace",
@@ -389,7 +697,7 @@
             "containers": [
               {
                 "name": "app",
-                "image": "registry.k8s.io/pause:3.10.1",
+                "image": "ghcr.io/quantumdancer/k8s-hardening-test/storefront/toolbox:main@sha256:61df19f2749843bc591c42a40668c80145f9aefd84cd216d7777489e4b972b91",
                 "securityContext": {
                   "allowPrivilegeEscalation": false,
                   "capabilities": {
@@ -459,6 +767,41 @@
       }
     },
     "message": "Error from server: error when creating \"STDIN\": admission webhook \"vpol.validate.kyverno.svc-fail-a80457fe\" denied the request: Policy disallow-node-exposing-services failed: OWASP-K8S-2025 K06: Service nodeport-service has type NodePort, which exposes it outside the platform Gateway. Fix: use type ClusterIP and expose the service through the platform Gateway."
+  },
+  {
+    "case": "a Pod with an image from an unlisted repository in a platform namespace",
+    "request": {
+      "apiVersion": "v1",
+      "kind": "Pod",
+      "metadata": {
+        "name": "unlisted-image-probe",
+        "namespace": "cert-manager"
+      },
+      "spec": {
+        "securityContext": {
+          "runAsNonRoot": true,
+          "runAsUser": 65535,
+          "seccompProfile": {
+            "type": "RuntimeDefault"
+          }
+        },
+        "containers": [
+          {
+            "name": "probe",
+            "image": "docker.io/library/busybox:1.37.0",
+            "securityContext": {
+              "allowPrivilegeEscalation": false,
+              "capabilities": {
+                "drop": [
+                  "ALL"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "message": "Error from server: error when creating \"STDIN\": admission webhook \"vpol.validate.kyverno.svc-fail-a80457fe\" denied the request: Policy restrict-platform-image-repositories failed: CIS-EKSAM-1.1.0 5.1.4: Pod unlisted-image-probe uses an image from a repository not allowed in namespace cert-manager (docker.io/library/busybox:1.37.0). Fix: use an image from the platform allowlist, with its registry written out, or add the repository to restrict-platform-image-repositories."
   },
   {
     "case": "a hostPID Pod under another name in the kube-bench namespace",

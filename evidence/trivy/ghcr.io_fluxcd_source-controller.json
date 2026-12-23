@@ -1,0 +1,193 @@
+{
+  "image": "ghcr.io/fluxcd/source-controller@sha256:1405a9e460833df9aff920664243c0df271f42be05e0bf38db31d2b7e9ebbaab",
+  "os": {
+    "Family": "alpine",
+    "Name": "3.24.4"
+  },
+  "scanned": [
+    {
+      "class": "lang-pkgs",
+      "type": "gobinary"
+    },
+    {
+      "class": "os-pkgs",
+      "type": "alpine"
+    }
+  ],
+  "counts": {
+    "CRITICAL": 0,
+    "HIGH": 20,
+    "MEDIUM": 19,
+    "LOW": 13,
+    "UNKNOWN": 0
+  },
+  "fixable": {
+    "CRITICAL": 0,
+    "HIGH": 20,
+    "MEDIUM": 19,
+    "LOW": 13,
+    "UNKNOWN": 0
+  },
+  "findings": [
+    {
+      "id": "CVE-2026-107494",
+      "severity": "HIGH",
+      "package": "libcrypto3",
+      "type": "alpine",
+      "installed": "3.5.9-r0",
+      "fixed": "3.5.10-r0"
+    },
+    {
+      "id": "CVE-2026-107494",
+      "severity": "HIGH",
+      "package": "libssl3",
+      "type": "alpine",
+      "installed": "3.5.9-r0",
+      "fixed": "3.5.10-r0"
+    },
+    {
+      "id": "CVE-2026-116591",
+      "severity": "HIGH",
+      "package": "github.com/klauspost/compress",
+      "type": "gobinary",
+      "installed": "v1.20.1",
+      "fixed": "1.20.2"
+    },
+    {
+      "id": "CVE-2026-124709",
+      "severity": "HIGH",
+      "package": "libcrypto3",
+      "type": "alpine",
+      "installed": "3.5.9-r0",
+      "fixed": "3.5.9-r2"
+    },
+    {
+      "id": "CVE-2026-124709",
+      "severity": "HIGH",
+      "package": "libssl3",
+      "type": "alpine",
+      "installed": "3.5.9-r0",
+      "fixed": "3.5.9-r2"
+    },
+    {
+      "id": "CVE-2026-124747",
+      "severity": "HIGH",
+      "package": "busybox",
+      "type": "alpine",
+      "installed": "1.37.0-r31",
+      "fixed": "1.37.0-r35"
+    },
+    {
+      "id": "CVE-2026-124747",
+      "severity": "HIGH",
+      "package": "busybox-binsh",
+      "type": "alpine",
+      "installed": "1.37.0-r31",
+      "fixed": "1.37.0-r35"
+    },
+    {
+      "id": "CVE-2026-124747",
+      "severity": "HIGH",
+      "package": "ssl_client",
+      "type": "alpine",
+      "installed": "1.37.0-r31",
+      "fixed": "1.37.0-r35"
+    },
+    {
+      "id": "CVE-2026-140044",
+      "severity": "HIGH",
+      "package": "busybox",
+      "type": "alpine",
+      "installed": "1.37.0-r31",
+      "fixed": "1.37.0-r32"
+    },
+    {
+      "id": "CVE-2026-140044",
+      "severity": "HIGH",
+      "package": "busybox-binsh",
+      "type": "alpine",
+      "installed": "1.37.0-r31",
+      "fixed": "1.37.0-r32"
+    },
+    {
+      "id": "CVE-2026-140044",
+      "severity": "HIGH",
+      "package": "ssl_client",
+      "type": "alpine",
+      "installed": "1.37.0-r31",
+      "fixed": "1.37.0-r32"
+    },
+    {
+      "id": "CVE-2026-38754",
+      "severity": "HIGH",
+      "package": "busybox",
+      "type": "alpine",
+      "installed": "1.37.0-r31",
+      "fixed": "1.37.0-r33"
+    },
+    {
+      "id": "CVE-2026-38754",
+      "severity": "HIGH",
+      "package": "busybox-binsh",
+      "type": "alpine",
+      "installed": "1.37.0-r31",
+      "fixed": "1.37.0-r33"
+    },
+    {
+      "id": "CVE-2026-38754",
+      "severity": "HIGH",
+      "package": "ssl_client",
+      "type": "alpine",
+      "installed": "1.37.0-r31",
+      "fixed": "1.37.0-r33"
+    },
+    {
+      "id": "CVE-2026-97044",
+      "severity": "HIGH",
+      "package": "golang.org/x/net",
+      "type": "gobinary",
+      "installed": "v0.62.0",
+      "fixed": "0.64.0"
+    },
+    {
+      "id": "CVE-2026-97044",
+      "severity": "HIGH",
+      "package": "stdlib",
+      "type": "gobinary",
+      "installed": "v1.27.4",
+      "fixed": "1.26.12, 1.27.5"
+    },
+    {
+      "id": "CVE-2026-97048",
+      "severity": "HIGH",
+      "package": "stdlib",
+      "type": "gobinary",
+      "installed": "v1.27.4",
+      "fixed": "1.26.12, 1.27.5"
+    },
+    {
+      "id": "CVE-2026-97049",
+      "severity": "HIGH",
+      "package": "stdlib",
+      "type": "gobinary",
+      "installed": "v1.27.4",
+      "fixed": "1.26.12, 1.27.5"
+    },
+    {
+      "id": "CVE-2026-97050",
+      "severity": "HIGH",
+      "package": "stdlib",
+      "type": "gobinary",
+      "installed": "v1.27.4",
+      "fixed": "1.27.5"
+    },
+    {
+      "id": "CVE-2026-97053",
+      "severity": "HIGH",
+      "package": "stdlib",
+      "type": "gobinary",
+      "installed": "v1.27.4",
+      "fixed": "1.26.12, 1.27.5"
+    }
+  ]
+}

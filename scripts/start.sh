@@ -19,6 +19,7 @@ for team in "${session_teams[@]}"; do
   session_team_artifact "$team"
   session_artifact_guard start.sh "${session_team_artifact_args[@]}"
 done
+session_image_guard start.sh
 session_begin start
 
 cd "$script_dir/../infra/sandbox/eu-central-1"

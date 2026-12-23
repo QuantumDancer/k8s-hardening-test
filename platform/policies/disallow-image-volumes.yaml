@@ -1,0 +1,30 @@
+# An image volume pulls an OCI artifact that no image policy reads (live, 1.37.3: the server dry
+# run admitted nginx:latest mounted this way), so none is allowed (ADR 0012).
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: disallow-image-volumes
+  annotations:
+    k8s-hardening-test/controls: "CIS-EKSAM-1.1.0 5.1.4, OWASP-K8S-2025 K04"
+spec:
+  validationActions: [Deny]
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: NotIn
+          values: [kube-system, flux-system, kyverno]
+  variables:
+    - name: mounted
+      expression: "object.spec.?volumes.orValue([]).filter(volume, has(volume.image)).map(volume, volume.name)"
+  validations:
+    - expression: "variables.mounted.size() == 0"
+      messageExpression: >-
+        'CIS-EKSAM-1.1.0 5.1.4: ' + object.kind + ' ' + object.metadata.name + ' mounts an image volume (' +
+        variables.mounted.join(', ') + '), whose content no image policy checks. ' +
+        'Fix: put the content in an image this namespace admits and run it, or mount a ConfigMap.'

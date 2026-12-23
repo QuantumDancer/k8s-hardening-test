@@ -1,8 +1,16 @@
-# The chart's own values, but for scheduling and one change: its leader-election Role and
-# RoleBinding default to `kube-system`, and stay in this namespace instead. The chart has no global
-# toleration value, so each component carries its own (v1.21.3 values).
+# The chart's own values, but for scheduling, the image pins and one change: its leader-election
+# Role and RoleBinding default to `kube-system`, and stay in this namespace instead. The chart has
+# no global toleration value, so each component carries its own (v1.21.3 values).
 #
-# Controls: OWASP-K8S-2025 K07
+# Every image is pinned by the index digest upstream signed (it signs no platform digest), and
+# admission verifies the signature (platform/policies/require-cert-manager-image-signature.yaml).
+# The pins override the chart's version: with each chart bump, set each tag to the new version with
+# the digest that
+#   oras resolve quay.io/jetstack/cert-manager-<component>:<version>
+# prints, check with `helm template` that the chart names no further image, and run
+# `mise run admission-check`.
+#
+# Controls: CIS-EKSAM-1.1.0 5.1.4, OWASP-K8S-2025 K04, OWASP-K8S-2025 K07
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -21,6 +29,13 @@ spec:
     remediation:
       retries: 3
   values:
+    image:
+      repository: quay.io/jetstack/cert-manager-controller
+      tag: v1.21.3@sha256:9f4f96a33c7774cef24466fcd85031997531a03a8d117f151126baa8d1290dcc
+    acmesolver:
+      image:
+        repository: quay.io/jetstack/cert-manager-acmesolver
+        tag: v1.21.3@sha256:c8c1225bb2fe8ab37a330b77f0d8c2ee6a41210fcb54fc07ca606ab9a022b8b7
     crds:
       enabled: true
     global:
@@ -34,18 +49,27 @@ spec:
         value: platform
         effect: NoSchedule
     webhook:
+      image:
+        repository: quay.io/jetstack/cert-manager-webhook
+        tag: v1.21.3@sha256:055ac8e9de6a0ba6763794838fe38944acc650f68ebe1b01dd8be079e580f458
       tolerations:
         - key: k8s-hardening-test/pool
           operator: Equal
           value: platform
           effect: NoSchedule
     cainjector:
+      image:
+        repository: quay.io/jetstack/cert-manager-cainjector
+        tag: v1.21.3@sha256:083d0e906f8eb44e255fe4ff817ae54e49f9ed82e22f1011bb4e9e4f4b8a641f
       tolerations:
         - key: k8s-hardening-test/pool
           operator: Equal
           value: platform
           effect: NoSchedule
     startupapicheck:
+      image:
+        repository: quay.io/jetstack/cert-manager-startupapicheck
+        tag: v1.21.3@sha256:1c519d4afca1413d1e4ccd78bdc756184418ab55a34569a3b3de39d32f9974e1
       tolerations:
         - key: k8s-hardening-test/pool
           operator: Equal

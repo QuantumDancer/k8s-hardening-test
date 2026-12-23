@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+#MISE description="Judge the real images with the image policies (needs GHCR, Docker Hub, Quay and Sigstore)"
+# Outside `check:*`: it needs the network, and a scan expires while the code stays the same.
+#
+# Controls: CIS-EKSAM-1.1.0 5.1.4, OWASP-K8S-2025 K04
+set -euo pipefail
+shopt -s inherit_errexit
+
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+
+toolbox=$(<teams/toolbox-image)
+unattested=$(DOCKER_CONFIG="$work" scripts/unattested-image.sh "$toolbox")
+every=require-team-image-provenance,require-team-image-sbom,require-team-image-test-result,require-team-image-vulnerability-scan
+# One rejection per upstream signer. ztunnel 1.31.0 is signed with Istio's previous key. The other
+# two are one platform's manifest of a pinned index, which upstream does not sign.
+istio_previous_key=docker.io/istio/ztunnel@sha256:36632f26754ef3828f12c24d7d5f1c1573b1cfaf96ce4485539ceaaab793568b
+platform_manifest() {
+  local pinned reference index
+  pinned=$(scripts/admission-check.sh --list-platform-images)
+  reference=$(grep -m1 "^$1:" <<<"$pinned")
+  index=$(DOCKER_CONFIG="$work" oras manifest fetch "$1@${reference##*@}")
+  echo "$1@$(jq -er '[.manifests[] | select(.platform.os == "linux" and .platform.architecture == "amd64")][0].digest' <<<"$index")"
+}
+cert_manager_platform=$(platform_manifest quay.io/jetstack/cert-manager-controller)
+flux_operator_platform=$(platform_manifest ghcr.io/controlplaneio-fluxcd/flux-operator)
+
+cases=()
+declare -A expected=() pids=()
+expect() {
+  cases+=("$1")
+  expected[$1]="$2 $3"
+  scripts/admission-check.sh "${@:4}" >"$work/$1.out" 2>"$work/$1.err" &
+  pids[$1]=$!
+}
+expect deployed admitted -
+expect unattested missing "$every" "$unattested"
+expect other-signer missing "$every" --signer publish.yml "$toolbox"
+expect expired expired require-team-image-vulnerability-scan --max-scan-age-hours 0 "$toolbox"
+expect upstream admitted - --platform
+expect istio-other-key missing require-istio-image-signature "$istio_previous_key"
+expect cert-manager-unsigned missing require-cert-manager-image-signature "$cert_manager_platform"
+expect flux-operator-unsigned missing require-flux-operator-image-signature "$flux_operator_platform"
+
+failed=0
+for case in "${cases[@]}"; do
+  wait "${pids[$case]}" || true
+  sed "s/^/$case: /" "$work/$case.out"
+  got=$(awk -F'\t' '{ print $1 " " $3 }' "$work/$case.out" | sort -u)
+  if [[ "$got" != "${expected[$case]}" ]]; then
+    cat "$work/$case.err" >&2
+    echo "admission-check: the case '$case' expected '${expected[$case]}', got '${got:-no verdict}'." >&2
+    failed=1
+  fi
+done
+((failed == 0)) || exit 1
+echo "admission-check: passed."

@@ -1,0 +1,105 @@
+{
+  "apiVersion": "v1",
+  "kind": "List",
+  "items": [
+    {
+      "apiVersion": "wgpolicyk8s.io/v1alpha2",
+      "kind": "PolicyReport",
+      "metadata": {
+        "creationTimestamp": "2026-12-23T14:02:47Z",
+        "generation": 3,
+        "labels": {
+          "app.kubernetes.io/managed-by": "kyverno"
+        },
+        "name": "3e4d8a1e-9825-4b00-92bc-5dd4cf3ebbe9",
+        "namespace": "payments",
+        "ownerReferences": [
+          {
+            "apiVersion": "v1",
+            "kind": "Pod",
+            "name": "payments-fcbf65bb6-vqvqc",
+            "uid": "3e4d8a1e-9825-4b00-92bc-5dd4cf3ebbe9"
+          }
+        ],
+        "resourceVersion": "63159",
+        "uid": "71ffd530-4e3e-44a5-ad24-cfc87c3fa91b"
+      },
+      "results": [
+        {
+          "message": "success",
+          "policy": "require-team-image-provenance",
+          "properties": {
+            "process": "background scan"
+          },
+          "result": "pass",
+          "rule": "require-team-image-provenance",
+          "scored": true,
+          "source": "KyvernoImageValidatingPolicy",
+          "timestamp": {
+            "nanos": 210878355,
+            "seconds": 1798035233
+          }
+        },
+        {
+          "message": "success",
+          "policy": "require-team-image-sbom",
+          "properties": {
+            "process": "background scan"
+          },
+          "result": "pass",
+          "rule": "require-team-image-sbom",
+          "scored": true,
+          "source": "KyvernoImageValidatingPolicy",
+          "timestamp": {
+            "nanos": 708550042,
+            "seconds": 1798035237
+          }
+        },
+        {
+          "message": "success",
+          "policy": "require-team-image-test-result",
+          "properties": {
+            "process": "background scan"
+          },
+          "result": "pass",
+          "rule": "require-team-image-test-result",
+          "scored": true,
+          "source": "KyvernoImageValidatingPolicy",
+          "timestamp": {
+            "nanos": 232778456,
+            "seconds": 1798035242
+          }
+        },
+        {
+          "message": "success",
+          "policy": "require-team-image-vulnerability-scan",
+          "properties": {
+            "process": "background scan"
+          },
+          "result": "pass",
+          "rule": "require-team-image-vulnerability-scan",
+          "scored": true,
+          "source": "KyvernoImageValidatingPolicy",
+          "timestamp": {
+            "nanos": 647122323,
+            "seconds": 1798035246
+          }
+        }
+      ],
+      "scope": {
+        "apiVersion": "v1",
+        "kind": "Pod",
+        "name": "payments-fcbf65bb6-vqvqc",
+        "namespace": "payments",
+        "uid": "3e4d8a1e-9825-4b00-92bc-5dd4cf3ebbe9"
+      },
+      "summary": {
+        "error": 0,
+        "fail": 0,
+        "pass": 16,
+        "skip": 0,
+        "warn": 0
+      }
+    }
+  ]
+}

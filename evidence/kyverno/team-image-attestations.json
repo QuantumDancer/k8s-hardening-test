@@ -1,0 +1,40 @@
+{
+  "pod": "payments/payments-fcbf65bb6-7vw97",
+  "image": "ghcr.io/quantumdancer/k8s-hardening-test/payments/payments:main@sha256:17e7ce20ae6604da4fd635976b4d92b5ce55d8685b85bf9381bf92f9dafd34a4",
+  "policies": [
+    {
+      "policy": "require-team-image-provenance",
+      "result": "pass"
+    },
+    {
+      "policy": "require-team-image-sbom",
+      "result": "pass"
+    },
+    {
+      "policy": "require-team-image-test-result",
+      "result": "pass"
+    },
+    {
+      "policy": "require-team-image-vulnerability-scan",
+      "result": "pass"
+    }
+  ],
+  "attestations": [
+    {
+      "predicateType": "https://slsa.dev/provenance/v1",
+      "created": "2026-12-23T13:49:52.259Z"
+    },
+    {
+      "predicateType": "https://cyclonedx.org/bom",
+      "created": "2026-12-23T13:49:57.348Z"
+    },
+    {
+      "predicateType": "https://cosign.sigstore.dev/attestation/vuln/v1",
+      "created": "2026-12-23T13:50:02.604Z"
+    },
+    {
+      "predicateType": "https://in-toto.io/attestation/test-result/v0.1",
+      "created": "2026-12-23T13:50:07.496Z"
+    }
+  ]
+}

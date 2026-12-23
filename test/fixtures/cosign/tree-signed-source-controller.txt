@@ -1,0 +1,5 @@
+📦 Supply Chain Security Related artifacts for an image: ghcr.io/fluxcd/source-controller@sha256:bd319b86a104e1e9ead3b72031f6c34effb667d05392e5ac6dda2b3ada53637d
+└── 💾 Attestations for an image tag: ghcr.io/fluxcd/source-controller:sha256-bd319b86a104e1e9ead3b72031f6c34effb667d05392e5ac6dda2b3ada53637d.att
+   └── 🍒 sha256:82120aafe8ef06b329019191baaee48db7ed110a9d7fb7b44abac78e5d59c1bd
+└── 🔗 https://sigstore.dev/cosign/sign/v1 artifacts via OCI referrer: ghcr.io/fluxcd/source-controller@sha256:3b4e323ca65afff7848047c663d16f3b6e380c0eaa51c8e03a9888f4d15340c0
+   └── 🍒 sha256:6e73ca283e08f7ecb0358fb13e48b3e488a5d3934fc751853f36d9b0f1a48ad1

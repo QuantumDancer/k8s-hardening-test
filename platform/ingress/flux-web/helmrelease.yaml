@@ -7,12 +7,14 @@
 #   templates/web-clusterrole.yaml), so the post-renderer deletes both.
 # - The server takes its own namespace for Flux's (`RUNTIME_NAMESPACE`,
 #   internal/reporter/components.go); `extraEnvs` would only append a duplicate entry.
-# - The image ghcr.io/controlplaneio-fluxcd/flux-operator:v0.64.1 (digest
-#   sha256:fbf840bbdfbb3224674eeb5d5d0634a552e62b86797ce60ec958d0abb630d5b8) is signed: cosign
-#   3.1.6 verified it on 2026-12-13 against the identity
-#   https://github.com/controlplaneio-fluxcd/flux-operator/.github/workflows/release.yaml@refs/tags/v0.64.1
 #
-# Controls: OWASP-K8S-2025 K04, OWASP-K8S-2025 K06, CIS-EKSAM-1.1.0 4.1.2, CIS-EKSAM-1.1.0 4.1.8
+# The image is pinned by the digest upstream signed, and admission verifies the signature
+# (platform/policies/require-flux-operator-image-signature.yaml). The pin overrides the chart's
+# version: with each chart bump, set the tag to the new version with the digest that
+#   oras resolve ghcr.io/controlplaneio-fluxcd/flux-operator:v<version>
+# prints, and run `mise run admission-check`.
+#
+# Controls: OWASP-K8S-2025 K04, OWASP-K8S-2025 K06, CIS-EKSAM-1.1.0 4.1.2, CIS-EKSAM-1.1.0 4.1.8, CIS-EKSAM-1.1.0 5.1.4
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -33,6 +35,9 @@ spec:
   values:
     fullnameOverride: flux-web
     installCRDs: false
+    image:
+      repository: ghcr.io/controlplaneio-fluxcd/flux-operator
+      tag: v0.64.1@sha256:fbf840bbdfbb3224674eeb5d5d0634a552e62b86797ce60ec958d0abb630d5b8
     web:
       serverOnly: true
       networkPolicy:

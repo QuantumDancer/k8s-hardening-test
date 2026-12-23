@@ -1,0 +1,7 @@
+{
+  "reference": "ghcr.io/quantumdancer/k8s-hardening-test/storefront/toolbox@sha256:7397697879a8aefe88a3aeee25c0184f5cee79a5111a06da3f57cadd14f0dd49",
+  "mediaType": "application/vnd.oci.image.manifest.v1+json",
+  "digest": "sha256:7397697879a8aefe88a3aeee25c0184f5cee79a5111a06da3f57cadd14f0dd49",
+  "size": 815,
+  "referrers": []
+}

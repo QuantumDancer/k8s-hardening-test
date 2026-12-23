@@ -1,10 +1,19 @@
-# Stock upstream charts with no platform overrides (ADR 0011); the values here are scheduling
+# Stock upstream charts (ADR 0011): the values here set scheduling, sizing and the image pins
 # only. The release names are the ones Istio's own install guide uses; the charts derive object
 # names from them. The chain follows that guide's order (base, istiod, cni, ztunnel): a release is
 # installed once the one before it is Ready, so a ztunnel never starts without a control plane to
 # dial, and no pod is created before the CNI agent that would redirect it.
 #
-# Controls: OWASP-K8S-2025 K07
+#
+# Every image is pinned by the index digest upstream signed, of the `-distroless` variant, and
+# admission verifies the signature (platform/policies/require-istio-image-signature.yaml). The
+# pins replace `hub`, `tag` and `variant`, so a chart bump alone keeps the old images: set each
+# one to the new version with the digest that
+#   oras resolve docker.io/istio/<image>:<version>-distroless
+# prints, check with `helm template` that the charts name no further image, and run
+# `mise run admission-check`.
+#
+# Controls: CIS-EKSAM-1.1.0 5.1.4, OWASP-K8S-2025 K04, OWASP-K8S-2025 K07
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -50,6 +59,13 @@ spec:
     # running ztunnels keep their identities and their last configuration. With the autoscaler off,
     # the chart renders no HorizontalPodAutoscaler and, for one replica, no PodDisruptionBudget
     # that would block a node drain (scripts/stop.sh).
+    image: docker.io/istio/pilot:1.32.1-distroless@sha256:15caa91e49ec980a1af89548969ca910463b4741a8877577eb4505e431dd03a5
+    global:
+      # The image of the Gateway's proxy, and of anything else istiod injects.
+      proxy:
+        image: docker.io/istio/proxyv2:1.32.1-distroless@sha256:5976dcf69ffe7e8881d940e26ff9db8d7f293db1beb9a97ad29c64956a40ca67
+      proxy_init:
+        image: docker.io/istio/proxyv2:1.32.1-distroless@sha256:5976dcf69ffe7e8881d940e26ff9db8d7f293db1beb9a97ad29c64956a40ca67
     autoscaleEnabled: false
     replicaCount: 1
     nodeSelector:
@@ -86,6 +102,7 @@ spec:
       retries: 3
   values:
     profile: ambient
+    image: docker.io/istio/install-cni:1.32.1-distroless@sha256:ffe623c9d4742a4694fa248b03341f533ad9e038debe78e289213d1bcbe9cd3a
 ---
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
@@ -106,3 +123,5 @@ spec:
   upgrade:
     remediation:
       retries: 3
+  values:
+    image: docker.io/istio/ztunnel:1.32.1-distroless@sha256:9a372db65e04b6c864673db960f43855c18556aa662f88011dd04a99af63749e

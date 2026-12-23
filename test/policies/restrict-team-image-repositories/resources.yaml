@@ -1,0 +1,396 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: own-digest
+  namespace: payments
+spec:
+  containers:
+    - name: app0
+      image: ghcr.io/quantumdancer/k8s-hardening-test/payments/payments@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: own-tag-and-digest
+  namespace: payments
+spec:
+  containers:
+    - name: app0
+      image: ghcr.io/quantumdancer/k8s-hardening-test/payments/payments:main@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: own-toolbox
+  namespace: storefront
+spec:
+  containers:
+    - name: app0
+      image: ghcr.io/quantumdancer/k8s-hardening-test/storefront/toolbox:main@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: own-nested
+  namespace: storefront
+spec:
+  containers:
+    - name: app0
+      image: ghcr.io/quantumdancer/k8s-hardening-test/storefront/shop/web-api@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: own-init-and-ephemeral
+  namespace: payments
+spec:
+  initContainers:
+    - name: init0
+      image: ghcr.io/quantumdancer/k8s-hardening-test/payments/payments@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+  containers:
+    - name: app0
+      image: ghcr.io/quantumdancer/k8s-hardening-test/payments/payments@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+  ephemeralContainers:
+    - name: debug0
+      image: ghcr.io/quantumdancer/k8s-hardening-test/payments/payments@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: platform-third-party
+  namespace: cert-manager
+spec:
+  containers:
+    - name: app0
+      image: quay.io/jetstack/cert-manager-controller:v1.21.3
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: other-team
+  namespace: payments
+spec:
+  containers:
+    - name: app0
+      image: ghcr.io/quantumdancer/k8s-hardening-test/storefront/toolbox:main@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: other-team-reverse
+  namespace: storefront
+spec:
+  containers:
+    - name: app0
+      image: ghcr.io/quantumdancer/k8s-hardening-test/payments/payments@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: third-party
+  namespace: payments
+spec:
+  containers:
+    - name: app0
+      image: docker.io/library/nginx:1.29.0@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: no-registry
+  namespace: payments
+spec:
+  containers:
+    - name: app0
+      image: nginx
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: alike-team
+  namespace: payments
+spec:
+  containers:
+    - name: app0
+      image: ghcr.io/quantumdancer/k8s-hardening-test/payments-evil/payments@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: alike-repository
+  namespace: payments
+spec:
+  containers:
+    - name: app0
+      image: ghcr.io/quantumdancer/k8s-hardening-test-evil/payments/payments@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: alike-registry
+  namespace: payments
+spec:
+  containers:
+    - name: app0
+      image: ghcr.io.example.com/quantumdancer/k8s-hardening-test/payments/payments@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: team-segment-as-repository
+  namespace: payments
+spec:
+  containers:
+    - name: app0
+      image: ghcr.io/quantumdancer/k8s-hardening-test/payments@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: team-segment-tagged
+  namespace: payments
+spec:
+  containers:
+    - name: app0
+      image: ghcr.io/quantumdancer/k8s-hardening-test/payments:main@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: parent-segment
+  namespace: payments
+spec:
+  containers:
+    - name: app0
+      image: ghcr.io/quantumdancer/k8s-hardening-test/payments/../storefront/toolbox@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: empty-segment
+  namespace: payments
+spec:
+  containers:
+    - name: app0
+      image: ghcr.io/quantumdancer/k8s-hardening-test/payments//payments@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: trailing-slash
+  namespace: payments
+spec:
+  containers:
+    - name: app0
+      image: ghcr.io/quantumdancer/k8s-hardening-test/payments/payments/@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: foreign-init
+  namespace: payments
+spec:
+  initContainers:
+    - name: init0
+      image: docker.io/library/nginx:1.29.0@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+  containers:
+    - name: app0
+      image: ghcr.io/quantumdancer/k8s-hardening-test/payments/payments@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: foreign-ephemeral
+  namespace: payments
+spec:
+  containers:
+    - name: app0
+      image: ghcr.io/quantumdancer/k8s-hardening-test/payments/payments@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+  ephemeralContainers:
+    - name: debug0
+      image: docker.io/library/nginx:1.29.0@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: foreign-sidecar
+  namespace: payments
+spec:
+  containers:
+    - name: app0
+      image: ghcr.io/quantumdancer/k8s-hardening-test/payments/payments@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+    - name: app1
+      image: ghcr.io/quantumdancer/k8s-hardening-test/storefront/toolbox:main@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: tag-only
+  namespace: payments
+spec:
+  containers:
+    - name: app0
+      image: ghcr.io/quantumdancer/k8s-hardening-test/payments/payments:main
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: bare
+  namespace: payments
+spec:
+  containers:
+    - name: app0
+      image: ghcr.io/quantumdancer/k8s-hardening-test/payments/payments
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: digest-like-tag
+  namespace: payments
+spec:
+  containers:
+    - name: app0
+      image: ghcr.io/quantumdancer/k8s-hardening-test/payments/payments:sha256-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: short-digest
+  namespace: payments
+spec:
+  containers:
+    - name: app0
+      image: ghcr.io/quantumdancer/k8s-hardening-test/payments/payments@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcde
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: long-digest
+  namespace: payments
+spec:
+  containers:
+    - name: app0
+      image: ghcr.io/quantumdancer/k8s-hardening-test/payments/payments@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: uppercase-digest
+  namespace: payments
+spec:
+  containers:
+    - name: app0
+      image: ghcr.io/quantumdancer/k8s-hardening-test/payments/payments@sha256:0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: other-algorithm
+  namespace: payments
+spec:
+  containers:
+    - name: app0
+      image: ghcr.io/quantumdancer/k8s-hardening-test/payments/payments@sha512:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: double-digest
+  namespace: payments
+spec:
+  containers:
+    - name: app0
+      image: ghcr.io/quantumdancer/k8s-hardening-test/payments/payments@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: slash-in-tag
+  namespace: payments
+spec:
+  containers:
+    - name: app0
+      image: ghcr.io/quantumdancer/k8s-hardening-test/payments/payments:main/x@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: unpinned-init
+  namespace: payments
+spec:
+  initContainers:
+    - name: init0
+      image: ghcr.io/quantumdancer/k8s-hardening-test/payments/payments:main
+  containers:
+    - name: app0
+      image: ghcr.io/quantumdancer/k8s-hardening-test/payments/payments@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: unpinned-ephemeral
+  namespace: payments
+spec:
+  containers:
+    - name: app0
+      image: ghcr.io/quantumdancer/k8s-hardening-test/payments/payments@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+  ephemeralContainers:
+    - name: debug0
+      image: ghcr.io/quantumdancer/k8s-hardening-test/payments/payments:main
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: own
+  namespace: payments
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: own
+  template:
+    metadata:
+      labels:
+        app: own
+    spec:
+      containers:
+        - name: app
+          image: ghcr.io/quantumdancer/k8s-hardening-test/payments/payments@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: other-team-deployment
+  namespace: payments
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: other-team-deployment
+  template:
+    metadata:
+      labels:
+        app: other-team-deployment
+    spec:
+      containers:
+        - name: app
+          image: ghcr.io/quantumdancer/k8s-hardening-test/storefront/toolbox:main@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tag-only-deployment
+  namespace: payments
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: tag-only-deployment
+  template:
+    metadata:
+      labels:
+        app: tag-only-deployment
+    spec:
+      containers:
+        - name: app
+          image: ghcr.io/quantumdancer/k8s-hardening-test/payments/payments:main

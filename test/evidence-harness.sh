@@ -1,9 +1,10 @@
 # shellcheck shell=bash
 # Loaded by evidence.bats and evidence-probes.bats: the stubs, the canned answers and the shared run.
 #
-# Stub, not recorded: every canned answer here that `fixture` does not read is hand-written from
-# the docs and source; the committed evidence/ holds the script's trimmed output, not the tools' raw
-# responses, so none can be replayed. Capture at the next cluster session, into test/fixtures/
+# Stub, not recorded: every canned answer here that neither `fixture` nor a test/fixtures/ path
+# supplies is hand-written from the docs and source; the committed evidence/ holds the script's
+# trimmed output, not the tools' raw responses, so none can be replayed. Capture at the next
+# cluster session, into test/fixtures/
 # (test/fixtures/README.md): aws eks describe-cluster, list-access-entries,
 # list-associated-access-policies, iam list-attached-role-policies and list-role-policies, ec2
 # describe-flow-logs, -instances and -subnets; kubectl get node, nodeclasses and nodepools -o json,
@@ -59,6 +60,8 @@ prepare() {
   REPO="$BATS_TEST_TMPDIR/repo"
   mkdir -p "$REPO/docs"
   cp "$BATS_TEST_DIRNAME/../docs/coverage-matrix.md" "$REPO/docs/"
+  mkdir -p "$REPO/teams"
+  cp "$BATS_TEST_DIRNAME/../teams/toolbox-image" "$REPO/teams/"
   printf 'sandbox-account-id=%s\nworkstation-ip=%s\nworkstation-ipv6-prefix=%s\nsso-session=Example-SSO\ntest-domain=%s\nowner-email=%s\ncloudflare-account-id=%s\nit-security-group-id=%s\nstorefront-lead-group-id=%s\nplatform-engineer-group-id=%s\n' \
     "$ACCOUNT" "$IP" "$IPV6_PREFIX" "$DOMAIN" "$EMAIL" "$CF_ACCOUNT" "$IT_GROUP" "$LEAD_GROUP" "$PE_GROUP" >"$REPO/confidential-values"
   git init --quiet "$REPO"
@@ -187,6 +190,8 @@ STUB
   cat >"$BATS_TEST_TMPDIR/bin/cosign" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >>"$COSIGN_CALLS"
+[[ "$1" == version ]] && { cat "$FIXTURES/cosign/version.json"; exit 0; }
+[[ "$1" == tree ]] && { cat "$FIXTURES/cosign/tree-unsigned-cloudflared.txt"; exit 0; }
 [[ "$1" == verify ]] || { echo "cosign stub: unexpected call: $*" >&2; exit 1; }
 [[ -n "${STUB_FAIL:-}" && "cosign" == "$STUB_FAIL" ]] && { echo "Error: no signatures found" >&2; exit 1; }
 ref=$2
@@ -195,6 +200,24 @@ jq -n --arg ref "${ref%@*}" --arg digest "${ref#*@}" '[{
   optional: {}}]'
 STUB
   chmod +x "$BATS_TEST_TMPDIR/bin/cosign"
+
+  export FIXTURES="$BATS_TEST_DIRNAME/fixtures"
+  cat >"$BATS_TEST_TMPDIR/bin/oras" <<'STUB'
+#!/usr/bin/env bash
+[[ "$*" == "discover --format json --depth 1 "* ]] || { echo "oras stub: unexpected call: $*" >&2; exit 1; }
+image=${*: -1}
+image=${image%%[:@]*}
+cat "$FIXTURES/oras/discover-${image##*/}.json"
+STUB
+  chmod +x "$BATS_TEST_TMPDIR/bin/oras"
+  cat >"$BATS_TEST_TMPDIR/bin/trivy" <<'STUB'
+#!/usr/bin/env bash
+[[ "$1" == version ]] && { cat "$FIXTURES/trivy/version.json"; exit 0; }
+[[ "$*" == "image --download-db-only "* ]] && exit 0
+[[ -n "${STUB_FAIL:-}" && "trivy" == "$STUB_FAIL" ]] && { cat "$FIXTURES/trivy/image-manifest-unknown.txt" >&2; exit 1; }
+cat "$FIXTURES/trivy/image-istio-pilot.json"
+STUB
+  chmod +x "$BATS_TEST_TMPDIR/bin/trivy"
 
   export KSTATE="$BATS_TEST_TMPDIR/cluster" KUBECTL_CALLS="$BATS_TEST_TMPDIR/kubectl-calls"
   export KUBECTL_APPLIED="$BATS_TEST_TMPDIR/kubectl-applied"
@@ -206,7 +229,7 @@ STUB
   canned_can_i
   canned_team_access
   canned_tenancy
-  canned_pod_identity
+  canned_payments
   canned_webhooks
   canned_policy_reports
   canned_rejection
@@ -294,7 +317,9 @@ case "$1" in
       peerauthentications.security.istio.io) cat "$CANNED/peerauthentications.json" ;;
       authorizationpolicies.security.istio.io) cat "$CANNED/authorizationpolicies.json" ;;
       pods)
-        if [[ "$*" == *"-n cloudflared"* ]]; then cat "$CANNED/cloudflared-pods.json"; else
+        if [[ "$*" == *"-n cloudflared"* || "$*" == *"--all-namespaces"* ]]; then cat "$CANNED/cloudflared-pods.json"; elif [[ "$*" == *"-n payments"* ]]; then
+          jq --arg meshed "${STUB_UNMESHED:-}" 'if $meshed == "1" or $meshed == "payments" then del(.items[].metadata.annotations) else . end' "$CANNED/payments-pods.json"
+        else
           echo '{"items": [{"metadata": {"name": "kyverno-admission-controller-7d9f"}, "status": {"podIP": "10.0.3.70"}}]}'
         fi ;;
       clusternetworkpolicies.networking.k8s.aws) cat "$CANNED/clusternetworkpolicies.json" ;;
@@ -313,7 +338,7 @@ case "$1" in
   # `kubectl logs` merges stderr into stdout, so kube-bench's warnings come before its one-line
   # JSON report (seen live on 2026-12-06: the log's first line was not JSON).
   logs)
-    [[ "$*" == *"job/pod-identity-smoke"* ]] && { cat "$CANNED/pod-identity-smoke.log"; exit 0; }
+    [[ "$2" == payments-* ]] && { cat "$CANNED/payments.log"; exit 0; }
     if [[ "$*" == *"app=ztunnel"* ]]; then
       grep -v -e "${STUB_DROP_ZTUNNEL:-no-such-line-placeholder}" "$CANNED/ztunnel.log" || true
       exit 0
@@ -354,7 +379,7 @@ case "$1" in
   debug)
     echo "$*" >>"$BATS_TEST_TMPDIR/debug-calls"
     printf '%s' "${@: -1}" >"$BATS_TEST_TMPDIR/payload"
-    echo "Creating debugging pod node-debugger-i-0product-x7k2p with container debugger on node i-0product."
+    sed 's/<instance-id>/i-0product/g' "$FIXTURES/kubectl/debug-node.txt"
     ;;
   -n)
     case "$3" in
@@ -371,7 +396,6 @@ case "$1" in
     ;;
   delete)
     if [[ "$2" == pod ]]; then rm -f "$KSTATE/Pod-$3.json"; exit 0; fi
-    [[ "$2" == job/pod-identity-smoke ]] && exit 0
     if [[ "$2" == serviceaccount ]]; then rm -f "$KSTATE/ServiceAccount-$3.json"; exit 0; fi
     if [[ "$2" == networkpolicy ]]; then rm -f "$KSTATE/NetworkPolicy-$3.json"; exit 0; fi
     if [[ "$2" == clusternetworkpolicies.networking.k8s.aws ]]; then
@@ -401,6 +425,8 @@ STUB
 fixture() {
   sed -e "s/<test-domain>/$DOMAIN/g" -e "s/<owner-email>/$EMAIL/g" -e "s/<workstation-ip>/$IP/g" \
     -e "s/<workstation-ipv6-prefix>/$IPV6_PREFIX/g" -e "s/<cloudflare-account-id>/$CF_ACCOUNT/g" \
+    -e "s/<sandbox-account-id>/$ACCOUNT/g" -e "s/<it-security-group-id>/$IT_GROUP/g" \
+    -e "s/<storefront-lead-group-id>/$LEAD_GROUP/g" -e "s/<platform-engineer-group-id>/$PE_GROUP/g" \
     "$BATS_TEST_DIRNAME/fixtures/$1"
 }
 
@@ -535,31 +561,18 @@ canned_team_access() {
     "$BATS_TEST_DIRNAME/fixtures/kubectl/team-access-answers.json" >"$CANNED/team-allowed.txt"
 }
 
-# Stub, not recorded: shaped from Argo CD's Application and AppProject CRDs; for an `oci://` source
-# `status.sync.revision` is assumed to be the manifest digest, to be confirmed live.
+# The Applications and AppProjects are recordings; the ConfigMap and the capability's allowed
+# questions are Stub, not recorded: the 2026-12-23 run kept neither answer, so capture
+# `kubectl get configmap flux-runtime-info -n flux-system -o json` and the capability's
+# SubjectAccessReviews at the next session.
 canned_tenancy() {
-  local team digest
+  local team
+  fixture kubectl/applications.json >"$CANNED/applications.json"
+  fixture kubectl/appprojects.json >"$CANNED/appprojects.json"
   for team in storefront payments; do
-    digest="sha256:$(printf '%s' "$team" | sha256sum | cut -c1-64)"
-    printf '%s\n' "$digest" >"$CANNED/digest-$team.txt"
+    jq -r --arg team "$team" '.items[] | select(.metadata.name == $team) | .status.sync.revision' \
+      "$CANNED/applications.json" >"$CANNED/digest-$team.txt"
   done
-  jq -n --rawfile s "$CANNED/digest-storefront.txt" --rawfile p "$CANNED/digest-payments.txt" '
-    def app($name; $digest): {apiVersion: "argoproj.io/v1alpha1", kind: "Application",
-      metadata: {name: $name, namespace: "argocd", uid: "0a1b2c3d", resourceVersion: "123", finalizers: ["resources-finalizer.argocd.argoproj.io"]},
-      spec: {project: $name, source: {repoURL: "oci://ghcr.io/quantumdancer/k8s-hardening-test-team-\($name)", path: ".", targetRevision: "main"},
-             destination: {name: "in-cluster", namespace: $name}},
-      status: {sync: {status: "Synced", revision: $digest, comparedTo: {source: {repoURL: "oci://ghcr.io/quantumdancer/k8s-hardening-test-team-\($name)", targetRevision: "main"}}},
-               health: {status: "Healthy"}, reconciledAt: "2026-12-21T10:00:00Z"}};
-    {apiVersion: "v1", kind: "List", items: [app("storefront"; $s | rtrimstr("\n")), app("payments"; $p | rtrimstr("\n"))]}' >"$CANNED/applications.json"
-  jq -n --arg lead "$LEAD_GROUP" --arg pe "$PE_GROUP" --arg it "$IT_GROUP" '
-    def project($name): {apiVersion: "argoproj.io/v1alpha1", kind: "AppProject",
-      metadata: {name: $name, namespace: "argocd", uid: "9f8e7d", resourceVersion: "77"},
-      spec: {sourceRepos: ["oci://ghcr.io/quantumdancer/k8s-hardening-test-team-\($name)"], sourceNamespaces: ["argocd"],
-             destinations: [{name: "in-cluster", namespace: $name}], clusterResourceWhitelist: [],
-             namespaceResourceWhitelist: [{group: "apps", kind: "Deployment"}], orphanedResources: {warn: true},
-             roles: [{name: "lead", groups: [$lead, $pe], policies: ["p, proj:\($name):lead, applications, get, \($name)/*, allow"]},
-                     {name: "developer", groups: [$it], policies: ["p, proj:\($name):developer, applications, get, \($name)/*, allow"]}]}};
-    {apiVersion: "v1", kind: "List", items: [project("storefront"), project("payments")]}' >"$CANNED/appprojects.json"
   jq -n '{apiVersion: "v1", kind: "ConfigMap", metadata: {name: "flux-runtime-info", namespace: "flux-system"},
           data: {argocd_capability_group: "k8sht:argocd", cluster_name: "k8sht"}}' >"$CANNED/flux-runtime-info.json"
   : >"$CANNED/capability-allowed.txt"
@@ -576,15 +589,10 @@ canned_tenancy() {
   printf '%s\n' "- list deployments.apps" "- get nodes" "- list namespaces" >>"$CANNED/capability-allowed.txt"
 }
 
-# Stub, not recorded: from the docs; evidence keeps only the live ARN, not the Job's log. Capture the log.
-canned_pod_identity() {
-  cat >"$CANNED/pod-identity-smoke.log" <<JSON
-{
-    "UserId": "AROAEXAMPLEEXAMPLE1:eks-k8sht-pod-identity-smoke-0a1b2c3d-4e5f",
-    "Account": "$ACCOUNT",
-    "Arn": "arn:aws:sts::$ACCOUNT:assumed-role/k8sht-payments-payments/eks-k8sht-pod-identity-smoke-0a1b2c3d-4e5f"
-}
-JSON
+# The pod's address becomes the one the `get pod` stub and the canned network logs use.
+canned_payments() {
+  fixture kubectl/pods-payments.json | jq '.items[].status.podIP = "10.0.2.60"' >"$CANNED/payments-pods.json"
+  fixture kubectl/logs-payments.log >"$CANNED/payments.log"
 }
 
 canned_kubescape() {
@@ -658,48 +666,28 @@ JSON
 # (test/fixtures/netpol/network-policy-agent.log; the flow is in `msg` text, as
 # test/netpol-node-log.bats replays).
 canned_network_policy() {
-  cat >"$CANNED/clusternetworkpolicies.json" <<'JSON'
-{"apiVersion": "v1", "kind": "List", "items": [
- {"apiVersion": "networking.k8s.aws/v1alpha1", "kind": "ClusterNetworkPolicy",
-  "metadata": {"name": "platform-team-to-platform", "uid": "u1", "resourceVersion": "9", "managedFields": [{"manager": "kustomize-controller"}]},
-  "spec": {"tier": "Admin", "priority": 40, "subject": {"namespaces": {"matchLabels": {"k8s-hardening-test/namespace-type": "team"}}},
-           "egress": [{"name": "deny-platform-namespaces", "action": "Deny", "to": [{"namespaces": {"matchExpressions": [{"key": "k8s-hardening-test/namespace-type", "operator": "NotIn", "values": ["team"]}]}}]}]},
-  "status": {"conditions": [{"type": "Accepted", "status": "True"}]}},
- {"apiVersion": "networking.k8s.aws/v1alpha1", "kind": "ClusterNetworkPolicy",
-  "metadata": {"name": "platform-dns", "uid": "u2"},
-  "spec": {"tier": "Admin", "priority": 10, "subject": {"namespaces": {"matchLabels": {}}}}},
- {"apiVersion": "networking.k8s.aws/v1alpha1", "kind": "ClusterNetworkPolicy",
-  "metadata": {"name": "other-controllers-rule", "uid": "u3"}, "spec": {"tier": "Admin", "priority": 1}}]}
-JSON
-  # Stub, not recorded: replace with recordings after the first live session
-  # (test/fixtures/README.md).
-  cat >"$CANNED/peerauthentications.json" <<'JSON'
-{"apiVersion": "v1", "kind": "List", "items": [
- {"apiVersion": "security.istio.io/v1", "kind": "PeerAuthentication",
-  "metadata": {"name": "default", "namespace": "istio-system", "uid": "u1", "managedFields": [{"manager": "kustomize-controller"}]},
-  "spec": {"mtls": {"mode": "STRICT"}}, "status": {}}]}
-JSON
-  cat >"$CANNED/authorizationpolicies.json" <<'JSON'
-{"apiVersion": "v1", "kind": "List", "items": [
- {"apiVersion": "security.istio.io/v1", "kind": "AuthorizationPolicy",
-  "metadata": {"name": "platform-allow-nothing", "namespace": "payments", "uid": "u2"}, "spec": {}},
- {"apiVersion": "security.istio.io/v1", "kind": "AuthorizationPolicy",
-  "metadata": {"name": "platform-allow-nothing", "namespace": "storefront", "uid": "u3"}, "spec": {}}]}
-JSON
-  # ztunnel's access log in the shape Istio documents for it (key=value fields after the message).
-  # Stub, not recorded.
+  # Beside the recorded platform rules, one that is not the platform's, which no live cluster has
+  # held (Stub, not recorded), to show the export leaves it out.
+  fixture kubectl/clusternetworkpolicies.json |
+    jq '.items += [{apiVersion: "networking.k8s.aws/v1alpha1", kind: "ClusterNetworkPolicy",
+                    metadata: {name: "other-controllers-rule", uid: "u3"}, spec: {tier: "Admin", priority: 1}}]' \
+      >"$CANNED/clusternetworkpolicies.json"
+  fixture kubectl/peerauthentications.json >"$CANNED/peerauthentications.json"
+  fixture kubectl/authorizationpolicies.json >"$CANNED/authorizationpolicies.json"
+  # The recorded logs of the probe's own calls, their addresses replaced by the ones the stub gives
+  # the probe (10.0.1.50), the payments pod (10.0.2.60) and the Kyverno pod (10.0.3.70).
+  local addresses=(-e 's/10\.0\.27\.244/10.0.1.50/g' -e 's/10\.0\.27\.240/10.0.2.60/g' -e 's/10\.0\.100\.92/10.0.3.70/g')
   {
-    echo '2026-12-12T10:00:01.100000Z	info	access	connection complete	src.addr=10.0.1.50:41111 src.workload="netpol-probe" src.namespace="storefront" src.identity="spiffe://cluster.local/ns/storefront/sa/default" dst.addr=10.0.2.60:15008 dst.hbone_addr=10.0.2.60:8080 dst.workload="netpol-target" dst.namespace="payments" dst.identity="spiffe://cluster.local/ns/payments/sa/default" direction="inbound" bytes_sent=0 bytes_recv=0 duration="0ms" error="connection closed due to policy rejection: allow policies exist, but none allow"'
+    fixture ztunnel/segmentation-refusal.log | sed "${addresses[@]}"
+    # Stub, not recorded: a connection the mesh allowed, and a refusal from another namespace,
+    # which the export must leave out; no run kept either beside the probe's.
     echo '2026-12-12T10:00:02.100000Z	info	access	connection complete	src.addr=10.0.1.50:41112 src.workload="netpol-probe" src.namespace="storefront" dst.addr=10.0.2.61:15008 dst.workload="other" dst.namespace="storefront" direction="inbound" bytes_sent=5 bytes_recv=5 duration="3ms"'
-    echo '2026-12-12T10:00:03.100000Z	info	access	connection complete	src.addr=10.0.7.7:41113 src.workload="x" src.namespace="elsewhere" dst.addr=10.0.2.60:15008 dst.workload="netpol-target" dst.namespace="payments" direction="inbound" error="connection closed due to policy rejection: allow policies exist, but none allow"'
+    echo '2026-12-12T10:00:03.100000Z	info	access	connection complete	src.addr=10.0.7.7:41113 src.workload="x" src.namespace="elsewhere" dst.addr=10.0.2.60:15008 dst.workload="payments" dst.namespace="payments" direction="inbound" error="connection closed due to policy rejection: allow policies exist, but none allow"'
   } >"$CANNED/ztunnel.log"
   {
-    agent_line 10.0.1.50 41001 10.0.2.60 15008 TCP DENY
-    agent_line 10.0.1.50 41002 169.254.169.254 80 TCP DENY
-    agent_line 10.0.1.50 41003 10.0.3.70 9443 TCP DENY
-    agent_line 10.0.1.50 41004 93.184.216.34 443 TCP DENY
+    fixture netpol/segmentation-probe-node.log | sed "${addresses[@]}"
+    # Stub, not recorded: an accepted flow, which no live run has captured.
     agent_line 10.0.1.50 41005 172.20.0.10 53 UDP ACCEPT
-    agent_line 10.0.9.9 41006 10.0.2.60 8080 TCP DENY
   } >"$CANNED/network-policy-agent.log"
 }
 agent_line() {
@@ -707,24 +695,7 @@ agent_line() {
 }
 
 canned_webhooks() {
-  cat >"$CANNED/webhooks.json" <<'JSON'
-{"apiVersion": "v1", "kind": "List", "items": [
-  {"metadata": {"name": "eks-example-webhook", "uid": "u0", "creationTimestamp": "2026-12-06T09:00:00Z"},
-   "webhooks": [{"name": "example.eks.amazonaws.com", "failurePolicy": "Ignore"}]},
-  {"metadata": {"name": "kyverno-resource-validating-webhook-cfg", "uid": "u1", "creationTimestamp": "2026-12-06T09:00:00Z",
-                "managedFields": [{"manager": "kyverno"}]},
-   "webhooks": [
-     {"name": "vpol.validate.kyverno.svc-ignore", "failurePolicy": "Ignore", "timeoutSeconds": 10,
-      "clientConfig": {"caBundle": "RVhBTVBMRQ=="},
-      "namespaceSelector": {"matchExpressions": [{"key": "kubernetes.io/metadata.name", "operator": "NotIn", "values": ["kube-system", "flux-system", "kyverno"]}]}},
-     {"name": "vpol.validate.kyverno.svc-fail", "failurePolicy": "Fail", "timeoutSeconds": 10,
-      "clientConfig": {"caBundle": "RVhBTVBMRQ=="},
-      "namespaceSelector": {"matchExpressions": [{"key": "kubernetes.io/metadata.name", "operator": "NotIn", "values": ["kube-system", "flux-system", "kyverno"]}]}}
-   ]},
-  {"metadata": {"name": "kyverno-policy-validating-webhook-cfg", "uid": "u2"},
-   "webhooks": [{"name": "validate-policy.kyverno.svc", "failurePolicy": "Fail", "clientConfig": {"caBundle": "RVhBTVBMRQ=="}}]}
-]}
-JSON
+  fixture kubectl/validatingwebhookconfigurations.json >"$CANNED/webhooks.json"
 }
 
 # An exempted resource shows `result: skip`, `rule: exception`. The namespace's own report belongs
@@ -753,75 +724,40 @@ canned_policy_reports() {
                 "source": "KyvernoValidatingPolicy", "timestamp": {"seconds": 1796547602, "nanos": 0}}]}
 ]}
 JSON
+  # The image policies' results are the recording of the payments pod's report. The reports above are
+  # Stub, not recorded: no live report holds a `fail`, and the run kept no report of these shapes
+  # trimmed; capture one with an exception's `skip` at the next session.
+  local reports
+  reports=$(jq --slurpfile recorded <(fixture kubectl/policyreport-payments-pod.json) '.items += $recorded[0].items' \
+    "$CANNED/policy-reports.json")
+  printf '%s\n' "$reports" >"$CANNED/policy-reports.json"
 }
 
+# Recordings: each case's message as `kubectl apply --dry-run=server` printed it (fixtures README).
 canned_rejection() {
-  cat >"$CANNED/rejection-Service-nodeport-service.txt" <<'TEXT'
-Error from server (Forbidden): error when creating "STDIN": admission webhook "vpol.validate.kyverno.svc-fail" denied the request: Policy disallow-node-exposing-services failed: OWASP-K8S-2025 K06: Service nodeport-service has type NodePort, which exposes it outside the platform Gateway. Fix: use type ClusterIP and expose the service through the platform Gateway.
-TEXT
-  cat >"$CANNED/rejection-Namespace-unlabelled-namespace.txt" <<'TEXT'
-Error from server (Forbidden): error when creating "STDIN": admission webhook "vpol.validate.kyverno.svc-fail" denied the request: Policy require-namespace-psa-level failed: OWASP-K8S-2025 K01: Namespace unlabelled-namespace has no PSA enforce level, or one above restricted. Fix: set the label pod-security.kubernetes.io/enforce to restricted (only the namespaces on the allowlist in require-namespace-psa-level may use a higher level).
-TEXT
-  # Stub, not recorded: written from the policy's messageExpression
-  # (platform/policies/require-namespace-classification.yaml); the first live run of the case it
-  # serves records the real answer in evidence/, capture it into test/fixtures/ then.
-  cat >"$CANNED/rejection-Namespace-unclassified-namespace.txt" <<'TEXT'
-Error from server (Forbidden): error when creating "STDIN": admission webhook "vpol.validate.kyverno.svc-fail" denied the request: Policy require-namespace-classification failed: OWASP-K8S-2025 K07: Namespace unclassified-namespace has no k8s-hardening-test/namespace-type of platform or team, or no k8s-hardening-test/owner of platform-engineering, storefront or payments. Fix: set both labels (team namespaces are owned by their product team, every other namespace by platform-engineering).
-TEXT
-  cat >"$CANNED/rejection-Deployment-web-in-default.txt" <<'TEXT'
-Error from server (Forbidden): error when creating "STDIN": admission webhook "vpol.validate.kyverno.svc-fail" denied the request: Policy disallow-workloads-in-default failed: CIS-EKSAM-1.1.0 4.5.2: Deployment web-in-default is in the default namespace. Fix: deploy it in a namespace that belongs to its team.
-TEXT
-  # Stub, not recorded: this one is written from the policy's messageExpression
-  # (platform/policies/require-no-privilege-escalation.yaml); the first live run of the case it
-  # serves records the real answer in evidence/, capture it into test/fixtures/ then.
-  cat >"$CANNED/rejection-Deployment-no-escalation-probe.txt" <<'TEXT'
-Error from server (Forbidden): error when creating "STDIN": admission webhook "vpol.validate.kyverno.svc-fail" denied the request: Policy require-no-privilege-escalation failed: CIS-EKSAM-1.1.0 4.2.5: Deployment no-escalation-probe has a container without allowPrivilegeEscalation set to false (probe). Fix: set securityContext.allowPrivilegeEscalation to false on every container.
-TEXT
-  # Recordings of 2026-12-22: each case's message as `kubectl apply --dry-run=server` printed it.
   local probe fixture
-  for probe in no-requests:Deployment-no-requests-probe default-sa:Deployment-default-sa-probe \
-    platform-toleration:Deployment-platform-toleration-probe token-mount:Deployment-token-probe \
-    mesh-opt-out:Deployment-mesh-opt-out; do
-    fixture=$BATS_TEST_DIRNAME/fixtures/kubectl/apply-team-deployment-${probe%%:*}-rejected.txt
+  for probe in nodeport-service:Service-nodeport-service namespace-without-psa-level:Namespace-unlabelled-namespace \
+    namespace-unclassified:Namespace-unclassified-namespace deployment-in-default:Deployment-web-in-default \
+    privileged-pod:Pod-privileged-pod unlisted-image-pod:Pod-unlisted-image-probe host-pid-pod:Pod-host-pid-probe \
+    no-privilege-escalation:Deployment-no-escalation-probe \
+    team-deployment-unattested-image:Deployment-unattested-image-probe \
+    team-deployment-untagged-image:Deployment-untagged-image-probe \
+    team-deployment-other-team-image:Deployment-other-team-image-probe \
+    team-deployment-foreign-registry-image:Deployment-foreign-registry-image-probe \
+    team-deployment-image-volume:Deployment-image-volume-probe \
+    anp-ipblock:ApplicationNetworkPolicy-anp-ipblock anp-star-com:ApplicationNetworkPolicy-anp-star-com \
+    anp-aws-wildcard:ApplicationNetworkPolicy-anp-aws-wildcard anp-aws-host:ApplicationNetworkPolicy-anp-aws-host \
+    anp-platform-name:ApplicationNetworkPolicy-platform-egress ingress-ca-certificate:Certificate-storefront-listener \
+    team-deployment-no-requests:Deployment-no-requests-probe team-deployment-default-sa:Deployment-default-sa-probe \
+    team-deployment-platform-toleration:Deployment-platform-toleration-probe \
+    team-deployment-token-mount:Deployment-token-probe team-deployment-mesh-opt-out:Deployment-mesh-opt-out; do
+    fixture=$BATS_TEST_DIRNAME/fixtures/kubectl/apply-${probe%%:*}-rejected.txt
     cp "$fixture" "$CANNED/rejection-${probe#*:}.txt"
   done
-  # Stubs, not recorded: written from the ApplicationNetworkPolicy shape policies' messageExpressions
-  # (platform/policies/*-anp-*.yaml); the first live run of the cases they serve records the real
-  # answers in evidence/, capture them into test/fixtures/ then.
-  local anp="Error from server (Forbidden): error when creating \"STDIN\": admission webhook \"vpol.validate.kyverno.svc-fail\" denied the request: Policy"
-  cat >"$CANNED/rejection-ApplicationNetworkPolicy-anp-ipblock.txt" <<TEXT
-$anp disallow-anp-ipblock failed: OWASP-K8S-2025 K07: ApplicationNetworkPolicy anp-ipblock uses an ipBlock, which a team namespace may not open. Fix: select the peer with podSelector or namespaceSelector, or name an external host with domainNames on an egress rule.
-TEXT
-  # `*` and `*.com` never reach Kyverno: the CRD's own pattern on domainNames refuses them first.
-  # The `*` answer is the recording of 2026-12-12 (the run named the object probe-star; the name is
-  # substituted, as test/fixtures/README.md says). The `*.com` answer is Stub, not recorded: the
-  # same recording with the value replaced, the pattern being the one that refuses it; capture the
-  # real text at the next session.
+  # `*` never reaches Kyverno: the CRD's own pattern on domainNames refuses it first. The recording
+  # of 2026-12-12 named the object probe-star; the name is substituted.
   sed 's/probe-star/anp-star/' "$BATS_TEST_DIRNAME/fixtures/kubectl/apply-anp-domain-name-star-schema.txt" \
     >"$CANNED/rejection-ApplicationNetworkPolicy-anp-star.txt"
-  sed -e 's/probe-star/anp-star-com/' -e 's/"\*"/"*.com"/' "$BATS_TEST_DIRNAME/fixtures/kubectl/apply-anp-domain-name-star-schema.txt" \
-    >"$CANNED/rejection-ApplicationNetworkPolicy-anp-star-com.txt"
-  cat >"$CANNED/rejection-ApplicationNetworkPolicy-anp-aws-wildcard.txt" <<TEXT
-$anp restrict-anp-aws-endpoints failed: OWASP-K8S-2025 K08: ApplicationNetworkPolicy anp-aws-wildcard names AWS endpoints (*.amazonaws.com) in namespace storefront, which has no Pod Identity opt-in. Fix: ask platform engineering to opt the namespace in (label k8s-hardening-test/pod-identity: enabled), or remove the amazonaws.com names.
-TEXT
-  cat >"$CANNED/rejection-ApplicationNetworkPolicy-anp-aws-host.txt" <<TEXT
-$anp restrict-anp-aws-endpoints failed: OWASP-K8S-2025 K08: ApplicationNetworkPolicy anp-aws-host names AWS endpoints (dynamodb.eu-central-1.amazonaws.com) in namespace storefront, which has no Pod Identity opt-in. Fix: ask platform engineering to opt the namespace in (label k8s-hardening-test/pod-identity: enabled), or remove the amazonaws.com names.
-TEXT
-  cat >"$CANNED/rejection-ApplicationNetworkPolicy-platform-egress.txt" <<TEXT
-$anp disallow-anp-platform-name failed: OWASP-K8S-2025 K07: ApplicationNetworkPolicy platform-egress starts with platform-, a prefix reserved for the platform NetworkPolicys in the namespace. Fix: rename it without the platform- prefix, so that it cannot collide with, and corrupt, a platform NetworkPolicy.
-TEXT
-  # Stub, not recorded: from restrict-ingress-ca-issuer's messageExpression; capture at the next session.
-  cat >"$CANNED/rejection-Certificate-storefront-listener.txt" <<TEXT
-$anp restrict-ingress-ca-issuer failed: OWASP-K8S-2025 K07: Certificate storefront-listener in namespace storefront asks the ingress-ca ClusterIssuer for a certificate, which cloudflared would trust as a Gateway listener; only the gateway and cloudflared namespaces may use that issuer. Fix: use another issuer, or ask platform engineering for a listener on the shared Gateway.
-TEXT
-  cat >"$CANNED/rejection-Pod-host-pid-probe.txt" <<'TEXT'
-Error from server (Forbidden): error when creating "STDIN": admission webhook "vpol.validate.kyverno.svc-fail" denied the request: Policy disallow-host-pid failed: CIS-EKSAM-1.1.0 4.2.2: Pod host-pid-probe shares the host process ID namespace (hostPID is true). Fix: remove hostPID or set it to false.
-TEXT
-  # Pod Security Admission answers before any webhook, in the API server's own words (the format
-  # of kubernetes.io/docs/concepts/security/pod-security-admission), without Kyverno's prefix.
-  cat >"$CANNED/rejection-Pod-privileged-pod.txt" <<'TEXT'
-Error from server (Forbidden): error when creating "STDIN": pods "privileged-pod" is forbidden: violates PodSecurity "restricted:latest": privileged (container "app" must not set securityContext.privileged=true), allowPrivilegeEscalation != false (container "app" must set securityContext.allowPrivilegeEscalation=false), unrestricted capabilities (container "app" must set securityContext.capabilities.drop=["ALL"]), runAsNonRoot != true (pod or container "app" must set securityContext.runAsNonRoot=true), seccompProfile (pod or container "app" must set securityContext.seccompProfile.type to "RuntimeDefault" or "Localhost")
-TEXT
 }
 
 # kube-bench v0.17.0 `run --json`, as seen live on 2026-12-06: `Controls[].tests[].results[]` with

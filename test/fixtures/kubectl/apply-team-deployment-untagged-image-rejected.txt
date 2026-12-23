@@ -1,0 +1,1 @@
+Error from server: error when creating "STDIN": admission webhook "ivpol.validate.kyverno.svc-fail-finegrained-require-team-image-vulnerability-scan" denied the request: Policy require-team-image-vulnerability-scan failed: image ghcr.io/quantumdancer/k8s-hardening-test/storefront/toolbox:main does not have a digest

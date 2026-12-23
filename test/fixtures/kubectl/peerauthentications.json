@@ -1,0 +1,27 @@
+{
+  "apiVersion": "v1",
+  "kind": "List",
+  "items": [
+    {
+      "apiVersion": "security.istio.io/v1",
+      "kind": "PeerAuthentication",
+      "metadata": {
+        "creationTimestamp": "2026-12-23T12:53:20Z",
+        "generation": 1,
+        "labels": {
+          "kustomize.toolkit.fluxcd.io/name": "mesh",
+          "kustomize.toolkit.fluxcd.io/namespace": "flux-system"
+        },
+        "name": "default",
+        "namespace": "istio-system",
+        "resourceVersion": "9801",
+        "uid": "e4fc3704-0550-4f42-9f84-c8f75bcc2f28"
+      },
+      "spec": {
+        "mtls": {
+          "mode": "STRICT"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,73 @@
+{
+  "reference": "ghcr.io/quantumdancer/k8s-hardening-test/payments/payments@sha256:5d007708df629bcb0807506184523f61a9618956e0a6642eff2131d529576837",
+  "mediaType": "application/vnd.oci.image.manifest.v1+json",
+  "digest": "sha256:5d007708df629bcb0807506184523f61a9618956e0a6642eff2131d529576837",
+  "size": 2747,
+  "referrers": [
+    {
+      "reference": "ghcr.io/quantumdancer/k8s-hardening-test/payments/payments@sha256:34cea4a398d5defb3c1b4bf110fc18fba0253065a9b255f9f8862d5fdc23b83a",
+      "mediaType": "application/vnd.oci.image.manifest.v1+json",
+      "digest": "sha256:34cea4a398d5defb3c1b4bf110fc18fba0253065a9b255f9f8862d5fdc23b83a",
+      "size": 816,
+      "annotations": {
+        "dev.sigstore.bundle.content": "dsse-envelope",
+        "dev.sigstore.bundle.predicateType": "https://slsa.dev/provenance/v1",
+        "org.opencontainers.image.created": "2026-12-23T11:59:20.016Z"
+      },
+      "artifactType": "application/vnd.dev.sigstore.bundle.v0.3+json",
+      "referrers": []
+    },
+    {
+      "reference": "ghcr.io/quantumdancer/k8s-hardening-test/payments/payments@sha256:be17ea5d6a0c08856dd005d226e2516ce48cfea2f37f2f86483a890fa9e55015",
+      "mediaType": "application/vnd.oci.image.manifest.v1+json",
+      "digest": "sha256:be17ea5d6a0c08856dd005d226e2516ce48cfea2f37f2f86483a890fa9e55015",
+      "size": 811,
+      "annotations": {
+        "dev.sigstore.bundle.content": "dsse-envelope",
+        "dev.sigstore.bundle.predicateType": "https://cyclonedx.org/bom",
+        "org.opencontainers.image.created": "2026-12-23T11:59:25.710Z"
+      },
+      "artifactType": "application/vnd.dev.sigstore.bundle.v0.3+json",
+      "referrers": []
+    },
+    {
+      "reference": "ghcr.io/quantumdancer/k8s-hardening-test/payments/payments@sha256:7f131bec62ce0b7c072fd6a8dd9f54b3ea08975d4a20f7f83476c78fd149b20c",
+      "mediaType": "application/vnd.oci.image.manifest.v1+json",
+      "digest": "sha256:7f131bec62ce0b7c072fd6a8dd9f54b3ea08975d4a20f7f83476c78fd149b20c",
+      "size": 834,
+      "annotations": {
+        "dev.sigstore.bundle.content": "dsse-envelope",
+        "dev.sigstore.bundle.predicateType": "https://cosign.sigstore.dev/attestation/vuln/v1",
+        "org.opencontainers.image.created": "2026-12-23T11:59:30.645Z"
+      },
+      "artifactType": "application/vnd.dev.sigstore.bundle.v0.3+json",
+      "referrers": []
+    },
+    {
+      "reference": "ghcr.io/quantumdancer/k8s-hardening-test/payments/payments@sha256:78bd6d4a57e83a80795f6f17817f40158b88942609af7c645e83a54348cc3d1a",
+      "mediaType": "application/vnd.oci.image.manifest.v1+json",
+      "digest": "sha256:78bd6d4a57e83a80795f6f17817f40158b88942609af7c645e83a54348cc3d1a",
+      "size": 833,
+      "annotations": {
+        "dev.sigstore.bundle.content": "dsse-envelope",
+        "dev.sigstore.bundle.predicateType": "https://in-toto.io/attestation/test-result/v0.1",
+        "org.opencontainers.image.created": "2026-12-23T11:59:35.208Z"
+      },
+      "artifactType": "application/vnd.dev.sigstore.bundle.v0.3+json",
+      "referrers": []
+    },
+    {
+      "reference": "ghcr.io/quantumdancer/k8s-hardening-test/payments/payments@sha256:87eeb64a4a1c8afbe8fe1ed4d2ed8257f6b651ac32f02c6ee5cad25e294c97b2",
+      "mediaType": "application/vnd.oci.image.manifest.v1+json",
+      "digest": "sha256:87eeb64a4a1c8afbe8fe1ed4d2ed8257f6b651ac32f02c6ee5cad25e294c97b2",
+      "size": 834,
+      "annotations": {
+        "dev.sigstore.bundle.content": "dsse-envelope",
+        "dev.sigstore.bundle.predicateType": "https://cosign.sigstore.dev/attestation/vuln/v1",
+        "org.opencontainers.image.created": "2026-12-23T12:01:43.141Z"
+      },
+      "artifactType": "application/vnd.dev.sigstore.bundle.v0.3+json",
+      "referrers": []
+    }
+  ]
+}

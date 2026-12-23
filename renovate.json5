@@ -32,18 +32,25 @@
         "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n(?:buildkit|registry)=(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]{64})",
       ],
     },
+    {
+      description: "The toolbox digest, which no deploy manifest names",
+      customType: "regex",
+      managerFilePatterns: ["/^teams/toolbox-image$/"],
+      matchStrings: ["(?<depName>[^:\\s]+):(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]{64})"],
+      datasourceTemplate: "docker",
+    },
   ],
 
   // The kubernetes manager has no default file pattern.
   kubernetes: {
-    managerFilePatterns: ["/^platform/ingress/.+\\.yaml$/"],
+    managerFilePatterns: ["/^platform/ingress/.+\\.yaml$/", "/^teams/[^/]+/deploy/.+\\.ya?ml$/"],
   },
 
   // TODO(#129): add groups for the OpenTofu providers and the Terragrunt sources.
   packageRules: [
     {
-      // The four charts are tested only as a set, and each tag bump needs its digest by hand
-      // (platform/platform-services/istio/ocirepository.yaml).
+      // The four charts are tested only as a set, and each tag bump needs its digest and the image
+      // pins by hand (platform/platform-services/istio/ocirepository.yaml and helmrelease.yaml).
       description: "Istio charts",
       matchPackageNames: ["ghcr.io/istio/release/charts/**"],
       groupName: "istio charts",
@@ -65,6 +72,13 @@
       // so that this group wins for Go.
       matchPackageNames: ["go", "golang"],
       groupName: "go toolchain",
+    },
+    {
+      description: "Our own images: GHCR gives no release timestamp, so the hold would never lift",
+      matchDatasources: ["docker"],
+      matchPackageNames: ["ghcr.io/quantumdancer/k8s-hardening-test/**"],
+      minimumReleaseAge: null,
+      automerge: false,
     },
   ],
 }

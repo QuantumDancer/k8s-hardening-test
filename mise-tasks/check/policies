@@ -8,11 +8,15 @@ set -euo pipefail
 # Controls: OWASP-K8S-2025 K04
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
+# An image policy needs the registry, so the networked check covers it instead (`mise run
+# admission-check`).
+networked=$(scripts/admission-check.sh --list-policies)
+
 policy_without_fixtures=0
 for policy in platform/policies/*.yaml; do
   name=$(basename "$policy" .yaml)
   [[ "$name" != kustomization ]] || continue
-  if [[ ! -f "test/policies/$name/kyverno-test.yaml" ]]; then
+  if [[ ! -f "test/policies/$name/kyverno-test.yaml" ]] && ! grep -qxF "$policy" <<<"$networked"; then
     echo "check:policies: $policy has no fixtures; add test/policies/$name/kyverno-test.yaml (copy test/policies/disallow-node-exposing-services)" >&2
     policy_without_fixtures=1
   fi

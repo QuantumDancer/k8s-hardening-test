@@ -54,7 +54,8 @@ The mesh adds mTLS and authorization by workload identity.
 
 ## Istio ambient
 
-Istio ambient runs from the upstream Helm charts through Flux, with no platform overrides.
+Istio ambient runs from the upstream Helm charts through Flux. The platform's values set scheduling,
+`istiod`'s single replica and the image pins (ADR 0012), and override no mesh behaviour.
 
 - **Enrolled namespaces.** The two team namespaces, `gateway`, `cloudflared`'s namespace and
   `flux-web`, where the Flux UI runs (ADR 0004). Istio
@@ -85,7 +86,12 @@ Istio ambient runs from the upstream Helm charts through Flux, with no platform 
   applies. A new node also has a gap the other way round: a pod whose redirect is in place before
   ztunnel listens has its outbound traffic refused for about a second (seen 2026-12-23: a
   `payments` pod's Pod Identity credential call failed with connection refused), so clients must
-  retry. `payments` retries its startup identity call with a bounded backoff.
+  retry. `payments` retries its startup identity call with a bounded backoff. The first gap was
+  measured on 2026-12-23: on three new nodes under the image signature policies (ADR 0012, #175),
+  the `payments` container started 0.4 to 2 s before the CNI agent began adding it to the mesh, and
+  `ztunnel` took it 0.8 to 1.3 s later. On the one node measured before #175, the first gap was
+  under 0.1 s and the second 2.7 s. The pod's redirection annotation ends `enabled`, so it does not
+  reveal the gap. One baseline does not show whether #175 widened it.
 
 ## Exceptions, partials and evidence
 
@@ -131,9 +137,9 @@ Istio ambient runs from the upstream Helm charts through Flux, with no platform 
     admits the STS call for an opted-in namespace. Pods under another ServiceAccount and in
     `storefront` received no credentials
     ([pod-identity-caller-identity.json](../../evidence/aws/pod-identity-caller-identity.json)).
-    Auto Mode consolidated the Job's node and pod garbage collection removed the finished pod and
-    its log, so `mise run evidence` deletes the Job, waits for Flux to re-create it and reads the
-    new pod
+    Since #170 the `payments` service has replaced the Job: it makes the call at startup, and
+    `mise run evidence` reads the caller identity from the running pod's log. The linked file is the
+    Job's until the next run.
   - still unverified: SELinux on Bottlerocket with the chart defaults (not run)
 
 ## Considered Options

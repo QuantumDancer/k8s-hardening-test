@@ -1,0 +1,32 @@
+{
+  "image": "ghcr.io/quantumdancer/k8s-hardening-test/payments/payments@sha256:17e7ce20ae6604da4fd635976b4d92b5ce55d8685b85bf9381bf92f9dafd34a4",
+  "os": {
+    "Family": "debian",
+    "Name": "12.15"
+  },
+  "scanned": [
+    {
+      "class": "lang-pkgs",
+      "type": "gobinary"
+    },
+    {
+      "class": "os-pkgs",
+      "type": "debian"
+    }
+  ],
+  "counts": {
+    "CRITICAL": 0,
+    "HIGH": 0,
+    "MEDIUM": 0,
+    "LOW": 0,
+    "UNKNOWN": 4
+  },
+  "fixable": {
+    "CRITICAL": 0,
+    "HIGH": 0,
+    "MEDIUM": 0,
+    "LOW": 0,
+    "UNKNOWN": 4
+  },
+  "findings": []
+}

@@ -3,7 +3,9 @@ kind: Kustomization
 resources:
   - namespace.yaml
   - networkpolicy.yaml
+  - registry-egress.yaml
   - ocirepository.yaml
   - helmrelease.yaml
   - clusterrole-anp.yaml
   - clusterrole-cert-manager.yaml
+  - clusterrole-ephemeral-containers.yaml

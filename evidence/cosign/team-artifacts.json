@@ -2,14 +2,14 @@
   {
     "team": "payments",
     "artifact": "oci://ghcr.io/quantumdancer/k8s-hardening-test-team-payments",
-    "digest": "sha256:40fd40eedd6004e8825a100f82bd9878eafcb18c3a26662afe9f18ed2da43730",
+    "digest": "sha256:f4974466c8086c14daa005f932462a9ee8f691b47c33f1f875757881f7385550",
     "verifiedIdentity": "^https://github[.]com/QuantumDancer/k8s-hardening-test/[.]github/workflows/publish[.]yml@refs/heads/.+$",
     "verifiedIssuer": "https://token.actions.githubusercontent.com"
   },
   {
     "team": "storefront",
     "artifact": "oci://ghcr.io/quantumdancer/k8s-hardening-test-team-storefront",
-    "digest": "sha256:4935fc4487d49ffac9babf460409bcd88d8dc3eae094344f77fb25e029dfed85",
+    "digest": "sha256:8446fb842b9e951fe549549e7742da80d386b05d85f61431f35cd54d37796fd1",
     "verifiedIdentity": "^https://github[.]com/QuantumDancer/k8s-hardening-test/[.]github/workflows/publish[.]yml@refs/heads/.+$",
     "verifiedIssuer": "https://token.actions.githubusercontent.com"
   }

@@ -1,12 +1,14 @@
 {
-  "collectionDate": "2026-12-22",
-  "commit": "2ae9b2310c85b55b9d5e13c91912267496de5b43f89a7889126f25cb79d31c3e",
+  "collectionDate": "2026-12-23",
+  "commit": "911dc688c84fa12da579b2e4a690b5321a28a0af8dd82f6affd772acc4036b0a",
   "kubernetesVersion": "1.37",
   "tools": {
-    "aws-cli": "2.44.0",
+    "aws-cli": "2.44.1",
     "jq": "1.8.2",
     "kubescape": "4.0.21",
     "kubectl": "1.37.4",
-    "kube-bench": "0.17.0"
+    "kube-bench": "0.17.0",
+    "trivy": "0.77.0",
+    "cosign": "3.1.6"
   }
 }

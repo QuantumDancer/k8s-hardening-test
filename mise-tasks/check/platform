@@ -63,9 +63,7 @@ fi
 # The policies are named one by one, not as the directory: `kyverno apply` drops everything it
 # loaded from a directory when one file in it is not a policy (platform/policies/namespaces holds
 # Namespaces), skipping the judgement with "0 policy rule(s)" and exit 0.
-policy_files=()
-for file in platform/policies/*.yaml; do
-  [[ "$file" == */kustomization.yaml ]] || policy_files+=("$file")
-done
+offline=$(scripts/offline-policies.sh)
+mapfile -t policy_files <<<"$offline"
 
 exec kyverno apply "${policy_files[@]}" --resource "$rendered" --exceptions-with-resources --remove-color

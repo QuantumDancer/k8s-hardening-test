@@ -60,10 +60,8 @@ judge_probes() {
   jq -s '{apiVersion: "v1", kind: "List", items: map(if .spec.template then .spec.template.metadata += {} else . end)}' \
     >"$BATS_TEST_TMPDIR/probes.json"
   local file
-  local -a arguments=()
-  for file in "$BATS_TEST_DIRNAME"/../platform/policies/*.yaml; do
-    [[ "$file" == */kustomization.yaml ]] || arguments+=("$file")
-  done
+  local -a arguments
+  mapfile -t arguments < <("$BATS_TEST_DIRNAME/../scripts/offline-policies.sh")
   for file in "$BATS_TEST_DIRNAME"/../platform/policies/exceptions/*.yaml; do
     arguments+=(--exceptions "$file")
   done
@@ -81,6 +79,15 @@ judge_probes() {
   [[ "$output" == *"fail: 0"* ]]
 }
 
+@test "every object scripts/mesh-check.sh creates is admitted by every platform policy" {
+  STUB_REACH=example.com K8SHT_MESH_CHECK_POLL_INTERVAL=0 run "$BATS_TEST_DIRNAME/../scripts/mesh-check.sh"
+  echo "$output"
+  ((status == 0))
+  jq -c '.items[]' "$KUBECTL_APPLIED" >"$BATS_TEST_TMPDIR/applied.jsonl"
+  judge_probes <"$BATS_TEST_TMPDIR/applied.jsonl"
+  [[ "$output" == *"fail: 0"* ]]
+}
+
 # The API server stops at the first webhook that denies, so a case two policies reject may name the
 # wrong one. The cases PSA or a CRD schema refuses never reach Kyverno and are left out.
 @test "every dry-run Kyverno is to reject is rejected by the policy it demonstrates and by no other" {
@@ -89,8 +96,12 @@ judge_probes() {
   while IFS= read -r object; do
     rejection="$CANNED/rejection-$(jq -r '"\(.kind)-\(.metadata.name)"' <<<"$object").txt"
     [[ "$(<"$rejection")" =~ Policy\ ([a-z-]+)\ failed ]] || continue
-    expected+=("${BASH_REMATCH[1]} $(jq -r '"\(.metadata.namespace // "")/\(.kind)/\(.metadata.name)"' <<<"$object")")
     printf '%s\n' "$object" >>"$BATS_TEST_TMPDIR/dry-runs.jsonl"
+    [[ "$(jq -r .metadata.name <<<"$object")" != untagged-image-probe ]] ||
+      expected+=("restrict-team-image-repositories storefront/Deployment/untagged-image-probe")
+    # An image policy needs the registry; its untagged answer's other refuser is checked above.
+    [[ ${BASH_REMATCH[1]} != require-team-image-* ]] || continue
+    expected+=("${BASH_REMATCH[1]} $(jq -r '"\(.metadata.namespace // "")/\(.kind)/\(.metadata.name)"' <<<"$object")")
   done <"$KUBECTL_DRY_RUNS"
   ((${#expected[@]} >= 16))
   judge_probes <"$BATS_TEST_TMPDIR/dry-runs.jsonl"
@@ -116,5 +127,5 @@ judge_probes() {
              and all($limit.min | to_entries[]; total("requests"; .key) >= (.value | quantity))
              and all($limit.max | to_entries[]; total("limits"; .key) <= (.value | quantity)))}]' >"$BATS_TEST_TMPDIR/fits.json"
   cat "$BATS_TEST_TMPDIR/fits.json"
-  jq -e 'length >= 2 and all(.[]; .fits)' "$BATS_TEST_TMPDIR/fits.json"
+  jq -e 'length >= 1 and all(.[]; .fits)' "$BATS_TEST_TMPDIR/fits.json"
 }

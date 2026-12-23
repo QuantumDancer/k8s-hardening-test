@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
 # Stub, not recorded: every kubectl answer below (`wait`, the pod's annotation, curl's exit status per
-# host) is hand-written, as no live run has made these checks yet; capture them at the first live
-# session (ADR 0011, "First-session checks").
+# host) is hand-written. The live run of 2026-12-23 (ADR 0011, "First-session checks") kept the
+# script's own output only, both checks passing; capture the kubectl answers at the next session.
 #
 # Controls: OWASP-K8S-2025 K07
 
@@ -51,11 +51,22 @@ EOF
       and (.metadata.labels | has("istio.io/dataplane-mode") | not)
       and .spec.containers[0].securityContext.allowPrivilegeEscalation == false
       and .spec.containers[0].readinessProbe.tcpSocket.port == 8080
-      and (.spec.containers[0].image | test("@sha256:[0-9a-f]{64}$"))' "$applied" >/dev/null
+      and .spec.securityContext.runAsUser == 65532' "$applied" >/dev/null
+  [[ "$(jq -r '.items[] | select(.kind == "Pod") | .spec.containers[0].image' "$applied")" == "$(<teams/toolbox-image)" ]]
   [[ "$(jq -c '.items[] | select(.kind == "ApplicationNetworkPolicy") | [.metadata.name, .spec.podSelector.matchLabels, .spec.egress[0].to[0].domainNames]' "$applied")" == \
     '["mesh-check-fqdn",{"app":"mesh-check"},["example.com"]]' ]]
   # Neither name starts with the platform's prefix, which a team policy may not use.
   [[ "$(jq -r '.items[].metadata.name' "$applied")" != *platform-* ]]
+}
+
+@test "the pod runs as a token-less ServiceAccount of its own, applied before it and deleted on exit" {
+  run scripts/mesh-check.sh
+  ((status == 0))
+  local applied="$BATS_TEST_TMPDIR/applied.json"
+  [[ "$(jq -c '[.items[] | .kind][:2]' "$applied")" == '["ServiceAccount","Pod"]' ]]
+  [[ "$(jq -c '.items[0] | [.metadata.name, .metadata.namespace, .automountServiceAccountToken]' "$applied")" == '["mesh-check","storefront",false]' ]]
+  [[ "$(jq -r '.items[1].spec.serviceAccountName' "$applied")" == mesh-check ]]
+  grep -q -- 'delete serviceaccount mesh-check -n storefront' "$CALLS"
 }
 
 @test "a pod that never becomes Ready fails the probe check, skips the FQDN check, and is still deleted" {

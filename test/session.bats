@@ -193,6 +193,25 @@ printf '%s|docker=%s\n' "$*" "${DOCKER_CONFIG:-}" >>"$FLUX_CALLS"
 if [[ -n "${STUB_ONLY_URL:-}" && "$3" != *"$STUB_ONLY_URL"* ]]; then
   unset STUB_FLUX_EXIT STUB_ARTIFACT_MISSING STUB_ARTIFACT_COMMIT
 fi
+if [[ "$1 $2" == "pull artifact" ]]; then
+  # Stub, not recorded: only the files the pulled artifacts hold matter, not flux's output.
+  out=${!#}
+  [[ -z "${STUB_PULL_FAIL:-}" || "$3" != *"$STUB_PULL_FAIL"* ]] || exit 1
+  case $3 in
+    *-manifests:*)
+      cp -r "$REPO/platform" "$out/"
+      [[ -z "${STUB_POLICY_DRIFT:-}" ]] || echo '# drift' >>"$out/platform/policies/require-team-image-sbom.yaml"
+      ;;
+    *-team-payments:*)
+      sed "s|image: ghcr.*|image: ${STUB_DEPLOYED_REFERENCE:-$PAYMENTS_REFERENCE}|" \
+        "$REPO/teams/payments/deploy/payments-deployment.yaml" >"$out/deployment.yaml"
+      [[ -z "${STUB_NO_NAMESPACE:-}" ]] || sed -i '/^  namespace:/d' "$out/deployment.yaml"
+      [[ -z "${STUB_IMAGE_VOLUME:-}" ]] ||
+        printf '      volumes:\n        - name: payload\n          image:\n            reference: %s\n' "$STUB_IMAGE_VOLUME" >>"$out/deployment.yaml"
+      ;;
+  esac
+  exit 0
+fi
 if [[ -n "${STUB_FLUX_EXIT:-}" ]]; then
   echo "✗ listing tags failed: DENIED: requested access to the resource is denied" >&2
   exit "$STUB_FLUX_EXIT"
@@ -238,6 +257,39 @@ case "$*" in
 esac
 exit 1
 STUB
+  export REPO="$BATS_TEST_DIRNAME/.." RECORDINGS="$BATS_TEST_DIRNAME/fixtures/kyverno"
+  local repository=ghcr.io/quantumdancer/k8s-hardening-test
+  PAYMENTS_IMAGE="$repository/payments/payments@sha256:$(printf 'a%.0s' {1..64})"
+  export PAYMENTS_REFERENCE="${PAYMENTS_IMAGE/@/:main@}"
+  TOOLBOX_IMAGE=$(sed 's/:main@/@/' "$REPO/teams/toolbox-image")
+  export KYVERNO_CALLS="$BATS_TEST_TMPDIR/kyverno-calls"
+  : >"$KYVERNO_CALLS"
+  unset STUB_PAYMENTS STUB_SCAN_AGE_HOURS STUB_PULL_FAIL STUB_DEPLOYED_REFERENCE STUB_POLICY_DRIFT STUB_IMAGE_VOLUME STUB_NO_NAMESPACE
+  REAL_KYVERNO=$(command -v kyverno)
+  export REAL_KYVERNO
+  cat >"$BATS_TEST_TMPDIR/bin/kyverno" <<'STUB'
+#!/usr/bin/env bash
+# The rules that need no registry are judged for real; only the image policies are replayed.
+[[ " $* " == *-image-signature.yaml* || " $* " == */require-team-image-* ]] || exec "$REAL_KYVERNO" "$@"
+while (($#)); do
+  case $1 in
+    --resource) resource=$2 && shift ;;
+    *vulnerability-scan.yaml) limit=$(grep -A1 'name: maxScanAgeHours$' "$1" | grep -o '[0-9]\+') ;;
+  esac
+  shift
+done
+image=$(grep -o 'image: "[^"]*"' "$resource" | cut -d'"' -f2)
+echo "$image" >>"$KYVERNO_CALLS"
+recording=admitted
+if [[ "$image" == */payments/payments@* ]]; then
+  ((${STUB_SCAN_AGE_HOURS:-1} <= limit)) || recording=expired
+  recording=${STUB_PAYMENTS:-$recording}
+fi
+[[ $recording == none ]] && exit 0
+cat "$RECORDINGS/image-$recording.json"
+STUB
+  chmod +x "$BATS_TEST_TMPDIR/bin/kyverno"
+
   mkdir -p "$BATS_TEST_TMPDIR/checkout"
   echo 'workstation-ip=203.0.113.7' >"$BATS_TEST_TMPDIR/checkout/confidential-values"
   unset STUB_EGRESS_IP STUB_CURL_EXIT STUB_NO_PROFILE
@@ -1118,4 +1170,119 @@ guard_team_artifact() {
   ((status == 0))
   [[ "$output" == *"Head on origin: unknown"* ]]
   [[ "$output" == *"start.sh would refuse"*"gh workflow run publish.yml --ref main"* ]]
+}
+
+assert_image_refused() {
+  ((status != 0))
+  [[ "$stderr" == *"start.sh: Nothing was changed."* ]]
+  [[ ! -s "$TERRAGRUNT_CALLS" && -e "$CACHE" ]]
+}
+
+# The stubbed `flux pull artifact` serves what the cluster would sync, not the checkout.
+
+@test "start judges the digests of the pulled team artifacts and the toolbox, with a 24 hour margin, before anything is changed" {
+  run --separate-stderr "$START"
+  echo "$stderr"
+  ((status == 0))
+  grep -q "^pull artifact $TEAM_PREFIX-payments:main --output .*|docker=/" "$FLUX_CALLS"
+  [[ "$(sort "$KYVERNO_CALLS")" == "$(printf '%s\n' "$PAYMENTS_IMAGE" "$TOOLBOX_IMAGE" | sort)" ]]
+  [[ -s "$TERRAGRUNT_CALLS" ]]
+}
+
+@test "start accepts a scan with more than 24 hours left" {
+  STUB_SCAN_AGE_HOURS=143 run --separate-stderr "$START"
+  ((status == 0))
+}
+
+@test "start refuses a scan inside the 24 hour margin, naming the image and the rescan" {
+  STUB_SCAN_AGE_HOURS=150 run --separate-stderr "$START"
+  assert_image_refused
+  [[ "$stderr" == *"$PAYMENTS_IMAGE"*"less than 24 hours"*"gh workflow run image.yml --ref main"* ]]
+}
+
+@test "start refuses an expired scan" {
+  STUB_SCAN_AGE_HOURS=200 run --separate-stderr "$START"
+  assert_image_refused
+  [[ "$stderr" == *"expired"*"gh workflow run image.yml --ref main"* ]]
+}
+
+@test "start refuses a missing attestation, naming the image and the rebuild" {
+  STUB_PAYMENTS=unattested run --separate-stderr "$START"
+  assert_image_refused
+  [[ "$stderr" == *"$PAYMENTS_IMAGE"*"gh workflow run image.yml --ref main -f mode=rebuild -f image=payments/payments"* ]]
+  [[ "$stderr" != *"storefront/toolbox@"* ]]
+}
+
+@test "start refuses a package GHCR denies, with the hint to make it public" {
+  STUB_PAYMENTS=denied run --separate-stderr "$START"
+  assert_image_refused
+  [[ "$stderr" == *"private"*"k8s-hardening-test/payments/payments"*"Change visibility"* ]]
+}
+
+@test "start refuses a digest the registry does not have, with the rebuild command" {
+  STUB_PAYMENTS=no-manifest run --separate-stderr "$START"
+  assert_image_refused
+  [[ "$stderr" == *"does not have this digest"*"-f mode=rebuild -f image=payments/payments"* ]]
+}
+
+@test "start refuses an unreachable registry with a message of its own" {
+  STUB_PAYMENTS=registry-down run --separate-stderr "$START"
+  assert_image_refused
+  [[ "$stderr" == *"could not be reached"*"connection refused"* ]]
+  [[ "$stderr" != *"Change visibility"* ]]
+}
+
+@test "start refuses when a team artifact cannot be pulled, and when kyverno judges nothing" {
+  STUB_PULL_FAIL=team-payments run --separate-stderr "$START"
+  assert_image_refused
+  [[ "$stderr" == *"payments team artifact"*"could not be pulled"* ]]
+  STUB_PAYMENTS=none run --separate-stderr "$START"
+  assert_image_refused
+  [[ "$stderr" == *"could not be judged"* ]]
+}
+
+@test "start refuses a deployed image that is not pinned by digest" {
+  STUB_DEPLOYED_REFERENCE=ghcr.io/quantumdancer/k8s-hardening-test/payments/payments:main run --separate-stderr "$START"
+  assert_image_refused
+  [[ "$stderr" == *"payments/payments"*"without a sha256 digest"* ]]
+}
+
+@test "start refuses another team's image, and one from outside the registry path, naming it" {
+  local other="${TOOLBOX_IMAGE/@/:main@}"
+  STUB_DEPLOYED_REFERENCE=$other run --separate-stderr "$START"
+  echo "$stderr"
+  assert_image_refused
+  [[ "$stderr" == *"outside the path of team payments ($other)"* ]]
+
+  local foreign
+  foreign="docker.io/library/nginx:1.29.0@sha256:$(printf 'c%.0s' {1..64})"
+  STUB_DEPLOYED_REFERENCE=$foreign STUB_NO_NAMESPACE=1 run --separate-stderr "$START"
+  echo "$stderr"
+  assert_image_refused
+  [[ "$stderr" == *"outside the path of team payments ($foreign)"* ]]
+}
+
+@test "start refuses a deployed image volume" {
+  STUB_IMAGE_VOLUME=$TOOLBOX_IMAGE run --separate-stderr "$START"
+  echo "$stderr"
+  assert_image_refused
+  [[ "$stderr" == *"mounts an image volume (payload)"* ]]
+}
+
+@test "start refuses when the checkout's team policies are not the ones the cluster will apply" {
+  STUB_POLICY_DRIFT=1 run --separate-stderr "$START"
+  assert_image_refused
+  [[ "$stderr" == *"require-team-image-sbom.yaml differs"*"Check out main"* ]]
+}
+
+@test "status reports the image guard's state without failing" {
+  run "$STATUS"
+  ((status == 0))
+  [[ "$output" == *"Team images, main: all 2 admitted"* && "$output" != *"would refuse"* ]]
+  STUB_SCAN_AGE_HOURS=150 run "$STATUS"
+  ((status == 0))
+  [[ "$output" == *"start.sh would refuse."*"$PAYMENTS_IMAGE"*"gh workflow run image.yml --ref main"* ]]
+  STUB_PAYMENTS=registry-down run "$STATUS"
+  [[ "$output" == *"start.sh would refuse."*"could not be reached"* ]]
+  [[ ! -s "$TERRAGRUNT_CALLS" ]]
 }

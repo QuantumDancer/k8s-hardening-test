@@ -1,5 +1,5 @@
 # The only signer of image attestations (ADR 0012): the certificate names this file, and admission
-# trusts it on refs/heads/main. It signs what other jobs hand it and does nothing else.
+# trusts it on refs/heads/main. It signs what other jobs hand it and runs nothing they made.
 #
 # A caller uploads `scan-<slug>~<attempt>` (`digest`, `vuln.json`, `sbom.cdx.json`),
 # `layout-<slug>~<attempt>` and `test-<slug>~<attempt>` (`test-result.json`), as image.yml does,
@@ -145,3 +145,12 @@ jobs:
           NAME: ${{ steps.subject.outputs.name }}
           DIGEST: ${{ steps.subject.outputs.digest }}
         run: scripts/image-tag.sh "$IMAGE" "$NAME" "$DIGEST"
+
+      # After the attestation, so that the fresh scan counts even when this fails.
+      - name: Refuse to let attestations pile up
+        if: inputs.digest != ''
+        env:
+          IMAGE: ${{ inputs.image }}
+          NAME: ${{ steps.subject.outputs.name }}
+          DIGEST: ${{ steps.subject.outputs.digest }}
+        run: scripts/image-attestation-count.sh "$IMAGE" "$NAME@$DIGEST"

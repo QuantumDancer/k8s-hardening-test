@@ -1,0 +1,484 @@
+{
+  "apiVersion": "v1",
+  "kind": "List",
+  "items": [
+    {
+      "metadata": {
+        "name": "cert-manager-webhook",
+        "uid": "2528fe13-c4b9-4191-b045-987d559dd429",
+        "creationTimestamp": "2026-12-23T12:51:07Z"
+      },
+      "webhooks": [
+        {
+          "name": "webhook.cert-manager.io",
+          "failurePolicy": "Fail",
+          "timeoutSeconds": 30,
+          "namespaceSelector": {
+            "matchExpressions": [
+              {
+                "key": "cert-manager.io/disable-validation",
+                "operator": "NotIn",
+                "values": [
+                  "true"
+                ]
+              }
+            ]
+          },
+          "clientConfig": {
+            "caBundle": "<ca-bundle>"
+          }
+        }
+      ]
+    },
+    {
+      "metadata": {
+        "name": "istio-validator-istio-system",
+        "uid": "7762bb2d-880b-46c2-bafc-ea355b9206ff",
+        "creationTimestamp": "2026-12-23T12:51:32Z"
+      },
+      "webhooks": [
+        {
+          "name": "rev.validation.istio.io",
+          "failurePolicy": "Fail",
+          "timeoutSeconds": 10,
+          "namespaceSelector": {},
+          "clientConfig": {
+            "caBundle": "<ca-bundle>"
+          }
+        }
+      ]
+    },
+    {
+      "metadata": {
+        "name": "istiod-default-validator",
+        "uid": "3efe62e3-74ba-408c-ae6b-165625c764f3",
+        "creationTimestamp": "2026-12-23T12:51:06Z"
+      },
+      "webhooks": [
+        {
+          "name": "validation.istio.io",
+          "failurePolicy": "Fail",
+          "timeoutSeconds": 10,
+          "namespaceSelector": {},
+          "clientConfig": {
+            "caBundle": "<ca-bundle>"
+          }
+        }
+      ]
+    },
+    {
+      "metadata": {
+        "name": "kyverno-cel-exception-validating-webhook-cfg",
+        "uid": "53ff0d59-f67a-49b2-a613-4412da94f87b",
+        "creationTimestamp": "2026-12-23T12:49:10Z"
+      },
+      "webhooks": [
+        {
+          "name": "kyverno-svc.kyverno.svc",
+          "failurePolicy": "Fail",
+          "timeoutSeconds": 10,
+          "namespaceSelector": {},
+          "clientConfig": {
+            "caBundle": "<ca-bundle>"
+          }
+        }
+      ]
+    },
+    {
+      "metadata": {
+        "name": "kyverno-exception-validating-webhook-cfg",
+        "uid": "0cf13ae3-4297-402e-bcd5-98c0b4aaf166",
+        "creationTimestamp": "2026-12-23T12:49:10Z"
+      },
+      "webhooks": [
+        {
+          "name": "kyverno-svc.kyverno.svc",
+          "failurePolicy": "Fail",
+          "timeoutSeconds": 10,
+          "namespaceSelector": {},
+          "clientConfig": {
+            "caBundle": "<ca-bundle>"
+          }
+        }
+      ]
+    },
+    {
+      "metadata": {
+        "name": "kyverno-global-context-validating-webhook-cfg",
+        "uid": "4d5c2e89-c6d3-4c3d-b663-95f0e0c8bcbe",
+        "creationTimestamp": "2026-12-23T12:49:10Z"
+      },
+      "webhooks": [
+        {
+          "name": "kyverno-svc.kyverno.svc",
+          "failurePolicy": "Fail",
+          "timeoutSeconds": 10,
+          "namespaceSelector": {},
+          "clientConfig": {
+            "caBundle": "<ca-bundle>"
+          }
+        }
+      ]
+    },
+    {
+      "metadata": {
+        "name": "kyverno-policy-validating-webhook-cfg",
+        "uid": "d97f724d-a07c-420d-9bd5-4e277dcd0572",
+        "creationTimestamp": "2026-12-23T12:49:10Z"
+      },
+      "webhooks": [
+        {
+          "name": "validate-policy.kyverno.svc",
+          "failurePolicy": "Fail",
+          "timeoutSeconds": 10,
+          "namespaceSelector": {},
+          "clientConfig": {
+            "caBundle": "<ca-bundle>"
+          }
+        }
+      ]
+    },
+    {
+      "metadata": {
+        "name": "kyverno-resource-validating-webhook-cfg",
+        "uid": "816fa2e3-4ce5-411a-9acb-e55ef95547a1",
+        "creationTimestamp": "2026-12-23T12:49:10Z"
+      },
+      "webhooks": [
+        {
+          "name": "ivpol.validate.kyverno.svc-fail-finegrained-require-team-image-provenance",
+          "failurePolicy": "Fail",
+          "timeoutSeconds": 30,
+          "namespaceSelector": {
+            "matchExpressions": [
+              {
+                "key": "kubernetes.io/metadata.name",
+                "operator": "NotIn",
+                "values": [
+                  "kube-system",
+                  "flux-system",
+                  "kyverno"
+                ]
+              },
+              {
+                "key": "kubernetes.io/metadata.name",
+                "operator": "NotIn",
+                "values": [
+                  "kyverno"
+                ]
+              }
+            ],
+            "matchLabels": {
+              "k8s-hardening-test/namespace-type": "team"
+            }
+          },
+          "clientConfig": {
+            "caBundle": "<ca-bundle>"
+          }
+        },
+        {
+          "name": "ivpol.validate.kyverno.svc-fail-finegrained-require-team-image-sbom",
+          "failurePolicy": "Fail",
+          "timeoutSeconds": 30,
+          "namespaceSelector": {
+            "matchExpressions": [
+              {
+                "key": "kubernetes.io/metadata.name",
+                "operator": "NotIn",
+                "values": [
+                  "kube-system",
+                  "flux-system",
+                  "kyverno"
+                ]
+              },
+              {
+                "key": "kubernetes.io/metadata.name",
+                "operator": "NotIn",
+                "values": [
+                  "kyverno"
+                ]
+              }
+            ],
+            "matchLabels": {
+              "k8s-hardening-test/namespace-type": "team"
+            }
+          },
+          "clientConfig": {
+            "caBundle": "<ca-bundle>"
+          }
+        },
+        {
+          "name": "ivpol.validate.kyverno.svc-fail-finegrained-require-team-image-test-result",
+          "failurePolicy": "Fail",
+          "timeoutSeconds": 30,
+          "namespaceSelector": {
+            "matchExpressions": [
+              {
+                "key": "kubernetes.io/metadata.name",
+                "operator": "NotIn",
+                "values": [
+                  "kube-system",
+                  "flux-system",
+                  "kyverno"
+                ]
+              },
+              {
+                "key": "kubernetes.io/metadata.name",
+                "operator": "NotIn",
+                "values": [
+                  "kyverno"
+                ]
+              }
+            ],
+            "matchLabels": {
+              "k8s-hardening-test/namespace-type": "team"
+            }
+          },
+          "clientConfig": {
+            "caBundle": "<ca-bundle>"
+          }
+        },
+        {
+          "name": "ivpol.validate.kyverno.svc-fail-finegrained-require-team-image-vulnerability-scan",
+          "failurePolicy": "Fail",
+          "timeoutSeconds": 30,
+          "namespaceSelector": {
+            "matchExpressions": [
+              {
+                "key": "kubernetes.io/metadata.name",
+                "operator": "NotIn",
+                "values": [
+                  "kube-system",
+                  "flux-system",
+                  "kyverno"
+                ]
+              },
+              {
+                "key": "kubernetes.io/metadata.name",
+                "operator": "NotIn",
+                "values": [
+                  "kyverno"
+                ]
+              }
+            ],
+            "matchLabels": {
+              "k8s-hardening-test/namespace-type": "team"
+            }
+          },
+          "clientConfig": {
+            "caBundle": "<ca-bundle>"
+          }
+        },
+        {
+          "name": "protect-generation-labels.kyverno.svc",
+          "failurePolicy": "Fail",
+          "timeoutSeconds": 10,
+          "namespaceSelector": {},
+          "clientConfig": {
+            "caBundle": "<ca-bundle>"
+          }
+        },
+        {
+          "name": "vpol.validate.kyverno.svc-fail-493cb1a3",
+          "failurePolicy": "Fail",
+          "timeoutSeconds": 10,
+          "namespaceSelector": {
+            "matchExpressions": [
+              {
+                "key": "kubernetes.io/metadata.name",
+                "operator": "NotIn",
+                "values": [
+                  "kube-system",
+                  "flux-system",
+                  "kyverno"
+                ]
+              },
+              {
+                "key": "kubernetes.io/metadata.name",
+                "operator": "NotIn",
+                "values": [
+                  "kyverno"
+                ]
+              }
+            ]
+          },
+          "clientConfig": {
+            "caBundle": "<ca-bundle>"
+          }
+        },
+        {
+          "name": "vpol.validate.kyverno.svc-fail-7ddc4899",
+          "failurePolicy": "Fail",
+          "timeoutSeconds": 10,
+          "namespaceSelector": {
+            "matchExpressions": [
+              {
+                "key": "kubernetes.io/metadata.name",
+                "operator": "In",
+                "values": [
+                  "default"
+                ]
+              },
+              {
+                "key": "kubernetes.io/metadata.name",
+                "operator": "NotIn",
+                "values": [
+                  "kube-system",
+                  "flux-system",
+                  "kyverno"
+                ]
+              },
+              {
+                "key": "kubernetes.io/metadata.name",
+                "operator": "NotIn",
+                "values": [
+                  "kyverno"
+                ]
+              }
+            ]
+          },
+          "clientConfig": {
+            "caBundle": "<ca-bundle>"
+          }
+        },
+        {
+          "name": "vpol.validate.kyverno.svc-fail-a80457fe",
+          "failurePolicy": "Fail",
+          "timeoutSeconds": 10,
+          "namespaceSelector": {
+            "matchExpressions": [
+              {
+                "key": "kubernetes.io/metadata.name",
+                "operator": "NotIn",
+                "values": [
+                  "kube-system",
+                  "flux-system",
+                  "kyverno"
+                ]
+              },
+              {
+                "key": "kubernetes.io/metadata.name",
+                "operator": "NotIn",
+                "values": [
+                  "kube-system",
+                  "flux-system",
+                  "kyverno"
+                ]
+              },
+              {
+                "key": "kubernetes.io/metadata.name",
+                "operator": "NotIn",
+                "values": [
+                  "kyverno"
+                ]
+              }
+            ]
+          },
+          "clientConfig": {
+            "caBundle": "<ca-bundle>"
+          }
+        },
+        {
+          "name": "vpol.validate.kyverno.svc-fail-ebb07ec1",
+          "failurePolicy": "Fail",
+          "timeoutSeconds": 10,
+          "namespaceSelector": {
+            "matchExpressions": [
+              {
+                "key": "kubernetes.io/metadata.name",
+                "operator": "NotIn",
+                "values": [
+                  "kube-system"
+                ]
+              },
+              {
+                "key": "kubernetes.io/metadata.name",
+                "operator": "NotIn",
+                "values": [
+                  "kube-system",
+                  "flux-system",
+                  "kyverno"
+                ]
+              },
+              {
+                "key": "kubernetes.io/metadata.name",
+                "operator": "NotIn",
+                "values": [
+                  "kyverno"
+                ]
+              }
+            ]
+          },
+          "clientConfig": {
+            "caBundle": "<ca-bundle>"
+          }
+        },
+        {
+          "name": "vpol.validate.kyverno.svc-fail-ffb7f9d4",
+          "failurePolicy": "Fail",
+          "timeoutSeconds": 10,
+          "namespaceSelector": {
+            "matchExpressions": [
+              {
+                "key": "kubernetes.io/metadata.name",
+                "operator": "NotIn",
+                "values": [
+                  "kube-system",
+                  "flux-system",
+                  "flux-operator-bootstrap",
+                  "kyverno"
+                ]
+              },
+              {
+                "key": "kubernetes.io/metadata.name",
+                "operator": "NotIn",
+                "values": [
+                  "kube-system",
+                  "flux-system",
+                  "kyverno"
+                ]
+              },
+              {
+                "key": "kubernetes.io/metadata.name",
+                "operator": "NotIn",
+                "values": [
+                  "kyverno"
+                ]
+              }
+            ]
+          },
+          "clientConfig": {
+            "caBundle": "<ca-bundle>"
+          }
+        }
+      ]
+    },
+    {
+      "metadata": {
+        "name": "vpc-resource-validating-webhook",
+        "uid": "13d2f3c6-c8ce-4a32-a0b7-6a49d1a9d365",
+        "creationTimestamp": "2026-12-23T12:35:43Z"
+      },
+      "webhooks": [
+        {
+          "name": "vpod.vpc.k8s.aws",
+          "failurePolicy": "Ignore",
+          "timeoutSeconds": 5,
+          "namespaceSelector": {},
+          "clientConfig": {
+            "caBundle": "<ca-bundle>"
+          }
+        },
+        {
+          "name": "vnode.vpc.k8s.aws",
+          "failurePolicy": "Ignore",
+          "timeoutSeconds": 5,
+          "namespaceSelector": {},
+          "clientConfig": {
+            "caBundle": "<ca-bundle>"
+          }
+        }
+      ]
+    }
+  ]
+}

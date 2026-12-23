@@ -1,0 +1,225 @@
+{
+  "image": "ghcr.io/fluxcd/kustomize-controller@sha256:e122808057ef0f6a3cb7fbd8e256b5a528d8a59f41d237f2d6664f54481c26d9",
+  "os": {
+    "Family": "alpine",
+    "Name": "3.24.4"
+  },
+  "scanned": [
+    {
+      "class": "lang-pkgs",
+      "type": "gobinary"
+    },
+    {
+      "class": "os-pkgs",
+      "type": "alpine"
+    }
+  ],
+  "counts": {
+    "CRITICAL": 0,
+    "HIGH": 24,
+    "MEDIUM": 29,
+    "LOW": 14,
+    "UNKNOWN": 1
+  },
+  "fixable": {
+    "CRITICAL": 0,
+    "HIGH": 24,
+    "MEDIUM": 29,
+    "LOW": 14,
+    "UNKNOWN": 1
+  },
+  "findings": [
+    {
+      "id": "CVE-2026-107494",
+      "severity": "HIGH",
+      "package": "libcrypto3",
+      "type": "alpine",
+      "installed": "3.5.9-r0",
+      "fixed": "3.5.10-r0"
+    },
+    {
+      "id": "CVE-2026-107494",
+      "severity": "HIGH",
+      "package": "libssl3",
+      "type": "alpine",
+      "installed": "3.5.9-r0",
+      "fixed": "3.5.10-r0"
+    },
+    {
+      "id": "CVE-2026-119373",
+      "severity": "HIGH",
+      "package": "sqlite-libs",
+      "type": "alpine",
+      "installed": "3.53.4-r0",
+      "fixed": "3.54.1-r0"
+    },
+    {
+      "id": "CVE-2026-119374",
+      "severity": "HIGH",
+      "package": "sqlite-libs",
+      "type": "alpine",
+      "installed": "3.53.4-r0",
+      "fixed": "3.54.1-r0"
+    },
+    {
+      "id": "CVE-2026-119379",
+      "severity": "HIGH",
+      "package": "sqlite-libs",
+      "type": "alpine",
+      "installed": "3.53.4-r0",
+      "fixed": "3.54.1-r0"
+    },
+    {
+      "id": "CVE-2026-119586",
+      "severity": "HIGH",
+      "package": "sqlite-libs",
+      "type": "alpine",
+      "installed": "3.53.4-r0",
+      "fixed": "3.54.1-r1"
+    },
+    {
+      "id": "CVE-2026-124709",
+      "severity": "HIGH",
+      "package": "libcrypto3",
+      "type": "alpine",
+      "installed": "3.5.9-r0",
+      "fixed": "3.5.9-r2"
+    },
+    {
+      "id": "CVE-2026-124709",
+      "severity": "HIGH",
+      "package": "libssl3",
+      "type": "alpine",
+      "installed": "3.5.9-r0",
+      "fixed": "3.5.9-r2"
+    },
+    {
+      "id": "CVE-2026-124747",
+      "severity": "HIGH",
+      "package": "busybox",
+      "type": "alpine",
+      "installed": "1.37.0-r31",
+      "fixed": "1.37.0-r35"
+    },
+    {
+      "id": "CVE-2026-124747",
+      "severity": "HIGH",
+      "package": "busybox-binsh",
+      "type": "alpine",
+      "installed": "1.37.0-r31",
+      "fixed": "1.37.0-r35"
+    },
+    {
+      "id": "CVE-2026-124747",
+      "severity": "HIGH",
+      "package": "ssl_client",
+      "type": "alpine",
+      "installed": "1.37.0-r31",
+      "fixed": "1.37.0-r35"
+    },
+    {
+      "id": "CVE-2026-140044",
+      "severity": "HIGH",
+      "package": "busybox",
+      "type": "alpine",
+      "installed": "1.37.0-r31",
+      "fixed": "1.37.0-r32"
+    },
+    {
+      "id": "CVE-2026-140044",
+      "severity": "HIGH",
+      "package": "busybox-binsh",
+      "type": "alpine",
+      "installed": "1.37.0-r31",
+      "fixed": "1.37.0-r32"
+    },
+    {
+      "id": "CVE-2026-140044",
+      "severity": "HIGH",
+      "package": "ssl_client",
+      "type": "alpine",
+      "installed": "1.37.0-r31",
+      "fixed": "1.37.0-r32"
+    },
+    {
+      "id": "CVE-2026-38754",
+      "severity": "HIGH",
+      "package": "busybox",
+      "type": "alpine",
+      "installed": "1.37.0-r31",
+      "fixed": "1.37.0-r33"
+    },
+    {
+      "id": "CVE-2026-38754",
+      "severity": "HIGH",
+      "package": "busybox-binsh",
+      "type": "alpine",
+      "installed": "1.37.0-r31",
+      "fixed": "1.37.0-r33"
+    },
+    {
+      "id": "CVE-2026-38754",
+      "severity": "HIGH",
+      "package": "ssl_client",
+      "type": "alpine",
+      "installed": "1.37.0-r31",
+      "fixed": "1.37.0-r33"
+    },
+    {
+      "id": "CVE-2026-78661",
+      "severity": "HIGH",
+      "package": "golang.org/x/net",
+      "type": "gobinary",
+      "installed": "v0.61.0",
+      "fixed": "0.62.0"
+    },
+    {
+      "id": "CVE-2026-97044",
+      "severity": "HIGH",
+      "package": "golang.org/x/net",
+      "type": "gobinary",
+      "installed": "v0.61.0",
+      "fixed": "0.64.0"
+    },
+    {
+      "id": "CVE-2026-97044",
+      "severity": "HIGH",
+      "package": "stdlib",
+      "type": "gobinary",
+      "installed": "v1.27.4",
+      "fixed": "1.26.12, 1.27.5"
+    },
+    {
+      "id": "CVE-2026-97048",
+      "severity": "HIGH",
+      "package": "stdlib",
+      "type": "gobinary",
+      "installed": "v1.27.4",
+      "fixed": "1.26.12, 1.27.5"
+    },
+    {
+      "id": "CVE-2026-97049",
+      "severity": "HIGH",
+      "package": "stdlib",
+      "type": "gobinary",
+      "installed": "v1.27.4",
+      "fixed": "1.26.12, 1.27.5"
+    },
+    {
+      "id": "CVE-2026-97050",
+      "severity": "HIGH",
+      "package": "stdlib",
+      "type": "gobinary",
+      "installed": "v1.27.4",
+      "fixed": "1.27.5"
+    },
+    {
+      "id": "CVE-2026-97053",
+      "severity": "HIGH",
+      "package": "stdlib",
+      "type": "gobinary",
+      "installed": "v1.27.4",
+      "fixed": "1.26.12, 1.27.5"
+    }
+  ]
+}

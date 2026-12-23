@@ -92,7 +92,9 @@ layers, 2.5 to drain the nodes and 5 to destroy), overridable with
 `K8SHT_START_EXPECTED_MINUTES` and `K8SHT_STOP_EXPECTED_MINUTES`. The token lasts an hour after
 `aws sso login`, so sign in shortly before a start or stop. Increment 4's closing gate (#115,
 2026-12-12, from stopped, everything so far) measured a start of 13m55s, `mise run evidence` 12m47s
-and a stop of 12m35s with a clean orphan check, some 46 minutes in all. That stop was slower than
+and a stop of 12m35s with a clean orphan check, some 46 minutes in all. With increment 7,
+`mise run evidence` took 984 s and 2174 s (2026-12-23): Kubescape's IAM download (#130) ranged from
+8 to 27 minutes, so start the run on a fresh token. That stop was slower than
 the 9 to 10 above because the cluster's destroy took 6m57s; the 12-minute guard is a floor, not a
 limit, so sign in just before a stop.
 When it does not, or the token cannot be read, they change nothing and name the
@@ -202,6 +204,29 @@ line per team artifact.
 
 `mise run session:status` prints the artifact's commit next to the head on `origin` and says when
 `start.sh` would refuse, without failing on it.
+
+### The team image guard
+
+After the artifact guards, `start.sh` refuses to build a cluster that would reject a team image
+(ADR 0012). It pulls each team artifact by the branch's tag, anonymously, and judges the digests
+their manifests name, which are what Argo CD will sync, not those in your checkout. To them it adds
+the toolbox of the checkout's `teams/toolbox-image`, which the evidence run uses. It runs
+`scripts/admission-check.sh --max-scan-age-hours 144`, so a scan with less than 24 hours left is
+refused like an expired one. Each refusal names the image and the fix: the rescan, a rebuild, or
+making the package public. A registry that cannot be reached is a refusal too, and there is no
+override.
+
+It also applies `restrict-team-image-repositories` and `disallow-image-volumes` to the pulled
+manifests, so an image from another team or registry, or an image volume, is refused by name.
+
+The check applies the checkout's policy files, so it also pulls the platform artifact and refuses
+when those or its team image policies differ: check out the branch the session syncs. It takes about 10
+seconds. `mise run session:status` prints the same result. To run it alone, for `main` or with
+`K8SHT_FLUX_REF`:
+
+```sh
+bash -c 'source scripts/session-lib.sh; session_image_check'
+```
 
 A failed `start.sh` leaves what it built: run it again to converge, or run `stop.sh`. `stop.sh`
 with nothing to destroy succeeds. After a successful destroy, `stop.sh` also removes the `k8sht`
@@ -346,6 +371,22 @@ admits it; both go when the probe ends, also when the run fails. If a run is kil
 `kubectl --context k8sht delete namespace k8sht-evidence-flux-web`. Review the diff, then commit it. A
 failed run may leave a mix of new and old files: run it again, or `git restore evidence`.
 
+Beside all of this it scans every image the cluster's pods run with Trivy (`evidence/trivy/`, one
+file per image and an index, `images.json`) and verifies each platform image's upstream signature
+at the running digest (`evidence/cosign/platform-images.json`, with the public keys in
+`scripts/signers/`). Findings are recorded and do not fail the run; a scan or verification that
+did not happen does, and so does a signed image that `scripts/image-evidence.sh` names no signer
+for. The workstation pulls each image anew, four at a time (`K8SHT_IMAGE_PARALLEL`), and Docker
+Hub counts anonymous pulls per address, so repeated runs can be refused for a while.
+
+For the team images it records that the running `payments` pod passed the four attestation policies
+(`evidence/kyverno/team-image-attestations.json`). That takes the background scan's policy report
+and a scan less than 7 days old; without them the run stops and says so. To look first:
+
+```sh
+kubectl --context k8sht get policyreport -n payments -o yaml | grep -B2 require-team-image
+```
+
 ### The Access login
 
 The closing gate of increment 5 ends with one login through Access by hand, which no script can
@@ -450,7 +491,35 @@ gh workflow run image.yml --ref main
 - **After a rollback** to an older digest, once the rollback is merged: that digest was not
   rescanned while nothing named it.
 
-**Rebuild by hand** when a rescan fails on a vulnerability that a new build of the same source
+**Check what admission would say**, without a cluster. It runs the cluster's image policies
+(`platform/policies/require-*-image-*.yaml`) in the Kyverno CLI, each image against the policies
+whose pattern covers it, and needs only the network:
+
+```sh
+mise run admission-check
+scripts/admission-check.sh --max-scan-age-hours 144 <image>@sha256:<digest>
+scripts/admission-check.sh --platform
+```
+
+Without images, the script judges the deployed team images and the toolbox; with `--platform`, the
+Istio, cert-manager and Flux Operator images their HelmReleases pin. The task runs both, and proves
+that the policies reject an unattested image, another signer, an expired scan and, for each
+upstream signer, an image that signer did not sign. The script prints one line per image
+(`admitted`, `missing`, `expired`, `denied`, `absent` or `unreachable`, tab-separated from the image, the policies that
+rejected it and their message). The `image` workflow runs the task after a rescan, and on a pull
+request or push that changes an image policy, a HelmRelease that pins an upstream image, the check
+itself, a file under `teams/*/deploy/`, `teams/toolbox-image` or the Kyverno pin. When a pull
+request fails on an expired scan, run the rescan on `main`, then re-run the failed job.
+
+**Bump an upstream image** together with its chart, as the comment in its HelmRelease says
+(`platform/platform-services/istio`, `platform/platform-services/cert-manager`,
+`platform/ingress/flux-web`). `test/image-pins.bats` fails a chart bump that leaves the old image.
+
+**Rebuild by hand** when a rescan says so: a digest that has 10 attestations is close to what an
+admission can download within 30 s, so the rescan fails, having attested the fresh result first
+(ADR 0012). Rebuild, then merge the bump of the digest.
+
+**Rebuild by hand** also when a rescan fails on a vulnerability that a new build of the same source
 fixes. That is the case for the toolbox's Alpine packages, which float (ADR 0015). A finding in a
 pinned base image or module needs a source change instead.
 
@@ -465,5 +534,4 @@ that a file under `teams/` pins, so merge the bump of that pin to the new digest
 older run's publish jobs afterwards: that would move `main` back to the older build.
 
 `teams/toolbox-image` says which toolbox digest the evidence run uses, as one line,
-`ghcr.io/quantumdancer/k8s-hardening-test/storefront/toolbox:main@sha256:<digest>`. Until the file
-exists, only the toolbox's `main` tag is rescanned.
+`ghcr.io/quantumdancer/k8s-hardening-test/storefront/toolbox:main@sha256:<digest>`.
