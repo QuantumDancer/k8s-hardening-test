@@ -424,8 +424,9 @@ DOCKER_CONFIG=$(mktemp -d) flux list artifacts oci://ghcr.io/quantumdancer/k8s-h
 **Team images** are published from `main` only, never for a work branch: a push that changes an
 image's source (`teams/images.json`) builds, tests and scans it in `.github/workflows/image.yml`,
 and `publish-image.yml` pushes it to `ghcr.io/quantumdancer/k8s-hardening-test/<team>/<image>`,
-attests it and moves the `main` tag. If that run fails, re-run its failed jobs: a later push builds
-only what it changed itself. Each new package starts private, and Kyverno reads it anonymously, so
+tags it `sha-<commit>`, attests it and moves the `main` tag. Each image that passed its build, test
+and scan is published even when another one failed; the run stays red. To publish what is missing,
+re-run that run's failed jobs: a later push builds only what it changed itself. Each new package starts private, and Kyverno reads it anonymously, so
 after an image's first publish the owner makes its package public once, by hand, under the
 package's settings (Danger Zone, Change visibility); GitHub cannot make it private again. Then
 check an anonymous read:

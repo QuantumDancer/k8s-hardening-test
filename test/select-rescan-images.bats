@@ -19,7 +19,7 @@ STUB
 
   REPO="$BATS_TEST_TMPDIR/repo"
   mkdir -p "$REPO/scripts" "$REPO/teams/billing/deploy" "$REPO/teams/shop/deploy"
-  cp "$BATS_TEST_DIRNAME/../scripts/rescan-images.sh" "$REPO/scripts/"
+  cp "$BATS_TEST_DIRNAME/../scripts/select-rescan-images.sh" "$REPO/scripts/"
   echo '[{"name": "billing/billing", "source": "teams/billing/src"}]' >"$REPO/teams/images.json"
   published billing/billing "$NEW"
 }
@@ -41,7 +41,7 @@ YAML
 
 # Prints one `name digest` line per image to rescan.
 selected() {
-  run --separate-stderr "$REPO/scripts/rescan-images.sh"
+  run --separate-stderr "$REPO/scripts/select-rescan-images.sh"
   ((status == 0))
   jq -r '.[] | "\(.name) \(.digest)"' <<<"$output"
 }
@@ -76,7 +76,7 @@ billing/billing $NEW" ]
 
 @test "each digest gets a slug of its own, fit for an artifact name" {
   deploy app "$IMAGE_REPOSITORY/billing/billing:main@$OLD"
-  run "$REPO/scripts/rescan-images.sh"
+  run "$REPO/scripts/select-rescan-images.sh"
 
   [ "$(jq -r '.[].slug' <<<"$output")" = "billing-billing-aaaaaaaaaaaa
 billing-billing-bbbbbbbbbbbb" ]
@@ -91,7 +91,7 @@ shop/toolbox $OLD" ]
 
 @test "a toolbox file that names no own image fails instead of skipping the toolbox" {
   echo "docker.io/library/busybox@$OLD" >"$REPO/teams/toolbox-image"
-  run "$REPO/scripts/rescan-images.sh"
+  run "$REPO/scripts/select-rescan-images.sh"
 
   ((status != 0))
 }
@@ -108,4 +108,22 @@ shop/new unresolved" ]
 
   [ "$(selected)" = "billing/billing $NEW
 billing/billing unresolved" ]
+}
+
+reason() { "$REPO/scripts/select-rescan-images.sh" | jq -r '.[] | select(.digest == "unresolved") | .reason'; }
+
+@test "an unresolved image says why, per cause" {
+  echo '[{"name": "shop/new"}]' >"$REPO/teams/images.json"
+  [ "$(reason)" = "its main tag did not resolve (never published, or the registry failed)" ]
+
+  echo '[{"name": "billing/billing"}]' >"$REPO/teams/images.json"
+  deploy app "$IMAGE_REPOSITORY/billing/billing:main"
+  [ "$(reason)" = "a file under teams/ names it without a sha256 digest" ]
+}
+
+@test "an image unresolved for two reasons is one entry that names both" {
+  echo '[{"name": "shop/new"}]' >"$REPO/teams/images.json"
+  deploy app "$IMAGE_REPOSITORY/shop/new:main"
+
+  [ "$(reason)" = "a file under teams/ names it without a sha256 digest; its main tag did not resolve (never published, or the registry failed)" ]
 }

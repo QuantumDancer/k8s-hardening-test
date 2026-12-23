@@ -1,5 +1,4 @@
 19 .claude/hooks/scan-gh-text.sh
-16 .github/workflows/publish-image.yml
 2 clusters/sandbox/access.yaml
 14 clusters/sandbox/flux/fluxinstance.yaml
 7 clusters/sandbox/flux/helmrelease.yaml
@@ -13,7 +12,8 @@
 4 confidential-values.example
 9 .githooks/commit-msg
 7 .githooks/pre-commit
-17 .github/workflows/image.yml
+21 .github/workflows/image.yml
+18 .github/workflows/publish-image.yml
 41 .github/workflows/publish.yml
 2 .github/workflows/scorecard.yml
 4 .gitleaksignore
@@ -126,8 +126,9 @@
 7 scripts/evidence-lib.sh
 209 scripts/evidence.sh
 5 scripts/image-build.sh
+4 scripts/image-latest-attempt.sh
 6 scripts/image-push.sh
-2 scripts/image-rescan.sh
+1 scripts/image-rescan.sh
 5 scripts/image-scan.sh
 3 scripts/image-tag.sh
 3 scripts/image-test.sh
@@ -140,8 +141,8 @@
 23 scripts/provisioner-credentials.sh
 5 scripts/push-team-artifact.sh
 22 scripts/redact.sh
-4 scripts/rescan-images.sh
 7 scripts/retro-digest.jq
+4 scripts/select-rescan-images.sh
 106 scripts/session-lib.sh
 10 scripts/session-status.sh
 36 scripts/session-watch.sh
@@ -163,6 +164,7 @@
 9 test/flux-sync.bats
 2 test/gh-text-scan.bats
 4 test/gitleaks-allowlist.bats
+1 test/image-latest-attempt.bats
 2 test/image-push.bats
 2 test/image-rescan.bats
 1 test/image-test.bats
@@ -183,8 +185,8 @@
 2 test/policies/require-team-pod-resources/resources.yaml
 9 test/provisioner-credentials.bats
 4 test/redact.bats
-2 test/rescan-images.bats
 18 test/runtime-info.bats
+2 test/select-rescan-images.bats
 22 test/session.bats
 18 test/session-watch.bats
 4 test/state-passphrase.bats

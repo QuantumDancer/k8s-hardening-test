@@ -14,7 +14,8 @@ setup() {
   export REGISTRY_DIGEST=$DIGEST
 
   DIR="$BATS_TEST_TMPDIR/artifacts"
-  mkdir -p "$DIR/layout" "$DIR/scan"
+  mkdir -p "$DIR/layout" "$DIR/scan" "$DIR/test"
+  echo '{"result":"PASSED"}' >"$DIR/test/test-result.json"
   jq -n --arg d "$DIGEST" '{manifests: [{mediaType: "application/vnd.oci.image.manifest.v1+json", digest: $d}]}' \
     >"$DIR/layout/index.json"
   echo "$DIGEST" >"$DIR/scan/digest"
@@ -110,6 +111,24 @@ digest=$DIGEST" ]
 
 @test "for a rescan, refuses a result that was scanned for another digest" {
   push payments/payments "$OTHER"
+
+  refused
+}
+
+@test "pushes nothing when the latest scan or test attempt left no result" {
+  rm "$DIR/scan/digest"
+  push
+  refused
+
+  echo "$DIGEST" >"$DIR/scan/digest"
+  rm "$DIR/test/test-result.json"
+  push
+  refused
+}
+
+@test "pushes nothing when the tests failed" {
+  echo '{"result":"FAILED"}' >"$DIR/test/test-result.json"
+  push
 
   refused
 }

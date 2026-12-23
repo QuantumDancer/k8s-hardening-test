@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Usage: rescan-images.sh
+# Usage: select-rescan-images.sh
 # Prints the weekly rescan's matrix, `[{name, digest, slug}]`. What cannot be named by digest is
 # `unresolved`, not left out or fatal here, so that its own scan fails and the others still run.
 # Controls: OWASP-K8S-2025 K04, CIS-EKSAM-1.1.0 5.1.1
@@ -14,15 +14,20 @@ references() {
     { grep -ohE "${prefix//./\\.}[a-z0-9._/-]+(:[A-Za-z0-9._-]+)?(@sha256:[0-9a-f]+)?" || true; }
 }
 
+entry() {
+  if [[ "$2" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+    echo "$1 $2"
+  else
+    echo "$1 unresolved $3"
+  fi
+}
+
 pinned() {
-  local reference name digest
+  local reference
   while read -r reference; do
     [[ -n "$reference" ]] || continue
     reference=${reference#"$prefix"}
-    name=${reference%%[:@]*}
-    digest=${reference##*@}
-    [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || digest=unresolved
-    echo "$name $digest"
+    entry "${reference%%[:@]*}" "${reference##*@}" "a file under teams/ names it without a sha256 digest"
   done
 }
 
@@ -38,7 +43,7 @@ toolbox() {
   local found
   found=$(references teams/toolbox-image)
   [[ -n "$found" ]] || {
-    echo "rescan-images: teams/toolbox-image names no image under $prefix" >&2
+    echo "select-rescan-images: teams/toolbox-image names no image under $prefix" >&2
     return 1
   }
   pinned <<<"$found"
@@ -48,8 +53,7 @@ newest() {
   local name digest
   jq -r '.[].name' teams/images.json | while read -r name; do
     digest=$(oras resolve "$prefix$name:main") || digest=
-    [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || digest=unresolved
-    echo "$name $digest"
+    entry "$name" "$digest" "its main tag did not resolve (never published, or the registry failed)"
   done
 }
 
@@ -58,6 +62,11 @@ images=$(
   toolbox
   newest
 )
-sort -u <<<"$images" | jq -Rnc '
-  [inputs | split(" ") | {name: .[0], digest: .[1]}
-    | .slug = "\(.name | gsub("/"; "-"))-\(.digest | ltrimstr("sha256:")[:12])"]'
+jq -Rnc '
+  [inputs | split(" ") | {name: .[0], digest: .[1], reason: .[2:] | join(" ")}]
+  | group_by([.name, .digest])
+  | map((map(.reason) | unique - [""] | join("; ")) as $reason
+      | (.[0] | del(.reason))
+      | .slug = "\(.name | gsub("/"; "-"))-\(.digest | ltrimstr("sha256:")[:12])"
+      | if $reason == "" then . else .reason = $reason end)
+' <<<"$images"

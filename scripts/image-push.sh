@@ -28,6 +28,7 @@ jq -e --arg image "$image" 'any(.[]; .name == $image)' "$here/../teams/images.js
 links=$(find "$dir" -type l)
 [[ -z "$links" ]] || refuse "the artifacts hold a symlink."
 
+[[ -f "$dir/scan/digest" ]] || refuse "the scan left no result."
 digest=$(<"$dir/scan/digest")
 [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || refuse "the scan names no single SHA-256 digest."
 name="${IMAGE_REPOSITORY:?}/$image"
@@ -36,6 +37,7 @@ if [[ -n "$published" ]]; then
   [[ "$published" == "$digest" ]] || refuse "the scan result is for $digest, not for $published."
   oras resolve "$name@$digest" >/dev/null
 else
+  jq -e '.result != "FAILED"' "$dir/test/test-result.json" >/dev/null || refuse "the tests left no passing result."
   built=$("$here/layout-digest.sh" "$dir/layout")
   [[ "$built" == "$digest" ]] || refuse "the layout holds $built, but $digest was scanned."
   tag="sha-${GITHUB_SHA:?}"

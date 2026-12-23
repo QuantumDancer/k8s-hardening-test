@@ -1,9 +1,10 @@
 # The only signer of image attestations (ADR 0012): the certificate names this file, and admission
 # trusts it on refs/heads/main. It signs what other jobs hand it and does nothing else.
 #
-# A caller uploads `scan-<slug>` (`digest`, `vuln.json`, `sbom.cdx.json`), `layout-<slug>` and
-# `test-<slug>` (`test-result.json`), then calls this to publish. With `digest` set, the rescan,
-# only `scan-<slug>` (`digest`, `vuln.json`) is read and only the vulnerability result attested.
+# A caller uploads `scan-<slug>~<attempt>` (`digest`, `vuln.json`, `sbom.cdx.json`),
+# `layout-<slug>~<attempt>` and `test-<slug>~<attempt>` (`test-result.json`), as image.yml does,
+# then calls this to publish. With `digest` set, the rescan, only the scan (`digest`, `vuln.json`)
+# is read and only the vulnerability result attested.
 #
 # Controls: OWASP-K8S-2025 K04
 name: publish-image
@@ -36,7 +37,8 @@ jobs:
       id-token: write # keyless signing
       attestations: write # actions/attest stores each attestation with GitHub too
     # One publisher per image at a time: GHCR has no referrers API, so each attestation rewrites
-    # the same index tag. `queue: max` keeps a third run from cancelling the pending one.
+    # the same index tag. `queue: max` keeps a third run from cancelling the pending one
+    # (docs.github.com, "Workflow syntax for GitHub Actions", `concurrency`, `queue`).
     concurrency:
       group: publish-image-${{ inputs.image }}
       cancel-in-progress: false
@@ -58,18 +60,29 @@ jobs:
       # Outside the workspace, so that no artifact can replace a script of the checkout.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: scan-${{ inputs.slug }}
+          pattern: scan-${{ inputs.slug }}~*
+          merge-multiple: true
           path: ${{ runner.temp }}/image/scan
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: inputs.digest == ''
         with:
-          name: layout-${{ inputs.slug }}
+          pattern: layout-${{ inputs.slug }}~*
+          merge-multiple: true
           path: ${{ runner.temp }}/image/layout
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: inputs.digest == ''
         with:
-          name: test-${{ inputs.slug }}
+          pattern: test-${{ inputs.slug }}~*
+          merge-multiple: true
           path: ${{ runner.temp }}/image/test
+
+      - name: Take each artifact's latest attempt
+        env:
+          PUBLISHED: ${{ inputs.digest }}
+        run: |
+          dirs=("$RUNNER_TEMP/image/scan")
+          [[ -n "$PUBLISHED" ]] || dirs+=("$RUNNER_TEMP/image/layout" "$RUNNER_TEMP/image/test")
+          scripts/image-latest-attempt.sh "${dirs[@]}"
 
       - name: Log in to GHCR
         env:
