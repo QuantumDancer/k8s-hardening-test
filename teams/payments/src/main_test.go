@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
@@ -23,7 +22,10 @@ type fakeSTS struct {
 }
 
 func (f fakeSTS) GetCallerIdentity(context.Context, *sts.GetCallerIdentityInput, ...func(*sts.Options)) (*sts.GetCallerIdentityOutput, error) {
-	defer close(f.called)
+	select {
+	case f.called <- struct{}{}:
+	default:
+	}
 	return f.output, f.err
 }
 
@@ -54,11 +56,11 @@ func startService(t *testing.T, identity fakeSTS) (int, map[string]any) {
 	if err := <-done; err != nil {
 		t.Fatalf("run returned %v", err)
 	}
-	var record map[string]any
-	if err := json.Unmarshal(logs.Bytes(), &record); err != nil {
-		t.Fatalf("log is not one JSON record: %v: %q", err, logs.String())
+	results := resultLines(t, &logs)
+	if len(results) != 1 {
+		t.Fatalf("result lines = %v, want exactly one", results)
 	}
-	return response.StatusCode, record
+	return response.StatusCode, results[0]
 }
 
 func TestStartupLogsTheCallerIdentity(t *testing.T) {
@@ -68,7 +70,7 @@ func TestStartupLogsTheCallerIdentity(t *testing.T) {
 			Arn:     aws.String("arn:aws:sts::example-account:assumed-role/payments/session"),
 			UserId:  aws.String("AROAEXAMPLE:session"),
 		},
-		called: make(chan struct{}),
+		called: make(chan struct{}, 1),
 	})
 
 	if status != http.StatusOK {
@@ -87,8 +89,8 @@ func TestStartupLogsTheCallerIdentity(t *testing.T) {
 	}
 }
 
-func TestAFailedIdentityCallIsLoggedAndTheServiceStaysHealthy(t *testing.T) {
-	status, record := startService(t, fakeSTS{err: errors.New("no credentials"), called: make(chan struct{})})
+func TestHealthAnswersAndShutdownIsPromptWhileTheIdentityCallIsRetried(t *testing.T) {
+	status, record := startService(t, fakeSTS{err: errors.New("no credentials"), called: make(chan struct{}, 1)})
 
 	if status != http.StatusOK {
 		t.Errorf("health status = %d, want 200", status)
