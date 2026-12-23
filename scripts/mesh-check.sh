@@ -9,9 +9,8 @@
 #    might never reach the allow list.
 #
 # `kubectl exec` goes through the API server and the kubelet, not the pod network, so network
-# policy does not touch it. Whether the image's busybox has `nc` with `-l -p` is unverified: a pod
-# that never becomes Ready for want of it would show as a FAIL of check 1, so look at the pod's log
-# before blaming the mesh.
+# policy does not touch it. A pod that never becomes Ready would show as a FAIL of check 1, so look at
+# the pod's log before blaming the mesh.
 #
 # Controls: OWASP-K8S-2025 K07, CIS-EKSAM-1.1.0 4.3.2
 set -euo pipefail
@@ -38,9 +37,12 @@ verdict() {
   [[ "$result" == PASS ]] || failed=1
 }
 
+# Admission takes only the team's own images in storefront (restrict-team-image-repositories).
+toolbox_image=$(<"$session_artifact_repo_root/teams/toolbox-image")
+
 # The pod carries no mesh label, as no team pod may (disallow-mesh-opt-out).
 {
-  session_restricted_pod "$pod" "$namespace" "$session_curl_image" 100 \
+  session_restricted_pod "$pod" "$namespace" "$toolbox_image" 65532 \
     '["sh", "-c", "while true; do nc -l -p 8080 >/dev/null 2>&1; done"]' \
     '{"readinessProbe": {"tcpSocket": {"port": 8080}, "periodSeconds": 2, "failureThreshold": 3}}'
   jq -n --arg name "$policy" --arg namespace "$namespace" --arg pod "$pod" --arg host "$allowed_host" '{

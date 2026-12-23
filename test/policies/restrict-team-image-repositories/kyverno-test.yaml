@@ -1,0 +1,119 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: restrict-team-image-repositories
+policies:
+  - ../../../platform/policies/restrict-team-image-repositories.yaml
+resources:
+  - resources.yaml
+variables: values.yaml
+results:
+  - policy: restrict-team-image-repositories
+    isValidatingPolicy: true
+    kind: Pod
+    resources:
+      - payments/own-digest
+      - payments/own-tag-and-digest
+      - storefront/own-toolbox
+      - storefront/own-nested
+      - payments/own-init-and-ephemeral
+      - cert-manager/platform-third-party
+    result: pass
+  - policy: restrict-team-image-repositories
+    isValidatingPolicy: true
+    kind: Deployment
+    resources:
+      - payments/own
+    result: pass
+  - policy: restrict-team-image-repositories
+    isValidatingPolicy: true
+    kind: Pod
+    resources:
+      - payments/other-team
+      - storefront/other-team-reverse
+      - payments/third-party
+      - payments/no-registry
+      - payments/alike-team
+      - payments/alike-repository
+      - payments/alike-registry
+      - payments/team-segment-as-repository
+      - payments/team-segment-tagged
+      - payments/parent-segment
+      - payments/empty-segment
+      - payments/trailing-slash
+      - payments/foreign-init
+      - payments/foreign-ephemeral
+      - payments/foreign-sidecar
+      - payments/tag-only
+      - payments/bare
+      - payments/digest-like-tag
+      - payments/short-digest
+      - payments/long-digest
+      - payments/uppercase-digest
+      - payments/other-algorithm
+      - payments/double-digest
+      - payments/slash-in-tag
+      - payments/unpinned-init
+      - payments/unpinned-ephemeral
+    result: fail
+  - policy: restrict-team-image-repositories
+    isValidatingPolicy: true
+    kind: Deployment
+    resources:
+      - payments/other-team-deployment
+      - payments/tag-only-deployment
+    result: fail
+checks:
+  - match:
+      policy:
+        kind: ValidatingPolicy
+        metadata:
+          name: restrict-team-image-repositories
+    assert:
+      "(object.status != 'fail' || object.message.startsWith('CIS-EKSAM-1.1.0 5.1.4: '))": true
+      "(object.status != 'fail' || object.message.contains('. Fix: '))": true
+      "(object.status != 'fail' || object.message.endsWith('.'))": true
+  - match:
+      policy:
+        kind: ValidatingPolicy
+        metadata:
+          name: restrict-team-image-repositories
+      resource:
+        kind: Pod
+        metadata:
+          name: other-team
+    assert:
+      "(object.message.contains('outside the path of team payments (ghcr.io/quantumdancer/k8s-hardening-test/storefront/toolbox:main@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef)'))": true
+  - match:
+      policy:
+        kind: ValidatingPolicy
+        metadata:
+          name: restrict-team-image-repositories
+      resource:
+        kind: Pod
+        metadata:
+          name: foreign-ephemeral
+    assert:
+      "(object.message.contains('outside the path of team payments (docker.io/library/nginx:1.29.0@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef)'))": true
+  - match:
+      policy:
+        kind: ValidatingPolicy
+        metadata:
+          name: restrict-team-image-repositories
+      resource:
+        kind: Pod
+        metadata:
+          name: tag-only
+    assert:
+      "(object.message.contains('without a sha256 digest (ghcr.io/quantumdancer/k8s-hardening-test/payments/payments:main)'))": true
+  - match:
+      policy:
+        kind: ValidatingPolicy
+        metadata:
+          name: restrict-team-image-repositories
+      resource:
+        kind: Pod
+        metadata:
+          name: unpinned-init
+    assert:
+      "(object.message.contains('without a sha256 digest (ghcr.io/quantumdancer/k8s-hardening-test/payments/payments:main)'))": true

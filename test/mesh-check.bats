@@ -51,7 +51,8 @@ EOF
       and (.metadata.labels | has("istio.io/dataplane-mode") | not)
       and .spec.containers[0].securityContext.allowPrivilegeEscalation == false
       and .spec.containers[0].readinessProbe.tcpSocket.port == 8080
-      and (.spec.containers[0].image | test("@sha256:[0-9a-f]{64}$"))' "$applied" >/dev/null
+      and .spec.securityContext.runAsUser == 65532' "$applied" >/dev/null
+  [[ "$(jq -r '.items[] | select(.kind == "Pod") | .spec.containers[0].image' "$applied")" == "$(<teams/toolbox-image)" ]]
   [[ "$(jq -c '.items[] | select(.kind == "ApplicationNetworkPolicy") | [.metadata.name, .spec.podSelector.matchLabels, .spec.egress[0].to[0].domainNames]' "$applied")" == \
     '["mesh-check-fqdn",{"app":"mesh-check"},["example.com"]]' ]]
   # Neither name starts with the platform's prefix, which a team policy may not use.

@@ -9,7 +9,7 @@ verdict() {
     '{changes: {result: $c, outputs: {images: $images}},
       build: {result: $b}, test: {result: $t}, scan: {result: $s}, publish: {result: $p},
       "rescan-select": {result: $rl}, "rescan-scan": {result: $rs}, "rescan-sign": {result: $rp}}') \
-    PUBLISHES=${PUBLISHES:-false} RESCANS=${RESCANS:-false} run "$VERDICT"
+    EVENT=${EVENT:-pull_request} MODE=${MODE-} run "$VERDICT"
 }
 
 @test "passes when every job succeeded" {
@@ -20,7 +20,7 @@ verdict() {
 @test "passes when no image changed and the image jobs were skipped" {
   verdict success '[]' skipped skipped skipped
   ((status == 0))
-  PUBLISHES=true verdict success '[]' skipped skipped skipped
+  EVENT=push verdict success '[]' skipped skipped skipped
   ((status == 0))
 }
 
@@ -46,16 +46,16 @@ verdict() {
 }
 
 @test "on a run that publishes, passes only when the changed images were published" {
-  PUBLISHES=true verdict success '[{"name":"a/a"}]' success success success success
+  EVENT=push verdict success '[{"name":"a/a"}]' success success success success
   ((status == 0))
   for result in failure cancelled skipped; do
-    PUBLISHES=true verdict success '[{"name":"a/a"}]' success success success "$result"
+    EVENT=push verdict success '[{"name":"a/a"}]' success success success "$result"
     ((status != 0))
   done
 }
 
 rescan_verdict() {
-  SELECT=$1 RESCAN=$2 SIGN=$3 RESCANS=true verdict skipped '' skipped skipped skipped
+  SELECT=$1 RESCAN=$2 SIGN=$3 EVENT=${4:-schedule} MODE=${5-} verdict skipped '' skipped skipped skipped
 }
 
 @test "a rescan passes only when every image was selected, scanned and signed" {
@@ -71,6 +71,42 @@ rescan_verdict() {
 
 @test "a rescan that did not run, as on a dispatch of another branch, fails" {
   rescan_verdict skipped skipped skipped
+  ((status != 0))
+}
+
+@test "a dispatch in rescan mode is judged as a rescan" {
+  rescan_verdict success success success workflow_dispatch rescan
+  ((status == 0))
+  rescan_verdict success success failure workflow_dispatch rescan
+  ((status != 0))
+}
+
+rebuild_verdict() {
+  EVENT=workflow_dispatch MODE=rebuild verdict "$@"
+}
+
+@test "a rebuild passes only when its images were built, tested, scanned and published" {
+  rebuild_verdict success '[{"name":"a/a"}]' success success success success
+  ((status == 0))
+  rebuild_verdict success '[{"name":"a/a"}]' success success success skipped
+  ((status != 0))
+  rebuild_verdict success '[{"name":"a/a"}]' success failure success success
+  ((status != 0))
+}
+
+@test "a rebuild that selected nothing, as on a dispatch of another branch, fails" {
+  rebuild_verdict failure '' skipped skipped skipped
+  ((status != 0))
+  rebuild_verdict success '[]' skipped skipped skipped
+  ((status != 0))
+}
+
+@test "fails for a dispatch mode or an event it does not know" {
+  for mode in '' publish 'rescan rebuild'; do
+    rescan_verdict success success success workflow_dispatch "$mode"
+    ((status != 0))
+  done
+  EVENT=release verdict success '[]' skipped skipped skipped
   ((status != 0))
 }
 

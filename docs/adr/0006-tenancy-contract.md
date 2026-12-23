@@ -147,3 +147,9 @@ has the opt-in label and its one entry, `payments/payments`, has no permission p
 deploy directory holds a smoke Job (a pinned `aws-cli` image running `sts get-caller-identity`) and
 the `ApplicationNetworkPolicy` to the regional STS endpoint that only an opted-in namespace may
 write. Increment 7 (#36) removes or replaces the Job once team image admission lands.
+
+As built in increment 7 (#170), the Job is replaced by the `payments` Deployment, on the service's
+own attested image (ADR 0012). The service logs its caller identity once at startup, `mise run
+evidence` reads it from there, and the same egress rule to STS now selects the service's pods. The
+manifest sets `AWS_REGION` itself: AWS documents only the two credential variables as injected by
+Pod Identity, and the SDK needs a region.

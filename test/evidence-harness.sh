@@ -59,6 +59,8 @@ prepare() {
   REPO="$BATS_TEST_TMPDIR/repo"
   mkdir -p "$REPO/docs"
   cp "$BATS_TEST_DIRNAME/../docs/coverage-matrix.md" "$REPO/docs/"
+  mkdir -p "$REPO/teams"
+  cp "$BATS_TEST_DIRNAME/../teams/toolbox-image" "$REPO/teams/"
   printf 'sandbox-account-id=%s\nworkstation-ip=%s\nworkstation-ipv6-prefix=%s\nsso-session=Example-SSO\ntest-domain=%s\nowner-email=%s\ncloudflare-account-id=%s\nit-security-group-id=%s\nstorefront-lead-group-id=%s\nplatform-engineer-group-id=%s\n' \
     "$ACCOUNT" "$IP" "$IPV6_PREFIX" "$DOMAIN" "$EMAIL" "$CF_ACCOUNT" "$IT_GROUP" "$LEAD_GROUP" "$PE_GROUP" >"$REPO/confidential-values"
   git init --quiet "$REPO"
@@ -218,7 +220,7 @@ STUB
   canned_can_i
   canned_team_access
   canned_tenancy
-  canned_pod_identity
+  canned_payments
   canned_webhooks
   canned_policy_reports
   canned_rejection
@@ -306,7 +308,9 @@ case "$1" in
       peerauthentications.security.istio.io) cat "$CANNED/peerauthentications.json" ;;
       authorizationpolicies.security.istio.io) cat "$CANNED/authorizationpolicies.json" ;;
       pods)
-        if [[ "$*" == *"-n cloudflared"* || "$*" == *"--all-namespaces"* ]]; then cat "$CANNED/cloudflared-pods.json"; else
+        if [[ "$*" == *"-n cloudflared"* || "$*" == *"--all-namespaces"* ]]; then cat "$CANNED/cloudflared-pods.json"; elif [[ "$*" == *"-n payments"* ]]; then
+          jq --arg meshed "${STUB_UNMESHED:-}" 'if $meshed == "1" or $meshed == "payments" then del(.items[].metadata.annotations) else . end' "$CANNED/payments-pods.json"
+        else
           echo '{"items": [{"metadata": {"name": "kyverno-admission-controller-7d9f"}, "status": {"podIP": "10.0.3.70"}}]}'
         fi ;;
       clusternetworkpolicies.networking.k8s.aws) cat "$CANNED/clusternetworkpolicies.json" ;;
@@ -325,7 +329,7 @@ case "$1" in
   # `kubectl logs` merges stderr into stdout, so kube-bench's warnings come before its one-line
   # JSON report (seen live on 2026-12-06: the log's first line was not JSON).
   logs)
-    [[ "$*" == *"job/pod-identity-smoke"* ]] && { cat "$CANNED/pod-identity-smoke.log"; exit 0; }
+    [[ "$2" == payments-* ]] && { cat "$CANNED/payments.log"; exit 0; }
     if [[ "$*" == *"app=ztunnel"* ]]; then
       grep -v -e "${STUB_DROP_ZTUNNEL:-no-such-line-placeholder}" "$CANNED/ztunnel.log" || true
       exit 0
@@ -383,7 +387,6 @@ case "$1" in
     ;;
   delete)
     if [[ "$2" == pod ]]; then rm -f "$KSTATE/Pod-$3.json"; exit 0; fi
-    [[ "$2" == job/pod-identity-smoke ]] && exit 0
     if [[ "$2" == serviceaccount ]]; then rm -f "$KSTATE/ServiceAccount-$3.json"; exit 0; fi
     if [[ "$2" == networkpolicy ]]; then rm -f "$KSTATE/NetworkPolicy-$3.json"; exit 0; fi
     if [[ "$2" == clusternetworkpolicies.networking.k8s.aws ]]; then
@@ -588,14 +591,16 @@ canned_tenancy() {
   printf '%s\n' "- list deployments.apps" "- get nodes" "- list namespaces" >>"$CANNED/capability-allowed.txt"
 }
 
-# Stub, not recorded: from the docs; evidence keeps only the live ARN, not the Job's log. Capture the log.
-canned_pod_identity() {
-  cat >"$CANNED/pod-identity-smoke.log" <<JSON
-{
-    "UserId": "AROAEXAMPLEEXAMPLE1:eks-k8sht-pod-identity-smoke-0a1b2c3d-4e5f",
-    "Account": "$ACCOUNT",
-    "Arn": "arn:aws:sts::$ACCOUNT:assumed-role/k8sht-payments-payments/eks-k8sht-pod-identity-smoke-0a1b2c3d-4e5f"
-}
+# Stub, not recorded: from main.go's log calls; capture the payments pod list and log next session.
+canned_payments() {
+  jq -n '{apiVersion: "v1", kind: "List", items: [{apiVersion: "v1", kind: "Pod",
+      metadata: {name: "payments-5d9c7f8b6d-x7k2p", namespace: "payments", labels: {app: "payments"},
+                 annotations: {"ambient.istio.io/redirection": "enabled"}},
+      spec: {nodeName: "i-0product", containers: [{name: "payments",
+             image: "ghcr.io/quantumdancer/k8s-hardening-test/payments/payments:main@sha256:5d007708df629bcb0807506184523f61a9618956e0a6642eff2131d529576837"}]},
+      status: {phase: "Running", podIP: "10.0.2.60", conditions: [{type: "Ready", status: "True"}]}}]}' >"$CANNED/payments-pods.json"
+  cat >"$CANNED/payments.log" <<JSON
+{"time":"2026-12-23T12:00:00.000000000Z","level":"INFO","msg":"caller identity","account":"$ACCOUNT","arn":"arn:aws:sts::$ACCOUNT:assumed-role/k8sht-payments-payments/eks-k8sht-payments-5d9-0a1b2c3d-4e5f","user_id":"AROAEXAMPLEEXAMPLE1:eks-k8sht-payments-5d9-0a1b2c3d-4e5f"}
 JSON
 }
 
@@ -701,9 +706,9 @@ JSON
   # ztunnel's access log in the shape Istio documents for it (key=value fields after the message).
   # Stub, not recorded.
   {
-    echo '2026-12-12T10:00:01.100000Z	info	access	connection complete	src.addr=10.0.1.50:41111 src.workload="netpol-probe" src.namespace="storefront" src.identity="spiffe://cluster.local/ns/storefront/sa/default" dst.addr=10.0.2.60:15008 dst.hbone_addr=10.0.2.60:8080 dst.workload="netpol-target" dst.namespace="payments" dst.identity="spiffe://cluster.local/ns/payments/sa/default" direction="inbound" bytes_sent=0 bytes_recv=0 duration="0ms" error="connection closed due to policy rejection: allow policies exist, but none allow"'
+    echo '2026-12-12T10:00:01.100000Z	info	access	connection complete	src.addr=10.0.1.50:41111 src.workload="netpol-probe" src.namespace="storefront" src.identity="spiffe://cluster.local/ns/storefront/sa/default" dst.addr=10.0.2.60:15008 dst.hbone_addr=10.0.2.60:8080 dst.workload="payments" dst.namespace="payments" dst.identity="spiffe://cluster.local/ns/payments/sa/default" direction="inbound" bytes_sent=0 bytes_recv=0 duration="0ms" error="connection closed due to policy rejection: allow policies exist, but none allow"'
     echo '2026-12-12T10:00:02.100000Z	info	access	connection complete	src.addr=10.0.1.50:41112 src.workload="netpol-probe" src.namespace="storefront" dst.addr=10.0.2.61:15008 dst.workload="other" dst.namespace="storefront" direction="inbound" bytes_sent=5 bytes_recv=5 duration="3ms"'
-    echo '2026-12-12T10:00:03.100000Z	info	access	connection complete	src.addr=10.0.7.7:41113 src.workload="x" src.namespace="elsewhere" dst.addr=10.0.2.60:15008 dst.workload="netpol-target" dst.namespace="payments" direction="inbound" error="connection closed due to policy rejection: allow policies exist, but none allow"'
+    echo '2026-12-12T10:00:03.100000Z	info	access	connection complete	src.addr=10.0.7.7:41113 src.workload="x" src.namespace="elsewhere" dst.addr=10.0.2.60:15008 dst.workload="payments" dst.namespace="payments" direction="inbound" error="connection closed due to policy rejection: allow policies exist, but none allow"'
   } >"$CANNED/ztunnel.log"
   {
     agent_line 10.0.1.50 41001 10.0.2.60 15008 TCP DENY
@@ -782,6 +787,23 @@ Error from server (Forbidden): error when creating "STDIN": admission webhook "v
 TEXT
   cat >"$CANNED/rejection-Deployment-web-in-default.txt" <<'TEXT'
 Error from server (Forbidden): error when creating "STDIN": admission webhook "vpol.validate.kyverno.svc-fail" denied the request: Policy disallow-workloads-in-default failed: CIS-EKSAM-1.1.0 4.5.2: Deployment web-in-default is in the default namespace. Fix: deploy it in a namespace that belongs to its team.
+TEXT
+  # Stub, not recorded: written from the policy's messageExpression
+  # (platform/policies/restrict-platform-image-repositories.yaml); capture at the next session.
+  cat >"$CANNED/rejection-Pod-unlisted-image-probe.txt" <<'TEXT'
+Error from server (Forbidden): error when creating "STDIN": admission webhook "vpol.validate.kyverno.svc-fail" denied the request: Policy restrict-platform-image-repositories failed: CIS-EKSAM-1.1.0 5.1.4: Pod unlisted-image-probe uses an image from a repository not allowed in namespace cert-manager (docker.io/library/busybox:1.37.0). Fix: use an image from the platform allowlist, with its registry written out, or add the repository to restrict-platform-image-repositories.
+TEXT
+  # Stubs, not recorded: `kyverno apply` 1.20.0's messages (2026-12-23); capture at the next session.
+  local team="Error from server: error when creating \"STDIN\": admission webhook \"vpol.validate.kyverno.svc-fail\" denied the request: Policy restrict-team-image-repositories failed: CIS-EKSAM-1.1.0 5.1.4: Deployment"
+  local path=ghcr.io/quantumdancer/k8s-hardening-test/storefront/
+  cat >"$CANNED/rejection-Deployment-untagged-image-probe.txt" <<TEXT
+$team untagged-image-probe uses an image without a sha256 digest (${path}toolbox:main). Fix: append @sha256:<digest> of the published image to the reference.
+TEXT
+  cat >"$CANNED/rejection-Deployment-other-team-image-probe.txt" <<TEXT
+$team other-team-image-probe uses an image outside the path of team storefront (ghcr.io/quantumdancer/k8s-hardening-test/payments/payments:main@sha256:5d007708df629bcb0807506184523f61a9618956e0a6642eff2131d529576837). Fix: use an image the pipeline published under $path, referenced by digest.
+TEXT
+  cat >"$CANNED/rejection-Deployment-foreign-registry-image-probe.txt" <<TEXT
+$team foreign-registry-image-probe uses an image outside the path of team storefront (docker.io/curlimages/curl:8.24.0@sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c). Fix: use an image the pipeline published under $path, referenced by digest.
 TEXT
   # Stub, not recorded: this one is written from the policy's messageExpression
   # (platform/policies/require-no-privilege-escalation.yaml); the first live run of the case it

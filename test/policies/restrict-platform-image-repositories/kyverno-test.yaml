@@ -1,0 +1,87 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: restrict-platform-image-repositories
+policies:
+  - ../../../platform/policies/restrict-platform-image-repositories.yaml
+resources:
+  - resources.yaml
+variables: values.yaml
+results:
+  - policy: restrict-platform-image-repositories
+    isValidatingPolicy: true
+    kind: Pod
+    resources:
+      - cloudflared/cloudflared
+      - istio-system/istiod
+      - istio-system/istio-cni
+      - istio-system/ztunnel
+      - gateway/injected-proxy
+      - cert-manager/controller
+      - cert-manager/digest-only
+      - flux-web/flux-web
+      - flux-operator-bootstrap/bootstrap
+      - default/pause-default
+      - k8sht-evidence-probe/pause-probe
+      - k8sht-evidence-kube-bench/pause-kube-bench
+      - k8sht-evidence-kube-bench/kube-bench
+      - k8sht-evidence-netpol/node-debugger
+      - cloudflared/ingress-probe
+      - k8sht-evidence-flux-web/flux-web-probe
+      - storefront/team-anything
+      - cert-manager/listed-init-and-ephemeral
+    result: pass
+  - policy: restrict-platform-image-repositories
+    isValidatingPolicy: true
+    kind: Deployment
+    resources:
+      - cert-manager/listed-deployment
+      - storefront/team-deployment
+    result: pass
+  - policy: restrict-platform-image-repositories
+    isValidatingPolicy: true
+    kind: Pod
+    resources:
+      - cert-manager/unlisted
+      - cert-manager/alike-organisation
+      - cert-manager/alike-repository
+      - flux-web/alike-chart
+      - cert-manager/alike-registry
+      - cloudflared/no-registry
+      - istio-system/no-registry-istio
+      - cert-manager/pause-outside
+      - cert-manager/curl-outside
+      - default/curl-in-default
+      - istio-system/kube-bench-outside
+      - kube-public/debug-outside
+      - k8sht-evidence-netpol/pause-in-netpol
+      - cert-manager/unlisted-init
+      - cert-manager/unlisted-ephemeral
+    result: fail
+  - policy: restrict-platform-image-repositories
+    isValidatingPolicy: true
+    kind: Deployment
+    resources:
+      - cert-manager/unlisted-deployment
+    result: fail
+checks:
+  - match:
+      policy:
+        kind: ValidatingPolicy
+        metadata:
+          name: restrict-platform-image-repositories
+    assert:
+      "(object.status != 'fail' || object.message.startsWith('CIS-EKSAM-1.1.0 5.1.4: '))": true
+      "(object.status != 'fail' || object.message.contains('. Fix: '))": true
+      "(object.status != 'fail' || object.message.endsWith('.'))": true
+  - match:
+      policy:
+        kind: ValidatingPolicy
+        metadata:
+          name: restrict-platform-image-repositories
+      resource:
+        kind: Pod
+        metadata:
+          name: unlisted
+    assert:
+      "(object.message.contains('(docker.io/library/nginx:1.29.0)'))": true

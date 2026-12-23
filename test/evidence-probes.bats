@@ -116,5 +116,5 @@ judge_probes() {
              and all($limit.min | to_entries[]; total("requests"; .key) >= (.value | quantity))
              and all($limit.max | to_entries[]; total("limits"; .key) <= (.value | quantity)))}]' >"$BATS_TEST_TMPDIR/fits.json"
   cat "$BATS_TEST_TMPDIR/fits.json"
-  jq -e 'length >= 2 and all(.[]; .fits)' "$BATS_TEST_TMPDIR/fits.json"
+  jq -e 'length >= 1 and all(.[]; .fits)' "$BATS_TEST_TMPDIR/fits.json"
 }
