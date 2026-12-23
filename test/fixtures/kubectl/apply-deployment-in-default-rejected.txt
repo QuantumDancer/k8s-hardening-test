@@ -1,0 +1,1 @@
+Error from server: error when creating "STDIN": admission webhook "vpol.validate.kyverno.svc-fail-7ddc4899" denied the request: Policy disallow-workloads-in-default failed: CIS-EKSAM-1.1.0 4.5.2: Deployment web-in-default is in the default namespace. Fix: deploy it in a namespace that belongs to its team.

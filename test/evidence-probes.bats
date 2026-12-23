@@ -81,6 +81,15 @@ judge_probes() {
   [[ "$output" == *"fail: 0"* ]]
 }
 
+@test "every object scripts/mesh-check.sh creates is admitted by every platform policy" {
+  STUB_REACH=example.com K8SHT_MESH_CHECK_POLL_INTERVAL=0 run "$BATS_TEST_DIRNAME/../scripts/mesh-check.sh"
+  echo "$output"
+  ((status == 0))
+  jq -c '.items[]' "$KUBECTL_APPLIED" >"$BATS_TEST_TMPDIR/applied.jsonl"
+  judge_probes <"$BATS_TEST_TMPDIR/applied.jsonl"
+  [[ "$output" == *"fail: 0"* ]]
+}
+
 # The API server stops at the first webhook that denies, so a case two policies reject may name the
 # wrong one. The cases PSA or a CRD schema refuses never reach Kyverno and are left out.
 @test "every dry-run Kyverno is to reject is rejected by the policy it demonstrates and by no other" {
@@ -90,7 +99,9 @@ judge_probes() {
     rejection="$CANNED/rejection-$(jq -r '"\(.kind)-\(.metadata.name)"' <<<"$object").txt"
     [[ "$(<"$rejection")" =~ Policy\ ([a-z-]+)\ failed ]] || continue
     printf '%s\n' "$object" >>"$BATS_TEST_TMPDIR/dry-runs.jsonl"
-    # An image policy needs the registry: here, only that no other policy rejects its case.
+    [[ "$(jq -r .metadata.name <<<"$object")" != untagged-image-probe ]] ||
+      expected+=("restrict-team-image-repositories storefront/Deployment/untagged-image-probe")
+    # An image policy needs the registry; its untagged answer's other refuser is checked above.
     [[ ${BASH_REMATCH[1]} != require-team-image-* ]] || continue
     expected+=("${BASH_REMATCH[1]} $(jq -r '"\(.metadata.namespace // "")/\(.kind)/\(.metadata.name)"' <<<"$object")")
   done <"$KUBECTL_DRY_RUNS"

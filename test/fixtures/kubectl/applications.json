@@ -1,0 +1,90 @@
+{
+  "apiVersion": "v1",
+  "kind": "List",
+  "items": [
+    {
+      "apiVersion": "argoproj.io/v1alpha1",
+      "kind": "Application",
+      "metadata": {
+        "name": "payments",
+        "namespace": "argocd",
+        "uid": "e217337e-7533-4a70-ad94-439beea29076",
+        "resourceVersion": "86854",
+        "finalizers": [
+          "resources-finalizer.argocd.argoproj.io"
+        ]
+      },
+      "spec": {
+        "project": "payments",
+        "source": {
+          "path": ".",
+          "repoURL": "oci://ghcr.io/quantumdancer/k8s-hardening-test-team-payments",
+          "targetRevision": "feat-increment-7-admission"
+        },
+        "destination": {
+          "name": "in-cluster",
+          "namespace": "payments"
+        }
+      },
+      "status": {
+        "sync": {
+          "status": "Synced",
+          "revision": "sha256:95725edcfb607d9c8b4c2dc7f2d0eb54406535da85ca08fd19429340dde558e9",
+          "comparedTo": {
+            "source": {
+              "path": ".",
+              "repoURL": "oci://ghcr.io/quantumdancer/k8s-hardening-test-team-payments",
+              "targetRevision": "feat-increment-7-admission"
+            }
+          }
+        },
+        "health": {
+          "status": "Healthy"
+        },
+        "reconciledAt": "2026-12-23T14:50:03Z"
+      }
+    },
+    {
+      "apiVersion": "argoproj.io/v1alpha1",
+      "kind": "Application",
+      "metadata": {
+        "name": "storefront",
+        "namespace": "argocd",
+        "uid": "a3f6d84d-f09b-473b-ac65-5d87692ca9fc",
+        "resourceVersion": "86793",
+        "finalizers": [
+          "resources-finalizer.argocd.argoproj.io"
+        ]
+      },
+      "spec": {
+        "project": "storefront",
+        "source": {
+          "path": ".",
+          "repoURL": "oci://ghcr.io/quantumdancer/k8s-hardening-test-team-storefront",
+          "targetRevision": "feat-increment-7-admission"
+        },
+        "destination": {
+          "name": "in-cluster",
+          "namespace": "storefront"
+        }
+      },
+      "status": {
+        "sync": {
+          "status": "Synced",
+          "revision": "sha256:981cede5e76cbbb521bffa2e5bbf42df8a62a6e6b0118d63955974e4aa972076",
+          "comparedTo": {
+            "source": {
+              "path": ".",
+              "repoURL": "oci://ghcr.io/quantumdancer/k8s-hardening-test-team-storefront",
+              "targetRevision": "feat-increment-7-admission"
+            }
+          }
+        },
+        "health": {
+          "status": "Healthy"
+        },
+        "reconciledAt": "2026-12-23T14:49:57Z"
+      }
+    }
+  ]
+}

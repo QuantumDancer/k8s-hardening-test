@@ -1,0 +1,319 @@
+{
+  "apiVersion": "v1",
+  "kind": "List",
+  "items": [
+    {
+      "apiVersion": "networking.k8s.aws/v1alpha1",
+      "kind": "ClusterNetworkPolicy",
+      "metadata": {
+        "creationTimestamp": "2026-12-23T12:46:48Z",
+        "finalizers": [
+          "networking.k8s.aws/cnp-resources"
+        ],
+        "generation": 1,
+        "name": "platform-dns",
+        "resourceVersion": "4040",
+        "uid": "8801c100-9385-43c2-89bc-6317e0e6272a"
+      },
+      "spec": {
+        "egress": [
+          {
+            "action": "Accept",
+            "name": "allow-dns",
+            "ports": [
+              {
+                "portNumber": {
+                  "port": 53,
+                  "protocol": "UDP"
+                }
+              },
+              {
+                "portNumber": {
+                  "port": 53,
+                  "protocol": "TCP"
+                }
+              }
+            ],
+            "to": [
+              {
+                "networks": [
+                  "172.20.0.10/32"
+                ]
+              }
+            ]
+          }
+        ],
+        "priority": 10,
+        "subject": {
+          "namespaces": {
+            "matchLabels": {}
+          }
+        },
+        "tier": "Admin"
+      }
+    },
+    {
+      "apiVersion": "networking.k8s.aws/v1alpha1",
+      "kind": "ClusterNetworkPolicy",
+      "metadata": {
+        "creationTimestamp": "2026-12-23T12:46:48Z",
+        "finalizers": [
+          "networking.k8s.aws/cnp-resources"
+        ],
+        "generation": 1,
+        "name": "platform-flux-bootstrap",
+        "resourceVersion": "4041",
+        "uid": "a4fbef96-49c1-4582-b526-ac2e607a6b54"
+      },
+      "spec": {
+        "egress": [
+          {
+            "action": "Accept",
+            "name": "allow-api-server",
+            "ports": [
+              {
+                "portNumber": {
+                  "port": 443,
+                  "protocol": "TCP"
+                }
+              }
+            ],
+            "to": [
+              {
+                "networks": [
+                  "10.0.0.0/18",
+                  "10.0.64.0/18",
+                  "172.20.0.1/32"
+                ]
+              }
+            ]
+          },
+          {
+            "action": "Accept",
+            "name": "allow-ghcr-and-sigstore",
+            "ports": [
+              {
+                "portNumber": {
+                  "port": 443,
+                  "protocol": "TCP"
+                }
+              }
+            ],
+            "to": [
+              {
+                "domainNames": [
+                  "ghcr.io",
+                  "pkg-containers.githubusercontent.com",
+                  "tuf-repo-cdn.sigstore.dev",
+                  "rekor.sigstore.dev"
+                ]
+              }
+            ]
+          },
+          {
+            "action": "Accept",
+            "name": "allow-flux-system",
+            "to": [
+              {
+                "namespaces": {
+                  "matchLabels": {
+                    "kubernetes.io/metadata.name": "flux-system"
+                  }
+                }
+              }
+            ]
+          }
+        ],
+        "ingress": [
+          {
+            "action": "Accept",
+            "from": [
+              {
+                "namespaces": {
+                  "matchLabels": {
+                    "kubernetes.io/metadata.name": "flux-system"
+                  }
+                }
+              }
+            ],
+            "name": "allow-flux-system"
+          }
+        ],
+        "priority": 20,
+        "subject": {
+          "namespaces": {
+            "matchExpressions": [
+              {
+                "key": "kubernetes.io/metadata.name",
+                "operator": "In",
+                "values": [
+                  "flux-system",
+                  "flux-operator-bootstrap"
+                ]
+              }
+            ]
+          }
+        },
+        "tier": "Admin"
+      }
+    },
+    {
+      "apiVersion": "networking.k8s.aws/v1alpha1",
+      "kind": "ClusterNetworkPolicy",
+      "metadata": {
+        "creationTimestamp": "2026-12-23T12:50:21Z",
+        "finalizers": [
+          "networking.k8s.aws/cnp-resources"
+        ],
+        "generation": 1,
+        "labels": {
+          "kustomize.toolkit.fluxcd.io/name": "policies",
+          "kustomize.toolkit.fluxcd.io/namespace": "flux-system"
+        },
+        "name": "platform-pass",
+        "resourceVersion": "6638",
+        "uid": "d5e8fb0b-af76-4ad6-90b6-5aad411fb8a8"
+      },
+      "spec": {
+        "egress": [
+          {
+            "action": "Pass",
+            "name": "pass-to-namespaced-policies",
+            "to": [
+              {
+                "namespaces": {
+                  "matchLabels": {}
+                }
+              },
+              {
+                "networks": [
+                  "0.0.0.0/0"
+                ]
+              }
+            ]
+          }
+        ],
+        "ingress": [
+          {
+            "action": "Pass",
+            "from": [
+              {
+                "namespaces": {
+                  "matchLabels": {}
+                }
+              }
+            ],
+            "name": "pass-to-namespaced-policies"
+          }
+        ],
+        "priority": 100,
+        "subject": {
+          "namespaces": {
+            "matchLabels": {}
+          }
+        },
+        "tier": "Admin"
+      }
+    },
+    {
+      "apiVersion": "networking.k8s.aws/v1alpha1",
+      "kind": "ClusterNetworkPolicy",
+      "metadata": {
+        "creationTimestamp": "2026-12-23T12:50:21Z",
+        "finalizers": [
+          "networking.k8s.aws/cnp-resources"
+        ],
+        "generation": 1,
+        "labels": {
+          "kustomize.toolkit.fluxcd.io/name": "policies",
+          "kustomize.toolkit.fluxcd.io/namespace": "flux-system"
+        },
+        "name": "platform-pod-identity",
+        "resourceVersion": "6643",
+        "uid": "49c4b238-8cd8-4f4f-a173-a758b4e7b7bc"
+      },
+      "spec": {
+        "egress": [
+          {
+            "action": "Accept",
+            "name": "allow-pod-identity-agent",
+            "ports": [
+              {
+                "portNumber": {
+                  "port": 80,
+                  "protocol": "TCP"
+                }
+              }
+            ],
+            "to": [
+              {
+                "networks": [
+                  "169.254.170.23/32"
+                ]
+              }
+            ]
+          }
+        ],
+        "priority": 30,
+        "subject": {
+          "namespaces": {
+            "matchLabels": {
+              "k8s-hardening-test/pod-identity": "enabled"
+            }
+          }
+        },
+        "tier": "Admin"
+      }
+    },
+    {
+      "apiVersion": "networking.k8s.aws/v1alpha1",
+      "kind": "ClusterNetworkPolicy",
+      "metadata": {
+        "creationTimestamp": "2026-12-23T12:50:21Z",
+        "finalizers": [
+          "networking.k8s.aws/cnp-resources"
+        ],
+        "generation": 1,
+        "labels": {
+          "kustomize.toolkit.fluxcd.io/name": "policies",
+          "kustomize.toolkit.fluxcd.io/namespace": "flux-system"
+        },
+        "name": "platform-team-to-platform",
+        "resourceVersion": "6646",
+        "uid": "4656b862-1914-400b-8007-1ad81c18808c"
+      },
+      "spec": {
+        "egress": [
+          {
+            "action": "Deny",
+            "name": "deny-platform-namespaces",
+            "to": [
+              {
+                "namespaces": {
+                  "matchExpressions": [
+                    {
+                      "key": "k8s-hardening-test/namespace-type",
+                      "operator": "NotIn",
+                      "values": [
+                        "team"
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ],
+        "priority": 40,
+        "subject": {
+          "namespaces": {
+            "matchLabels": {
+              "k8s-hardening-test/namespace-type": "team"
+            }
+          }
+        },
+        "tier": "Admin"
+      }
+    }
+  ]
+}

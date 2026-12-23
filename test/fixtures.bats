@@ -17,10 +17,11 @@ recordings() { find "$FIXTURES" -type f -name '*.json' | sort; }
   done < <(recordings)
 }
 
-@test "no recording holds a 12-digit run, which could be an account ID" {
+@test "no recording holds a 12-digit run outside a sha256 digest, which could be an account ID" {
   local file
   while IFS= read -r file; do
-    ! grep -nP '(?<![0-9])[0-9]{12}(?![0-9])' "$file" || { echo "12-digit run in $file" >&2; return 1; }
+    ! sed -E 's/sha256:[0-9a-f]{64}/sha256:/g' "$file" | grep -nP '(?<![0-9])[0-9]{12}(?![0-9])' ||
+      { echo "12-digit run in $file" >&2; return 1; }
   done < <(recordings)
 }
 

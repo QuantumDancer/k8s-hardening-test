@@ -1,0 +1,1 @@
+Error from server: error when creating "STDIN": admission webhook "vpol.validate.kyverno.svc-fail-a80457fe" denied the request: Policy disallow-node-exposing-services failed: OWASP-K8S-2025 K06: Service nodeport-service has type NodePort, which exposes it outside the platform Gateway. Fix: use type ClusterIP and expose the service through the platform Gateway.

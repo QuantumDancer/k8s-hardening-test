@@ -8,13 +8,12 @@ DOMAIN=lab.example.net
 
 PILOT=sha256:15caa91e49ec980a1af89548969ca910463b4741a8877577eb4505e431dd03a5
 CONTROLLER=sha256:9f4f96a33c7774cef24466fcd85031997531a03a8d117f151126baa8d1290dcc
-SOURCE=sha256:bd319b86a104e1e9ead3b72031f6c34effb667d05392e5ac6dda2b3ada53637d
-KYVERNO=sha256:9de49c5416ea536f00a205527197ac048abdf32c5a75d633cd9afff8928f359d
-PAYMENTS=sha256:5d007708df629bcb0807506184523f61a9618956e0a6642eff2131d529576837
+SOURCE=sha256:1405a9e460833df9aff920664243c0df271f42be05e0bf38db31d2b7e9ebbaab
+KYVERNO=sha256:339067e083430e0c97007541bef9cfdbac89bee13f7228772c77ae8aead14b8b
+PAYMENTS=sha256:17e7ce20ae6604da4fd635976b4d92b5ce55d8685b85bf9381bf92f9dafd34a4
 CLOUDFLARED=sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254
 
-# Stub, not recorded: no live run has printed every pod of the cluster yet (capture at the next
-# session). The shape, `imageID` above all, is that of the recorded cloudflared pod.
+# Stub, not recorded: pods for edge cases no run has had, shaped as kubectl/pods-all.json.
 pod() {
   local namespace=$1 container=$2 image=$3 digest=$4 field=${5:-containers}
   local statuses=containerStatuses
@@ -37,14 +36,11 @@ add_pod() {
 }
 
 platform_pods() {
-  {
-    jq -c '.items[]' "$BATS_TEST_DIRNAME/fixtures/kubectl/pods-cloudflared.json"
-    pod istio-system discovery docker.io/istio/pilot:1.32.1-distroless "$PILOT"
-    pod cert-manager cert-manager-controller quay.io/jetstack/cert-manager-controller:v1.21.3 "$CONTROLLER"
-    pod flux-system manager ghcr.io/fluxcd/source-controller:v1.10.3 "$SOURCE"
-    pod kyverno kyverno-pre reg.kyverno.io/kyverno/kyvernopre:v1.20.0 "$KYVERNO" initContainers
-    pod payments app "ghcr.io/quantumdancer/k8s-hardening-test/payments/payments:main@$PAYMENTS" "$PAYMENTS"
-  } | pods
+  jq '.items |= [
+      ("discovery", "cert-manager-controller", "kyverno-pre", "payments", "cloudflared") as $container
+      | first(.[] | select(any(.spec.containers[], .spec.initContainers[]?; .name == $container)))]
+    + [first(.[] | select(.spec.containers[0].image | startswith("ghcr.io/fluxcd/source-controller:")))]' \
+    "$BATS_TEST_DIRNAME/fixtures/kubectl/pods-all.json" >"$BATS_TEST_TMPDIR/pods.json"
 }
 
 setup() {
@@ -110,7 +106,7 @@ signature() { jq -r --arg image "$1" '.[] | select(.image | startswith($image + 
   run_images
   echo "$output"
   ((status == 0))
-  [[ "$(jq -r '.images | length' evidence/trivy/images.json)" == 6 ]]
+  [[ "$(jq -r '.images | length' evidence/trivy/images.json)" == 7 ]]
   [[ "$(grep -c -- '--format json docker.io/istio/pilot@' "$CALLS")" == 1 ]]
   [[ "$(jq -c '.images[] | select(.image | startswith("docker.io/istio/pilot@")) | [.tags, .usedBy, .file]' evidence/trivy/images.json)" == \
     '[["1.32.1-distroless"],["gateway/discovery","istio-system/discovery"],"docker.io_istio_pilot.json"]' ]]
@@ -120,6 +116,16 @@ signature() { jq -r --arg image "$1" '.[] | select(.image | startswith($image + 
   [[ "$(jq -c '[.findings[].severity] | unique' "$result")" == '["HIGH"]' ]]
   [[ "$(jq -c '.findings[0] | keys' "$result")" == '["fixed","id","installed","package","severity","type"]' ]]
   [[ "$(jq -r .database.updatedAt evidence/trivy/images.json)" == 2026-12-23T* ]]
+}
+
+@test "every image of the recorded cluster is scanned and listed, the signed ones verified" {
+  cp "$BATS_TEST_DIRNAME/fixtures/kubectl/pods-all.json" "$BATS_TEST_TMPDIR/pods.json"
+  run_images
+  echo "$output"
+  ((status == 0))
+  [[ "$(jq '.images | length' evidence/trivy/images.json)" == 18 ]]
+  [[ "$(jq -c '[.[].status] | group_by(.) | map([.[0], length])' evidence/cosign/platform-images.json)" == \
+    '[["team image",1],["unsigned",1],["verified",16]]' ]]
 }
 
 @test "an init container's image is scanned and verified like any other" {
@@ -155,7 +161,7 @@ signature() { jq -r --arg image "$1" '.[] | select(.image | startswith($image + 
   [[ "$(signature docker.io/cloudflare/cloudflared .status)" == unsigned ]]
   grep -qF "cosign tree docker.io/cloudflare/cloudflared@$CLOUDFLARED" "$CALLS"
   [[ "$(signature ghcr.io/quantumdancer/k8s-hardening-test/payments/payments .status)" == "team image" ]]
-  [[ "$(jq length evidence/cosign/platform-images.json)" == 6 ]]
+  [[ "$(jq length evidence/cosign/platform-images.json)" == 7 ]]
 }
 
 @test "a signed image with no signer named for it fails the run" {
@@ -198,7 +204,7 @@ signature() { jq -r --arg image "$1" '.[] | select(.image | startswith($image + 
   ((status == 0))
   [[ "$(grep -c -- '--download-db-only' "$CALLS")" == 1 ]]
   [[ "$(head -1 "$CALLS")" == "trivy image --download-db-only"* ]]
-  [[ "$(grep -c -- '--cache-backend memory --skip-db-update' "$CALLS")" == 6 ]]
+  [[ "$(grep -c -- '--cache-backend memory --skip-db-update' "$CALLS")" == 7 ]]
 }
 
 @test "scans run in parallel, and no more than the limit at once" {

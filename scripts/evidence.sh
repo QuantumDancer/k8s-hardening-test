@@ -278,8 +278,6 @@ capability_access=$(jq -s "$jq_defs"'
     else error("the Argo CD capability'"'"'s access is not as the tenancy contract says (ADR 0006): \($wrong | join("; "))") end' <<<"$capability_answers")
 evidence_write kubectl/argocd-capability-access.json <<<"$capability_access"
 
-# `status.sync.revision` is assumed to be an `oci://` source's manifest digest: confirm on the first live run.
-#
 # Controls: OWASP-K8S-2025 K04, OWASP-K8S-2025 K02
 applications_json=$(kubectl_session get applications.argoproj.io -n argocd -o json)
 applications=$(jq "$jq_defs"'
@@ -403,12 +401,15 @@ classification_labels='{"k8s-hardening-test/namespace-type": "platform", "k8s-ha
 # Controls: OWASP-K8S-2025 K01, OWASP-K8S-2025 K06, OWASP-K8S-2025 K07, CIS-EKSAM-1.1.0 4.5.2
 dry_run_cases=()
 dry_run_rejection() {
-  local case_name=$1 expected=$2 manifest=$3 message
+  local case_name=$1 expected=$2 manifest=$3 message alternative matched=
   if message=$(kubectl_session apply --dry-run=server -f - <<<"$manifest" 2>&1); then
     echo "evidence.sh: the dry-run '$case_name' was admitted, not rejected; nothing was written for the dry-runs." >&2
     exit 1
   fi
-  if [[ "$message" != *"$expected"* ]]; then
+  for alternative in "$expected" "${@:4}"; do
+    [[ "$message" != *"$alternative"* ]] || matched=1
+  done
+  if [[ -z "$matched" ]]; then
     echo "evidence.sh: the dry-run '$case_name' was rejected without '$expected' in the message, so it does not demonstrate that control; nothing was written for the dry-runs. Message: $message" >&2
     exit 1
   fi
@@ -745,10 +746,19 @@ team_image_case() {
   local case_name=$1 name=$2 reason=$3 image=$4
   dry_run_rejection "a Deployment with $case_name in a team namespace" \
     "Policy restrict-team-image-repositories failed: CIS-EKSAM-1.1.0 5.1.4: Deployment $name uses an image $reason" \
-    "$(team_deployment "$name" '{"serviceAccountName": "evidence-probe"}' "$bounded_resources" '' "$image")"
+    "$(team_deployment "$name" '{"serviceAccountName": "evidence-probe"}' "$bounded_resources" '' "$image")" \
+    "${@:5}"
 }
 other_team_image=$(jq -er '.spec.containers[0].image' <<<"$identity_pod_json")
-team_image_case "an image without a digest" untagged-image-probe "without a sha256 digest" "${toolbox_image%@*}"
+# The image policies refuse an untagged digest too (`verifyDigest: true`, ADR 0012), and the API
+# server reports whichever webhook answers first, so either refusal demonstrates the control.
+untagged_image=${toolbox_image%@*}
+untagged_refusals=()
+for predicate in provenance sbom test-result vulnerability-scan; do
+  untagged_refusals+=("Policy require-team-image-$predicate failed: image $untagged_image does not have a digest")
+done
+team_image_case "an image without a digest" untagged-image-probe "without a sha256 digest" "$untagged_image" \
+  "${untagged_refusals[@]}"
 team_image_case "the other team's image" other-team-image-probe "outside the path of team storefront" "$other_team_image"
 team_image_case "an image from a disallowed registry" foreign-registry-image-probe "outside the path of team storefront" "$session_curl_image"
 # An attestation's own manifest: in the team's path, and nothing attests it.

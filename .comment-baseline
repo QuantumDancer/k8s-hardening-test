@@ -172,13 +172,13 @@
 2 test/confidentiality-hooks.bats
 3 test/control-cross-check.bats
 13 test/evidence.bats
-60 test/evidence-harness.sh
+54 test/evidence-harness.sh
 13 test/evidence-probes.bats
 3 test/fixtures.bats
 9 test/flux-sync.bats
 2 test/gh-text-scan.bats
 4 test/gitleaks-allowlist.bats
-3 test/image-evidence.bats
+2 test/image-evidence.bats
 1 test/image-latest-attempt.bats
 2 test/image-push.bats
 2 test/image-rescan.bats
