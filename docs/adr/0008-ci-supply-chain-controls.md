@@ -55,3 +55,13 @@ which already rejects an artifact that another branch's run pushed under this br
 - **Dependabot**: native, but does not track Flux `HelmRelease`s, Terragrunt sources or `mise.toml`.
 - **StepSecurity harden-runner**: another third party with runner-level access, for egress audit
   this repo does not need.
+
+As amended in increment 7's grilling (#36), team images are signed by a reusable workflow of their
+own, `publish-image.yml`, separate from `publish.yml`, which signs the platform and team artifacts
+(ADR 0012 has the reason). Its publish job holds `packages: write`, `id-token: write` and
+`attestations: write`; `artifact-metadata: write` is dropped, because it has no effect on a
+repository a user owns. A pull request that touches a team's source builds, tests and scans the
+image without publishing it. This is a required check, reported by a summary job that always runs,
+so that a pull request without image changes does not wait for a skipped job. The build job creates
+its BuildKit builder with `docker buildx create` from an image pinned by digest, which keeps
+`docker/setup-buildx-action` off the list of allowed actions.

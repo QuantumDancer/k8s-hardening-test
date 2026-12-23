@@ -64,8 +64,9 @@ test result), checked at admission; distinct from **evidence**, which is about a
 _Avoid_: signature, certificate, scan report
 
 **Toolbox**:
-An attested **product team** image holding shell tools, attached to a running workload only to
-produce **evidence**; never deployed as a workload of its own.
+An attested **product team** image holding shell tools, run only by the **platform** to produce
+**evidence**: attached to a running workload, or as a short-lived probe pod. Never part of a team's
+deploy manifests.
 _Avoid_: debug image, attacker pod, sidecar
 
 ## Ownership
