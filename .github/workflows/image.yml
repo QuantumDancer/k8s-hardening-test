@@ -1,4 +1,4 @@
-# Only `publish` holds write and signing rights, on a push to `main`, and it calls
+# Only `publish` and `rescan-sign` hold write and signing rights, on `main`, and they call
 # publish-image.yml; every other job reads only (ADR 0008).
 #
 # Per image, the jobs hand on the workflow artifacts `layout-<slug>` (OCI layout), `scan-<slug>`
@@ -12,6 +12,10 @@ on:
   pull_request:
   push:
     branches: [main]
+  # Weekly, because admission accepts a scan for 7 days (ADR 0012).
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
 
 permissions: {}
 
@@ -23,10 +27,12 @@ concurrency:
 
 env:
   MISE_LOCKED: "1"
+  IMAGE_REPOSITORY: ghcr.io/quantumdancer/k8s-hardening-test
 
 jobs:
   changes:
     name: changes
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -154,10 +160,92 @@ jobs:
       image: ${{ matrix.image.name }}
       slug: ${{ matrix.image.slug }}
 
+  # The rescan reads and signs `main` only; a dispatch on another branch fails in `image`.
+  rescan-select:
+    name: rescan-select
+    if: >-
+      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+      && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      images: ${{ steps.select.outputs.images }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+        with:
+          install_args: jq oras
+      - name: Log in to GHCR
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: oras login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<<"$GITHUB_TOKEN"
+      - id: select
+        run: |
+          images=$(scripts/rescan-images.sh)
+          echo "images=$images" | tee -a "$GITHUB_OUTPUT"
+
+  # A leg that fails uploads nothing, so its `rescan-sign` leg has nothing to sign and fails too.
+  rescan-scan:
+    name: rescan-scan
+    needs: rescan-select
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ${{ fromJSON(needs.rescan-select.outputs.images) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+        with:
+          install_args: trivy jq oras
+      - name: Log in to GHCR
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: oras login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<<"$GITHUB_TOKEN"
+      - env:
+          IMAGE: ${{ matrix.image.name }}
+          DIGEST: ${{ matrix.image.digest }}
+        run: scripts/image-rescan.sh "$IMAGE" "$DIGEST" result
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: scan-${{ matrix.image.slug }}
+          path: result
+          if-no-files-found: error
+
+  # `!cancelled()`: one failed scan leg fails `rescan-scan` as a whole, and the images that passed
+  # must still be signed.
+  rescan-sign:
+    name: rescan-sign
+    needs: [rescan-select, rescan-scan]
+    if: ${{ !cancelled() && needs.rescan-select.result == 'success' }}
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ${{ fromJSON(needs.rescan-select.outputs.images) }}
+    uses: $/.github/workflows/publish-image.yml
+    with:
+      image: ${{ matrix.image.name }}
+      slug: ${{ matrix.image.slug }}
+      digest: ${{ matrix.image.digest }}
+
   # The required check. `always()`, because a skipped required check counts as passed.
   image:
     name: image
-    needs: [changes, build, test, scan, publish]
+    needs: [changes, build, test, scan, publish, rescan-select, rescan-scan, rescan-sign]
     if: always()
     runs-on: ubuntu-latest
     permissions:
@@ -172,4 +260,5 @@ jobs:
       - env:
           NEEDS: ${{ toJSON(needs) }}
           PUBLISHES: ${{ github.event_name == 'push' }}
+          RESCANS: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
         run: scripts/image-verdict.sh

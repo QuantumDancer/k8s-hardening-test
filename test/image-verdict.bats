@@ -5,9 +5,11 @@ VERDICT="$BATS_TEST_DIRNAME/../scripts/image-verdict.sh"
 
 verdict() {
   NEEDS=$(jq -nc --arg images "$2" --arg c "$1" --arg b "$3" --arg t "$4" --arg s "$5" --arg p "${6:-skipped}" \
+    --arg rl "${SELECT:-skipped}" --arg rs "${RESCAN:-skipped}" --arg rp "${SIGN:-skipped}" \
     '{changes: {result: $c, outputs: {images: $images}},
-      build: {result: $b}, test: {result: $t}, scan: {result: $s}, publish: {result: $p}}') \
-    PUBLISHES=${PUBLISHES:-false} run "$VERDICT"
+      build: {result: $b}, test: {result: $t}, scan: {result: $s}, publish: {result: $p},
+      "rescan-select": {result: $rl}, "rescan-scan": {result: $rs}, "rescan-sign": {result: $rp}}') \
+    PUBLISHES=${PUBLISHES:-false} RESCANS=${RESCANS:-false} run "$VERDICT"
 }
 
 @test "passes when every job succeeded" {
@@ -50,4 +52,29 @@ verdict() {
     PUBLISHES=true verdict success '[{"name":"a/a"}]' success success success "$result"
     ((status != 0))
   done
+}
+
+rescan_verdict() {
+  SELECT=$1 RESCAN=$2 SIGN=$3 RESCANS=true verdict skipped '' skipped skipped skipped
+}
+
+@test "a rescan passes only when every image was selected, scanned and signed" {
+  rescan_verdict success success success
+  ((status == 0))
+  rescan_verdict success failure failure
+  ((status != 0))
+  rescan_verdict success success failure
+  ((status != 0))
+  rescan_verdict failure skipped skipped
+  ((status != 0))
+}
+
+@test "a rescan that did not run, as on a dispatch of another branch, fails" {
+  rescan_verdict skipped skipped skipped
+  ((status != 0))
+}
+
+@test "fails when a pull request or push ran a rescan job" {
+  SELECT=success RESCAN=success SIGN=success verdict success '[]' skipped skipped skipped
+  ((status != 0))
 }

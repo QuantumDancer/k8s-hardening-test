@@ -433,3 +433,21 @@ check an anonymous read:
 ```sh
 DOCKER_CONFIG=$(mktemp -d) oras resolve ghcr.io/quantumdancer/k8s-hardening-test/<team>/<image>:main
 ```
+
+**The weekly rescan** (`image.yml`, Mondays) scans each own image that a deploy manifest under
+`teams/*/deploy/` or `teams/toolbox-image` names, and what each image's `main` tag points at, and
+attests a fresh vulnerability result to each one that passes. An image that fails, or has no
+readable `main` tag (never published), gets none and makes the run fail. Run it by hand:
+
+```sh
+gh workflow run image.yml --ref main
+```
+
+- **After GitHub paused the schedule** (60 days without repository activity, which disables the
+  whole workflow, the required `image` check included): first `gh workflow enable image.yml`.
+- **After a rollback** to an older digest, once the rollback is merged: that digest was not
+  rescanned while nothing named it.
+
+`teams/toolbox-image` says which toolbox digest the evidence run uses, as one line,
+`ghcr.io/quantumdancer/k8s-hardening-test/storefront/toolbox:main@sha256:<digest>`. Until the file
+exists, only the toolbox's `main` tag is rescanned.

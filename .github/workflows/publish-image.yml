@@ -81,6 +81,8 @@ jobs:
         env:
           IMAGE: ${{ inputs.image }}
           PUBLISHED: ${{ inputs.digest }}
+          # `schedule` payloads carry it too: a scheduled run of a public repository signed with
+          # Public Good Sigstore (bytedance/deer-flow run 50841671050, read 2026-12-23).
           REPOSITORY_VISIBILITY: ${{ github.event.repository.visibility }}
         run: scripts/image-push.sh "$IMAGE" "$RUNNER_TEMP/image" "$PUBLISHED" >>"$GITHUB_OUTPUT"
 
