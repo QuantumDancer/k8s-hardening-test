@@ -150,6 +150,7 @@
 13 scripts/state-passphrase.sh
 61 scripts/stop.sh
 2 .shellcheckrc
+1 teams/payments/deploy/payments-deployment.yaml
 4 teams/payments/src/main.go
 4 teams/payments/src/test.sh
 3 teams/storefront/src/toolbox/Dockerfile

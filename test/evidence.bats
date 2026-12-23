@@ -745,6 +745,15 @@ setup_file() { share_default_run; }
   [[ "$(jq -c '.[] | select(.case | startswith("a Deployment that opts out")) | .request.metadata.labels // "none"' "$rejections")" == '"none"' ]]
 }
 
+@test "every dry-run with a container in a team namespace names the attested toolbox, so image admission rejects none of them" {
+  default_run
+  ((status == 0))
+  local images
+  images=$(jq -r 'select(.metadata.namespace | IN("storefront", "payments")) | (.spec.template.spec // .spec).containers[]?.image' "$KUBECTL_DRY_RUNS")
+  [[ "$(wc -l <<<"$images")" -ge 5 ]]
+  [[ "$(sort -u <<<"$images")" == "$(<"$BATS_TEST_DIRNAME/../teams/toolbox-image")" ]]
+}
+
 @test "each team's lead and developer are asked the same questions of both team namespaces, and the answers must match the tenancy contract" {
   default_run
   ((status == 0))
@@ -1064,31 +1073,52 @@ TEXT
   [[ "$namespace" == '{"pod-security.kubernetes.io/enforce":"privileged","pod-security.kubernetes.io/enforce-version":"latest","k8s-hardening-test/namespace-type":"platform","k8s-hardening-test/owner":"platform-engineering"}' ]]
 }
 
-@test "the probe and its target run as a token-less ServiceAccount of their own, removed with them, never as the default one" {
+@test "the probe runs as a token-less ServiceAccount of its own, removed with it, never as the default one" {
   default_run
   ((status == 0))
-  [[ "$(jq -r '.items[] | select(.kind == "Pod" and (.metadata.namespace | IN("storefront", "payments"))) | .spec.serviceAccountName' "$KUBECTL_APPLIED")" == $'evidence-probe\nevidence-probe' ]]
+  [[ "$(jq -r '.items[] | select(.kind == "Pod" and (.metadata.namespace | IN("storefront", "payments"))) | .spec.serviceAccountName' "$KUBECTL_APPLIED")" == evidence-probe ]]
   [[ "$(jq -r '.items[] | select(.kind == "ServiceAccount") | "\(.metadata.namespace)/\(.metadata.name) \(.automountServiceAccountToken)"' "$KUBECTL_APPLIED")" == \
-    $'storefront/evidence-probe false\npayments/evidence-probe false' ]]
+    "storefront/evidence-probe false" ]]
   grep -q -- "--context k8sht delete serviceaccount evidence-probe -n storefront" "$KUBECTL_CALLS"
-  grep -q -- "--context k8sht delete serviceaccount evidence-probe -n payments" "$KUBECTL_CALLS"
 }
 
-@test "the probe and its target meet PSA restricted in their team namespaces, on the product pool, with images pinned by digest" {
+@test "the probe is the attested toolbox in storefront, meeting PSA restricted on the product pool, and the only pod the run starts in a team namespace" {
   default_run
   ((status == 0))
   local pods
   pods=$(jq -c '.items[] | select(.kind == "Pod" and (.metadata.namespace | IN("storefront", "payments")))' "$KUBECTL_APPLIED")
-  [[ "$(jq -r '"\(.metadata.namespace)/\(.metadata.name)"' <<<"$pods")" == $'storefront/netpol-probe\npayments/netpol-target' ]]
-  jq -e -s 'all(.[];
-      .spec.nodeSelector["karpenter.sh/nodepool"] == "product"
+  [[ "$(jq -r '"\(.metadata.namespace)/\(.metadata.name)"' <<<"$pods")" == storefront/netpol-probe ]]
+  [[ "$(jq -r '.spec.containers[].image' <<<"$pods")" == "$(<"$BATS_TEST_DIRNAME/../teams/toolbox-image")" ]]
+  jq -e '.spec.nodeSelector["karpenter.sh/nodepool"] == "product"
       and .spec.automountServiceAccountToken == false
       and .spec.securityContext.runAsNonRoot == true
+      and .spec.securityContext.runAsUser == 65532
       and .spec.securityContext.seccompProfile.type == "RuntimeDefault"
       and all(.spec.containers[];
-        (.image | test("@sha256:[0-9a-f]{64}$"))
-        and .securityContext.allowPrivilegeEscalation == false
-        and .securityContext.capabilities.drop == ["ALL"]))' <<<"$pods" >/dev/null
+        .securityContext.allowPrivilegeEscalation == false
+        and .securityContext.capabilities.drop == ["ALL"])' <<<"$pods" >/dev/null
+}
+
+@test "the probe calls the payments Deployment's pod, which the run leaves in place" {
+  default_run
+  ((status == 0))
+  grep -q -- "exec netpol-probe -n storefront -- curl .* http://10.0.2.60:8080/" "$KUBECTL_CALLS"
+  run ! grep -e "delete pod payments-" -e "delete deployment" -e "netpol-target" "$KUBECTL_CALLS"
+}
+
+@test "a payments pod that ztunnel does not redirect fails the run before anything is written for the probe" {
+  STUB_UNMESHED=payments run "$UNREDACTED"
+  ((status != 0))
+  [[ "$output" == *"payments/payments-5d9c7f8b6d-x7k2p is not redirected to ztunnel"* ]]
+  [[ ! -e "$REPO/evidence/network-policy/segmentation-probe.json" ]]
+}
+
+@test "a toolbox image that is not named by digest fails the run before it touches the cluster" {
+  echo "ghcr.io/quantumdancer/k8s-hardening-test/storefront/toolbox:main" >"$REPO/teams/toolbox-image"
+  run "$UNREDACTED"
+  ((status != 0))
+  [[ "$output" == *"teams/toolbox-image"* ]]
+  [[ ! -s "$KUBECTL_CALLS" ]]
 }
 
 @test "the Admin rules are exported as the cluster holds them, the platform's only, without status or metadata noise" {
@@ -1262,35 +1292,48 @@ TEXT
   [[ "$(jq -r '[.[] | .persona] | unique | join(",")' "$access")" == "payments-developer,payments-lead,storefront-developer,storefront-lead" ]]
 }
 
-@test "the smoke Job's caller identity is exported: the payments role, the account redacted, the session name left out" {
+@test "payments' caller identity is exported from its log: the payments role, the account redacted, the session name left out" {
   default_run
   ((status == 0))
-  grep -q -- "--context k8sht wait --for=condition=Complete job/pod-identity-smoke -n payments" "$KUBECTL_CALLS"
+  grep -q -- "--context k8sht wait --for=condition=Available deployment/payments -n payments" "$KUBECTL_CALLS"
+  grep -q -- "--context k8sht logs payments-5d9c7f8b6d-x7k2p -n payments" "$KUBECTL_CALLS"
   local identity="$REPO/evidence/aws/pod-identity-caller-identity.json"
-  [[ "$(jq -r '"\(.job) \(.serviceAccount) \(.role) \(.arn)"' "$identity")" == \
-    "payments/pod-identity-smoke payments k8sht-payments-payments arn:aws:sts::<sandbox-account-id>:assumed-role/k8sht-payments-payments/<session>" ]]
-  [[ "$(cat "$identity")" != *eks-k8sht-pod-identity-smoke* ]]
-  run ! grep -e "$ACCOUNT" "$identity"
+  [[ "$(jq -r '"\(.deployment) \(.serviceAccount) \(.role) \(.arn)"' "$identity")" == \
+    "payments/payments payments k8sht-payments-payments arn:aws:sts::<sandbox-account-id>:assumed-role/k8sht-payments-payments/<session>" ]]
+  run ! grep -e "$ACCOUNT" -e eks-k8sht-payments -e AROAEXAMPLE "$identity"
 }
 
-@test "the smoke Job is re-run for the evidence, since a finished pod goes with its consolidated node" {
-  default_run
-  ((status == 0))
-  local delete create complete
-  delete=$(grep -n -- "--context k8sht delete job/pod-identity-smoke -n payments" "$KUBECTL_CALLS" | cut -d: -f1)
-  create=$(grep -n -- "--context k8sht wait --for=create job/pod-identity-smoke -n payments" "$KUBECTL_CALLS" | cut -d: -f1)
-  complete=$(grep -n -- "--context k8sht wait --for=condition=Complete job/pod-identity-smoke -n payments" "$KUBECTL_CALLS" | cut -d: -f1)
-  ((delete < create && create < complete))
+@test "a log without a caller identity line fails the run, saying how to get a fresh one, and writes no file" {
+  echo '{"level":"INFO","msg":"something else"}' >"$CANNED/payments.log"
+  run "$UNREDACTED"
+  ((status != 0))
+  [[ "$output" == *"payments-5d9c7f8b6d-x7k2p holds no 'caller identity' line"* ]]
+  [[ "$output" == *"delete pod -l app=payments -n payments"* ]]
+  [[ ! -e "$REPO/evidence/aws/pod-identity-caller-identity.json" ]]
 }
 
-@test "a smoke Job that ran as another role, or printed no identity, fails the run and writes no file" {
-  sed -i 's|assumed-role/k8sht-payments-payments|assumed-role/k8sht-node|' "$CANNED/pod-identity-smoke.log"
+@test "a failed identity call in the log fails the run with the service's error, and writes no file" {
+  echo '{"level":"ERROR","msg":"caller identity","error":"get identity: get credentials: failed to refresh"}' >"$CANNED/payments.log"
+  run "$UNREDACTED"
+  ((status != 0))
+  [[ "$output" == *"failed to refresh"* ]]
+  [[ "$output" == *"delete pod -l app=payments -n payments"* ]]
+  [[ ! -e "$REPO/evidence/aws/pod-identity-caller-identity.json" ]]
+}
+
+@test "a payments pod that called as another role fails the run and writes no file" {
+  sed -i 's|assumed-role/k8sht-payments-payments|assumed-role/k8sht-node|' "$CANNED/payments.log"
   run "$UNREDACTED"
   ((status != 0))
   [[ "$output" == *"k8sht-payments-payments"* ]]
   [[ ! -e "$REPO/evidence/aws/pod-identity-caller-identity.json" ]]
-  echo 'Unable to locate credentials. You can configure credentials by running "aws configure".' >"$CANNED/pod-identity-smoke.log"
+}
+
+@test "without a ready payments pod the run fails instead of reading a terminating one's log" {
+  jq '.items[0].metadata.deletionTimestamp = "2026-12-23T12:00:00Z"' "$CANNED/payments-pods.json" >"$CANNED/payments-pods.tmp"
+  mv "$CANNED/payments-pods.tmp" "$CANNED/payments-pods.json"
   run "$UNREDACTED"
   ((status != 0))
+  [[ "$output" == *"no ready payments pod"* ]]
   [[ ! -e "$REPO/evidence/aws/pod-identity-caller-identity.json" ]]
 }

@@ -2,14 +2,14 @@
 apiVersion: networking.k8s.aws/v1alpha1
 kind: ApplicationNetworkPolicy
 metadata:
-  name: pod-identity-smoke-egress
+  name: payments-egress
   namespace: payments
   annotations:
     argocd.argoproj.io/sync-wave: "-1"
 spec:
   podSelector:
     matchLabels:
-      app: pod-identity-smoke
+      app: payments
   policyTypes:
     - Egress
   egress:

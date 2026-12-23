@@ -19,6 +19,13 @@ source "$script_dir/session-lib.sh"
 repo_root=$(dirname "$evidence_root")
 session_cloudflare_guard evidence.sh
 
+# Admission takes only attested images in the team namespaces (ADR 0015).
+toolbox_image=$(<"$repo_root/teams/toolbox-image")
+if [[ ! "$toolbox_image" =~ @sha256:[0-9a-f]{64}$ ]]; then
+  echo "evidence.sh: teams/toolbox-image does not name an image by digest: $toolbox_image" >&2
+  exit 1
+fi
+
 cleanup_files=()
 probe_started=
 segmentation_started=
@@ -48,7 +55,7 @@ on_exit() {
     status=1
   fi
   if [[ -n "$segmentation_started" ]] && ! delete_segmentation_objects; then
-    echo "evidence.sh: the segmentation probe's pods or the ordering rules may be left behind; delete them with: kubectl --context $session_cluster delete pod $segmentation_probe_pod -n $segmentation_probe_namespace; kubectl --context $session_cluster delete pod $segmentation_target_pod -n $segmentation_target_namespace; kubectl --context $session_cluster delete clusternetworkpolicies.networking.k8s.aws $ordering_accept_policy $ordering_deny_policy" >&2
+    echo "evidence.sh: the segmentation probe's pods or the ordering rules may be left behind; delete them with: kubectl --context $session_cluster delete pod $segmentation_probe_pod -n $segmentation_probe_namespace; kubectl --context $session_cluster delete clusternetworkpolicies.networking.k8s.aws $ordering_accept_policy $ordering_deny_policy" >&2
     status=1
   fi
   if [[ -n "$probe_started" ]] && ! delete_probe_namespace; then
@@ -278,19 +285,34 @@ applications=$(jq "$jq_defs"'
     else $apps end' <<<"$applications_json")
 evidence_write kubectl/argocd-applications.json <<<"$applications"
 
+# A terminating pod can still report Ready.
+payments_pod() {
+  local pods
+  kubectl_session wait --for=condition=Available deployment/payments -n payments --timeout=5m >&2
+  pods=$(kubectl_session get pods -n payments -l app=payments -o json)
+  jq -e 'first(.items[] | select(.metadata.deletionTimestamp == null and any(.status.conditions[]?; .type == "Ready" and .status == "True")))' <<<"$pods" ||
+    { echo "evidence.sh: there is no ready payments pod in payments." >&2; return 1; }
+}
+
 # Controls: OWASP-K8S-2025 K08
-pod_identity_job=pod-identity-smoke
 pod_identity_role=k8sht-payments-payments
-# Auto Mode consolidates the node a finished Job ran on, and its pod and log go with it (seen live
-# 2026-12-22), so the Job runs again: Argo CD's self-heal recreates it within seconds.
-kubectl_session delete "job/$pod_identity_job" -n payments --wait=true
-kubectl_session wait --for=create "job/$pod_identity_job" -n payments --timeout=3m
-kubectl_session wait --for=condition=Complete "job/$pod_identity_job" -n payments --timeout=5m
-pod_identity_log=$(kubectl_session logs "job/$pod_identity_job" -n payments)
-pod_identity_caller=$(jq -n --arg job "payments/$pod_identity_job" --arg role "$pod_identity_role" --argjson caller "$pod_identity_log" '
-  if ($caller.Arn | test(":assumed-role/" + $role + "/[^/]+$")) then
-    {job: $job, serviceAccount: "payments", role: $role, arn: ($caller.Arn | sub("/[^/]+$"; "/<session>"))}
-  else error("the smoke Job did not run as the \($role) role: its caller is \($caller.Arn)") end')
+identity_pod_json=$(payments_pod)
+identity_pod=$(jq -r '.metadata.name' <<<"$identity_pod_json")
+payments_log=$(kubectl_session logs "$identity_pod" -n payments)
+identity_line=$(jq -Rsc '[split("\n")[] | fromjson? | select(type == "object" and .msg == "caller identity")] | last // empty' <<<"$payments_log")
+identity_retry="Delete the pod (kubectl --context $session_cluster delete pod -l app=payments -n payments), let the Deployment replace it, and run this again."
+if [[ -z "$identity_line" ]]; then
+  echo "evidence.sh: the log of payments/$identity_pod holds no 'caller identity' line. $identity_retry" >&2
+  exit 1
+fi
+if identity_error=$(jq -er '.error // empty' <<<"$identity_line"); then
+  echo "evidence.sh: payments/$identity_pod logged a failed caller identity call: $identity_error. $identity_retry" >&2
+  exit 1
+fi
+pod_identity_caller=$(jq --arg role "$pod_identity_role" '
+  if (.arn | test(":assumed-role/" + $role + "/[^/]+$")) then
+    {deployment: "payments/payments", serviceAccount: "payments", role: $role, arn: (.arn | sub("/[^/]+$"; "/<session>"))}
+  else error("payments did not run as the \($role) role: its caller is \(.arn)") end' <<<"$identity_line")
 evidence_write aws/pod-identity-caller-identity.json <<<"$pod_identity_caller"
 
 projects_json=$(kubectl_session get appprojects.argoproj.io -n argocd -o json)
@@ -648,14 +670,14 @@ anp_case "an ApplicationNetworkPolicy named platform-egress in a team namespace"
 team_deployment() {
   local labels=${4:-}
   [[ -n "$labels" ]] || labels='{}'
-  jq -nc --arg name "$1" --argjson pod "$2" --argjson resources "$3" --argjson labels "$labels" '{
+  jq -nc --arg name "$1" --argjson pod "$2" --argjson resources "$3" --argjson labels "$labels" --arg image "$toolbox_image" '{
     apiVersion: "apps/v1", kind: "Deployment",
     metadata: {name: $name, namespace: "storefront"},
     spec: {replicas: 1, selector: {matchLabels: {app: $name}}, template: {
       metadata: {labels: ({app: $name} + $labels)},
       spec: ({
         securityContext: {runAsNonRoot: true, runAsUser: 65535, seccompProfile: {type: "RuntimeDefault"}},
-        containers: [{name: "app", image: "registry.k8s.io/pause:3.10.1",
+        containers: [{name: "app", image: $image,
           securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: ["ALL"]}}} + $resources]
       } + $pod)}}}'
 }
@@ -710,24 +732,22 @@ for resource in peerauthentications authorizationpolicies; do
       | sort_by(.namespace, .name)' <<<"$mesh_json" | evidence_write "kubectl/$resource.json"
 done
 
-# The target is the pause container, which listens on nothing: a call that reaches it is refused at
-# once, one the policy drops times out, and that difference is what the verdicts below read. The
-# agent identifies a bare pod by its namespace and the part of its name before the last hyphen
-# (EKS user guide, networking/cni-network-policy.adoc), so the two names differ from every other
-# pod's in their namespaces.
+# The target is the payments service, which listens on 8080: a call that reaches it gets an answer,
+# one the mesh refuses fails at once, one the policy drops times out, and those differences are what
+# the verdicts below read. The agent identifies a bare pod by its namespace and the part of its name
+# before the last hyphen (EKS user guide, networking/cni-network-policy.adoc), so the probe's name
+# differs from every other pod's in its namespace.
 segmentation_probe_namespace=storefront
 segmentation_target_namespace=payments
 segmentation_probe_pod=netpol-probe
-segmentation_target_pod=netpol-target
+segmentation_target_workload=payments
 segmentation_service_account=evidence-probe
 ordering_accept_policy=evidence-ordering-accept
 ordering_deny_policy=evidence-ordering-deny
 delete_segmentation_objects() {
   kubectl_session delete clusternetworkpolicies.networking.k8s.aws "$ordering_accept_policy" "$ordering_deny_policy" --ignore-not-found &&
     kubectl_session delete pod "$segmentation_probe_pod" -n "$segmentation_probe_namespace" --ignore-not-found --wait=true --timeout=5m &&
-    kubectl_session delete pod "$segmentation_target_pod" -n "$segmentation_target_namespace" --ignore-not-found --wait=true --timeout=5m &&
-    kubectl_session delete serviceaccount "$segmentation_service_account" -n "$segmentation_probe_namespace" --ignore-not-found &&
-    kubectl_session delete serviceaccount "$segmentation_service_account" -n "$segmentation_target_namespace" --ignore-not-found
+    kubectl_session delete serviceaccount "$segmentation_service_account" -n "$segmentation_probe_namespace" --ignore-not-found
 }
 
 segmentation_started=1
@@ -735,22 +755,17 @@ segmentation_started=1
   jq -n --argjson classification "$classification_labels" --arg netpol_namespace "$netpol_namespace" '{
     apiVersion: "v1", kind: "Namespace",
     metadata: {name: $netpol_namespace, labels: ({"pod-security.kubernetes.io/enforce": "privileged", "pod-security.kubernetes.io/enforce-version": "latest"} + $classification)}}'
-  for namespace in "$segmentation_probe_namespace" "$segmentation_target_namespace"; do
-    jq -n --arg name "$segmentation_service_account" --arg namespace "$namespace" \
-      '{apiVersion: "v1", kind: "ServiceAccount", metadata: {name: $name, namespace: $namespace}, automountServiceAccountToken: false}'
-  done
-  session_restricted_pod "$segmentation_probe_pod" "$segmentation_probe_namespace" "$session_curl_image" 100 '["sleep", "3600"]' |
-    jq --arg sa "$segmentation_service_account" '.spec.serviceAccountName = $sa'
-  session_restricted_pod "$segmentation_target_pod" "$segmentation_target_namespace" "$pause_image" 65535 null |
+  jq -n --arg name "$segmentation_service_account" --arg namespace "$segmentation_probe_namespace" \
+    '{apiVersion: "v1", kind: "ServiceAccount", metadata: {name: $name, namespace: $namespace}, automountServiceAccountToken: false}'
+  session_restricted_pod "$segmentation_probe_pod" "$segmentation_probe_namespace" "$toolbox_image" 65532 '["sleep", "3600"]' |
     jq --arg sa "$segmentation_service_account" '.spec.serviceAccountName = $sa'
 } | jq -s '{apiVersion: "v1", kind: "List", items: .}' | kubectl_session apply -f -
 kubectl_session wait --for=condition=Ready "pod/$segmentation_probe_pod" -n "$segmentation_probe_namespace" --timeout=10m
-kubectl_session wait --for=condition=Ready "pod/$segmentation_target_pod" -n "$segmentation_target_namespace" --timeout=10m
 
 probe_json=$(kubectl_session get pod "$segmentation_probe_pod" -n "$segmentation_probe_namespace" -o json)
 probe_pod_ip=$(jq -er '.status.podIP' <<<"$probe_json")
 probe_pod_node=$(jq -er '.spec.nodeName' <<<"$probe_json")
-target_json=$(kubectl_session get pod "$segmentation_target_pod" -n "$segmentation_target_namespace" -o json)
+target_json=$(payments_pod)
 target_pod_ip=$(jq -er '.status.podIP' <<<"$target_json")
 # istio-cni annotates a pod `ambient.istio.io/redirection: enabled` once it has set up the
 # redirection to ztunnel (Istio docs, "Ambient traffic redirection"); a pod that started before
@@ -882,7 +897,7 @@ mesh_refusals=$(ztunnel_lines '
            and test("src\\.namespace=\"?\($src)\"?( |$)|/ns/\($src)/")
            and test("dst\\.namespace=\"?\($dst)\"?( |$)|dst\\.workload=\"?\($dst_pod)\"?( |$)|/ns/\($dst)/"))
     | ztunnel_refusal' \
-  --arg src "$segmentation_probe_namespace" --arg dst "$segmentation_target_namespace" --arg dst_pod "$segmentation_target_pod")
+  --arg src "$segmentation_probe_namespace" --arg dst "$segmentation_target_namespace" --arg dst_pod "$segmentation_target_workload")
 probe_results+=("$(jq -n --arg destination "a pod in $segmentation_target_namespace" --argjson exit "$accept_exit" --argjson lines "$mesh_refusals" '
   {call: "a call to a pod in another team namespace, with the network policy opened", destination: $destination,
    port: 8080, networkPort: 15008, curlExitCode: $exit, result: "refused", refusedBy: "mesh AuthorizationPolicy",

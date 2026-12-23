@@ -1,0 +1,47 @@
+# Controls: OWASP-K8S-2025 K08, OWASP-K8S-2025 K01, OWASP-K8S-2025 K04
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payments
+  namespace: payments
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: payments
+  template:
+    metadata:
+      labels:
+        app: payments
+    spec:
+      serviceAccountName: payments
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: payments
+          image: ghcr.io/quantumdancer/k8s-hardening-test/payments/payments:main@sha256:5d007708df629bcb0807506184523f61a9618956e0a6642eff2131d529576837
+          env:
+            # Pod Identity documents no region variable (EKS user guide, pod-id-how-it-works).
+            - name: AWS_REGION
+              value: eu-central-1
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
