@@ -712,7 +712,7 @@ setup_file() { share_default_run; }
   ((status == 0))
   grep -q -- "--context k8sht apply --dry-run=server -f -" "$KUBECTL_CALLS"
   local rejections="$REPO/evidence/kyverno/dry-run-rejections.json"
-  [[ "$(jq -r '.[] | .case' "$rejections")" == $'a Certificate from the ingress-ca issuer in a team namespace\na Deployment in default\na Deployment on the default ServiceAccount in a team namespace\na Deployment setting automountServiceAccountToken itself in a team namespace\na Deployment that opts out of the mesh in a team namespace\na Deployment tolerating the platform taint in a team namespace\na Deployment without allowPrivilegeEscalation in the kube-bench namespace\na Deployment without requests in a team namespace\na Namespace without a PSA level\na Namespace without a type and owner\na NodePort Service in default\na Pod with an image from an unlisted repository in a platform namespace\na hostPID Pod under another name in the kube-bench namespace\na privileged Pod in default\nan ApplicationNetworkPolicy named platform-egress in a team namespace\nan ApplicationNetworkPolicy with *.amazonaws.com in a team namespace\nan ApplicationNetworkPolicy with an AWS host and no Pod Identity opt-in in a team namespace\nan ApplicationNetworkPolicy with an ipBlock in a team namespace\nan ApplicationNetworkPolicy with the domain name * in a team namespace (rejected by the CRD schema)\nan ApplicationNetworkPolicy with the domain name *.com in a team namespace (rejected by the CRD schema)' ]]
+  [[ "$(jq -r '.[] | .case' "$rejections")" == $'a Certificate from the ingress-ca issuer in a team namespace\na Deployment in default\na Deployment on the default ServiceAccount in a team namespace\na Deployment setting automountServiceAccountToken itself in a team namespace\na Deployment that opts out of the mesh in a team namespace\na Deployment tolerating the platform taint in a team namespace\na Deployment with an image from a disallowed registry in a team namespace\na Deployment with an image without a digest in a team namespace\na Deployment with the other team\'s image in a team namespace\na Deployment without allowPrivilegeEscalation in the kube-bench namespace\na Deployment without requests in a team namespace\na Namespace without a PSA level\na Namespace without a type and owner\na NodePort Service in default\na Pod with an image from an unlisted repository in a platform namespace\na hostPID Pod under another name in the kube-bench namespace\na privileged Pod in default\nan ApplicationNetworkPolicy named platform-egress in a team namespace\nan ApplicationNetworkPolicy with *.amazonaws.com in a team namespace\nan ApplicationNetworkPolicy with an AWS host and no Pod Identity opt-in in a team namespace\nan ApplicationNetworkPolicy with an ipBlock in a team namespace\nan ApplicationNetworkPolicy with the domain name * in a team namespace (rejected by the CRD schema)\nan ApplicationNetworkPolicy with the domain name *.com in a team namespace (rejected by the CRD schema)' ]]
   [[ "$(jq -r '.[] | select(.case | startswith("a hostPID Pod")) | .message' "$rejections")" == *'Policy disallow-host-pid failed: CIS-EKSAM-1.1.0 4.2.2: '*'. Fix: remove hostPID'* ]]
   [[ "$(jq -c '.[] | select(.case | startswith("a hostPID Pod")) | .request | [.metadata.namespace, .metadata.name, .spec.hostPID]' "$rejections")" == '["k8sht-evidence-kube-bench","host-pid-probe",true]' ]]
   [[ "$(jq -c '.[] | select(.case == "a NodePort Service in default") | .request | [.kind, .metadata.namespace, .spec.type]' "$rejections")" == '["Service","default","NodePort"]' ]]
@@ -754,11 +754,35 @@ setup_file() { share_default_run; }
   [[ "$(jq -c '.[] | select(.case | startswith("a Deployment that opts out")) | .request.metadata.labels // "none"' "$rejections")" == '"none"' ]]
 }
 
-@test "every dry-run with a container in a team namespace names the attested toolbox, so image admission rejects none of them" {
+@test "a missing digest, the other team's path and a disallowed registry are each recorded as refused in a team namespace" {
+  default_run
+  ((status == 0))
+  local rejections="$REPO/evidence/kyverno/dry-run-rejections.json" toolbox
+  toolbox=$(<"$BATS_TEST_DIRNAME/../teams/toolbox-image")
+  team_case() {
+    jq -c --arg case "a Deployment with $1 in a team namespace" '.[] | select(.case == $case)' "$rejections"
+  }
+  refused_for() {
+    [[ "$(jq -r '.message' <<<"$1")" == *"Policy restrict-team-image-repositories failed: CIS-EKSAM-1.1.0 5.1.4: "*"$2"*'. Fix: '* ]]
+    [[ "$(jq -r '.request.metadata.namespace' <<<"$1")" == storefront ]]
+  }
+  local untagged other foreign
+  untagged=$(team_case "an image without a digest")
+  refused_for "$untagged" "without a sha256 digest"
+  [[ "$(jq -r '.request.spec.template.spec.containers[0].image' <<<"$untagged")" == "${toolbox%@*}" ]]
+  other=$(team_case "the other team's image")
+  refused_for "$other" "outside the path of team storefront"
+  [[ "$(jq -r '.request.spec.template.spec.containers[0].image' <<<"$other")" == */payments/payments:main@sha256:* ]]
+  foreign=$(team_case "an image from a disallowed registry")
+  refused_for "$foreign" "outside the path of team storefront"
+  [[ "$(jq -r '.request.spec.template.spec.containers[0].image' <<<"$foreign")" =~ ^docker\.io/.*@sha256:[0-9a-f]{64}$ ]]
+}
+
+@test "every other dry-run with a container in a team namespace names the attested toolbox, so image admission rejects none of them" {
   default_run
   ((status == 0))
   local images
-  images=$(jq -r 'select(.metadata.namespace | IN("storefront", "payments")) | (.spec.template.spec // .spec).containers[]?.image' "$KUBECTL_DRY_RUNS")
+  images=$(jq -r 'select((.metadata.namespace | IN("storefront", "payments")) and (.metadata.name | endswith("-image-probe") | not)) | (.spec.template.spec // .spec).containers[]?.image' "$KUBECTL_DRY_RUNS")
   [[ "$(wc -l <<<"$images")" -ge 5 ]]
   [[ "$(sort -u <<<"$images")" == "$(<"$BATS_TEST_DIRNAME/../teams/toolbox-image")" ]]
 }

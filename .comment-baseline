@@ -106,6 +106,7 @@
 25 platform/policies/restrict-anp-domain-names.yaml
 4 platform/policies/restrict-ingress-ca-issuer.yaml
 8 platform/policies/restrict-platform-image-repositories.yaml
+3 platform/policies/restrict-team-image-repositories.yaml
 1 platform/tenant-apps/application/application.yaml
 1 platform/tenants/argocd-cluster.yaml
 2 platform/tenants/argocd-cm.yaml
@@ -160,7 +161,7 @@
 2 test/confidentiality-hooks.bats
 3 test/control-cross-check.bats
 13 test/evidence.bats
-58 test/evidence-harness.sh
+59 test/evidence-harness.sh
 12 test/evidence-probes.bats
 3 test/fixtures.bats
 9 test/flux-sync.bats

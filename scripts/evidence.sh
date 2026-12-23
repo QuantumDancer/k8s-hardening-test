@@ -678,9 +678,9 @@ anp_case "an ApplicationNetworkPolicy named platform-egress in a team namespace"
 #
 # Controls: OWASP-K8S-2025 K01, OWASP-K8S-2025 K07, CIS-EKSAM-1.1.0 4.1.5, CIS-EKSAM-1.1.0 4.1.6
 team_deployment() {
-  local labels=${4:-}
+  local labels=${4:-} image=${5:-$toolbox_image}
   [[ -n "$labels" ]] || labels='{}'
-  jq -nc --arg name "$1" --argjson pod "$2" --argjson resources "$3" --argjson labels "$labels" --arg image "$toolbox_image" '{
+  jq -nc --arg name "$1" --argjson pod "$2" --argjson resources "$3" --argjson labels "$labels" --arg image "$image" '{
     apiVersion: "apps/v1", kind: "Deployment",
     metadata: {name: $name, namespace: "storefront"},
     spec: {replicas: 1, selector: {matchLabels: {app: $name}}, template: {
@@ -711,6 +711,17 @@ dry_run_rejection "a Deployment tolerating the platform taint in a team namespac
   "$(team_deployment platform-toleration-probe '{"serviceAccountName": "evidence-probe", "tolerations": [{"key": "k8s-hardening-test/pool", "operator": "Equal", "value": "platform", "effect": "NoSchedule"}]}' "$bounded_resources")"
 dry_run_rejection "a Deployment setting automountServiceAccountToken itself in a team namespace" "Policy disallow-team-pod-token-mount failed: CIS-EKSAM-1.1.0 4.1.6" \
   "$(team_deployment token-probe '{"serviceAccountName": "evidence-probe", "automountServiceAccountToken": true}' "$bounded_resources")"
+# Controls: CIS-EKSAM-1.1.0 5.1.4
+team_image_case() {
+  local case_name=$1 name=$2 reason=$3 image=$4
+  dry_run_rejection "a Deployment with $case_name in a team namespace" \
+    "Policy restrict-team-image-repositories failed: CIS-EKSAM-1.1.0 5.1.4: Deployment $name uses an image $reason" \
+    "$(team_deployment "$name" '{"serviceAccountName": "evidence-probe"}' "$bounded_resources" '' "$image")"
+}
+other_team_image=$(jq -er '.spec.containers[0].image' <<<"$identity_pod_json")
+team_image_case "an image without a digest" untagged-image-probe "without a sha256 digest" "${toolbox_image%@*}"
+team_image_case "the other team's image" other-team-image-probe "outside the path of team storefront" "$other_team_image"
+team_image_case "an image from a disallowed registry" foreign-registry-image-probe "outside the path of team storefront" "$session_curl_image"
 jq -s 'sort_by(.case)' <<<"${dry_run_cases[*]}" | evidence_write kyverno/dry-run-rejections.json
 
 # `kubectl logs` merges kube-bench's stderr into its stdout, so warnings can come before the

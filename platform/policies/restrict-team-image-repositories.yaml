@@ -1,0 +1,50 @@
+# Needs no network, and has to: an ImageValidatingPolicy ignores an image that matches none of its
+# patterns (ADR 0012). Path components and tags follow github.com/distribution/reference,
+# regexp.go (`pathComponent`, `tag`); only sha256 digests are accepted.
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: restrict-team-image-repositories
+  annotations:
+    k8s-hardening-test/controls: "CIS-EKSAM-1.1.0 5.1.4, OWASP-K8S-2025 K04"
+spec:
+  validationActions: [Deny]
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods, pods/ephemeralcontainers]
+  variables:
+    - name: team
+      expression: "namespaceObject.?metadata.labels[?'k8s-hardening-test/namespace-type'].orValue('') == 'team'"
+    - name: owner
+      expression: "namespaceObject.?metadata.labels[?'k8s-hardening-test/owner'].orValue('')"
+    - name: path
+      expression: "'ghcr.io/quantumdancer/k8s-hardening-test/' + variables.owner + '/'"
+    - name: images
+      expression: >-
+        (object.spec.containers +
+          object.spec.?initContainers.orValue([]) +
+          object.spec.?ephemeralContainers.orValue([])
+        ).map(c, c.image)
+    - name: outside
+      expression: >-
+        variables.images.filter(image,
+          !(image.startsWith(variables.path) &&
+            image.substring(size(variables.path)).matches('^[a-z0-9]+(([._]|__|-+)[a-z0-9]+)*(/[a-z0-9]+(([._]|__|-+)[a-z0-9]+)*)*($|[:@])')))
+    - name: unpinned
+      expression: >-
+        variables.images.filter(image,
+          !image.matches('^[^:@]+(:[A-Za-z0-9_][A-Za-z0-9_.-]{0,127})?@sha256:[0-9a-f]{64}$'))
+  validations:
+    - expression: "!variables.team || variables.outside.size() == 0"
+      messageExpression: >-
+        'CIS-EKSAM-1.1.0 5.1.4: ' + object.kind + ' ' + object.metadata.name + ' uses an image outside the path of team ' +
+        variables.owner + ' (' + variables.outside.join(', ') + '). ' +
+        'Fix: use an image the pipeline published under ' + variables.path + ', referenced by digest.'
+    - expression: "!variables.team || variables.unpinned.size() == 0"
+      messageExpression: >-
+        'CIS-EKSAM-1.1.0 5.1.4: ' + object.kind + ' ' + object.metadata.name + ' uses an image without a sha256 digest (' +
+        variables.unpinned.join(', ') + '). ' +
+        'Fix: append @sha256:<digest> of the published image to the reference.'

@@ -18,6 +18,7 @@ resources:
   - require-no-privilege-escalation.yaml
   - restrict-ingress-ca-issuer.yaml
   - restrict-platform-image-repositories.yaml
+  - restrict-team-image-repositories.yaml
   - require-team-pod-resources.yaml
   - disallow-team-platform-pool.yaml
   - disallow-team-default-service-account.yaml
