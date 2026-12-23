@@ -1,0 +1,299 @@
+# Only `publish` and `rescan-sign` hold write and signing rights, on `main`, and they call
+# publish-image.yml; every other job reads only (ADR 0008).
+#
+# Per image, the jobs hand on the workflow artifacts `layout-<slug>~<attempt>` (OCI layout),
+# `scan-<slug>~<attempt>` (`digest`, `vuln.json`, `sbom.cdx.json`) and `test-<slug>~<attempt>`
+# (`test-result.json`), each under a directory named after the run attempt.
+#
+# Controls: OWASP-K8S-2025 K04, CIS-EKSAM-1.1.0 5.1.1
+name: image
+
+# No path filter: a required check that does not run blocks the pull request (ADR 0008).
+on:
+  pull_request:
+  push:
+    branches: [main]
+  # Weekly, because admission accepts a scan for 7 days (ADR 0012).
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+# A newer push replaces a pull request's run. Runs on `main` never cancel or replace each other:
+# each builds only what its own push changed. publish-image.yml orders their publishing.
+concurrency:
+  group: image-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+env:
+  MISE_LOCKED: "1"
+  IMAGE_REPOSITORY: ghcr.io/quantumdancer/k8s-hardening-test
+
+jobs:
+  changes:
+    name: changes
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      images: ${{ steps.changed.outputs.images }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+        with:
+          install_args: jq
+      # A pull request is checked out as its merge commit, whose first parent is the base. A push
+      # can carry several commits, so its base is the branch's previous head.
+      - id: changed
+        env:
+          BASE: ${{ github.event_name == 'push' && github.event.before || 'HEAD^1' }}
+        run: |
+          images=$(scripts/changed-images.sh "$BASE")
+          echo "images=$images" | tee -a "$GITHUB_OUTPUT"
+
+  build:
+    name: build
+    needs: changes
+    if: needs.changes.outputs.images != '[]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ${{ fromJSON(needs.changes.outputs.images) }}
+    steps:
+      # A failed leg must leave nothing an earlier attempt passed (image-latest-attempt.sh).
+      - run: mkdir -p "claim/$GITHUB_RUN_ATTEMPT" && touch "claim/$GITHUB_RUN_ATTEMPT/claimed"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: layout-${{ matrix.image.slug }}~${{ github.run_attempt }}
+          path: claim
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+        with:
+          install_args: jq
+      - env:
+          SOURCE: ${{ matrix.image.source }}
+        run: scripts/image-build.sh "$SOURCE" "layout/$GITHUB_RUN_ATTEMPT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: layout-${{ matrix.image.slug }}~${{ github.run_attempt }}
+          path: layout
+          if-no-files-found: error
+          overwrite: true
+
+  test:
+    name: test
+    needs: [changes, build]
+    # `!cancelled()`, here and in `publish`: one failed leg fails its whole job, and the images
+    # that passed must go on. A leg whose image failed earlier finds no result and fails too.
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.images != '[]' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ${{ fromJSON(needs.changes.outputs.images) }}
+    steps:
+      - run: mkdir -p "claim/$GITHUB_RUN_ATTEMPT" && touch "claim/$GITHUB_RUN_ATTEMPT/claimed"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-${{ matrix.image.slug }}~${{ github.run_attempt }}
+          path: claim
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+        with:
+          install_args: go jq oras
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: layout-${{ matrix.image.slug }}~*
+          merge-multiple: true
+          path: layout
+      - run: scripts/image-latest-attempt.sh layout
+      - env:
+          SOURCE: ${{ matrix.image.source }}
+        run: scripts/image-test.sh "$SOURCE" layout "result/$GITHUB_RUN_ATTEMPT/test-result.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-${{ matrix.image.slug }}~${{ github.run_attempt }}
+          path: result
+          if-no-files-found: error
+          overwrite: true
+
+  scan:
+    name: scan
+    needs: [changes, build]
+    if: ${{ !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.images != '[]' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ${{ fromJSON(needs.changes.outputs.images) }}
+    steps:
+      - run: mkdir -p "claim/$GITHUB_RUN_ATTEMPT" && touch "claim/$GITHUB_RUN_ATTEMPT/claimed"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: scan-${{ matrix.image.slug }}~${{ github.run_attempt }}
+          path: claim
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+        with:
+          install_args: trivy jq
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: layout-${{ matrix.image.slug }}~*
+          merge-multiple: true
+          path: layout
+      - run: scripts/image-latest-attempt.sh layout
+      - run: scripts/image-scan.sh layout "result/$GITHUB_RUN_ATTEMPT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: scan-${{ matrix.image.slug }}~${{ github.run_attempt }}
+          path: result
+          if-no-files-found: error
+          overwrite: true
+
+  publish:
+    name: publish
+    needs: [changes, build, test, scan]
+    if: >-
+      !cancelled() && github.event_name == 'push'
+      && needs.changes.result == 'success' && needs.changes.outputs.images != '[]'
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ${{ fromJSON(needs.changes.outputs.images) }}
+    uses: $/.github/workflows/publish-image.yml
+    with:
+      image: ${{ matrix.image.name }}
+      slug: ${{ matrix.image.slug }}
+
+  # The rescan reads and signs `main` only; a dispatch on another branch fails in `image`.
+  rescan-select:
+    name: rescan-select
+    if: >-
+      (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+      && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    outputs:
+      images: ${{ steps.select.outputs.images }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+        with:
+          install_args: jq oras
+      - name: Log in to GHCR
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: oras login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<<"$GITHUB_TOKEN"
+      - id: select
+        run: |
+          images=$(scripts/select-rescan-images.sh)
+          echo "images=$images" | tee -a "$GITHUB_OUTPUT"
+
+  # A leg that fails uploads no result, so its `rescan-sign` leg has nothing to sign and fails too.
+  rescan-scan:
+    name: rescan-scan
+    needs: rescan-select
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ${{ fromJSON(needs.rescan-select.outputs.images) }}
+    steps:
+      - run: mkdir -p "claim/$GITHUB_RUN_ATTEMPT" && touch "claim/$GITHUB_RUN_ATTEMPT/claimed"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: scan-${{ matrix.image.slug }}~${{ github.run_attempt }}
+          path: claim
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+        with:
+          install_args: trivy jq oras
+      - name: Log in to GHCR
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: oras login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<<"$GITHUB_TOKEN"
+      - env:
+          IMAGE: ${{ matrix.image.name }}
+          DIGEST: ${{ matrix.image.digest }}
+          REASON: ${{ matrix.image.reason }}
+        run: scripts/image-rescan.sh "$IMAGE" "$DIGEST" "result/$GITHUB_RUN_ATTEMPT" "$REASON"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: scan-${{ matrix.image.slug }}~${{ github.run_attempt }}
+          path: result
+          if-no-files-found: error
+          overwrite: true
+
+  # `!cancelled()`: one failed scan leg fails `rescan-scan` as a whole, and the images that passed
+  # must still be signed.
+  rescan-sign:
+    name: rescan-sign
+    needs: [rescan-select, rescan-scan]
+    if: ${{ !cancelled() && needs.rescan-select.result == 'success' }}
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ${{ fromJSON(needs.rescan-select.outputs.images) }}
+    uses: $/.github/workflows/publish-image.yml
+    with:
+      image: ${{ matrix.image.name }}
+      slug: ${{ matrix.image.slug }}
+      digest: ${{ matrix.image.digest }}
+
+  # The required check. `always()`, because a skipped required check counts as passed.
+  image:
+    name: image
+    needs: [changes, build, test, scan, publish, rescan-select, rescan-scan, rescan-sign]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+        with:
+          install_args: jq
+      - env:
+          NEEDS: ${{ toJSON(needs) }}
+          PUBLISHES: ${{ github.event_name == 'push' }}
+          RESCANS: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+        run: scripts/image-verdict.sh

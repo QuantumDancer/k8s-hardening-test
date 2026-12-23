@@ -64,4 +64,6 @@ repository a user owns. A pull request that touches a team's source builds, test
 image without publishing it. This is a required check, reported by a summary job that always runs,
 so that a pull request without image changes does not wait for a skipped job. The build job creates
 its BuildKit builder with `docker buildx create` from an image pinned by digest, which keeps
-`docker/setup-buildx-action` off the list of allowed actions.
+`docker/setup-buildx-action` off the list of allowed actions. The publish job runs
+once per image, even when another image's job failed, and refuses an image whose own test or scan
+left no passing result in the latest run attempt (ADR 0012).

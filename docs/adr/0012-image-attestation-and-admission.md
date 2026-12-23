@@ -140,14 +140,22 @@ filled in:
   digest only once all four attestations are attached. Deploy manifests use `:main@sha256:...`, and
   Renovate opens the pull request that bumps the digest, without the 7-day hold: these are our own
   images, and GHCR gives no release timestamp, so the hold would never lift.
+- **A run never moves `main` behind newer source.** GitHub does not guarantee that runs reach the
+  publish job in commit order, and a re-run is older by design. One publisher per image runs at a
+  time, and it leaves the tag alone when `main` has changed the image's source since its commit.
 - **A team change takes two merges.** Admission accepts only images attested on `main`, so the
   source merges first and the digest follows in a second pull request. No session can run an image
   built from its own work branch.
 - **The rescan covers what is deployed.** It scans the digests pinned in `teams/*/deploy/` on
-  `main`, plus each team's newest image where that differs. Scanning only the newest image would
+  `main`, the toolbox digest the evidence run uses (`teams/toolbox-image`, added by #170, because
+  no deploy manifest names the toolbox), plus each team's newest image where that differs. Scanning only the newest image would
   lock out a deployed digest that lags behind it, with no vulnerability found. An older digest is
   not rescanned, so a rollback to one whose scan is more than 7 days old needs the rollback merged
   and the rescan run by hand.
+- **Each image is published on its own result.** A failed image does not hold back the others, and
+  the run stays red. Every artifact name carries the run attempt, and a job claims its attempt with
+  an upload before it does anything, so the signer never takes an earlier attempt's passing result
+  for a leg that failed on a re-run, while re-running only a failed signing job still works.
 - **Two kinds of policy.** The team path, the digest and the platform registry allowlist are
   `ValidatingPolicy`s, which need no network. An `ImageValidatingPolicy` ignores an image that
   matches none of its patterns, so it cannot enforce the path by itself, and its `verifyDigest`

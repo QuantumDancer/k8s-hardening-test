@@ -1,0 +1,147 @@
+# The only signer of image attestations (ADR 0012): the certificate names this file, and admission
+# trusts it on refs/heads/main. It signs what other jobs hand it and does nothing else.
+#
+# A caller uploads `scan-<slug>~<attempt>` (`digest`, `vuln.json`, `sbom.cdx.json`),
+# `layout-<slug>~<attempt>` and `test-<slug>~<attempt>` (`test-result.json`), as image.yml does,
+# then calls this to publish. With `digest` set, the rescan, only the scan (`digest`, `vuln.json`)
+# is read and only the vulnerability result attested.
+#
+# Controls: OWASP-K8S-2025 K04
+name: publish-image
+
+on:
+  workflow_call:
+    inputs:
+      image:
+        description: A name in teams/images.json.
+        type: string
+        required: true
+      slug:
+        description: Suffix of the artifact names.
+        type: string
+        required: true
+      digest:
+        description: An already published digest to attest a new vulnerability result to.
+        type: string
+        default: ""
+
+permissions: {}
+
+jobs:
+  publish:
+    name: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read # checkout
+      packages: write # push and tag in GHCR with the job token
+      id-token: write # keyless signing
+      attestations: write # actions/attest stores each attestation with GitHub too
+    # One publisher per image at a time: GHCR has no referrers API, so each attestation rewrites
+    # the same index tag. `queue: max` keeps a third run from cancelling the pending one
+    # (docs.github.com, "Workflow syntax for GitHub Actions", `concurrency`, `queue`).
+    concurrency:
+      group: publish-image-${{ inputs.image }}
+      cancel-in-progress: false
+      queue: max
+    env:
+      MISE_LOCKED: "1"
+      # Lowercase written out, as in publish.yml.
+      IMAGE_REPOSITORY: ghcr.io/quantumdancer/k8s-hardening-test
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
+        with:
+          install_args: cosign jq oras
+          # No cache, for the reason in publish.yml.
+          cache: false
+
+      # Outside the workspace, so that no artifact can replace a script of the checkout.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: scan-${{ inputs.slug }}~*
+          merge-multiple: true
+          path: ${{ runner.temp }}/image/scan
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: inputs.digest == ''
+        with:
+          pattern: layout-${{ inputs.slug }}~*
+          merge-multiple: true
+          path: ${{ runner.temp }}/image/layout
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: inputs.digest == ''
+        with:
+          pattern: test-${{ inputs.slug }}~*
+          merge-multiple: true
+          path: ${{ runner.temp }}/image/test
+
+      - name: Take each artifact's latest attempt
+        env:
+          PUBLISHED: ${{ inputs.digest }}
+        run: |
+          dirs=("$RUNNER_TEMP/image/scan")
+          [[ -n "$PUBLISHED" ]] || dirs+=("$RUNNER_TEMP/image/layout" "$RUNNER_TEMP/image/test")
+          scripts/image-latest-attempt.sh "${dirs[@]}"
+
+      - name: Log in to GHCR
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: cosign login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<<"$GITHUB_TOKEN"
+
+      - name: Push the scanned image
+        id: subject
+        env:
+          IMAGE: ${{ inputs.image }}
+          PUBLISHED: ${{ inputs.digest }}
+          # `schedule` payloads carry it too: a scheduled run of a public repository signed with
+          # Public Good Sigstore (bytedance/deer-flow run 50841671050, read 2026-12-23).
+          REPOSITORY_VISIBILITY: ${{ github.event.repository.visibility }}
+        run: scripts/image-push.sh "$IMAGE" "$RUNNER_TEMP/image" "$PUBLISHED" >>"$GITHUB_OUTPUT"
+
+      # One step after another, never in parallel (the referrers index above).
+      - name: Attest the provenance
+        if: inputs.digest == ''
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ steps.subject.outputs.name }}
+          subject-digest: ${{ steps.subject.outputs.digest }}
+          push-to-registry: true
+          # Storage records exist for organization-owned repositories only.
+          create-storage-record: false
+      - name: Attest the SBOM
+        if: inputs.digest == ''
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ steps.subject.outputs.name }}
+          subject-digest: ${{ steps.subject.outputs.digest }}
+          sbom-path: ${{ runner.temp }}/image/scan/sbom.cdx.json
+          push-to-registry: true
+          create-storage-record: false
+      - name: Attest the vulnerability result
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ steps.subject.outputs.name }}
+          subject-digest: ${{ steps.subject.outputs.digest }}
+          predicate-type: https://cosign.sigstore.dev/attestation/vuln/v1
+          predicate-path: ${{ runner.temp }}/image/scan/vuln.json
+          push-to-registry: true
+          create-storage-record: false
+      - name: Attest the test result
+        if: inputs.digest == ''
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ${{ steps.subject.outputs.name }}
+          subject-digest: ${{ steps.subject.outputs.digest }}
+          predicate-type: https://in-toto.io/attestation/test-result/v0.1
+          predicate-path: ${{ runner.temp }}/image/test/test-result.json
+          push-to-registry: true
+          create-storage-record: false
+
+      - name: Move the main tag
+        if: inputs.digest == ''
+        env:
+          IMAGE: ${{ inputs.image }}
+          NAME: ${{ steps.subject.outputs.name }}
+          DIGEST: ${{ steps.subject.outputs.digest }}
+        run: scripts/image-tag.sh "$IMAGE" "$NAME" "$DIGEST"

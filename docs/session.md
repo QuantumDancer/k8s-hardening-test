@@ -420,3 +420,35 @@ DOCKER_CONFIG=$(mktemp -d) flux list artifacts oci://ghcr.io/quantumdancer/k8s-h
 ```
 
 `start.sh` refuses until both packages are public and current.
+
+**Team images** are published from `main` only, never for a work branch: a push that changes an
+image's source (`teams/images.json`) builds, tests and scans it in `.github/workflows/image.yml`,
+and `publish-image.yml` pushes it to `ghcr.io/quantumdancer/k8s-hardening-test/<team>/<image>`,
+tags it `sha-<commit>`, attests it and moves the `main` tag. Each image that passed its build, test
+and scan is published even when another one failed; the run stays red. To publish what is missing,
+re-run that run's failed jobs: a later push builds only what it changed itself. Each new package starts private, and Kyverno reads it anonymously, so
+after an image's first publish the owner makes its package public once, by hand, under the
+package's settings (Danger Zone, Change visibility); GitHub cannot make it private again. Then
+check an anonymous read:
+
+```sh
+DOCKER_CONFIG=$(mktemp -d) oras resolve ghcr.io/quantumdancer/k8s-hardening-test/<team>/<image>:main
+```
+
+**The weekly rescan** (`image.yml`, Mondays) scans each own image that a deploy manifest under
+`teams/*/deploy/` or `teams/toolbox-image` names, and what each image's `main` tag points at, and
+attests a fresh vulnerability result to each one that passes. An image that fails, or has no
+readable `main` tag (never published), gets none and makes the run fail. Run it by hand:
+
+```sh
+gh workflow run image.yml --ref main
+```
+
+- **After GitHub paused the schedule** (60 days without repository activity, which disables the
+  whole workflow, the required `image` check included): first `gh workflow enable image.yml`.
+- **After a rollback** to an older digest, once the rollback is merged: that digest was not
+  rescanned while nothing named it.
+
+`teams/toolbox-image` says which toolbox digest the evidence run uses, as one line,
+`ghcr.io/quantumdancer/k8s-hardening-test/storefront/toolbox:main@sha256:<digest>`. Until the file
+exists, only the toolbox's `main` tag is rescanned.
