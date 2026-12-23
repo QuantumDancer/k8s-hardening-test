@@ -108,7 +108,7 @@ signer_for() {
       workflow_repository=fluxcd/${repository##*/}
       ;;
     ghcr.io/controlplaneio-fluxcd/flux-operator)
-      identity='^https://github[.]com/controlplaneio-fluxcd/flux-operator/[.]github/workflows/release[.]yaml@refs/tags/v.+$'
+      identity='^https://github[.]com/controlplaneio-fluxcd/flux-operator/[.]github/workflows/release[.]yaml@refs/tags/v[0-9]+[.][0-9]+[.][0-9]+$'
       ;;
     ghcr.io/controlplaneio-fluxcd/flux-operator-bootstrap)
       identity='^https://github[.]com/controlplaneio-fluxcd/terraform-kubernetes-flux-operator-bootstrap/[.]github/workflows/release[.]yaml@refs/tags/v.+$'

@@ -155,6 +155,16 @@ signature() { jq -r --arg image "$1" '.[] | select(.image | startswith($image + 
   [[ "$(signature ghcr.io/fluxcd/source-controller .signer.workflowRepository)" == fluxcd/source-controller ]]
 }
 
+@test "the Flux Operator is verified against the identity its admission policy accepts" {
+  cp "$BATS_TEST_DIRNAME/fixtures/kubectl/pods-all.json" "$BATS_TEST_TMPDIR/pods.json"
+  run_images
+  ((status == 0))
+  local admitted
+  admitted=$(sed -n "s/^ *subjectRegExp: '\(.*\)'$/\1/p" "$BATS_TEST_DIRNAME/../platform/policies/require-flux-operator-image-signature.yaml")
+  [[ -n "$admitted" ]]
+  [[ "$(signature ghcr.io/controlplaneio-fluxcd/flux-operator .signer.identity)" == "$admitted" ]]
+}
+
 @test "an unsigned image is listed as unsigned, and this repo's images as carrying attestations" {
   run_images
   ((status == 0))
