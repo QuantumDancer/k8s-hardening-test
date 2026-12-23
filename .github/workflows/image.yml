@@ -1,4 +1,5 @@
-# Nothing here publishes, and no job holds a write or signing right (ADR 0008).
+# Only `publish` holds write and signing rights, on a push to `main`, and it calls
+# publish-image.yml; every other job reads only (ADR 0008).
 #
 # Per image, the jobs hand on the workflow artifacts `layout-<slug>` (OCI layout), `scan-<slug>`
 # (`digest`, `vuln.json`, `sbom.cdx.json`) and `test-<slug>` (`test-result.json`).
@@ -9,11 +10,15 @@ name: image
 # No path filter: a required check that does not run blocks the pull request (ADR 0008).
 on:
   pull_request:
+  push:
+    branches: [main]
 
 permissions: {}
 
+# A newer push replaces a pull request's run. Runs on `main` never cancel or replace each other:
+# each builds only what its own push changed. publish-image.yml orders their publishing.
 concurrency:
-  group: image-${{ github.ref }}
+  group: image-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 env:
@@ -30,15 +35,18 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 2
+          fetch-depth: 0
           persist-credentials: false
       - uses: jdx/mise-action@ea69a564b0fc6275e517b0f8e00bb1c5cb3cbedd # v5.6.1
         with:
           install_args: jq
-      # A pull request is checked out as its merge commit, whose first parent is the base.
+      # A pull request is checked out as its merge commit, whose first parent is the base. A push
+      # can carry several commits, so its base is the branch's previous head.
       - id: changed
+        env:
+          BASE: ${{ github.event_name == 'push' && github.event.before || 'HEAD^1' }}
         run: |
-          images=$(scripts/changed-images.sh HEAD^1)
+          images=$(scripts/changed-images.sh "$BASE")
           echo "images=$images" | tee -a "$GITHUB_OUTPUT"
 
   build:
@@ -128,10 +136,28 @@ jobs:
           path: result
           if-no-files-found: error
 
+  publish:
+    name: publish
+    needs: [changes, build, test, scan]
+    if: github.event_name == 'push' && needs.changes.outputs.images != '[]'
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+      attestations: write
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ${{ fromJSON(needs.changes.outputs.images) }}
+    uses: $/.github/workflows/publish-image.yml
+    with:
+      image: ${{ matrix.image.name }}
+      slug: ${{ matrix.image.slug }}
+
   # The required check. `always()`, because a skipped required check counts as passed.
   image:
     name: image
-    needs: [changes, build, test, scan]
+    needs: [changes, build, test, scan, publish]
     if: always()
     runs-on: ubuntu-latest
     permissions:
@@ -145,4 +171,5 @@ jobs:
           install_args: jq
       - env:
           NEEDS: ${{ toJSON(needs) }}
+          PUBLISHES: ${{ github.event_name == 'push' }}
         run: scripts/image-verdict.sh

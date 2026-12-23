@@ -140,6 +140,9 @@ filled in:
   digest only once all four attestations are attached. Deploy manifests use `:main@sha256:...`, and
   Renovate opens the pull request that bumps the digest, without the 7-day hold: these are our own
   images, and GHCR gives no release timestamp, so the hold would never lift.
+- **A run never moves `main` behind newer source.** GitHub does not guarantee that runs reach the
+  publish job in commit order, and a re-run is older by design. One publisher per image runs at a
+  time, and it leaves the tag alone when `main` has changed the image's source since its commit.
 - **A team change takes two merges.** Admission accepts only images attested on `main`, so the
   source merges first and the digest follows in a second pull request. No session can run an image
   built from its own work branch.

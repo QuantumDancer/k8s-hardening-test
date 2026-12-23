@@ -1,4 +1,5 @@
 19 .claude/hooks/scan-gh-text.sh
+14 .github/workflows/publish-image.yml
 2 clusters/sandbox/access.yaml
 14 clusters/sandbox/flux/fluxinstance.yaml
 7 clusters/sandbox/flux/helmrelease.yaml
@@ -12,7 +13,7 @@
 4 confidential-values.example
 9 .githooks/commit-msg
 7 .githooks/pre-commit
-8 .github/workflows/image.yml
+12 .github/workflows/image.yml
 41 .github/workflows/publish.yml
 2 .github/workflows/scorecard.yml
 4 .gitleaksignore
@@ -125,7 +126,9 @@
 7 scripts/evidence-lib.sh
 209 scripts/evidence.sh
 5 scripts/image-build.sh
+6 scripts/image-push.sh
 5 scripts/image-scan.sh
+3 scripts/image-tag.sh
 3 scripts/image-test.sh
 6 scripts/integrate.sh
 3 scripts/layout-digest.sh
@@ -157,6 +160,7 @@
 9 test/flux-sync.bats
 2 test/gh-text-scan.bats
 4 test/gitleaks-allowlist.bats
+2 test/image-push.bats
 4 test/ingress.bats
 4 test/mesh-check.bats
 7 test/netpol-node-log.bats
