@@ -23,7 +23,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: payments
-          image: ghcr.io/quantumdancer/k8s-hardening-test/payments/payments:main@sha256:5d007708df629bcb0807506184523f61a9618956e0a6642eff2131d529576837
+          image: ghcr.io/quantumdancer/k8s-hardening-test/payments/payments:main@sha256:17e7ce20ae6604da4fd635976b4d92b5ce55d8685b85bf9381bf92f9dafd34a4
           env:
             # Pod Identity documents no region variable (EKS user guide, pod-id-how-it-works).
             - name: AWS_REGION

@@ -36,18 +36,41 @@ func routes() http.Handler {
 	return mux
 }
 
+// A new node can refuse a pod's first calls (ADR 0011, "New nodes").
+var identityRetryDelays = []time.Duration{
+	time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second, 16 * time.Second, 30 * time.Second,
+}
+
+// scripts/evidence.sh reads the "caller identity" line, so only the final result may use that message.
 func logCallerIdentity(ctx context.Context, identity identityCaller, logger *slog.Logger) {
-	ctx, cancel := context.WithTimeout(ctx, identityCallTimeout)
-	defer cancel()
-	output, err := identity.GetCallerIdentity(ctx, &sts.GetCallerIdentityInput{})
-	if err != nil {
+	for attempt := 1; ; attempt++ {
+		output, err := callerIdentity(ctx, identity)
+		if err == nil {
+			logger.Info("caller identity",
+				"account", aws.ToString(output.Account),
+				"arn", aws.ToString(output.Arn),
+				"user_id", aws.ToString(output.UserId))
+			return
+		}
+		if attempt <= len(identityRetryDelays) && ctx.Err() == nil {
+			delay := identityRetryDelays[attempt-1]
+			logger.Warn("identity attempt failed, retrying",
+				"attempt", attempt, "retry_in", delay.String(), "error", err.Error())
+			select {
+			case <-time.After(delay):
+				continue
+			case <-ctx.Done():
+			}
+		}
 		logger.Error("caller identity", "error", err.Error())
 		return
 	}
-	logger.Info("caller identity",
-		"account", aws.ToString(output.Account),
-		"arn", aws.ToString(output.Arn),
-		"user_id", aws.ToString(output.UserId))
+}
+
+func callerIdentity(ctx context.Context, identity identityCaller) (*sts.GetCallerIdentityOutput, error) {
+	ctx, cancel := context.WithTimeout(ctx, identityCallTimeout)
+	defer cancel()
+	return identity.GetCallerIdentity(ctx, &sts.GetCallerIdentityInput{})
 }
 
 // run serves until ctx ends. The identity call runs beside the server, so AWS being slow or
