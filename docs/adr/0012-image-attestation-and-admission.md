@@ -35,10 +35,11 @@ Team images, in every team namespace (`CIS-EKSAM-1.1.0 5.1.4`, `OWASP-K8S-2025 K
   `verifyDigest` rejects tag-only references;
 - all four attestations verify against the `publish.yml` identity on `refs/heads/main`, so a work
   branch build never runs (CI still checks work branches with `kyverno apply`);
-- the vulnerability attestation's `scanFinishedOn` is at most 7 days old. A weekly scheduled CI run
-  rescans each team's newest image on `main`, and `publish.yml` attests a fresh result only if it
-  passes. A newly found vulnerability therefore locks the image out within a week. GitHub pauses
-  scheduled workflows after 60 days without activity; after such a pause the rescan is run by hand.
+- the vulnerability attestation's `scanFinishedOn` is at most 7 days old. A scheduled CI run, on
+  Mondays and Thursdays, rescans each team's newest image on `main`, and `publish.yml` attests a
+  fresh result only if it passes. A newly found vulnerability therefore locks the image out within a
+  week of its last passing scan. GitHub pauses scheduled workflows after 60 days without activity;
+  after such a pause the rescan is run by hand.
 
 Platform images, in every other governed namespace: a catch-all policy allows only the upstream
 registries the platform charts use, and tags are allowed (pinned by chart version, held 7 days by
@@ -171,6 +172,22 @@ filled in:
 - **`start.sh` refuses to build a cluster** when a deployed team image lacks an attestation or its
   scan has less than 24 hours left, and names the rescan command. The margin keeps a scan from
   expiring mid-session. The check needs the network, so it is not part of `mise run check`.
+
+As amended after increment 7 (#164):
+
+- **The rescan runs twice a week**, three and four days apart, not weekly. A scan expires after 7
+  days and GitHub starts scheduled runs late, so a weekly run left a gap between one scan's expiry
+  and the next, and no time to act on a failed run.
+- **A pipeline change builds every image on a pull request**, so that it runs before it merges: a
+  change to `image.yml` or `publish-image.yml`, to their scripts, to `teams/images.json`, or to the
+  `mise.toml` or `mise.lock` pin of a tool those workflows install. Another tool's pin builds
+  nothing. A push to `main` still publishes only images whose source it changed: publishing the
+  same source again would move `main`, and ask for a digest bump, with every tool update. Signing
+  and pushing are not exercised by a pull request, which has no write rights.
+- **Images can be rebuilt by hand** from `main` (`docs/session.md`, section 6), one or all, through
+  the same build, test, scan and publish jobs. This is how a fix in a floating package (ADR 0015)
+  reaches an image whose source has not changed. Building a commit a second time moves its
+  `sha-<commit>` tag to the new digest; the old digest stays in the registry with its attestations.
 
 Open until the first live session: four attestation checks took about 20 seconds in the Kyverno CLI,
 an admission webhook may take 30 at most, and every rescan adds an attestation to fetch. The time is
