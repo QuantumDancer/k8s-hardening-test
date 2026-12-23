@@ -6,6 +6,7 @@ CHECK="$BATS_TEST_DIRNAME/../scripts/admission-check.sh"
 setup() {
   export RECORDINGS="$BATS_TEST_DIRNAME/fixtures/kyverno" CALLS="$BATS_TEST_TMPDIR/calls"
   : >"$CALLS"
+  export ADMISSION_CHECK_RETRY_PAUSE=0
   export IMAGE_REPOSITORY=ghcr.io/quantumdancer/k8s-hardening-test
   APP="$IMAGE_REPOSITORY/payments/payments@sha256:$(printf 'a%.0s' {1..64})"
   OTHER="$IMAGE_REPOSITORY/storefront/toolbox@sha256:$(printf 'b%.0s' {1..64})"
@@ -26,6 +27,8 @@ cat "${policies[@]}" >"$CALLS.policies-${image:7:1}"
 echo "${#policies[@]} DOCKER_CONFIG=$(cat "${DOCKER_CONFIG:?}"/* 2>/dev/null)" >>"$CALLS"
 name=STUB_${image:7:1}
 recording=${!name:-admitted}
+echo "$image" >>"$CALLS.attempts"
+[[ $recording == *-then-admitted ]] && { [[ $(grep -c "$image" "$CALLS.attempts") == 1 ]] && recording=${recording%-then-admitted} || recording=admitted; }
 [[ ${policies[0]} == */require-team-image-* ]] || recording=upstream-${!name:-admitted}
 [[ $recording == none ]] && { echo "Applying 0 policy rule(s) to 1 resource(s)..." ; exit 0; }
 cat "$RECORDINGS/image-$recording.json"
@@ -76,6 +79,22 @@ missing	$OTHER" ]
   [ "$(cut -f1 <<<"$output")" = "unreachable
 unreachable" ]
   [[ $output == *MANIFEST_UNKNOWN* && $output == *"TUF"* ]]
+}
+
+@test "retries an image that an outage hid, logs the whole error, and takes the later answer" {
+  STUB_a=no-tuf-then-admitted check "$APP"
+
+  ((status == 0))
+  [ "$(verdicts)" = "admitted	$APP	-" ]
+  [[ $stderr == *"attempt 1 for $APP"*TUF* ]]
+}
+
+@test "gives up on an outage after three attempts, and never retries a registry's or a policy's no" {
+  STUB_a=no-tuf STUB_b=unattested check "$APP" "$OTHER"
+
+  ((status == 1))
+  [ "$(grep -c "${APP#*@}" "$CALLS.attempts")" = 3 ]
+  [ "$(grep -c "${OTHER#*@}" "$CALLS.attempts")" = 1 ]
 }
 
 @test "fails, judging nothing, when kyverno evaluated no policy" {

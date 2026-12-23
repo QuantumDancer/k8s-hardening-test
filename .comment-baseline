@@ -125,7 +125,7 @@
 4 platform/tenants/component/persona-access.yaml
 8 platform/tenants/component/resource-bounds.yaml
 12 renovate.json5
-17 scripts/admission-check.sh
+19 scripts/admission-check.sh
 6 scripts/affected-tests.sh
 26 scripts/apply-github-settings.sh
 6 scripts/comment-ratchet.sh

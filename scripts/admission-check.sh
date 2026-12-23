@@ -165,8 +165,23 @@ YAML
   printf '%s\n' "$line" >"$work/$n.line"
 }
 
+# One failed connection must not fail a required check or refuse a start (CI, 2026-12-23). A denied
+# read is an answer, not an outage; a long wait has been a retry already.
+judge_with_retries() {
+  local attempt started=$SECONDS
+  for attempt in 1 2 3; do
+    rm -f "$work/$1.line"
+    judge "$@"
+    grep -qs '^unreachable' "$work/$1.line" || return 0
+    grep -qE 'DENIED|UNAUTHORIZED|MANIFEST_UNKNOWN' "$work/$1.line" && return 0
+    echo "admission-check: attempt $attempt for $2: $(jq -r '[.results[].message | select(test("rror|failed|dial"))][0] // empty' "$work/$1.json" 2>/dev/null | tr '\n' ' ')" >&2
+    ((attempt < 3 && SECONDS - started < 45)) || return 0
+    sleep "${ADMISSION_CHECK_RETRY_PAUSE:-5}"
+  done
+}
+
 for n in "${!images[@]}"; do
-  judge "$n" "${images[n]}" &
+  judge_with_retries "$n" "${images[n]}" &
 done
 wait
 
