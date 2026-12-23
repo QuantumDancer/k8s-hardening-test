@@ -1,0 +1,30 @@
+# The only hosts a CLI run of require-team-image-attestations opened (logging proxy, December
+# 2026); GHCR redirects blobs to pkg-containers. Not pruned, like this layer's other rules.
+#
+# Controls: CIS-EKSAM-1.1.0 4.3.2, OWASP-K8S-2025 K07
+apiVersion: networking.k8s.aws/v1alpha1
+kind: ApplicationNetworkPolicy
+metadata:
+  name: kyverno-image-verification-egress
+  namespace: kyverno
+  annotations:
+    kustomize.toolkit.fluxcd.io/prune: disabled
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: kyverno
+    matchExpressions:
+      - key: app.kubernetes.io/component
+        operator: In
+        values: [admission-controller, reports-controller]
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        - domainNames:
+            - ghcr.io
+            - pkg-containers.githubusercontent.com
+            - tuf-repo-cdn.sigstore.dev
+      ports:
+        - protocol: TCP
+          port: 443

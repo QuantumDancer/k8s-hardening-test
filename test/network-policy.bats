@@ -32,11 +32,12 @@ setup() {
 }
 
 @test "every network policy of the kyverno layer is kept while stop.sh removes the layer" {
-  # Each document of the file names the annotation; a document that lacked it would be pruned
+  # Each document of the files names the annotation; a document that lacked it would be pruned
   # before the chart's pre-delete hook has removed the webhook configurations.
-  policies=$(grep -c '^kind: NetworkPolicy$' platform/kyverno/networkpolicy.yaml)
-  kept=$(grep -c '^    kustomize.toolkit.fluxcd.io/prune: disabled$' platform/kyverno/networkpolicy.yaml)
-  ((policies >= 2))
+  files=(platform/kyverno/networkpolicy.yaml platform/kyverno/registry-egress.yaml)
+  policies=$(cat "${files[@]}" | grep -cE '^kind: (Application)?NetworkPolicy$')
+  kept=$(cat "${files[@]}" | grep -c '^    kustomize.toolkit.fluxcd.io/prune: disabled$')
+  ((policies >= 3))
   ((policies == kept))
 }
 

@@ -45,7 +45,7 @@
 13 infra/shared-services/_global/identity/terragrunt.hcl
 13 mise-tasks/account-bootstrap
 8 mise-tasks/check/iac
-16 mise-tasks/check/platform
+17 mise-tasks/check/platform
 3 mise-tasks/check/policies
 4 mise-tasks/check/shell
 5 mise-tasks/check/workflows
@@ -72,6 +72,7 @@
 25 platform/kyverno/helmrelease.yaml
 18 platform/kyverno/networkpolicy.yaml
 5 platform/kyverno/ocirepository.yaml
+3 platform/kyverno/registry-egress.yaml
 5 platform/mesh/gatewayclass.yaml
 4 platform/mesh/peerauthentication.yaml
 4 platform/platform-services/cert-manager/helmrelease.yaml
@@ -100,6 +101,7 @@
 13 platform/policies/require-namespace-classification.yaml
 19 platform/policies/require-namespace-psa-level.yaml
 5 platform/policies/require-no-privilege-escalation.yaml
+7 platform/policies/require-team-image-attestations.yaml
 3 platform/policies/require-team-pod-resources.yaml
 2 platform/policies/require-team-service-account-token-decision.yaml
 12 platform/policies/restrict-anp-aws-endpoints.yaml

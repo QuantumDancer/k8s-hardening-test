@@ -62,7 +62,7 @@ judge_probes() {
   local file
   local -a arguments=()
   for file in "$BATS_TEST_DIRNAME"/../platform/policies/*.yaml; do
-    [[ "$file" == */kustomization.yaml ]] || arguments+=("$file")
+    [[ "$file" == */kustomization.yaml ]] || grep -q '^kind: ImageValidatingPolicy$' "$file" || arguments+=("$file")
   done
   for file in "$BATS_TEST_DIRNAME"/../platform/policies/exceptions/*.yaml; do
     arguments+=(--exceptions "$file")

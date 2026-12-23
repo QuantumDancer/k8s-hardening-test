@@ -12,7 +12,7 @@ setup() {
   TOOLBOX_IMAGE=ghcr.io/quantumdancer/k8s-hardening-test/storefront/toolbox
   policies=()
   for file in platform/policies/*.yaml; do
-    [[ "$file" == */kustomization.yaml ]] || policies+=("$file")
+    [[ "$file" == */kustomization.yaml ]] || grep -q '^kind: ImageValidatingPolicy$' "$file" || policies+=("$file")
   done
 }
 

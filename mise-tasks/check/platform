@@ -62,10 +62,11 @@ fi
 
 # The policies are named one by one, not as the directory: `kyverno apply` drops everything it
 # loaded from a directory when one file in it is not a policy (platform/policies/namespaces holds
-# Namespaces), skipping the judgement with "0 policy rule(s)" and exit 0.
+# Namespaces), skipping the judgement with "0 policy rule(s)" and exit 0. Image policies stay out:
+# they need the registry, and one among the others breaks the CLI's kind lookup (kyverno 1.20.0).
 policy_files=()
 for file in platform/policies/*.yaml; do
-  [[ "$file" == */kustomization.yaml ]] || policy_files+=("$file")
+  [[ "$file" == */kustomization.yaml ]] || grep -q '^kind: ImageValidatingPolicy$' "$file" || policy_files+=("$file")
 done
 
 exec kyverno apply "${policy_files[@]}" --resource "$rendered" --exceptions-with-resources --remove-color
