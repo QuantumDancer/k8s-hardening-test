@@ -1219,6 +1219,12 @@ assert_image_refused() {
   [[ "$stderr" == *"private"*"k8s-hardening-test/payments/payments"*"Change visibility"* ]]
 }
 
+@test "start refuses a digest the registry does not have, with the rebuild command" {
+  STUB_PAYMENTS=no-manifest run --separate-stderr "$START"
+  assert_image_refused
+  [[ "$stderr" == *"does not have this digest"*"-f mode=rebuild -f image=payments/payments"* ]]
+}
+
 @test "start refuses an unreachable registry with a message of its own" {
   STUB_PAYMENTS=registry-down run --separate-stderr "$START"
   assert_image_refused

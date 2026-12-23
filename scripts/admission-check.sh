@@ -5,7 +5,7 @@
 # the HelmReleases pin. Each image is judged by the policies whose pattern covers it; the age limit
 # and the signer apply to the team policies. One line per image, in the order given:
 #   <verdict> TAB <image> TAB <policies that did not pass, or -> TAB <detail>
-# verdict is admitted, missing, expired or unreachable. Exits 0 if all are admitted, 1 if one is
+# verdict is admitted, missing, expired, denied, absent (no such digest) or unreachable. Exits 0 if all are admitted, 1 if one is
 # not, and 2, printing nothing, if an image could not be judged.
 #
 # Controls: CIS-EKSAM-1.1.0 5.1.4, OWASP-K8S-2025 K04
@@ -149,6 +149,8 @@ YAML
     | if ([.[].policy] | unique | length) != $policies then error("not every policy gave a result") else . end
     | map(select(.result != "pass"))
     | (if . == [] then "admitted"
+       elif any(.[]; .message | test("DENIED|UNAUTHORIZED")) then "denied"
+       elif any(.[]; .message | test("MANIFEST_UNKNOWN")) then "absent"
        # A registry or Sigstore that cannot be read fails a signature check like a missing one.
        elif any(.[]; .result == "error" or (.message
          | test("failed to build cosign verification opts|dial tcp|Get \"https://|i/o timeout|TLS handshake timeout|context deadline exceeded|TOOMANYREQUESTS")))
@@ -158,21 +160,20 @@ YAML
        else "missing" end) as $verdict
     | [$verdict, $image,
        (if . == [] then "-" else ([.[].policy] | sort | join(",")) end),
-       (if $verdict == "unreachable" then (.[0].message | one_line)
+       (if $verdict | IN("denied", "absent", "unreachable") then (.[0].message | one_line)
         else (map(.message | split("; verification details:")[0] | one_line) | unique | join(" | ")) end)]
     | join("\t")' "$work/$n.json" 2>>"$work/$n.err") || return 0
   printf '%s\n' "$line" >"$work/$n.line"
 }
 
-# One failed connection must not fail a required check or refuse a start (CI, 2026-12-23). A denied
-# read is an answer, not an outage; a long wait has been a retry already.
+# One failed connection must not fail a required check or refuse a start (CI, 2026-12-23). A long
+# wait has been a retry already.
 judge_with_retries() {
   local attempt started=$SECONDS
   for attempt in 1 2 3; do
     rm -f "$work/$1.line"
     judge "$@"
     grep -qs '^unreachable' "$work/$1.line" || return 0
-    grep -qE 'DENIED|UNAUTHORIZED|MANIFEST_UNKNOWN' "$work/$1.line" && return 0
     echo "admission-check: attempt $attempt for $2: $(jq -r '[.results[].message | select(test("rror|failed|dial"))][0] // empty' "$work/$1.json" 2>/dev/null | tr '\n' ' ')" >&2
     ((attempt < 3 && SECONDS - started < 45)) || return 0
     sleep "${ADMISSION_CHECK_RETRY_PAUSE:-5}"

@@ -385,17 +385,13 @@ YAML
             "$rescan -f mode=rebuild -f image=$name" "then merge the bump of its digest."
         fi
         ;;
-      *)
-        case $detail in
-          # GHCR's token endpoint answers a private package and an absent one alike.
-          *DENIED* | *UNAUTHORIZED*)
-            echo "$image: GHCR denies an anonymous read: the package is still private, or does not exist." \
-              "Make the package k8s-hardening-test/$name public in its settings on GitHub (Danger Zone, Change visibility)."
-            ;;
-          *MANIFEST_UNKNOWN*) echo "$image: the registry does not have this digest. Pin one that was published, or rebuild with: $rescan -f mode=rebuild -f image=$name" ;;
-          *) echo "$image: not judged, the registry or Sigstore could not be reached. Try again. ($detail)" ;;
-        esac
+      denied)
+        # GHCR's token endpoint answers a private package and an absent one alike.
+        echo "$image: GHCR denies an anonymous read: the package is still private, or does not exist." \
+          "Make the package k8s-hardening-test/$name public in its settings on GitHub (Danger Zone, Change visibility)."
         ;;
+      absent) echo "$image: the registry does not have this digest. Pin one that was published, or rebuild with: $rescan -f mode=rebuild -f image=$name" ;;
+      *) echo "$image: not judged, the registry or Sigstore could not be reached. Try again. ($detail)" ;;
     esac
   done <<<"$verdicts"
   ((status == 0)) || exit 1

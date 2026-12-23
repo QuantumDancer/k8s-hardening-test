@@ -72,13 +72,23 @@ missing	$OTHER" ]
   [ "$(cut -f1 <<<"$output")" = missing ]
 }
 
-@test "reports an image the registry does not serve, and an unreachable Sigstore, as unreachable" {
-  STUB_a=no-manifest STUB_b=no-tuf check "$APP" "$OTHER"
+@test "reports an image the registry does not have, and one it denies, each with a verdict of its own" {
+  STUB_a=no-manifest STUB_b=denied check "$APP" "$OTHER"
+
+  ((status == 1))
+  [ "$(cut -f1 <<<"$output")" = "absent
+denied" ]
+  [[ $output == *MANIFEST_UNKNOWN* && $output == *DENIED* ]]
+  [ "$(wc -l <"$CALLS.attempts")" = 2 ]
+}
+
+@test "reports a registry or Sigstore that cannot be read as unreachable" {
+  STUB_a=registry-down STUB_b=no-tuf check "$APP" "$OTHER"
 
   ((status == 1))
   [ "$(cut -f1 <<<"$output")" = "unreachable
 unreachable" ]
-  [[ $output == *MANIFEST_UNKNOWN* && $output == *"TUF"* ]]
+  [[ $output == *"connection refused"* && $output == *"TUF"* ]]
 }
 
 @test "retries an image that an outage hid, logs the whole error, and takes the later answer" {
