@@ -246,3 +246,11 @@ As amended by the first live measurement (#172, 2026-12-23):
   with time. The `image` workflow runs it with `contents: read` only, after a rescan, and on a pull
   request or push that changes what it judges or how, so that an expired scan or an outage does not
   block unrelated pull requests through the required `image` job.
+
+As amended when the guard was built (#173):
+
+- **The guard judges what the cluster will run**, not the checkout: Argo CD syncs each team artifact
+  by the session branch's tag, so `start.sh` pulls those and checks the digests in them. It adds the
+  checkout's toolbox digest, which the evidence run uses.
+- **It refuses a checkout whose team image policies differ** from those in the branch's platform
+  artifact, since the check applies the checkout's files and the cluster the artifact's.

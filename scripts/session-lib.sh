@@ -274,6 +274,113 @@ session_artifact_guard() {
   fi
 }
 
+# 7 days less a 24 hour margin (ADR 0012).
+session_image_max_scan_age_hours=144
+session_image_repository=ghcr.io/quantumdancer/k8s-hardening-test
+
+# Judges the team images the session's cluster will run: Argo CD syncs each team artifact by the
+# branch's tag, so the checkout's deploy manifests may name other digests. Prints one summary line,
+# or returns 1 and prints one line per reason to refuse.
+session_image_check() (
+  branch=${K8SHT_FLUX_REF:-$session_flux_default_ref}
+  tag=${branch//\//-}
+  root=$session_artifact_repo_root
+  work=$(mktemp -d) || exit 1
+  trap 'rm -rf "$work"' EXIT
+  mkdir -p "$work/docker" "$work/platform"
+
+  pull() {
+    DOCKER_CONFIG="$work/docker" flux pull artifact "$1:$tag" --output "$2" >"$3" 2>&1
+  }
+  pull "$session_platform_artifact_url" "$work/platform" "$work/platform.log" &
+  pids=($!) names=("$session_platform_artifact_name") logs=("$work/platform.log")
+  for team in "${session_teams[@]}"; do
+    session_team_artifact "$team"
+    mkdir -p "$work/tree/teams/$team/deploy"
+    pull "${session_team_artifact_args[1]}" "$work/tree/teams/$team/deploy" "$work/$team.log" &
+    pids+=($!) names+=("${session_team_artifact_args[0]}") logs+=("$work/$team.log")
+  done
+  failed=0
+  for n in "${!pids[@]}"; do
+    wait "${pids[n]}" && continue
+    echo "The ${names[n]} for $branch could not be pulled, so its images were not judged: $(tail -n 1 "${logs[n]}")"
+    failed=1
+  done
+  ((failed == 0)) || exit 1
+
+  for policy in $("$root/scripts/admission-check.sh" --list-policies); do
+    cmp -s "$root/$policy" "$work/platform/$policy" && continue
+    echo "The checkout's $policy differs from the one in the platform artifact for $branch, which the cluster will apply." \
+      "Check out $branch at its published commit."
+    exit 1
+  done
+
+  cp "$root/teams/toolbox-image" "$work/tree/teams/"
+  if ! deployed=$(IMAGE_REPOSITORY=$session_image_repository \
+    "$root/scripts/select-rescan-images.sh" --deployed "$work/tree" 2>"$work/select.err"); then
+    echo "The deployed team images could not be listed: $(tail -n 1 "$work/select.err")"
+    exit 1
+  fi
+  unpinned=$(jq -r --arg repository "$session_image_repository" \
+    '.[] | select(.digest == "unresolved") | "\($repository)/\(.name): a deploy manifest names it without a sha256 digest. Pin it by digest."' <<<"$deployed")
+  if [[ -n "$unpinned" ]]; then
+    echo "$unpinned"
+    exit 1
+  fi
+  mapfile -t images < <(jq -r --arg repository "$session_image_repository" '.[] | "\($repository)/\(.name)@\(.digest)"' <<<"$deployed")
+  # admission-check.sh without images would judge the checkout's.
+  if ((${#images[@]} == 0)); then
+    echo "Team images, $branch: none deployed"
+    exit 0
+  fi
+
+  status=0
+  verdicts=$(IMAGE_REPOSITORY=$session_image_repository "$root/scripts/admission-check.sh" \
+    --max-scan-age-hours "$session_image_max_scan_age_hours" "${images[@]}" 2>"$work/check.err") || status=$?
+  if ((status != 0 && status != 1)); then
+    echo "The team images could not be judged: $(tail -n 1 "$work/check.err")"
+    exit 1
+  fi
+  rescan="gh workflow run image.yml --ref main"
+  while IFS=$'\t' read -r verdict image policies detail; do
+    name=${image#"$session_image_repository/"}
+    name=${name%@*}
+    case $verdict in
+      admitted) ;;
+      expired) echo "$image: its newest vulnerability scan has expired or has less than 24 hours left. Rescan it with: $rescan" ;;
+      missing)
+        if [[ "$policies" == require-team-image-vulnerability-scan ]]; then
+          echo "$image: it has no vulnerability scan that admission accepts. Rescan it with: $rescan"
+        else
+          echo "$image: admission rejects its attestations ($policies). Rebuild it with:" \
+            "$rescan -f mode=rebuild -f image=$name" "then merge the bump of its digest."
+        fi
+        ;;
+      *)
+        case $detail in
+          # GHCR's token endpoint answers a private package and an absent one alike.
+          *DENIED* | *UNAUTHORIZED*)
+            echo "$image: GHCR denies an anonymous read: the package is still private, or does not exist." \
+              "Make the package k8s-hardening-test/$name public in its settings on GitHub (Danger Zone, Change visibility)."
+            ;;
+          *MANIFEST_UNKNOWN*) echo "$image: the registry does not have this digest. Pin one that was published, or rebuild with: $rescan -f mode=rebuild -f image=$name" ;;
+          *) echo "$image: not judged, the registry or Sigstore could not be reached. Try again. ($detail)" ;;
+        esac
+        ;;
+    esac
+  done <<<"$verdicts"
+  ((status == 0)) || exit 1
+  echo "Team images, $branch: all ${#images[@]} admitted, with more than 24 hours of scan left"
+)
+
+session_image_guard() {
+  local script=$1 report
+  if ! report=$(session_image_check); then
+    echo "$script: Nothing was changed. $report" >&2
+    return 1
+  fi
+}
+
 # The budget is about 1.3 times the measured create time of the EKS cluster (696 s), twice its
 # destroy (189 s), the capability's create (363 s, its destroy is unmeasured), and 5 minutes for the
 # rest (every other resource took under two minutes). The bootstrap's Helm release gets 5: its

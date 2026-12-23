@@ -203,6 +203,26 @@ line per team artifact.
 `mise run session:status` prints the artifact's commit next to the head on `origin` and says when
 `start.sh` would refuse, without failing on it.
 
+### The team image guard
+
+After the artifact guards, `start.sh` refuses to build a cluster that would reject a team image
+(ADR 0012). It pulls each team artifact by the branch's tag, anonymously, and judges the digests
+their manifests name, which are what Argo CD will sync, not those in your checkout. To them it adds
+the toolbox of the checkout's `teams/toolbox-image`, which the evidence run uses. It runs
+`scripts/admission-check.sh --max-scan-age-hours 144`, so a scan with less than 24 hours left is
+refused like an expired one. Each refusal names the image and the fix: the rescan, a rebuild, or
+making the package public. A registry that cannot be reached is a refusal too, and there is no
+override.
+
+The check applies the checkout's policy files, so it also pulls the platform artifact and refuses
+when its team image policies differ: check out the branch the session syncs. It takes about 10
+seconds. `mise run session:status` prints the same result. To run it alone, for `main` or with
+`K8SHT_FLUX_REF`:
+
+```sh
+bash -c 'source scripts/session-lib.sh; session_image_check'
+```
+
 A failed `start.sh` leaves what it built: run it again to converge, or run `stop.sh`. `stop.sh`
 with nothing to destroy succeeds. After a successful destroy, `stop.sh` also removes the `k8sht`
 kubeconfig context and user that `start.sh` made; after a failed one they stay, since the cluster
