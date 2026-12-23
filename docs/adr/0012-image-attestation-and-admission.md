@@ -247,6 +247,14 @@ As amended by the first live measurement (#172, 2026-12-23):
   request or push that changes what it judges or how, so that an expired scan or an outage does not
   block unrelated pull requests through the required `image` job.
 
+As amended when the guard was built (#173):
+
+- **The guard judges what the cluster will run**, not the checkout: Argo CD syncs each team artifact
+  by the session branch's tag, so `start.sh` pulls those and checks the digests in them. It adds the
+  checkout's toolbox digest, which the evidence run uses.
+- **It refuses a checkout whose team image policies differ** from those in the branch's platform
+  artifact, since the check applies the checkout's files and the cluster the artifact's.
+
 As built (#175), measured on the workstation with the Kyverno 1.20.0 CLI, not yet in a cluster:
 
 - **One policy per upstream signer** (`platform/policies/require-{istio,cert-manager,flux-operator}-image-signature.yaml`).
@@ -261,8 +269,8 @@ As built (#175), measured on the workstation with the Kyverno 1.20.0 CLI, not ye
 - **What `ztunnel` and `istio-cni` on a new node depend on:** Kyverno's webhook and, on a replica
   whose cache is cold, Docker Hub (`index.docker.io`, `auth.docker.io` and its CDN). The CLI opened
   no Sigstore host for an Istio image. If Docker Hub cannot be reached, the DaemonSet's pod is
-  refused until it can: the node has no `ztunnel` or CNI agent, which the node's image pull needs
-  Docker Hub for as well. Kyverno is outside the mesh and its namespace is excluded from its own
+  refused until it can: the node has no `ztunnel` or CNI agent. Pulling their images onto a new
+  node needs Docker Hub anyway. Kyverno is outside the mesh and its namespace is excluded from its own
   webhooks, so no mesh component has to be admitted before Kyverno can answer.
 - **Docker Hub's anonymous pull limit does not apply to `istio/*`.** A `HEAD` on the manifest of
   each of the four images returns no `ratelimit-limit` or `ratelimit-remaining` header, while one

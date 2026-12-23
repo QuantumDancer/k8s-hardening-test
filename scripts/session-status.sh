@@ -11,6 +11,9 @@ source "$script_dir/session-lib.sh"
 
 status=0
 
+newline=$'\n' refuses='start.sh would refuse. '
+exec {images_report}< <(if report=$(session_image_check); then echo "$report"; else echo "$refuses${report//$newline/$newline$refuses}"; fi)
+
 if sso_token_minutes; then
   echo "SSO token: $sso_minutes_left minutes left"
   for run in "start.sh ${K8SHT_START_EXPECTED_MINUTES:-$session_start_expected_minutes}" \
@@ -119,5 +122,7 @@ for team in "${session_teams[@]}"; do
   [[ "$artifact_state" == current ]] ||
     echo "start.sh would refuse. $(session_artifact_refusal) Push the branch if needed, then publish it with: $artifact_dispatch"
 done
+
+cat <&"$images_report"
 
 exit "$status"
