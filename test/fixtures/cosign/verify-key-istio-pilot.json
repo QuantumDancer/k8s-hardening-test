@@ -1,0 +1,2 @@
+
+[{"critical":{"identity":{"docker-reference":"index.docker.io/istio/pilot@sha256:15caa91e49ec980a1af89548969ca910463b4741a8877577eb4505e431dd03a5"},"image":{"docker-manifest-digest":"sha256:15caa91e49ec980a1af89548969ca910463b4741a8877577eb4505e431dd03a5"},"type":"https://sigstore.dev/cosign/sign/v1"},"optional":{}}]

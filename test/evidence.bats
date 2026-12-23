@@ -1370,3 +1370,18 @@ TEXT
   [[ "$output" == *"no ready payments pod"* ]]
   [[ ! -e "$REPO/evidence/aws/pod-identity-caller-identity.json" ]]
 }
+
+@test "the running images are scanned beside the run, and the manifest names the tools" {
+  default_run
+  ((status == 0))
+  [[ "$(jq -r '.images[].usedBy[]' "$REPO/evidence/trivy/images.json")" == cloudflared/cloudflared ]]
+  [[ "$(jq -r '.[].status' "$REPO/evidence/cosign/platform-images.json")" == unsigned ]]
+  [[ "$(jq -r '"\(.tools.trivy) \(.tools.cosign)"' "$REPO/evidence/manifest.json")" == "0.77.0 3.1.6" ]]
+}
+
+@test "a scan that did not run fails the evidence run before the manifest is written" {
+  STUB_FAIL=trivy run "$UNREDACTED"
+  ((status != 0))
+  [[ "$output" == *"the scan of docker.io/cloudflare/cloudflared@sha256:"*"did not run"* ]]
+  [[ ! -e evidence/manifest.json ]]
+}

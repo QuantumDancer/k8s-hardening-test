@@ -346,6 +346,14 @@ admits it; both go when the probe ends, also when the run fails. If a run is kil
 `kubectl --context k8sht delete namespace k8sht-evidence-flux-web`. Review the diff, then commit it. A
 failed run may leave a mix of new and old files: run it again, or `git restore evidence`.
 
+Beside all of this it scans every image the cluster's pods run with Trivy (`evidence/trivy/`, one
+file per image and an index, `images.json`) and verifies each platform image's upstream signature
+at the running digest (`evidence/cosign/platform-images.json`, with the public keys in
+`scripts/signers/`). Findings are recorded and do not fail the run; a scan or verification that
+did not happen does, and so does a signed image that `scripts/image-evidence.sh` names no signer
+for. The workstation pulls each image anew, four at a time (`K8SHT_IMAGE_PARALLEL`), and Docker
+Hub counts anonymous pulls per address, so repeated runs can be refused for a while.
+
 ### The Access login
 
 The closing gate of increment 5 ends with one login through Access by hand, which no script can

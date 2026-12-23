@@ -189,6 +189,8 @@ STUB
   cat >"$BATS_TEST_TMPDIR/bin/cosign" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >>"$COSIGN_CALLS"
+[[ "$1" == version ]] && { cat "$FIXTURES/cosign/version.json"; exit 0; }
+[[ "$1" == tree ]] && { cat "$FIXTURES/cosign/tree-unsigned-cloudflared.txt"; exit 0; }
 [[ "$1" == verify ]] || { echo "cosign stub: unexpected call: $*" >&2; exit 1; }
 [[ -n "${STUB_FAIL:-}" && "cosign" == "$STUB_FAIL" ]] && { echo "Error: no signatures found" >&2; exit 1; }
 ref=$2
@@ -197,6 +199,16 @@ jq -n --arg ref "${ref%@*}" --arg digest "${ref#*@}" '[{
   optional: {}}]'
 STUB
   chmod +x "$BATS_TEST_TMPDIR/bin/cosign"
+
+  export FIXTURES="$BATS_TEST_DIRNAME/fixtures"
+  cat >"$BATS_TEST_TMPDIR/bin/trivy" <<'STUB'
+#!/usr/bin/env bash
+[[ "$1" == version ]] && { cat "$FIXTURES/trivy/version.json"; exit 0; }
+[[ "$*" == "image --download-db-only "* ]] && exit 0
+[[ -n "${STUB_FAIL:-}" && "trivy" == "$STUB_FAIL" ]] && { cat "$FIXTURES/trivy/image-manifest-unknown.txt" >&2; exit 1; }
+cat "$FIXTURES/trivy/image-istio-pilot.json"
+STUB
+  chmod +x "$BATS_TEST_TMPDIR/bin/trivy"
 
   export KSTATE="$BATS_TEST_TMPDIR/cluster" KUBECTL_CALLS="$BATS_TEST_TMPDIR/kubectl-calls"
   export KUBECTL_APPLIED="$BATS_TEST_TMPDIR/kubectl-applied"
@@ -296,7 +308,7 @@ case "$1" in
       peerauthentications.security.istio.io) cat "$CANNED/peerauthentications.json" ;;
       authorizationpolicies.security.istio.io) cat "$CANNED/authorizationpolicies.json" ;;
       pods)
-        if [[ "$*" == *"-n cloudflared"* ]]; then cat "$CANNED/cloudflared-pods.json"; elif [[ "$*" == *"-n payments"* ]]; then
+        if [[ "$*" == *"-n cloudflared"* || "$*" == *"--all-namespaces"* ]]; then cat "$CANNED/cloudflared-pods.json"; elif [[ "$*" == *"-n payments"* ]]; then
           jq --arg meshed "${STUB_UNMESHED:-}" 'if $meshed == "1" or $meshed == "payments" then del(.items[].metadata.annotations) else . end' "$CANNED/payments-pods.json"
         else
           echo '{"items": [{"metadata": {"name": "kyverno-admission-controller-7d9f"}, "status": {"podIP": "10.0.3.70"}}]}'

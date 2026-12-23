@@ -27,6 +27,7 @@ if [[ ! "$toolbox_image" =~ @sha256:[0-9a-f]{64}$ ]]; then
 fi
 
 cleanup_files=()
+image_evidence_pid=
 probe_started=
 segmentation_started=
 ingress_probe_started=
@@ -46,6 +47,7 @@ delete_flux_web_probe() {
 on_exit() {
   local status=$?
   rm -f "${cleanup_files[@]}"
+  [[ -z "$image_evidence_pid" ]] || kill "$image_evidence_pid" 2>/dev/null || true
   if [[ -n "$ingress_probe_started" ]] && ! delete_ingress_probe; then
     echo "evidence.sh: the Gateway probe's pod may be left behind; delete it with: kubectl --context $session_cluster delete pod $ingress_probe_pod -n $ingress_probe_namespace" >&2
     status=1
@@ -91,6 +93,14 @@ cluster=$session_cluster
 aws_provisioner() {
   aws "$@" --profile "$session_provisioner_profile" --region "$session_region" --output json
 }
+
+# The pod list is taken before this run starts its probes, whose images are not the cluster's.
+# Controls: CIS-EKSAM-1.1.0 5.1.1, OWASP-K8S-2025 K04
+pods_list=$(mktemp)
+cleanup_files+=("$pods_list")
+kubectl_session get pods --all-namespaces -o json >"$pods_list"
+AWS_PROFILE=$session_provisioner_profile AWS_REGION=$session_region "$script_dir/image-evidence.sh" "$pods_list" &
+image_evidence_pid=$!
 
 # Controls: CIS-EKSAM-1.1.0 5.4.1, CIS-EKSAM-1.1.0 5.3.1, CIS-EKS-2.1.0 2.1.1, CIS-EKSAM-1.1.0 4.1.7, CIS-EKSAM-1.1.0 5.5.1
 cluster_json=$(aws_provisioner eks describe-cluster --name "$cluster")
@@ -1341,6 +1351,9 @@ jq -n --arg hostname "$storefront_hostname" --argjson redirects "$access_redirec
     fromOutside: ($redirects[] | select(.hostname == $hostname) | del(.hostname)),
     fromInsideTheMesh: {httpStatus: $inside}}' | evidence_write ingress/storefront-without-route.json
 
+wait "$image_evidence_pid"
+image_evidence_pid=
+
 # The commit is HEAD when the evidence is collected, taken to be the one the cluster was built from:
 # start.sh and any apply run from the same tree. `aws --version` prints
 # `aws-cli/<version> Python/...`, `jq --version` prints `jq-<version>`, `kubescape version
@@ -1352,15 +1365,17 @@ aws_version=$(aws --version | sed -E 's|^aws-cli/([^ ]+).*|\1|')
 jq_version=$(jq --version | sed 's/^jq-//')
 kubescape_version=$(kubescape version --format json | jq -r '.version | ltrimstr("v")')
 kubectl_version=$(kubectl version --client -o json | jq -r '.clientVersion.gitVersion | ltrimstr("v")')
+trivy_version=$(trivy version --format json | jq -r '.Version')
+cosign_version=$(cosign version --json | jq -r '.gitVersion | ltrimstr("v")')
 jq -n --arg date "$collection_date" --arg commit "$commit" \
   --arg kubernetes "$(jq -r '.cluster.version' <<<"$cluster_json")" \
   --arg aws "$aws_version" --arg jq "$jq_version" \
   --arg kubescape "$kubescape_version" --arg kubectl "$kubectl_version" \
-  --arg kube_bench "$kube_bench_version" '{
+  --arg kube_bench "$kube_bench_version" --arg trivy "$trivy_version" --arg cosign "$cosign_version" '{
     collectionDate: $date,
     commit: $commit,
     kubernetesVersion: $kubernetes,
-    tools: {"aws-cli": $aws, jq: $jq, kubescape: $kubescape, kubectl: $kubectl, "kube-bench": $kube_bench}
+    tools: {"aws-cli": $aws, jq: $jq, kubescape: $kubescape, kubectl: $kubectl, "kube-bench": $kube_bench, trivy: $trivy, cosign: $cosign}
   }' | evidence_write manifest.json
 
 matrix="$repo_root/docs/coverage-matrix.md"
