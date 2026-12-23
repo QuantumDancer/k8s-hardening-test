@@ -161,9 +161,37 @@ filled in:
   in the namespaces where it uses them. Signed platform images are pinned by digest where the chart
   allows it, because Kyverno caches a verification only for a digest reference.
 - **`start.sh` refuses to build a cluster** when a deployed team image lacks an attestation or its
-  scan has expired, and names the rescan command. The check needs the network, so it is not part of
-  `mise run check`.
+  scan has less than 24 hours left, and names the rescan command. The margin keeps a scan from
+  expiring mid-session. The check needs the network, so it is not part of `mise run check`.
 
 Open until the first live session: four attestation checks took about 20 seconds in the Kyverno CLI,
 an admission webhook may take 30 at most, and every rescan adds an attestation to fetch. The time is
 measured in the cluster first. Above 20 seconds the design comes back for a decision.
+
+As amended after increment 7's research (#36), these are the upstream signatures the platform image
+policies verify. All three passed in the Kyverno 1.20.0 CLI, not yet on a cluster:
+
+- **Istio** (1.32.1, Docker Hub) signs its images with a key, although its charts are unsigned. The
+  key is `https://istio.io/misc/istio-key-v2.pub`, used since 1.31.1. `profile: ambient` renders the
+  `-distroless` images, so those are the digests to pin. The policy checks the key signature and
+  skips the transparency log (`ctlog.insecureIgnoreTlog`). With the log check Kyverno must also
+  reach Sigstore's TUF repository, and because it fails closed, a Sigstore outage would keep
+  `ztunnel` and `istio-cni` off every new node. What is lost is a public trace of a stolen key's
+  use, which nobody here watches for. Production alternative: check the log against an internal TUF
+  mirror, or mirror the images into a registry we sign.
+- **cert-manager** (v1.21.3, Quay) signs with its published key
+  (`https://cert-manager.io/public-keys/cert-manager-pubkey-2021-09-20.pem`) and SHA-512, and attaches
+  no log entry, so its policy needs `hashAlgorithm: sha512` and skips the log too. Only the index is
+  signed: a pinned platform digest would fail.
+- **Flux Operator** (v0.64.1, GHCR) signs keyless, as
+  `controlplaneio-fluxcd/flux-operator/.github/workflows/release.yaml` on a `v*` tag. The policy
+  covers the copy in `flux-web`; `flux-system` stays outside Kyverno.
+
+Consequences:
+
+- Kyverno's admission and reports controllers need egress to GHCR, Sigstore's TUF repository, Docker
+  Hub and Quay, with the CDN hosts of each. Docker's CDN host may change.
+- Docker Hub limits anonymous pulls per address, and a verification may count. This is unmeasured,
+  and is checked in the first live session.
+- Adding an ephemeral container checks every image in the pod again, so `kubectl debug` is refused
+  on a pod whose scan has expired.
