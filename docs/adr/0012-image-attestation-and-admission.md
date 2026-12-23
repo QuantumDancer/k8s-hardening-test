@@ -220,3 +220,29 @@ Consequences:
   and is checked in the first live session.
 - Adding an ephemeral container checks every image in the pod again, so `kubectl debug` is refused
   on a pod whose scan has expired.
+
+As amended by the first live measurement (#172, 2026-12-23):
+
+- **Cold admission with one policy was over the limit.** Server-side dry run of one Pod on Kyverno
+  1.20.0, admission controller restarted before each cold run: `payments` with 5 attestations took
+  23.0, 22.1 and 21.6 s, and the toolbox with 4 took 19.3 s. Warm took 1.3 to 1.6 s, and the cache is
+  per replica. CPU and the network policy were not the limit. Kyverno downloads every attestation of
+  an image again for each check, one after another (`loadBundles`).
+- **One policy per predicate type**, four in all
+  (`platform/policies/require-team-image-*.yaml`), with the same match, condition and signer; the
+  scan's age goes with the vulnerability policy. The API server calls the checks side by side, and
+  the same `payments` pod took 10.1, 9.5 and 9.7 s. A test holds the shared parts together.
+- **The time still grows.** Each rescan adds an attestation to the same digest, and every cold check
+  downloads all of them. A rescan therefore attests its result and then fails when the digest holds
+  10 or more referrers, with the rebuild command. Arithmetic: charging all of the 10 s measured at
+  5 attestations to the attestations gives at most 2 s each, so 10 attestations take about 20 s of
+  the 30 s timeout. Only 4 and 5 were measured; 10 is extrapolated. A digest starts with 4 and gains
+  2 a week, so the rescan fails 3 weeks after a publish, and by the same slope the timeout would be
+  reached at 15, another two and a half weeks later. A new digest starts over. Blocking the
+  attestation instead would have locked the image out after 7 days.
+- **The networked check** (`mise run admission-check`, `scripts/admission-check.sh`) applies the
+  same four files with the Kyverno CLI. `check:policies` takes a policy it covers without offline
+  fixtures. It is not part of `mise run check`: it needs GHCR and Sigstore, and its answer changes
+  with time. The `image` workflow runs it with `contents: read` only, after a rescan, and on a pull
+  request or push that changes what it judges or how, so that an expired scan or an outage does not
+  block unrelated pull requests through the required `image` job.

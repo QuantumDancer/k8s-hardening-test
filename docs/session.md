@@ -354,6 +354,14 @@ did not happen does, and so does a signed image that `scripts/image-evidence.sh`
 for. The workstation pulls each image anew, four at a time (`K8SHT_IMAGE_PARALLEL`), and Docker
 Hub counts anonymous pulls per address, so repeated runs can be refused for a while.
 
+For the team images it records that the running `payments` pod passed the four attestation policies
+(`evidence/kyverno/team-image-attestations.json`). That takes the background scan's policy report
+and a scan less than 7 days old; without them the run stops and says so. To look first:
+
+```sh
+kubectl --context k8sht get policyreport -n payments -o yaml | grep -B2 require-team-image
+```
+
 ### The Access login
 
 The closing gate of increment 5 ends with one login through Access by hand, which no script can
@@ -458,7 +466,27 @@ gh workflow run image.yml --ref main
 - **After a rollback** to an older digest, once the rollback is merged: that digest was not
   rescanned while nothing named it.
 
-**Rebuild by hand** when a rescan fails on a vulnerability that a new build of the same source
+**Check what admission would say**, without a cluster. It runs the cluster's four attestation
+policies (`platform/policies/require-team-image-*.yaml`) in the Kyverno CLI against the deployed
+digests and the toolbox, and needs only the network:
+
+```sh
+mise run admission-check
+scripts/admission-check.sh --max-scan-age-hours 144 <image>@sha256:<digest>
+```
+
+The task also proves that the policies reject an unattested image, another signer and an expired
+scan. The script prints one line per image (`admitted`, `missing`, `expired` or `unreachable`,
+tab-separated from the image, the policies that rejected it and their message). The `image`
+workflow runs the task after a rescan, and on a pull request or push that changes a team policy,
+the check itself, a file under `teams/*/deploy/`, `teams/toolbox-image` or the Kyverno pin. When a
+pull request fails on an expired scan, run the rescan on `main`, then re-run the failed job.
+
+**Rebuild by hand** when a rescan says so: a digest that has 10 attestations is close to what an
+admission can download within 30 s, so the rescan fails, having attested the fresh result first
+(ADR 0012). Rebuild, then merge the bump of the digest.
+
+**Rebuild by hand** also when a rescan fails on a vulnerability that a new build of the same source
 fixes. That is the case for the toolbox's Alpine packages, which float (ADR 0015). A finding in a
 pinned base image or module needs a source change instead.
 

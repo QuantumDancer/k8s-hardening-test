@@ -12,8 +12,8 @@
 4 confidential-values.example
 9 .githooks/commit-msg
 7 .githooks/pre-commit
-21 .github/workflows/image.yml
-18 .github/workflows/publish-image.yml
+24 .github/workflows/image.yml
+19 .github/workflows/publish-image.yml
 41 .github/workflows/publish.yml
 2 .github/workflows/scorecard.yml
 4 .gitleaksignore
@@ -44,9 +44,10 @@
 2 infra/shared-services/_global/identity/terraform.auto.tfvars.example
 13 infra/shared-services/_global/identity/terragrunt.hcl
 13 mise-tasks/account-bootstrap
+3 mise-tasks/admission-check
 8 mise-tasks/check/iac
 17 mise-tasks/check/platform
-3 mise-tasks/check/policies
+5 mise-tasks/check/policies
 4 mise-tasks/check/shell
 5 mise-tasks/check/workflows
 2 mise-tasks/setup
@@ -102,7 +103,8 @@
 13 platform/policies/require-namespace-classification.yaml
 19 platform/policies/require-namespace-psa-level.yaml
 5 platform/policies/require-no-privilege-escalation.yaml
-7 platform/policies/require-team-image-attestations.yaml
+7 platform/policies/require-team-image-provenance.yaml
+2 platform/policies/require-team-image-vulnerability-scan.yaml
 3 platform/policies/require-team-pod-resources.yaml
 2 platform/policies/require-team-service-account-token-decision.yaml
 12 platform/policies/restrict-anp-aws-endpoints.yaml
@@ -120,6 +122,7 @@
 4 platform/tenants/component/persona-access.yaml
 8 platform/tenants/component/resource-bounds.yaml
 12 renovate.json5
+12 scripts/admission-check.sh
 6 scripts/affected-tests.sh
 26 scripts/apply-github-settings.sh
 6 scripts/comment-ratchet.sh
@@ -128,7 +131,8 @@
 19 scripts/control-cross-check.sh
 5 scripts/evidence-check.sh
 7 scripts/evidence-lib.sh
-210 scripts/evidence.sh
+212 scripts/evidence.sh
+6 scripts/image-attestation-count.sh
 5 scripts/image-build.sh
 26 scripts/image-evidence.sh
 4 scripts/image-latest-attempt.sh
@@ -147,8 +151,8 @@
 5 scripts/push-team-artifact.sh
 22 scripts/redact.sh
 7 scripts/retro-digest.jq
-5 scripts/select-build-images.sh
-4 scripts/select-rescan-images.sh
+8 scripts/select-build-images.sh
+5 scripts/select-rescan-images.sh
 106 scripts/session-lib.sh
 10 scripts/session-status.sh
 36 scripts/session-watch.sh
@@ -165,8 +169,8 @@
 2 test/confidentiality-hooks.bats
 3 test/control-cross-check.bats
 13 test/evidence.bats
-59 test/evidence-harness.sh
-12 test/evidence-probes.bats
+60 test/evidence-harness.sh
+13 test/evidence-probes.bats
 3 test/fixtures.bats
 9 test/flux-sync.bats
 2 test/gh-text-scan.bats

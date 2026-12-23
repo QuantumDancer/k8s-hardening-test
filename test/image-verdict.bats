@@ -4,9 +4,9 @@ bats_require_minimum_version 1.5.0
 VERDICT="$BATS_TEST_DIRNAME/../scripts/image-verdict.sh"
 
 verdict() {
-  NEEDS=$(jq -nc --arg images "$2" --arg c "$1" --arg b "$3" --arg t "$4" --arg s "$5" --arg p "${6:-skipped}" \
+  NEEDS=$(jq -nc --arg ad "${ADMISSION:-skipped}" --arg wanted "${WANTED:-false}" --arg images "$2" --arg c "$1" --arg b "$3" --arg t "$4" --arg s "$5" --arg p "${6:-skipped}" \
     --arg rl "${SELECT:-skipped}" --arg rs "${RESCAN:-skipped}" --arg rp "${SIGN:-skipped}" \
-    '{changes: {result: $c, outputs: {images: $images}},
+    '{changes: {result: $c, outputs: {images: $images, admission: $wanted}}, admission: {result: $ad},
       build: {result: $b}, test: {result: $t}, scan: {result: $s}, publish: {result: $p},
       "rescan-select": {result: $rl}, "rescan-scan": {result: $rs}, "rescan-sign": {result: $rp}}') \
     EVENT=${EVENT:-pull_request} MODE=${MODE-} run "$VERDICT"
@@ -55,7 +55,7 @@ verdict() {
 }
 
 rescan_verdict() {
-  SELECT=$1 RESCAN=$2 SIGN=$3 EVENT=${4:-schedule} MODE=${5-} verdict skipped '' skipped skipped skipped
+  ADMISSION=${ADMISSION:-success} SELECT=$1 RESCAN=$2 SIGN=$3 EVENT=${4:-schedule} MODE=${5-} verdict skipped '' skipped skipped skipped
 }
 
 @test "a rescan passes only when every image was selected, scanned and signed" {
@@ -112,5 +112,21 @@ rebuild_verdict() {
 
 @test "fails when a pull request or push ran a rescan job" {
   SELECT=success RESCAN=success SIGN=success verdict success '[]' skipped skipped skipped
+  ((status != 0))
+}
+
+@test "a change the admission check judges passes only when that check succeeded" {
+  WANTED=true ADMISSION=success verdict success '[]' skipped skipped skipped
+  ((status == 0))
+  for result in failure cancelled skipped; do
+    WANTED=true ADMISSION=$result verdict success '[]' skipped skipped skipped
+    ((status != 0))
+  done
+  ADMISSION=failure verdict success '[]' skipped skipped skipped
+  ((status != 0))
+}
+
+@test "a rescan passes only when the admission check that follows it succeeded" {
+  ADMISSION=failure rescan_verdict success success success
   ((status != 0))
 }

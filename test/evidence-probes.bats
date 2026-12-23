@@ -89,8 +89,10 @@ judge_probes() {
   while IFS= read -r object; do
     rejection="$CANNED/rejection-$(jq -r '"\(.kind)-\(.metadata.name)"' <<<"$object").txt"
     [[ "$(<"$rejection")" =~ Policy\ ([a-z-]+)\ failed ]] || continue
-    expected+=("${BASH_REMATCH[1]} $(jq -r '"\(.metadata.namespace // "")/\(.kind)/\(.metadata.name)"' <<<"$object")")
     printf '%s\n' "$object" >>"$BATS_TEST_TMPDIR/dry-runs.jsonl"
+    # An image policy needs the registry: here, only that no other policy rejects its case.
+    [[ ${BASH_REMATCH[1]} != require-team-image-* ]] || continue
+    expected+=("${BASH_REMATCH[1]} $(jq -r '"\(.metadata.namespace // "")/\(.kind)/\(.metadata.name)"' <<<"$object")")
   done <"$KUBECTL_DRY_RUNS"
   ((${#expected[@]} >= 16))
   judge_probes <"$BATS_TEST_TMPDIR/dry-runs.jsonl"

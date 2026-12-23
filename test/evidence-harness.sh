@@ -201,6 +201,14 @@ STUB
   chmod +x "$BATS_TEST_TMPDIR/bin/cosign"
 
   export FIXTURES="$BATS_TEST_DIRNAME/fixtures"
+  cat >"$BATS_TEST_TMPDIR/bin/oras" <<'STUB'
+#!/usr/bin/env bash
+[[ "$*" == "discover --format json --depth 1 "* ]] || { echo "oras stub: unexpected call: $*" >&2; exit 1; }
+image=${*: -1}
+image=${image%%[:@]*}
+cat "$FIXTURES/oras/discover-${image##*/}.json"
+STUB
+  chmod +x "$BATS_TEST_TMPDIR/bin/oras"
   cat >"$BATS_TEST_TMPDIR/bin/trivy" <<'STUB'
 #!/usr/bin/env bash
 [[ "$1" == version ]] && { cat "$FIXTURES/trivy/version.json"; exit 0; }
@@ -770,6 +778,15 @@ canned_policy_reports() {
                 "source": "KyvernoValidatingPolicy", "timestamp": {"seconds": 1796547602, "nanos": 0}}]}
 ]}
 JSON
+  # Stub, not recorded: the shape of the other policies' reports; no live run has shown a report of
+  # an image policy yet, capture at the next session.
+  local reports
+  reports=$(jq '.items += [{kind: "PolicyReport", metadata: {name: "f00d", namespace: "payments"},
+      scope: {apiVersion: "v1", kind: "Pod", namespace: "payments", name: "payments-5d9c7f8b6d-x7k2p"},
+      results: [("provenance", "sbom", "test-result", "vulnerability-scan")
+        | {policy: "require-team-image-\(.)", result: "pass", source: "KyvernoImageValidatingPolicy"}]}]' \
+    "$CANNED/policy-reports.json")
+  printf '%s\n' "$reports" >"$CANNED/policy-reports.json"
 }
 
 canned_rejection() {
@@ -796,6 +813,10 @@ TEXT
   # Stubs, not recorded: `kyverno apply` 1.20.0's messages (2026-12-23); capture at the next session.
   local team="Error from server: error when creating \"STDIN\": admission webhook \"vpol.validate.kyverno.svc-fail\" denied the request: Policy restrict-team-image-repositories failed: CIS-EKSAM-1.1.0 5.1.4: Deployment"
   local path=ghcr.io/quantumdancer/k8s-hardening-test/storefront/
+  # Stub, not recorded: written from the policy's messageExpression; capture at the next session.
+  cat >"$CANNED/rejection-Deployment-unattested-image-probe.txt" <<'TEXT'
+Error from server: error when creating "STDIN": admission webhook "ivpol.validate.kyverno.svc-fail" denied the request: Policy require-team-image-provenance failed: CIS-EKSAM-1.1.0 5.1.4: Deployment unattested-image-probe uses an image without SLSA provenance signed by publish-image.yml on main (ghcr.io/quantumdancer/k8s-hardening-test/storefront/toolbox@sha256:7397697879a8aefe88a3aeee25c0184f5cee79a5111a06da3f57cadd14f0dd49). Fix: use a digest that image.yml published from main.
+TEXT
   cat >"$CANNED/rejection-Deployment-untagged-image-probe.txt" <<TEXT
 $team untagged-image-probe uses an image without a sha256 digest (${path}toolbox:main). Fix: append @sha256:<digest> of the published image to the reference.
 TEXT

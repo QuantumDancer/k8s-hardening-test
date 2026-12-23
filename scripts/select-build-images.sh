@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Usage: select-build-images.sh pull_request|push <base>
+#        select-build-images.sh admission <base>   (true or false: run `mise run admission-check`)
 #        select-build-images.sh workflow_dispatch all|<image>
 # Controls: OWASP-K8S-2025 K04
 set -euo pipefail
 shopt -s inherit_errexit
 
-usage="usage: select-build-images.sh pull_request|push <base> | workflow_dispatch all|<image>"
+usage="usage: select-build-images.sh pull_request|push|admission <base> | workflow_dispatch all|<image>"
 event=${1:?$usage}
 argument=${2:-}
 cd "$(git rev-parse --show-toplevel)"
@@ -33,7 +34,21 @@ select_images() {
   ' teams/images.json
 }
 
+# Only what admission judges, or how: an expired scan or a Sigstore outage must not block a change
+# that has nothing to do with either, through the required `image` check.
+judged='^(platform/policies/require-team-image-[^/]*|scripts/(admission-check|select-rescan-images|select-build-images)\.sh|mise-tasks/admission-check|\.github/workflows/image\.yml|teams/[^/]+/deploy/.*|teams/toolbox-image)$'
+
 case $event in
+  admission)
+    [[ -n "$argument" ]] || refuse "$usage"
+    changed=$(git diff --name-only --no-renames "$argument" HEAD --)
+    kyverno_pin=$(git diff "$argument" HEAD -- mise.toml | { grep -E '^[+-][^+-].*kyverno' || true; })
+    if grep -qE "$judged" <<<"$changed" || [[ -n "$kyverno_pin" ]]; then
+      echo true
+    else
+      echo false
+    fi
+    ;;
   pull_request | push)
     [[ -n "$argument" ]] || refuse "$usage"
     changed=$(git diff --name-only --no-renames "$argument" HEAD --)

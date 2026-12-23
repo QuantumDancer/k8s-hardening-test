@@ -1,4 +1,4 @@
-# The only hosts a CLI run of require-team-image-attestations opened (logging proxy, December
+# The only hosts a CLI run of the require-team-image-* checks opened (logging proxy, December
 # 2026); GHCR redirects blobs to pkg-containers. Not pruned, like this layer's other rules.
 #
 # Controls: CIS-EKSAM-1.1.0 4.3.2, OWASP-K8S-2025 K07

@@ -368,6 +368,25 @@ jq '[.items[] | .scope as $scope | .results[]?
     | sort_by(.policy, .rule, .scope.kind, (.scope.namespace // ""), .scope.name)' <<<"$reports_json" |
   evidence_write kyverno/policy-reports.json
 
+# The background scan's passes show the running pod's attestations verified in the cluster.
+# Controls: CIS-EKSAM-1.1.0 5.1.4
+payments_image=$(jq -er '.spec.containers[0].image' <<<"$identity_pod_json")
+payments_attestations=$(oras discover --format json --depth 1 "$payments_image")
+team_image_record=$(jq --arg pod "$identity_pod" --arg image "$payments_image" --argjson found "$payments_attestations" '
+  [.items[] | select(.scope.kind == "Pod" and .scope.namespace == "payments" and .scope.name == $pod)
+    | .results[]? | select(.policy | startswith("require-team-image-")) | {policy, result}]
+  | unique
+  | (["provenance", "sbom", "test-result", "vulnerability-scan"] | map({policy: "require-team-image-\(.)", result: "pass"})) as $wanted
+  | if . != $wanted then error("payments/\($pod) has not passed \($wanted - . | map(.policy) | join(", ")) in a policy report")
+    else {pod: "payments/\($pod)", image: $image, policies: .,
+      attestations: [$found.referrers[].annotations
+        | {predicateType: ."dev.sigstore.bundle.predicateType", created: ."org.opencontainers.image.created"}]} end' \
+  <<<"$reports_json") || {
+  echo "evidence.sh: see 'kubectl --context $session_cluster get policyreport -n payments'; the background scan may not have run yet, and a scan older than 7 days fails it." >&2
+  exit 1
+}
+evidence_write kyverno/team-image-attestations.json <<<"$team_image_record"
+
 # Without these labels the namespace classification policy
 # (platform/policies/require-namespace-classification.yaml) would refuse the throwaway namespaces
 # below.
@@ -732,6 +751,11 @@ other_team_image=$(jq -er '.spec.containers[0].image' <<<"$identity_pod_json")
 team_image_case "an image without a digest" untagged-image-probe "without a sha256 digest" "${toolbox_image%@*}"
 team_image_case "the other team's image" other-team-image-probe "outside the path of team storefront" "$other_team_image"
 team_image_case "an image from a disallowed registry" foreign-registry-image-probe "outside the path of team storefront" "$session_curl_image"
+# An attestation's own manifest: in the team's path, and nothing attests it.
+toolbox_referrers=$(oras discover --format json --depth 1 "$toolbox_image")
+unattested_image="${toolbox_image%%[:@]*}@$(jq -er '.referrers[0].digest' <<<"$toolbox_referrers")"
+dry_run_rejection "a Deployment with an image without attestations in a team namespace" "signed by publish-image.yml on main" \
+  "$(team_deployment unattested-image-probe '{"serviceAccountName": "evidence-probe"}' "$bounded_resources" '' "$unattested_image")"
 jq -s 'sort_by(.case)' <<<"${dry_run_cases[*]}" | evidence_write kyverno/dry-run-rejections.json
 
 # `kubectl logs` merges kube-bench's stderr into its stdout, so warnings can come before the

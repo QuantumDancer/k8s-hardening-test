@@ -15,16 +15,17 @@ jq -e --arg event "${EVENT:?}" --arg mode "${MODE-}" '
      else error("no verdict for \($event) \($mode)")
      end) as $run
   | if $run == "rescan"
-    then all_are($builds; "skipped") and all_are($rescan; "success")
+    then all_are($builds; "skipped") and all_are($rescan; "success") and .admission.result == "success"
     else
       .changes.outputs.images != "[]" as $changed
       | all_are($rescan; "skipped")
+        and .admission.result == if .changes.outputs.admission == "true" then "success" else "skipped" end
         and ($changed or $run != "rebuild")
         and .changes.result == "success"
         and all_are(["build", "test", "scan"]; if $changed then "success" else "skipped" end)
         and .publish.result == if $changed and $run != "check" then "success" else "skipped" end
     end
 ' <<<"$NEEDS" >/dev/null || {
-  echo "image-verdict: an image was not built, tested, scanned, published or rescanned; see the failed job (a rescan or rebuild runs on main only)." >&2
+  echo "image-verdict: an image was not built, tested, scanned, published, rescanned or admitted; see the failed job (a rescan or rebuild runs on main only)." >&2
   exit 1
 }

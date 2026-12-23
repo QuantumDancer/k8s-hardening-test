@@ -181,3 +181,24 @@ rebuild() { run --separate-stderr "$SELECT" workflow_dispatch "$1"; }
 
   [ "$offered" = "$( (echo all && jq -r '.[].name' "$ROOT/teams/images.json") | sort)" ]
 }
+
+@test "admission is checked for a change to what it judges or how, and for no other" {
+  mkdir -p platform/policies mise-tasks
+  for file in teams/billing/deploy/app.yaml teams/toolbox-image platform/policies/require-team-image-sbom.yaml \
+    scripts/admission-check.sh scripts/select-rescan-images.sh mise-tasks/admission-check .github/workflows/image.yml; do
+    changed_after admission sh -c "echo >>'$file'"
+
+    [ "$output" = true ] || {
+      echo "$file: $output"
+      false
+    }
+  done
+  changed_after admission sed -i 's/^"github:kyverno\/kyverno" = .*/"github:kyverno\/kyverno" = "9.9.9"/' mise.toml
+  [ "$output" = true ]
+  for file in teams/billing/src/main.go platform/policies/disallow-host-pid.yaml scripts/image-build.sh; do
+    changed_after admission sh -c "echo >>'$file'"
+    [ "$output" = false ]
+  done
+  changed_after admission sed -i 's/^trivy = .*/trivy = "9.9.9"/' mise.toml
+  [ "$output" = false ]
+}

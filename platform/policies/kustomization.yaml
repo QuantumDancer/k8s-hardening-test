@@ -19,7 +19,10 @@ resources:
   - restrict-ingress-ca-issuer.yaml
   - restrict-platform-image-repositories.yaml
   - restrict-team-image-repositories.yaml
-  - require-team-image-attestations.yaml
+  - require-team-image-provenance.yaml
+  - require-team-image-sbom.yaml
+  - require-team-image-vulnerability-scan.yaml
+  - require-team-image-test-result.yaml
   - require-team-pod-resources.yaml
   - disallow-team-platform-pool.yaml
   - disallow-team-default-service-account.yaml

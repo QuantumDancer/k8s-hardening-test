@@ -127,3 +127,11 @@ reason() { "$REPO/scripts/select-rescan-images.sh" | jq -r '.[] | select(.digest
 
   [ "$(reason)" = "a file under teams/ names it without a sha256 digest; its main tag did not resolve (never published, or the registry failed)" ]
 }
+
+@test "--deployed leaves out what only the main tag names" {
+  deploy app "$IMAGE_REPOSITORY/billing/billing:main@$OLD"
+
+  run "$REPO/scripts/select-rescan-images.sh" --deployed
+
+  [ "$(jq -r '.[] | "\(.name) \(.digest)"' <<<"$output")" = "billing/billing $OLD" ]
+}

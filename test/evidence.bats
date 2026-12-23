@@ -701,7 +701,7 @@ setup_file() { share_default_run; }
   [[ "$(jq -c '.[0]' "$reports")" == \
     '{"policy":"disallow-node-exposing-services","rule":"exception","result":"skip","scope":{"kind":"Namespace","name":"default"},"properties":{"exceptions":"example-exception"}}' ]]
   [[ "$(jq -r '.[] | "\(.result) \(.scope.kind) \(.scope.namespace // "-")/\(.scope.name)"' "$reports")" == \
-    $'skip Namespace -/default\npass Service default/kubernetes\nfail Service k8sht-evidence-kube-bench/exposed' ]]
+    $'skip Namespace -/default\npass Service default/kubernetes\nfail Service k8sht-evidence-kube-bench/exposed'$'\n'"$(printf 'pass Pod payments/payments-5d9c7f8b6d-x7k2p\n%.0s' 1 2 3 4)" ]]
   [[ "$(jq -r '.[] | select(.result == "fail") | .message' "$reports")" == \
     'OWASP-K8S-2025 K06: Service exposed has type NodePort. Fix: use type ClusterIP.' ]]
   run ! grep -q -e uid -e u7 -e timestamp -e ownerReferences -e b1c2 -e a0z9 "$reports"
@@ -712,7 +712,7 @@ setup_file() { share_default_run; }
   ((status == 0))
   grep -q -- "--context k8sht apply --dry-run=server -f -" "$KUBECTL_CALLS"
   local rejections="$REPO/evidence/kyverno/dry-run-rejections.json"
-  [[ "$(jq -r '.[] | .case' "$rejections")" == $'a Certificate from the ingress-ca issuer in a team namespace\na Deployment in default\na Deployment on the default ServiceAccount in a team namespace\na Deployment setting automountServiceAccountToken itself in a team namespace\na Deployment that opts out of the mesh in a team namespace\na Deployment tolerating the platform taint in a team namespace\na Deployment with an image from a disallowed registry in a team namespace\na Deployment with an image without a digest in a team namespace\na Deployment with the other team\'s image in a team namespace\na Deployment without allowPrivilegeEscalation in the kube-bench namespace\na Deployment without requests in a team namespace\na Namespace without a PSA level\na Namespace without a type and owner\na NodePort Service in default\na Pod with an image from an unlisted repository in a platform namespace\na hostPID Pod under another name in the kube-bench namespace\na privileged Pod in default\nan ApplicationNetworkPolicy named platform-egress in a team namespace\nan ApplicationNetworkPolicy with *.amazonaws.com in a team namespace\nan ApplicationNetworkPolicy with an AWS host and no Pod Identity opt-in in a team namespace\nan ApplicationNetworkPolicy with an ipBlock in a team namespace\nan ApplicationNetworkPolicy with the domain name * in a team namespace (rejected by the CRD schema)\nan ApplicationNetworkPolicy with the domain name *.com in a team namespace (rejected by the CRD schema)' ]]
+  [[ "$(jq -r '.[] | .case' "$rejections")" == $'a Certificate from the ingress-ca issuer in a team namespace\na Deployment in default\na Deployment on the default ServiceAccount in a team namespace\na Deployment setting automountServiceAccountToken itself in a team namespace\na Deployment that opts out of the mesh in a team namespace\na Deployment tolerating the platform taint in a team namespace\na Deployment with an image from a disallowed registry in a team namespace\na Deployment with an image without a digest in a team namespace\na Deployment with an image without attestations in a team namespace\na Deployment with the other team\'s image in a team namespace\na Deployment without allowPrivilegeEscalation in the kube-bench namespace\na Deployment without requests in a team namespace\na Namespace without a PSA level\na Namespace without a type and owner\na NodePort Service in default\na Pod with an image from an unlisted repository in a platform namespace\na hostPID Pod under another name in the kube-bench namespace\na privileged Pod in default\nan ApplicationNetworkPolicy named platform-egress in a team namespace\nan ApplicationNetworkPolicy with *.amazonaws.com in a team namespace\nan ApplicationNetworkPolicy with an AWS host and no Pod Identity opt-in in a team namespace\nan ApplicationNetworkPolicy with an ipBlock in a team namespace\nan ApplicationNetworkPolicy with the domain name * in a team namespace (rejected by the CRD schema)\nan ApplicationNetworkPolicy with the domain name *.com in a team namespace (rejected by the CRD schema)' ]]
   [[ "$(jq -r '.[] | select(.case | startswith("a hostPID Pod")) | .message' "$rejections")" == *'Policy disallow-host-pid failed: CIS-EKSAM-1.1.0 4.2.2: '*'. Fix: remove hostPID'* ]]
   [[ "$(jq -c '.[] | select(.case | startswith("a hostPID Pod")) | .request | [.metadata.namespace, .metadata.name, .spec.hostPID]' "$rejections")" == '["k8sht-evidence-kube-bench","host-pid-probe",true]' ]]
   [[ "$(jq -c '.[] | select(.case == "a NodePort Service in default") | .request | [.kind, .metadata.namespace, .spec.type]' "$rejections")" == '["Service","default","NodePort"]' ]]
@@ -1384,4 +1384,31 @@ TEXT
   ((status != 0))
   [[ "$output" == *"the scan of docker.io/cloudflare/cloudflared@sha256:"*"did not run"* ]]
   [[ ! -e evidence/manifest.json ]]
+}
+
+@test "a team image without attestations is recorded as refused, and the running payments pod's four passes as admitted" {
+  default_run
+  ((status == 0))
+  local rejection
+  rejection=$(jq -c '.[] | select(.case == "a Deployment with an image without attestations in a team namespace")' "$REPO/evidence/kyverno/dry-run-rejections.json")
+  [[ "$(jq -r '.message' <<<"$rejection")" == *"signed by publish-image.yml on main"* ]]
+  [[ "$(jq -r '.request.spec.template.spec.containers[0].image' <<<"$rejection")" == \
+    */storefront/toolbox@sha256:7397697879a8aefe88a3aeee25c0184f5cee79a5111a06da3f57cadd14f0dd49 ]]
+  local record="$REPO/evidence/kyverno/team-image-attestations.json"
+  [[ "$(jq -r '.pod' "$record")" == payments/payments-5d9c7f8b6d-x7k2p ]]
+  [[ "$(jq -r '.policies[] | "\(.policy) \(.result)"' "$record")" == "require-team-image-provenance pass
+require-team-image-sbom pass
+require-team-image-test-result pass
+require-team-image-vulnerability-scan pass" ]]
+  [[ "$(jq '.attestations | length' "$record")" == 5 ]]
+  [[ "$(jq -r '.attestations[0].predicateType' "$record")" == https://slsa.dev/provenance/v1 ]]
+}
+
+@test "a payments pod that the background scan has not passed against all four policies fails the run" {
+  jq '(.items[].results) |= map(select(.policy != "require-team-image-sbom"))' "$CANNED/policy-reports.json" \
+    >"$CANNED/policy-reports.tmp" && mv "$CANNED/policy-reports.tmp" "$CANNED/policy-reports.json"
+  run "$UNREDACTED"
+  ((status != 0))
+  [[ $output == *"has not passed require-team-image-sbom"* ]]
+  [ ! -e "$REPO/evidence/kyverno/team-image-attestations.json" ]
 }

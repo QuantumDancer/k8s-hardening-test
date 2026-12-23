@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Usage: select-rescan-images.sh
-# Prints the rescan's matrix, `[{name, digest, slug}]`. What cannot be named by digest is
+# Usage: select-rescan-images.sh [--deployed]
+# Prints the rescan's matrix, `[{name, digest, slug}]`; `--deployed` leaves out what only a `main`
+# tag names. What cannot be named by digest is
 # `unresolved`, not left out or fatal here, so that its own scan fails and the others still run.
 # Controls: OWASP-K8S-2025 K04, CIS-EKSAM-1.1.0 5.1.1
 set -euo pipefail
@@ -60,7 +61,7 @@ newest() {
 images=$(
   deployed
   toolbox
-  newest
+  [[ ${1-} == --deployed ]] || newest
 )
 jq -Rnc '
   [inputs | split(" ") | {name: .[0], digest: .[1], reason: .[2:] | join(" ")}]
