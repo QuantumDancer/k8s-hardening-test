@@ -1,0 +1,15 @@
+# For the policies that match `pods/ephemeralcontainers`, for the reason clusterrole-anp.yaml gives.
+#
+# Controls: OWASP-K8S-2025 K07
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: kyverno:pod-ephemeral-containers
+  labels:
+    rbac.kyverno.io/aggregate-to-admission-controller: "true"
+    rbac.kyverno.io/aggregate-to-background-controller: "true"
+    rbac.kyverno.io/aggregate-to-reports-controller: "true"
+rules:
+  - apiGroups: [""]
+    resources: ["pods/ephemeralcontainers"]
+    verbs: ["get", "list", "watch"]

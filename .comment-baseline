@@ -69,6 +69,7 @@
 3 platform/ingress/ingress-ca/issuers.yaml
 6 platform/kyverno/clusterrole-anp.yaml
 2 platform/kyverno/clusterrole-cert-manager.yaml
+2 platform/kyverno/clusterrole-ephemeral-containers.yaml
 25 platform/kyverno/helmrelease.yaml
 18 platform/kyverno/networkpolicy.yaml
 5 platform/kyverno/ocirepository.yaml
@@ -174,6 +175,7 @@
 2 test/image-rescan.bats
 1 test/image-test.bats
 4 test/ingress.bats
+3 test/kyverno-rbac.bats
 4 test/mesh-check.bats
 7 test/netpol-node-log.bats
 10 test/network-policy.bats

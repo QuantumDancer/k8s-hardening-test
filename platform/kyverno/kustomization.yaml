@@ -7,3 +7,4 @@ resources:
   - helmrelease.yaml
   - clusterrole-anp.yaml
   - clusterrole-cert-manager.yaml
+  - clusterrole-ephemeral-containers.yaml
