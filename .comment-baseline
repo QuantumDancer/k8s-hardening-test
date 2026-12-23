@@ -70,7 +70,7 @@
 3 platform/ingress/ingress-ca/issuers.yaml
 6 platform/kyverno/clusterrole-anp.yaml
 2 platform/kyverno/clusterrole-cert-manager.yaml
-2 platform/kyverno/clusterrole-ephemeral-containers.yaml
+4 platform/kyverno/clusterrole-ephemeral-containers.yaml
 25 platform/kyverno/helmrelease.yaml
 18 platform/kyverno/networkpolicy.yaml
 5 platform/kyverno/ocirepository.yaml

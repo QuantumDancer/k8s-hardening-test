@@ -1,4 +1,6 @@
 # For the policies that match `pods/ephemeralcontainers`, for the reason clusterrole-anp.yaml gives.
+# Kyverno 1.20.0 recomputes a policy's readiness only when the policy changes, not when RBAC does:
+# after an RBAC fix, touch the policy (an annotation), or it stays not ready (seen live, 2026-12-23).
 #
 # Controls: OWASP-K8S-2025 K07
 apiVersion: rbac.authorization.k8s.io/v1

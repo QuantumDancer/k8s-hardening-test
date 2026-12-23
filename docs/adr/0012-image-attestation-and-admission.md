@@ -189,9 +189,10 @@ As amended after increment 7 (#164):
   reaches an image whose source has not changed. Building a commit a second time moves its
   `sha-<commit>` tag to the new digest; the old digest stays in the registry with its attestations.
 
-Open until the first live session: four attestation checks took about 20 seconds in the Kyverno CLI,
-an admission webhook may take 30 at most, and every rescan adds an attestation to fetch. The time is
-measured in the cluster first. Above 20 seconds the design comes back for a decision.
+Four attestation checks took about 20 seconds in the Kyverno CLI, an admission webhook may take 30 at
+most, and every rescan adds an attestation to fetch, so the time was to be measured in the cluster
+first, with a design decision due above 20 seconds. The measurements are below ("As amended by the
+first live measurement" and "As run live").
 
 As amended after increment 7's research (#36), these are the upstream signatures the platform image
 policies verify. All three passed in the Kyverno 1.20.0 CLI, not yet on a cluster:
@@ -279,3 +280,14 @@ As built (#175), measured on the workstation with the Kyverno 1.20.0 CLI, not ye
 - **Hosts opened** (logging proxy): Istio `index.docker.io`, `auth.docker.io`,
   `production.cloudfront.docker.com`; cert-manager `quay.io`, `cdn01.quay.io`; Flux Operator
   `ghcr.io`, `pkg-containers.githubusercontent.com`, `tuf-repo-cdn.sigstore.dev`.
+
+As run live (#164, 2026-12-23, four policies):
+
+- **Admission time:** a server-side dry run of `payments` took 9.2 s cold, 8.0 s as the first request
+  after a rollout of the admission controller, and 1.4 s warm.
+- **Which refusal answers varies.** All four `require-team-image-*` policies refuse an unattested
+  image, and the API server reports whichever answers first, so that message in the evidence may name
+  a different policy from one run to the next. Accepted, not normalised.
+- **An image without a digest is refused by two layers**, `restrict-team-image-repositories` and,
+  through `verifyDigest: true`, the four image policies; the image policies answered 8 of 8 times.
+  `verifyDigest` stays, and `scripts/evidence.sh` accepts either refusal.

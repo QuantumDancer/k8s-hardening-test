@@ -92,7 +92,8 @@ layers, 2.5 to drain the nodes and 5 to destroy), overridable with
 `K8SHT_START_EXPECTED_MINUTES` and `K8SHT_STOP_EXPECTED_MINUTES`. The token lasts an hour after
 `aws sso login`, so sign in shortly before a start or stop. Increment 4's closing gate (#115,
 2026-12-12, from stopped, everything so far) measured a start of 13m55s, `mise run evidence` 12m47s
-and a stop of 12m35s with a clean orphan check, some 46 minutes in all. That stop was slower than
+and a stop of 12m35s with a clean orphan check, some 46 minutes in all. With increment 7,
+`mise run evidence` takes about 16 minutes (984 s measured, 2026-12-23). That stop was slower than
 the 9 to 10 above because the cluster's destroy took 6m57s; the 12-minute guard is a floor, not a
 limit, so sign in just before a stop.
 When it does not, or the token cannot be read, they change nothing and name the
