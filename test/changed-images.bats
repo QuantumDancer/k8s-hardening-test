@@ -48,3 +48,16 @@ changed_after() {
 
   ((status != 0))
 }
+
+@test "each listed image is built by a change in its own source, and by no other's" {
+  cp "$BATS_TEST_DIRNAME/../teams/images.json" teams/images.json
+  mapfile -t sources < <(jq -r '.[].source' teams/images.json)
+  mkdir -p "${sources[@]}"
+  commit
+
+  for source in "${sources[@]}"; do
+    changed_after touch "$source/changed"
+
+    [ "$(jq -r '.[].source' <<<"$output")" = "$source" ]
+  done
+}

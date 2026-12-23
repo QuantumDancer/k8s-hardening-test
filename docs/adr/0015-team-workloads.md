@@ -85,3 +85,12 @@ increment, because image admission needs them:
   container. It is still never part of a team's deploy manifests. The alternative, a policy
   exemption in a team namespace, would weaken the rule being shown. The toolbox has no unit tests:
   its test attestation records a smoke test that its tools run as non-root.
+
+As built in increment 7 (#167), the toolbox is Alpine, pinned by digest, with `apk upgrade` and
+`curl` on top, running as UID 65532. The `curlimages/curl` image and the newest Alpine release both
+carried a fixable HIGH busybox finding, which the Trivy gate blocks. So package versions float:
+two builds of one source can differ, and the attested SBOM records what each holds. Pinning them
+is no alternative, because Alpine removes old versions from its repositories. A finding that the
+rescan reports against the toolbox is fixed by a rebuild, which only a change under its source
+directory starts. The smoke test runs each tool under the team pod rules, from a throwaway
+registry pinned by digest, because Docker cannot load an OCI layout.
