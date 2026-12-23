@@ -185,3 +185,15 @@ unreachable" ]
   ((status != 0))
   [[ $output == *"require-signed-images.yaml has no fixtures"* ]]
 }
+
+@test "judges the Flux Operator however its image is written, and not the bootstrap Job's" {
+  local operator=ghcr.io/controlplaneio-fluxcd/flux-operator digest
+  digest="sha256:$(printf 'c%.0s' {1..64})"
+
+  check "$operator@$digest" "$operator:v0.64.1@$digest"
+  ((status == 0))
+
+  check "$operator-bootstrap:v0.11.0@$digest"
+  ((status == 2))
+  [[ $stderr == *"no image policy covers"* ]]
+}

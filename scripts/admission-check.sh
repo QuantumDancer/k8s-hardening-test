@@ -104,18 +104,20 @@ namespaceSelector:
     labels: {k8s-hardening-test/namespace-type: team}
   - name: platform-check
     labels: {}
-  - name: flux-web
-    labels: {kubernetes.io/metadata.name: flux-web}
 YAML
 
 # The policy files whose `matchImageReferences` cover the image.
 covering() {
   local image=$1 policy glob
   for policy in "$work"/policies/*.yaml; do
-    glob=$(sed -n 's/^    - glob: "\(.*\)"$/\1/p' "$policy")
-    # The right side is the policy's pattern, so it stays unquoted.
-    # shellcheck disable=SC2053
-    [[ $image != $glob ]] || echo "$policy"
+    while read -r glob; do
+      # The right side is the policy's pattern, so it stays unquoted.
+      # shellcheck disable=SC2053
+      if [[ $image == $glob ]]; then
+        echo "$policy"
+        break
+      fi
+    done < <(sed -n 's/^    - glob: "\(.*\)"$/\1/p' "$policy")
   done
 }
 for image in "${images[@]}"; do
@@ -125,10 +127,7 @@ done
 judge() {
   local n=$1 image=$2 status=0 line namespace=platform-check files
   mapfile -t files < <(covering "$image")
-  case ${files[0]} in
-    */require-team-image-*) namespace=admission-check ;;
-    */require-flux-operator-*) namespace=flux-web ;;
-  esac
+  [[ ${files[0]} != */require-team-image-* ]] || namespace=admission-check
   cat >"$work/$n.pod.yaml" <<YAML
 apiVersion: v1
 kind: Pod

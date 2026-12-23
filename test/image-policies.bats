@@ -60,3 +60,12 @@ istio-key-v2.pub" ]
     diff <(echo "$condition") <(sed -n '/^  matchConditions:$/,/^  matchImageReferences:$/p' "$policy")
   done
 }
+
+@test "each upstream signer policy covers every namespace that is not a team's" {
+  local policy selector
+  selector=$(sed -n '/^    namespaceSelector:$/,/^    resourceRules:$/p' "$POLICIES/require-istio-image-signature.yaml")
+  [[ $selector == *NotIn*team* ]]
+  for policy in "${UPSTREAM[@]}"; do
+    diff <(echo "$selector") <(sed -n '/^    namespaceSelector:$/,/^    resourceRules:$/p' "$policy")
+  done
+}

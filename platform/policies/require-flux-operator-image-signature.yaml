@@ -1,5 +1,5 @@
-# The copy in flux-web only: flux-system stays outside Kyverno, and `mise run evidence` verifies
-# its images instead (ADR 0012).
+# flux-system stays outside Kyverno. The bootstrap Job's image is left out: the module runs it by
+# tag, so `verifyDigest` would refuse the Job on its next run (ADR 0012).
 apiVersion: policies.kyverno.io/v1
 kind: ImageValidatingPolicy
 metadata:
@@ -20,8 +20,10 @@ spec:
     required: true
   matchConstraints:
     namespaceSelector:
-      matchLabels:
-        kubernetes.io/metadata.name: flux-web
+      matchExpressions:
+        - key: k8s-hardening-test/namespace-type
+          operator: NotIn
+          values: [team]
     resourceRules:
       - apiGroups: [""]
         apiVersions: [v1]
@@ -35,7 +37,9 @@ spec:
         object.spec.?initContainers.orValue([]).map(c, c.image) != oldObject.spec.?initContainers.orValue([]).map(c, c.image) ||
         object.spec.?ephemeralContainers.orValue([]).map(c, c.image) != oldObject.spec.?ephemeralContainers.orValue([]).map(c, c.image)
   matchImageReferences:
-    - glob: "ghcr.io/controlplaneio-fluxcd/flux-operator*"
+    - glob: "ghcr.io/controlplaneio-fluxcd/flux-operator"
+    - glob: "ghcr.io/controlplaneio-fluxcd/flux-operator:*"
+    - glob: "ghcr.io/controlplaneio-fluxcd/flux-operator@*"
   attestors:
     - name: upstream
       cosign:
@@ -47,7 +51,9 @@ spec:
     - name: images
       expression: >-
         (images.containers + images.initContainers + images.ephemeralContainers)
-        .filter(image, image.startsWith('ghcr.io/controlplaneio-fluxcd/flux-operator'))
+        .filter(image, image == 'ghcr.io/controlplaneio-fluxcd/flux-operator' ||
+          image.startsWith('ghcr.io/controlplaneio-fluxcd/flux-operator:') ||
+          image.startsWith('ghcr.io/controlplaneio-fluxcd/flux-operator@'))
   validations:
     - expression: "variables.images.all(image, verifyImageSignatures(image, [attestors.upstream]) > 0)"
       messageExpression: >-
