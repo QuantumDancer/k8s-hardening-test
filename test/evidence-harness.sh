@@ -753,6 +753,10 @@ canned_rejection() {
     fixture=$BATS_TEST_DIRNAME/fixtures/kubectl/apply-${probe%%:*}-rejected.txt
     cp "$fixture" "$CANNED/rejection-${probe#*:}.txt"
   done
+  # Stub, not recorded: no run has had the policy's refusal; this is `kyverno apply`'s message in the
+  # webhook's frame (capture at the next session).
+  echo 'Error from server: error when creating "STDIN": admission webhook "vpol.validate.kyverno.svc-fail" denied the request: Policy disallow-image-volumes failed: CIS-EKSAM-1.1.0 5.1.4: Deployment image-volume-probe mounts an image volume (payload), whose content no image policy checks. Fix: put the content in an image this namespace admits and run it, or mount a ConfigMap.' \
+    >"$CANNED/rejection-Deployment-image-volume-probe.txt"
   # `*` never reaches Kyverno: the CRD's own pattern on domainNames refuses it first. The recording
   # of 2026-12-12 named the object probe-star; the name is substituted.
   sed 's/probe-star/anp-star/' "$BATS_TEST_DIRNAME/fixtures/kubectl/apply-anp-domain-name-star-schema.txt" \

@@ -779,6 +779,17 @@ setup_file() { share_default_run; }
   [[ "$(jq -r '.request.spec.template.spec.containers[0].image' <<<"$foreign")" =~ ^docker\.io/.*@sha256:[0-9a-f]{64}$ ]]
 }
 
+@test "an image volume in a team namespace is recorded as refused, with an image the image rules admit" {
+  default_run
+  ((status == 0))
+  local rejection toolbox
+  toolbox=$(<"$BATS_TEST_DIRNAME/../teams/toolbox-image")
+  rejection=$(jq -c '.[] | select(.case == "a Deployment with an image volume in a team namespace")' "$REPO/evidence/kyverno/dry-run-rejections.json")
+  [[ "$(jq -r '.message' <<<"$rejection")" == *'Policy disallow-image-volumes failed: CIS-EKSAM-1.1.0 5.1.4: '* ]]
+  [[ "$(jq -r '.request.metadata.namespace' <<<"$rejection")" == storefront ]]
+  [[ "$(jq -r '.request.spec.template.spec.volumes[0].image.reference' <<<"$rejection")" == "$toolbox" ]]
+}
+
 # Stub, not recorded: live, an image policy answered 8 of 8 times; this is `kyverno apply`'s message.
 @test "an untagged image refused by restrict-team-image-repositories instead of an image policy is accepted too" {
   local toolbox

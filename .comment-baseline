@@ -88,6 +88,7 @@
 16 platform/policies/disallow-anp-ipblock.yaml
 5 platform/policies/disallow-anp-platform-name.yaml
 9 platform/policies/disallow-host-pid.yaml
+2 platform/policies/disallow-image-volumes.yaml
 10 platform/policies/disallow-mesh-opt-out.yaml
 14 platform/policies/disallow-node-exposing-services.yaml
 1 platform/policies/disallow-privileged-containers.yaml
@@ -172,7 +173,7 @@
 2 test/confidentiality-hooks.bats
 3 test/control-cross-check.bats
 13 test/evidence.bats
-54 test/evidence-harness.sh
+55 test/evidence-harness.sh
 13 test/evidence-probes.bats
 3 test/fixtures.bats
 9 test/flux-sync.bats

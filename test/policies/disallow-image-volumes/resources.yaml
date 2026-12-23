@@ -1,0 +1,194 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: no-volumes
+  namespace: payments
+spec:
+  containers:
+    - name: app
+      image: ghcr.io/quantumdancer/k8s-hardening-test/payments/payments@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+      securityContext:
+        allowPrivilegeEscalation: false
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: other-volumes
+  namespace: payments
+spec:
+  containers:
+    - name: app
+      image: ghcr.io/quantumdancer/k8s-hardening-test/payments/payments@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+      securityContext:
+        allowPrivilegeEscalation: false
+  volumes:
+  - name: tmp
+    emptyDir: {}
+  - name: config
+    configMap:
+      name: app
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: other-volumes
+  namespace: cert-manager
+spec:
+  selector:
+    matchLabels:
+      app: other-volumes
+  template:
+    metadata:
+      labels:
+        app: other-volumes
+    spec:
+      containers:
+        - name: app
+          image: ghcr.io/quantumdancer/k8s-hardening-test/payments/payments@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+          securityContext:
+            allowPrivilegeEscalation: false
+      volumes:
+      - name: tmp
+        emptyDir: {}
+      - name: config
+        configMap:
+          name: app
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: image-volume
+  namespace: payments
+spec:
+  containers:
+    - name: app
+      image: ghcr.io/quantumdancer/k8s-hardening-test/payments/payments@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+      securityContext:
+        allowPrivilegeEscalation: false
+  volumes:
+  - name: payload
+    image:
+      reference: docker.io/library/nginx:latest
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: own-image-volume
+  namespace: payments
+spec:
+  containers:
+    - name: app
+      image: ghcr.io/quantumdancer/k8s-hardening-test/payments/payments@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+      securityContext:
+        allowPrivilegeEscalation: false
+  volumes:
+  - name: payload
+    image:
+      reference: ghcr.io/quantumdancer/k8s-hardening-test/payments/payments@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: mixed-volumes
+  namespace: cert-manager
+spec:
+  containers:
+    - name: app
+      image: ghcr.io/quantumdancer/k8s-hardening-test/payments/payments@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+      securityContext:
+        allowPrivilegeEscalation: false
+  volumes:
+  - name: tmp
+    emptyDir: {}
+  - name: config
+    configMap:
+      name: app
+  - name: payload
+    image:
+      reference: docker.io/library/nginx:latest
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: image-volume
+  namespace: payments
+spec:
+  selector:
+    matchLabels:
+      app: image-volume
+  template:
+    metadata:
+      labels:
+        app: image-volume
+    spec:
+      containers:
+        - name: app
+          image: ghcr.io/quantumdancer/k8s-hardening-test/payments/payments@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+          securityContext:
+            allowPrivilegeEscalation: false
+      volumes:
+      - name: payload
+        image:
+          reference: docker.io/library/nginx:latest
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: image-volume
+  namespace: cert-manager
+spec:
+  selector:
+    matchLabels:
+      app: image-volume
+  template:
+    metadata:
+      labels:
+        app: image-volume
+    spec:
+      containers:
+        - name: app
+          image: ghcr.io/quantumdancer/k8s-hardening-test/payments/payments@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+          securityContext:
+            allowPrivilegeEscalation: false
+      volumes:
+      - name: payload
+        image:
+          reference: docker.io/library/nginx:latest
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: image-volume
+  namespace: payments
+spec:
+  schedule: "0 0 * * *"
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: Never
+          containers:
+            - name: app
+              image: ghcr.io/quantumdancer/k8s-hardening-test/payments/payments@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+              securityContext:
+                allowPrivilegeEscalation: false
+          volumes:
+          - name: payload
+            image:
+              reference: docker.io/library/nginx:latest
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: image-volume
+  namespace: kyverno
+spec:
+  containers:
+    - name: app
+      image: ghcr.io/quantumdancer/k8s-hardening-test/payments/payments@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+      securityContext:
+        allowPrivilegeEscalation: false
+  volumes:
+  - name: payload
+    image:
+      reference: docker.io/library/nginx:latest

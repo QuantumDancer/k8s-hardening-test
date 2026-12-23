@@ -1,0 +1,61 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: disallow-image-volumes
+policies:
+  - ../../../platform/policies/disallow-image-volumes.yaml
+resources:
+  - resources.yaml
+variables: values.yaml
+results:
+  - policy: disallow-image-volumes
+    isValidatingPolicy: true
+    kind: Pod
+    resources:
+      - payments/no-volumes
+      - payments/other-volumes
+    result: pass
+  - policy: disallow-image-volumes
+    isValidatingPolicy: true
+    kind: Deployment
+    resources:
+      - cert-manager/other-volumes
+    result: pass
+  - policy: disallow-image-volumes
+    isValidatingPolicy: true
+    kind: Pod
+    resources:
+      - kyverno/image-volume
+    result: skip
+  - policy: disallow-image-volumes
+    isValidatingPolicy: true
+    kind: Pod
+    resources:
+      - payments/image-volume
+      - payments/own-image-volume
+      - cert-manager/mixed-volumes
+    result: fail
+  - policy: disallow-image-volumes
+    isValidatingPolicy: true
+    kind: Deployment
+    resources:
+      - payments/image-volume
+      - cert-manager/image-volume
+    result: fail
+  - policy: disallow-image-volumes
+    isValidatingPolicy: true
+    kind: CronJob
+    resources:
+      - payments/image-volume
+    result: fail
+checks:
+  - match:
+      policy:
+        kind: ValidatingPolicy
+        metadata:
+          name: disallow-image-volumes
+    assert:
+      "(object.status != 'fail' || object.message.startsWith('CIS-EKSAM-1.1.0 5.1.4: '))": true
+      "(object.status != 'fail' || object.message.contains('(payload)'))": true
+      "(object.status != 'fail' || object.message.contains('. Fix: '))": true
+      "(object.status != 'fail' || object.message.endsWith('.'))": true

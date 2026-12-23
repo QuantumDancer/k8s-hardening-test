@@ -761,6 +761,10 @@ team_image_case "an image without a digest" untagged-image-probe "without a sha2
   "${untagged_refusals[@]}"
 team_image_case "the other team's image" other-team-image-probe "outside the path of team storefront" "$other_team_image"
 team_image_case "an image from a disallowed registry" foreign-registry-image-probe "outside the path of team storefront" "$session_curl_image"
+dry_run_rejection "a Deployment with an image volume in a team namespace" "Policy disallow-image-volumes failed: CIS-EKSAM-1.1.0 5.1.4" \
+  "$(team_deployment image-volume-probe \
+    "$(jq -nc --arg image "$toolbox_image" '{serviceAccountName: "evidence-probe", volumes: [{name: "payload", image: {reference: $image}}]}')" \
+    "$bounded_resources")"
 # An attestation's own manifest: in the team's path, and nothing attests it.
 toolbox_referrers=$(oras discover --format json --depth 1 "$toolbox_image")
 unattested_image="${toolbox_image%%[:@]*}@$(jq -er '.referrers[0].digest' <<<"$toolbox_referrers")"
