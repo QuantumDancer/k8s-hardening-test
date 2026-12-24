@@ -1,5 +1,5 @@
 {
-  "image": "docker.io/cloudflare/cloudflared@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254",
+  "image": "docker.io/cloudflare/cloudflared@sha256:f982e967f083fdb1c6da08954f21e839e117c269f914ec84bfb364f944788cc7",
   "os": {
     "Family": "debian",
     "Name": "13.8"
@@ -16,58 +16,26 @@
   ],
   "counts": {
     "CRITICAL": 0,
-    "HIGH": 10,
-    "MEDIUM": 17,
-    "LOW": 15,
-    "UNKNOWN": 1
+    "HIGH": 6,
+    "MEDIUM": 6,
+    "LOW": 8,
+    "UNKNOWN": 0
   },
   "fixable": {
     "CRITICAL": 0,
-    "HIGH": 9,
-    "MEDIUM": 13,
-    "LOW": 7,
+    "HIGH": 5,
+    "MEDIUM": 1,
+    "LOW": 0,
     "UNKNOWN": 0
   },
   "findings": [
-    {
-      "id": "CVE-2026-107494",
-      "severity": "HIGH",
-      "package": "libssl3t64",
-      "type": "debian",
-      "installed": "3.5.9-1~deb13u1",
-      "fixed": "3.5.10-1~deb13u1"
-    },
-    {
-      "id": "CVE-2026-124709",
-      "severity": "HIGH",
-      "package": "libssl3t64",
-      "type": "debian",
-      "installed": "3.5.9-1~deb13u1",
-      "fixed": "3.5.10-1~deb13u1"
-    },
-    {
-      "id": "CVE-2026-136270",
-      "severity": "HIGH",
-      "package": "libc6",
-      "type": "debian",
-      "installed": "2.41-12+deb13u5",
-      "fixed": "2.41-12+deb13u6"
-    },
     {
       "id": "CVE-2026-146838",
       "severity": "HIGH",
       "package": "libc6",
       "type": "debian",
-      "installed": "2.41-12+deb13u5",
+      "installed": "2.41-12+deb13u6",
       "fixed": null
-    },
-    {
-      "id": "CVE-2026-97044",
-      "severity": "HIGH",
-      "package": "golang.org/x/net",
-      "type": "gobinary",
-      "installed": "v0.62.0",
-      "fixed": "0.64.0"
     },
     {
       "id": "CVE-2026-97044",

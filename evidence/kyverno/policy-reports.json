@@ -244,7 +244,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cert-manager",
-      "name": "cert-manager-58957f7c5b-dl42c"
+      "name": "cert-manager-8c69b68cc-l5fkx"
     },
     "message": "success",
     "properties": {
@@ -258,7 +258,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cert-manager",
-      "name": "cert-manager-cainjector-7c945f6579-t8l69"
+      "name": "cert-manager-cainjector-5bd6f749f6-9xdg4"
     },
     "message": "success",
     "properties": {
@@ -272,7 +272,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cert-manager",
-      "name": "cert-manager-webhook-968dfbb74-wvqtk"
+      "name": "cert-manager-webhook-76fd7754f5-wf9c6"
     },
     "message": "success",
     "properties": {
@@ -286,7 +286,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cloudflared",
-      "name": "cloudflared-7fc87bb9c5-5n8pl"
+      "name": "cloudflared-5556d96865-j5cxl"
     },
     "message": "success",
     "properties": {
@@ -300,7 +300,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-operator-bootstrap",
-      "name": "flux-operator-bootstrap-l88pr"
+      "name": "flux-operator-bootstrap-9rc8m"
     },
     "message": "success",
     "properties": {
@@ -314,7 +314,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-web",
-      "name": "flux-web-796bf56f94-bj5tt"
+      "name": "flux-web-66c79b7498-ddjwf"
     },
     "message": "success",
     "properties": {
@@ -328,7 +328,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "gateway",
-      "name": "gateway-istio-7b7f959d45-r2q48"
+      "name": "gateway-istio-695dbf989b-ms9rn"
     },
     "message": "success",
     "properties": {
@@ -342,7 +342,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istio-cni-node-79tpg"
+      "name": "istio-cni-node-g5bn2"
     },
     "message": "success",
     "properties": {
@@ -356,7 +356,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istio-cni-node-kdhbs"
+      "name": "istio-cni-node-mmnl7"
     },
     "message": "success",
     "properties": {
@@ -370,7 +370,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istio-cni-node-m4xhk"
+      "name": "istio-cni-node-z28p6"
     },
     "message": "success",
     "properties": {
@@ -384,7 +384,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istiod-6848d4bf48-9vsfc"
+      "name": "istiod-765cbfcb84-wf9n2"
     },
     "message": "success",
     "properties": {
@@ -398,7 +398,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "ztunnel-ns8h7"
+      "name": "ztunnel-44gzm"
     },
     "message": "success",
     "properties": {
@@ -412,7 +412,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "ztunnel-r6jzg"
+      "name": "ztunnel-8gpgk"
     },
     "message": "success",
     "properties": {
@@ -426,7 +426,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "ztunnel-zxnlj"
+      "name": "ztunnel-wdz7b"
     },
     "message": "success",
     "properties": {
@@ -440,35 +440,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "payments",
-      "name": "payments-fcbf65bb6-7vw97"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-host-ipc",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-58957f7c5b"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-host-ipc",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-795d4855fc"
+      "name": "payments-fcbf65bb6-wh289"
     },
     "message": "success",
     "properties": {
@@ -510,34 +482,6 @@
     "scope": {
       "kind": "ReplicaSet",
       "namespace": "cert-manager",
-      "name": "cert-manager-cainjector-78b9b7f87f"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-host-ipc",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-cainjector-7c945f6579"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-host-ipc",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
       "name": "cert-manager-webhook-76fd7754f5"
     },
     "message": "success",
@@ -551,36 +495,8 @@
     "result": "pass",
     "scope": {
       "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-webhook-7c95bf7c89"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-host-ipc",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-webhook-968dfbb74"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-host-ipc",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
       "namespace": "cloudflared",
-      "name": "cloudflared-7fc87bb9c5"
+      "name": "cloudflared-5556d96865"
     },
     "message": "success",
     "properties": {
@@ -607,48 +523,6 @@
     "result": "pass",
     "scope": {
       "kind": "ReplicaSet",
-      "namespace": "flux-web",
-      "name": "flux-web-6c95bf868b"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-host-ipc",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "flux-web",
-      "name": "flux-web-79699664f"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-host-ipc",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "flux-web",
-      "name": "flux-web-796bf56f94"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-host-ipc",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
       "namespace": "gateway",
       "name": "gateway-istio-695dbf989b"
     },
@@ -663,78 +537,8 @@
     "result": "pass",
     "scope": {
       "kind": "ReplicaSet",
-      "namespace": "gateway",
-      "name": "gateway-istio-766c7f6f49"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-host-ipc",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "gateway",
-      "name": "gateway-istio-7b7f959d45"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-host-ipc",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "istio-system",
-      "name": "istiod-6848d4bf48"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-host-ipc",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
       "namespace": "istio-system",
       "name": "istiod-765cbfcb84"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-host-ipc",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "istio-system",
-      "name": "istiod-bdb6b5768"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-host-ipc",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "payments",
-      "name": "payments-6fc5df789"
     },
     "message": "success",
     "properties": {
@@ -916,7 +720,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cert-manager",
-      "name": "cert-manager-58957f7c5b-dl42c"
+      "name": "cert-manager-8c69b68cc-l5fkx"
     },
     "message": "success",
     "properties": {
@@ -930,7 +734,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cert-manager",
-      "name": "cert-manager-cainjector-7c945f6579-t8l69"
+      "name": "cert-manager-cainjector-5bd6f749f6-9xdg4"
     },
     "message": "success",
     "properties": {
@@ -944,7 +748,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cert-manager",
-      "name": "cert-manager-webhook-968dfbb74-wvqtk"
+      "name": "cert-manager-webhook-76fd7754f5-wf9c6"
     },
     "message": "success",
     "properties": {
@@ -958,7 +762,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cloudflared",
-      "name": "cloudflared-7fc87bb9c5-5n8pl"
+      "name": "cloudflared-5556d96865-j5cxl"
     },
     "message": "success",
     "properties": {
@@ -972,7 +776,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-operator-bootstrap",
-      "name": "flux-operator-bootstrap-l88pr"
+      "name": "flux-operator-bootstrap-9rc8m"
     },
     "message": "success",
     "properties": {
@@ -986,7 +790,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-web",
-      "name": "flux-web-796bf56f94-bj5tt"
+      "name": "flux-web-66c79b7498-ddjwf"
     },
     "message": "success",
     "properties": {
@@ -1000,7 +804,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "gateway",
-      "name": "gateway-istio-7b7f959d45-r2q48"
+      "name": "gateway-istio-695dbf989b-ms9rn"
     },
     "message": "success",
     "properties": {
@@ -1014,7 +818,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istio-cni-node-79tpg"
+      "name": "istio-cni-node-g5bn2"
     },
     "message": "success",
     "properties": {
@@ -1028,7 +832,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istio-cni-node-kdhbs"
+      "name": "istio-cni-node-mmnl7"
     },
     "message": "success",
     "properties": {
@@ -1042,7 +846,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istio-cni-node-m4xhk"
+      "name": "istio-cni-node-z28p6"
     },
     "message": "success",
     "properties": {
@@ -1056,7 +860,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istiod-6848d4bf48-9vsfc"
+      "name": "istiod-765cbfcb84-wf9n2"
     },
     "message": "success",
     "properties": {
@@ -1070,7 +874,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "ztunnel-ns8h7"
+      "name": "ztunnel-44gzm"
     },
     "message": "success",
     "properties": {
@@ -1084,7 +888,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "ztunnel-r6jzg"
+      "name": "ztunnel-8gpgk"
     },
     "message": "success",
     "properties": {
@@ -1098,7 +902,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "ztunnel-zxnlj"
+      "name": "ztunnel-wdz7b"
     },
     "message": "success",
     "properties": {
@@ -1112,35 +916,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "payments",
-      "name": "payments-fcbf65bb6-7vw97"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-host-network",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-58957f7c5b"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-host-network",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-795d4855fc"
+      "name": "payments-fcbf65bb6-wh289"
     },
     "message": "success",
     "properties": {
@@ -1182,34 +958,6 @@
     "scope": {
       "kind": "ReplicaSet",
       "namespace": "cert-manager",
-      "name": "cert-manager-cainjector-78b9b7f87f"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-host-network",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-cainjector-7c945f6579"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-host-network",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
       "name": "cert-manager-webhook-76fd7754f5"
     },
     "message": "success",
@@ -1223,36 +971,8 @@
     "result": "pass",
     "scope": {
       "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-webhook-7c95bf7c89"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-host-network",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-webhook-968dfbb74"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-host-network",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
       "namespace": "cloudflared",
-      "name": "cloudflared-7fc87bb9c5"
+      "name": "cloudflared-5556d96865"
     },
     "message": "success",
     "properties": {
@@ -1279,48 +999,6 @@
     "result": "pass",
     "scope": {
       "kind": "ReplicaSet",
-      "namespace": "flux-web",
-      "name": "flux-web-6c95bf868b"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-host-network",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "flux-web",
-      "name": "flux-web-79699664f"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-host-network",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "flux-web",
-      "name": "flux-web-796bf56f94"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-host-network",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
       "namespace": "gateway",
       "name": "gateway-istio-695dbf989b"
     },
@@ -1335,78 +1013,8 @@
     "result": "pass",
     "scope": {
       "kind": "ReplicaSet",
-      "namespace": "gateway",
-      "name": "gateway-istio-766c7f6f49"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-host-network",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "gateway",
-      "name": "gateway-istio-7b7f959d45"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-host-network",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "istio-system",
-      "name": "istiod-6848d4bf48"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-host-network",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
       "namespace": "istio-system",
       "name": "istiod-765cbfcb84"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-host-network",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "istio-system",
-      "name": "istiod-bdb6b5768"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-host-network",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "payments",
-      "name": "payments-6fc5df789"
     },
     "message": "success",
     "properties": {
@@ -1588,7 +1196,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cert-manager",
-      "name": "cert-manager-58957f7c5b-dl42c"
+      "name": "cert-manager-8c69b68cc-l5fkx"
     },
     "message": "success",
     "properties": {
@@ -1602,7 +1210,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cert-manager",
-      "name": "cert-manager-cainjector-7c945f6579-t8l69"
+      "name": "cert-manager-cainjector-5bd6f749f6-9xdg4"
     },
     "message": "success",
     "properties": {
@@ -1616,7 +1224,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cert-manager",
-      "name": "cert-manager-webhook-968dfbb74-wvqtk"
+      "name": "cert-manager-webhook-76fd7754f5-wf9c6"
     },
     "message": "success",
     "properties": {
@@ -1630,7 +1238,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cloudflared",
-      "name": "cloudflared-7fc87bb9c5-5n8pl"
+      "name": "cloudflared-5556d96865-j5cxl"
     },
     "message": "success",
     "properties": {
@@ -1644,7 +1252,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-operator-bootstrap",
-      "name": "flux-operator-bootstrap-l88pr"
+      "name": "flux-operator-bootstrap-9rc8m"
     },
     "message": "success",
     "properties": {
@@ -1658,7 +1266,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-web",
-      "name": "flux-web-796bf56f94-bj5tt"
+      "name": "flux-web-66c79b7498-ddjwf"
     },
     "message": "success",
     "properties": {
@@ -1672,7 +1280,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "gateway",
-      "name": "gateway-istio-7b7f959d45-r2q48"
+      "name": "gateway-istio-695dbf989b-ms9rn"
     },
     "message": "success",
     "properties": {
@@ -1686,7 +1294,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istio-cni-node-79tpg"
+      "name": "istio-cni-node-g5bn2"
     },
     "message": "success",
     "properties": {
@@ -1700,7 +1308,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istio-cni-node-kdhbs"
+      "name": "istio-cni-node-mmnl7"
     },
     "message": "success",
     "properties": {
@@ -1714,7 +1322,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istio-cni-node-m4xhk"
+      "name": "istio-cni-node-z28p6"
     },
     "message": "success",
     "properties": {
@@ -1728,7 +1336,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istiod-6848d4bf48-9vsfc"
+      "name": "istiod-765cbfcb84-wf9n2"
     },
     "message": "success",
     "properties": {
@@ -1742,7 +1350,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "ztunnel-ns8h7"
+      "name": "ztunnel-44gzm"
     },
     "message": "success",
     "properties": {
@@ -1756,7 +1364,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "ztunnel-r6jzg"
+      "name": "ztunnel-8gpgk"
     },
     "message": "success",
     "properties": {
@@ -1770,7 +1378,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "ztunnel-zxnlj"
+      "name": "ztunnel-wdz7b"
     },
     "message": "success",
     "properties": {
@@ -1784,35 +1392,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "payments",
-      "name": "payments-fcbf65bb6-7vw97"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-host-pid",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-58957f7c5b"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-host-pid",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-795d4855fc"
+      "name": "payments-fcbf65bb6-wh289"
     },
     "message": "success",
     "properties": {
@@ -1854,34 +1434,6 @@
     "scope": {
       "kind": "ReplicaSet",
       "namespace": "cert-manager",
-      "name": "cert-manager-cainjector-78b9b7f87f"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-host-pid",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-cainjector-7c945f6579"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-host-pid",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
       "name": "cert-manager-webhook-76fd7754f5"
     },
     "message": "success",
@@ -1895,36 +1447,8 @@
     "result": "pass",
     "scope": {
       "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-webhook-7c95bf7c89"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-host-pid",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-webhook-968dfbb74"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-host-pid",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
       "namespace": "cloudflared",
-      "name": "cloudflared-7fc87bb9c5"
+      "name": "cloudflared-5556d96865"
     },
     "message": "success",
     "properties": {
@@ -1951,48 +1475,6 @@
     "result": "pass",
     "scope": {
       "kind": "ReplicaSet",
-      "namespace": "flux-web",
-      "name": "flux-web-6c95bf868b"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-host-pid",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "flux-web",
-      "name": "flux-web-79699664f"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-host-pid",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "flux-web",
-      "name": "flux-web-796bf56f94"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-host-pid",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
       "namespace": "gateway",
       "name": "gateway-istio-695dbf989b"
     },
@@ -2007,78 +1489,8 @@
     "result": "pass",
     "scope": {
       "kind": "ReplicaSet",
-      "namespace": "gateway",
-      "name": "gateway-istio-766c7f6f49"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-host-pid",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "gateway",
-      "name": "gateway-istio-7b7f959d45"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-host-pid",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "istio-system",
-      "name": "istiod-6848d4bf48"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-host-pid",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
       "namespace": "istio-system",
       "name": "istiod-765cbfcb84"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-host-pid",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "istio-system",
-      "name": "istiod-bdb6b5768"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-host-pid",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "payments",
-      "name": "payments-6fc5df789"
     },
     "message": "success",
     "properties": {
@@ -2260,7 +1672,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cert-manager",
-      "name": "cert-manager-58957f7c5b-dl42c"
+      "name": "cert-manager-8c69b68cc-l5fkx"
     },
     "message": "success",
     "properties": {
@@ -2274,7 +1686,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cert-manager",
-      "name": "cert-manager-cainjector-7c945f6579-t8l69"
+      "name": "cert-manager-cainjector-5bd6f749f6-9xdg4"
     },
     "message": "success",
     "properties": {
@@ -2288,7 +1700,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cert-manager",
-      "name": "cert-manager-webhook-968dfbb74-wvqtk"
+      "name": "cert-manager-webhook-76fd7754f5-wf9c6"
     },
     "message": "success",
     "properties": {
@@ -2302,7 +1714,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cloudflared",
-      "name": "cloudflared-7fc87bb9c5-5n8pl"
+      "name": "cloudflared-5556d96865-j5cxl"
     },
     "message": "success",
     "properties": {
@@ -2316,7 +1728,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-operator-bootstrap",
-      "name": "flux-operator-bootstrap-l88pr"
+      "name": "flux-operator-bootstrap-9rc8m"
     },
     "message": "success",
     "properties": {
@@ -2330,7 +1742,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-web",
-      "name": "flux-web-796bf56f94-bj5tt"
+      "name": "flux-web-66c79b7498-ddjwf"
     },
     "message": "success",
     "properties": {
@@ -2344,7 +1756,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "gateway",
-      "name": "gateway-istio-7b7f959d45-r2q48"
+      "name": "gateway-istio-695dbf989b-ms9rn"
     },
     "message": "success",
     "properties": {
@@ -2358,7 +1770,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istio-cni-node-79tpg"
+      "name": "istio-cni-node-g5bn2"
     },
     "message": "success",
     "properties": {
@@ -2372,7 +1784,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istio-cni-node-kdhbs"
+      "name": "istio-cni-node-mmnl7"
     },
     "message": "success",
     "properties": {
@@ -2386,7 +1798,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istio-cni-node-m4xhk"
+      "name": "istio-cni-node-z28p6"
     },
     "message": "success",
     "properties": {
@@ -2400,7 +1812,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istiod-6848d4bf48-9vsfc"
+      "name": "istiod-765cbfcb84-wf9n2"
     },
     "message": "success",
     "properties": {
@@ -2414,7 +1826,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "ztunnel-ns8h7"
+      "name": "ztunnel-44gzm"
     },
     "message": "success",
     "properties": {
@@ -2428,7 +1840,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "ztunnel-r6jzg"
+      "name": "ztunnel-8gpgk"
     },
     "message": "success",
     "properties": {
@@ -2442,7 +1854,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "ztunnel-zxnlj"
+      "name": "ztunnel-wdz7b"
     },
     "message": "success",
     "properties": {
@@ -2456,35 +1868,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "payments",
-      "name": "payments-fcbf65bb6-7vw97"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-image-volumes",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-58957f7c5b"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-image-volumes",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-795d4855fc"
+      "name": "payments-fcbf65bb6-wh289"
     },
     "message": "success",
     "properties": {
@@ -2526,34 +1910,6 @@
     "scope": {
       "kind": "ReplicaSet",
       "namespace": "cert-manager",
-      "name": "cert-manager-cainjector-78b9b7f87f"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-image-volumes",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-cainjector-7c945f6579"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-image-volumes",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
       "name": "cert-manager-webhook-76fd7754f5"
     },
     "message": "success",
@@ -2567,36 +1923,8 @@
     "result": "pass",
     "scope": {
       "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-webhook-7c95bf7c89"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-image-volumes",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-webhook-968dfbb74"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-image-volumes",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
       "namespace": "cloudflared",
-      "name": "cloudflared-7fc87bb9c5"
+      "name": "cloudflared-5556d96865"
     },
     "message": "success",
     "properties": {
@@ -2623,48 +1951,6 @@
     "result": "pass",
     "scope": {
       "kind": "ReplicaSet",
-      "namespace": "flux-web",
-      "name": "flux-web-6c95bf868b"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-image-volumes",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "flux-web",
-      "name": "flux-web-79699664f"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-image-volumes",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "flux-web",
-      "name": "flux-web-796bf56f94"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-image-volumes",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
       "namespace": "gateway",
       "name": "gateway-istio-695dbf989b"
     },
@@ -2679,78 +1965,8 @@
     "result": "pass",
     "scope": {
       "kind": "ReplicaSet",
-      "namespace": "gateway",
-      "name": "gateway-istio-766c7f6f49"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-image-volumes",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "gateway",
-      "name": "gateway-istio-7b7f959d45"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-image-volumes",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "istio-system",
-      "name": "istiod-6848d4bf48"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-image-volumes",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
       "namespace": "istio-system",
       "name": "istiod-765cbfcb84"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-image-volumes",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "istio-system",
-      "name": "istiod-bdb6b5768"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-image-volumes",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "payments",
-      "name": "payments-6fc5df789"
     },
     "message": "success",
     "properties": {
@@ -3030,7 +2246,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cert-manager",
-      "name": "cert-manager-58957f7c5b-dl42c"
+      "name": "cert-manager-8c69b68cc-l5fkx"
     },
     "message": "success",
     "properties": {
@@ -3044,7 +2260,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cert-manager",
-      "name": "cert-manager-cainjector-7c945f6579-t8l69"
+      "name": "cert-manager-cainjector-5bd6f749f6-9xdg4"
     },
     "message": "success",
     "properties": {
@@ -3058,7 +2274,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cert-manager",
-      "name": "cert-manager-webhook-968dfbb74-wvqtk"
+      "name": "cert-manager-webhook-76fd7754f5-wf9c6"
     },
     "message": "success",
     "properties": {
@@ -3072,7 +2288,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cloudflared",
-      "name": "cloudflared-7fc87bb9c5-5n8pl"
+      "name": "cloudflared-5556d96865-j5cxl"
     },
     "message": "success",
     "properties": {
@@ -3086,7 +2302,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-operator-bootstrap",
-      "name": "flux-operator-bootstrap-l88pr"
+      "name": "flux-operator-bootstrap-9rc8m"
     },
     "message": "success",
     "properties": {
@@ -3100,7 +2316,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-system",
-      "name": "flux-operator-77dc47bf49-zl2lv"
+      "name": "flux-operator-77dc47bf49-dj775"
     },
     "message": "success",
     "properties": {
@@ -3114,7 +2330,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-system",
-      "name": "helm-controller-6cddd88cf9-xf69c"
+      "name": "helm-controller-6cddd88cf9-78b6k"
     },
     "message": "success",
     "properties": {
@@ -3128,7 +2344,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-system",
-      "name": "kustomize-controller-6d68955cc4-27m5c"
+      "name": "kustomize-controller-6d68955cc4-hlxzg"
     },
     "message": "success",
     "properties": {
@@ -3142,7 +2358,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-system",
-      "name": "notification-controller-6c6fb7d545-64fsg"
+      "name": "notification-controller-6c6fb7d545-kd5bb"
     },
     "message": "success",
     "properties": {
@@ -3156,7 +2372,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-system",
-      "name": "source-controller-66f499ffc-jvz8m"
+      "name": "source-controller-66f499ffc-8ltkn"
     },
     "message": "success",
     "properties": {
@@ -3170,7 +2386,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-web",
-      "name": "flux-web-796bf56f94-bj5tt"
+      "name": "flux-web-66c79b7498-ddjwf"
     },
     "message": "success",
     "properties": {
@@ -3184,7 +2400,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "gateway",
-      "name": "gateway-istio-7b7f959d45-r2q48"
+      "name": "gateway-istio-695dbf989b-ms9rn"
     },
     "message": "success",
     "properties": {
@@ -3198,7 +2414,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istio-cni-node-79tpg"
+      "name": "istio-cni-node-g5bn2"
     },
     "message": "success",
     "properties": {
@@ -3212,7 +2428,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istio-cni-node-kdhbs"
+      "name": "istio-cni-node-mmnl7"
     },
     "message": "success",
     "properties": {
@@ -3226,7 +2442,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istio-cni-node-m4xhk"
+      "name": "istio-cni-node-z28p6"
     },
     "message": "success",
     "properties": {
@@ -3240,7 +2456,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istiod-6848d4bf48-9vsfc"
+      "name": "istiod-765cbfcb84-wf9n2"
     },
     "message": "success",
     "properties": {
@@ -3254,7 +2470,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "ztunnel-ns8h7"
+      "name": "ztunnel-44gzm"
     },
     "message": "success",
     "properties": {
@@ -3268,7 +2484,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "ztunnel-r6jzg"
+      "name": "ztunnel-8gpgk"
     },
     "message": "success",
     "properties": {
@@ -3282,7 +2498,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "ztunnel-zxnlj"
+      "name": "ztunnel-wdz7b"
     },
     "message": "success",
     "properties": {
@@ -3296,7 +2512,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "kyverno",
-      "name": "kyverno-admission-controller-846d6bbfdb-cxsl4"
+      "name": "kyverno-admission-controller-5c5778b-h4gbd"
     },
     "message": "success",
     "properties": {
@@ -3310,7 +2526,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "kyverno",
-      "name": "kyverno-admission-controller-846d6bbfdb-r4dmm"
+      "name": "kyverno-admission-controller-5c5778b-nbh7m"
     },
     "message": "success",
     "properties": {
@@ -3324,7 +2540,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "kyverno",
-      "name": "kyverno-reports-controller-57c6d45784-hbwlm"
+      "name": "kyverno-reports-controller-5c7ccc64d5-df7n5"
     },
     "message": "success",
     "properties": {
@@ -3338,35 +2554,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "payments",
-      "name": "payments-fcbf65bb6-7vw97"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-mesh-opt-out",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-58957f7c5b"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-mesh-opt-out",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-795d4855fc"
+      "name": "payments-fcbf65bb6-wh289"
     },
     "message": "success",
     "properties": {
@@ -3408,34 +2596,6 @@
     "scope": {
       "kind": "ReplicaSet",
       "namespace": "cert-manager",
-      "name": "cert-manager-cainjector-78b9b7f87f"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-mesh-opt-out",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-cainjector-7c945f6579"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-mesh-opt-out",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
       "name": "cert-manager-webhook-76fd7754f5"
     },
     "message": "success",
@@ -3449,36 +2609,8 @@
     "result": "pass",
     "scope": {
       "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-webhook-7c95bf7c89"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-mesh-opt-out",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-webhook-968dfbb74"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-mesh-opt-out",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
       "namespace": "cloudflared",
-      "name": "cloudflared-7fc87bb9c5"
+      "name": "cloudflared-5556d96865"
     },
     "message": "success",
     "properties": {
@@ -3589,92 +2721,8 @@
     "result": "pass",
     "scope": {
       "kind": "ReplicaSet",
-      "namespace": "flux-web",
-      "name": "flux-web-6c95bf868b"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-mesh-opt-out",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "flux-web",
-      "name": "flux-web-79699664f"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-mesh-opt-out",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "flux-web",
-      "name": "flux-web-796bf56f94"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-mesh-opt-out",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
       "namespace": "gateway",
       "name": "gateway-istio-695dbf989b"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-mesh-opt-out",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "gateway",
-      "name": "gateway-istio-766c7f6f49"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-mesh-opt-out",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "gateway",
-      "name": "gateway-istio-7b7f959d45"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-mesh-opt-out",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "istio-system",
-      "name": "istiod-6848d4bf48"
     },
     "message": "success",
     "properties": {
@@ -3701,162 +2749,8 @@
     "result": "pass",
     "scope": {
       "kind": "ReplicaSet",
-      "namespace": "istio-system",
-      "name": "istiod-bdb6b5768"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-mesh-opt-out",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
       "namespace": "kyverno",
-      "name": "kyverno-admission-controller-58874695fb"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-mesh-opt-out",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-58bcb6785d"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-mesh-opt-out",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-5958f8dcbf"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-mesh-opt-out",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-5d84db7f6"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-mesh-opt-out",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-5dddcb45b9"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-mesh-opt-out",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-6b84f4d7bc"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-mesh-opt-out",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-768f8fbf64"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-mesh-opt-out",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-7998df5854"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-mesh-opt-out",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-846d6bbfdb"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-mesh-opt-out",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-84b4f5fd55"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-mesh-opt-out",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-85659ff484"
+      "name": "kyverno-admission-controller-5c5778b"
     },
     "message": "success",
     "properties": {
@@ -3883,8 +2777,8 @@
     "result": "pass",
     "scope": {
       "kind": "ReplicaSet",
-      "namespace": "payments",
-      "name": "payments-6fc5df789"
+      "namespace": "kyverno",
+      "name": "kyverno-reports-controller-5c7ccc64d5"
     },
     "message": "success",
     "properties": {
@@ -4164,7 +3058,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cert-manager",
-      "name": "cert-manager-58957f7c5b-dl42c"
+      "name": "cert-manager-8c69b68cc-l5fkx"
     },
     "message": "success",
     "properties": {
@@ -4178,7 +3072,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cert-manager",
-      "name": "cert-manager-cainjector-7c945f6579-t8l69"
+      "name": "cert-manager-cainjector-5bd6f749f6-9xdg4"
     },
     "message": "success",
     "properties": {
@@ -4192,7 +3086,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cert-manager",
-      "name": "cert-manager-webhook-968dfbb74-wvqtk"
+      "name": "cert-manager-webhook-76fd7754f5-wf9c6"
     },
     "message": "success",
     "properties": {
@@ -4206,7 +3100,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cloudflared",
-      "name": "cloudflared-7fc87bb9c5-5n8pl"
+      "name": "cloudflared-5556d96865-j5cxl"
     },
     "message": "success",
     "properties": {
@@ -4220,7 +3114,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-operator-bootstrap",
-      "name": "flux-operator-bootstrap-l88pr"
+      "name": "flux-operator-bootstrap-9rc8m"
     },
     "message": "success",
     "properties": {
@@ -4234,7 +3128,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-web",
-      "name": "flux-web-796bf56f94-bj5tt"
+      "name": "flux-web-66c79b7498-ddjwf"
     },
     "message": "success",
     "properties": {
@@ -4248,7 +3142,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "gateway",
-      "name": "gateway-istio-7b7f959d45-r2q48"
+      "name": "gateway-istio-695dbf989b-ms9rn"
     },
     "message": "success",
     "properties": {
@@ -4262,7 +3156,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istio-cni-node-79tpg"
+      "name": "istio-cni-node-g5bn2"
     },
     "message": "success",
     "properties": {
@@ -4276,7 +3170,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istio-cni-node-kdhbs"
+      "name": "istio-cni-node-mmnl7"
     },
     "message": "success",
     "properties": {
@@ -4290,7 +3184,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istio-cni-node-m4xhk"
+      "name": "istio-cni-node-z28p6"
     },
     "message": "success",
     "properties": {
@@ -4304,7 +3198,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istiod-6848d4bf48-9vsfc"
+      "name": "istiod-765cbfcb84-wf9n2"
     },
     "message": "success",
     "properties": {
@@ -4318,7 +3212,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "ztunnel-ns8h7"
+      "name": "ztunnel-44gzm"
     },
     "message": "success",
     "properties": {
@@ -4332,7 +3226,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "ztunnel-r6jzg"
+      "name": "ztunnel-8gpgk"
     },
     "message": "success",
     "properties": {
@@ -4346,7 +3240,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "ztunnel-zxnlj"
+      "name": "ztunnel-wdz7b"
     },
     "message": "success",
     "properties": {
@@ -4360,35 +3254,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "payments",
-      "name": "payments-fcbf65bb6-7vw97"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-privileged-containers",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-58957f7c5b"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-privileged-containers",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-795d4855fc"
+      "name": "payments-fcbf65bb6-wh289"
     },
     "message": "success",
     "properties": {
@@ -4430,34 +3296,6 @@
     "scope": {
       "kind": "ReplicaSet",
       "namespace": "cert-manager",
-      "name": "cert-manager-cainjector-78b9b7f87f"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-privileged-containers",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-cainjector-7c945f6579"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-privileged-containers",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
       "name": "cert-manager-webhook-76fd7754f5"
     },
     "message": "success",
@@ -4471,36 +3309,8 @@
     "result": "pass",
     "scope": {
       "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-webhook-7c95bf7c89"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-privileged-containers",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-webhook-968dfbb74"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-privileged-containers",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
       "namespace": "cloudflared",
-      "name": "cloudflared-7fc87bb9c5"
+      "name": "cloudflared-5556d96865"
     },
     "message": "success",
     "properties": {
@@ -4527,48 +3337,6 @@
     "result": "pass",
     "scope": {
       "kind": "ReplicaSet",
-      "namespace": "flux-web",
-      "name": "flux-web-6c95bf868b"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-privileged-containers",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "flux-web",
-      "name": "flux-web-79699664f"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-privileged-containers",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "flux-web",
-      "name": "flux-web-796bf56f94"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-privileged-containers",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
       "namespace": "gateway",
       "name": "gateway-istio-695dbf989b"
     },
@@ -4583,78 +3351,8 @@
     "result": "pass",
     "scope": {
       "kind": "ReplicaSet",
-      "namespace": "gateway",
-      "name": "gateway-istio-766c7f6f49"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-privileged-containers",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "gateway",
-      "name": "gateway-istio-7b7f959d45"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-privileged-containers",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "istio-system",
-      "name": "istiod-6848d4bf48"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-privileged-containers",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
       "namespace": "istio-system",
       "name": "istiod-765cbfcb84"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-privileged-containers",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "istio-system",
-      "name": "istiod-bdb6b5768"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-privileged-containers",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "payments",
-      "name": "payments-6fc5df789"
     },
     "message": "success",
     "properties": {
@@ -4934,7 +3632,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cert-manager",
-      "name": "cert-manager-58957f7c5b-dl42c"
+      "name": "cert-manager-8c69b68cc-l5fkx"
     },
     "message": "success",
     "properties": {
@@ -4948,7 +3646,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cert-manager",
-      "name": "cert-manager-cainjector-7c945f6579-t8l69"
+      "name": "cert-manager-cainjector-5bd6f749f6-9xdg4"
     },
     "message": "success",
     "properties": {
@@ -4962,7 +3660,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cert-manager",
-      "name": "cert-manager-webhook-968dfbb74-wvqtk"
+      "name": "cert-manager-webhook-76fd7754f5-wf9c6"
     },
     "message": "success",
     "properties": {
@@ -4976,7 +3674,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cloudflared",
-      "name": "cloudflared-7fc87bb9c5-5n8pl"
+      "name": "cloudflared-5556d96865-j5cxl"
     },
     "message": "success",
     "properties": {
@@ -4990,7 +3688,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-operator-bootstrap",
-      "name": "flux-operator-bootstrap-l88pr"
+      "name": "flux-operator-bootstrap-9rc8m"
     },
     "message": "success",
     "properties": {
@@ -5004,7 +3702,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-system",
-      "name": "flux-operator-77dc47bf49-zl2lv"
+      "name": "flux-operator-77dc47bf49-dj775"
     },
     "message": "success",
     "properties": {
@@ -5018,7 +3716,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-system",
-      "name": "helm-controller-6cddd88cf9-xf69c"
+      "name": "helm-controller-6cddd88cf9-78b6k"
     },
     "message": "success",
     "properties": {
@@ -5032,7 +3730,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-system",
-      "name": "kustomize-controller-6d68955cc4-27m5c"
+      "name": "kustomize-controller-6d68955cc4-hlxzg"
     },
     "message": "success",
     "properties": {
@@ -5046,7 +3744,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-system",
-      "name": "notification-controller-6c6fb7d545-64fsg"
+      "name": "notification-controller-6c6fb7d545-kd5bb"
     },
     "message": "success",
     "properties": {
@@ -5060,7 +3758,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-system",
-      "name": "source-controller-66f499ffc-jvz8m"
+      "name": "source-controller-66f499ffc-8ltkn"
     },
     "message": "success",
     "properties": {
@@ -5074,7 +3772,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-web",
-      "name": "flux-web-796bf56f94-bj5tt"
+      "name": "flux-web-66c79b7498-ddjwf"
     },
     "message": "success",
     "properties": {
@@ -5088,7 +3786,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "gateway",
-      "name": "gateway-istio-7b7f959d45-r2q48"
+      "name": "gateway-istio-695dbf989b-ms9rn"
     },
     "message": "success",
     "properties": {
@@ -5102,7 +3800,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istio-cni-node-79tpg"
+      "name": "istio-cni-node-g5bn2"
     },
     "message": "success",
     "properties": {
@@ -5116,7 +3814,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istio-cni-node-kdhbs"
+      "name": "istio-cni-node-mmnl7"
     },
     "message": "success",
     "properties": {
@@ -5130,7 +3828,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istio-cni-node-m4xhk"
+      "name": "istio-cni-node-z28p6"
     },
     "message": "success",
     "properties": {
@@ -5144,7 +3842,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istiod-6848d4bf48-9vsfc"
+      "name": "istiod-765cbfcb84-wf9n2"
     },
     "message": "success",
     "properties": {
@@ -5158,7 +3856,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "ztunnel-ns8h7"
+      "name": "ztunnel-44gzm"
     },
     "message": "success",
     "properties": {
@@ -5172,7 +3870,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "ztunnel-r6jzg"
+      "name": "ztunnel-8gpgk"
     },
     "message": "success",
     "properties": {
@@ -5186,7 +3884,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "ztunnel-zxnlj"
+      "name": "ztunnel-wdz7b"
     },
     "message": "success",
     "properties": {
@@ -5200,7 +3898,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "kyverno",
-      "name": "kyverno-admission-controller-846d6bbfdb-cxsl4"
+      "name": "kyverno-admission-controller-5c5778b-h4gbd"
     },
     "message": "success",
     "properties": {
@@ -5214,7 +3912,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "kyverno",
-      "name": "kyverno-admission-controller-846d6bbfdb-r4dmm"
+      "name": "kyverno-admission-controller-5c5778b-nbh7m"
     },
     "message": "success",
     "properties": {
@@ -5228,7 +3926,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "kyverno",
-      "name": "kyverno-reports-controller-57c6d45784-hbwlm"
+      "name": "kyverno-reports-controller-5c7ccc64d5-df7n5"
     },
     "message": "success",
     "properties": {
@@ -5242,35 +3940,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "payments",
-      "name": "payments-fcbf65bb6-7vw97"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-default-service-account",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-58957f7c5b"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-default-service-account",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-795d4855fc"
+      "name": "payments-fcbf65bb6-wh289"
     },
     "message": "success",
     "properties": {
@@ -5312,34 +3982,6 @@
     "scope": {
       "kind": "ReplicaSet",
       "namespace": "cert-manager",
-      "name": "cert-manager-cainjector-78b9b7f87f"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-default-service-account",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-cainjector-7c945f6579"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-default-service-account",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
       "name": "cert-manager-webhook-76fd7754f5"
     },
     "message": "success",
@@ -5353,36 +3995,8 @@
     "result": "pass",
     "scope": {
       "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-webhook-7c95bf7c89"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-default-service-account",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-webhook-968dfbb74"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-default-service-account",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
       "namespace": "cloudflared",
-      "name": "cloudflared-7fc87bb9c5"
+      "name": "cloudflared-5556d96865"
     },
     "message": "success",
     "properties": {
@@ -5493,92 +4107,8 @@
     "result": "pass",
     "scope": {
       "kind": "ReplicaSet",
-      "namespace": "flux-web",
-      "name": "flux-web-6c95bf868b"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-default-service-account",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "flux-web",
-      "name": "flux-web-79699664f"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-default-service-account",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "flux-web",
-      "name": "flux-web-796bf56f94"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-default-service-account",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
       "namespace": "gateway",
       "name": "gateway-istio-695dbf989b"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-default-service-account",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "gateway",
-      "name": "gateway-istio-766c7f6f49"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-default-service-account",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "gateway",
-      "name": "gateway-istio-7b7f959d45"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-default-service-account",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "istio-system",
-      "name": "istiod-6848d4bf48"
     },
     "message": "success",
     "properties": {
@@ -5605,162 +4135,8 @@
     "result": "pass",
     "scope": {
       "kind": "ReplicaSet",
-      "namespace": "istio-system",
-      "name": "istiod-bdb6b5768"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-default-service-account",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
       "namespace": "kyverno",
-      "name": "kyverno-admission-controller-58874695fb"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-default-service-account",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-58bcb6785d"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-default-service-account",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-5958f8dcbf"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-default-service-account",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-5d84db7f6"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-default-service-account",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-5dddcb45b9"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-default-service-account",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-6b84f4d7bc"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-default-service-account",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-768f8fbf64"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-default-service-account",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-7998df5854"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-default-service-account",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-846d6bbfdb"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-default-service-account",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-84b4f5fd55"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-default-service-account",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-85659ff484"
+      "name": "kyverno-admission-controller-5c5778b"
     },
     "message": "success",
     "properties": {
@@ -5787,8 +4163,8 @@
     "result": "pass",
     "scope": {
       "kind": "ReplicaSet",
-      "namespace": "payments",
-      "name": "payments-6fc5df789"
+      "namespace": "kyverno",
+      "name": "kyverno-reports-controller-5c7ccc64d5"
     },
     "message": "success",
     "properties": {
@@ -6068,7 +4444,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cert-manager",
-      "name": "cert-manager-58957f7c5b-dl42c"
+      "name": "cert-manager-8c69b68cc-l5fkx"
     },
     "message": "success",
     "properties": {
@@ -6082,7 +4458,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cert-manager",
-      "name": "cert-manager-cainjector-7c945f6579-t8l69"
+      "name": "cert-manager-cainjector-5bd6f749f6-9xdg4"
     },
     "message": "success",
     "properties": {
@@ -6096,7 +4472,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cert-manager",
-      "name": "cert-manager-webhook-968dfbb74-wvqtk"
+      "name": "cert-manager-webhook-76fd7754f5-wf9c6"
     },
     "message": "success",
     "properties": {
@@ -6110,7 +4486,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cloudflared",
-      "name": "cloudflared-7fc87bb9c5-5n8pl"
+      "name": "cloudflared-5556d96865-j5cxl"
     },
     "message": "success",
     "properties": {
@@ -6124,7 +4500,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-operator-bootstrap",
-      "name": "flux-operator-bootstrap-l88pr"
+      "name": "flux-operator-bootstrap-9rc8m"
     },
     "message": "success",
     "properties": {
@@ -6138,7 +4514,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-system",
-      "name": "flux-operator-77dc47bf49-zl2lv"
+      "name": "flux-operator-77dc47bf49-dj775"
     },
     "message": "success",
     "properties": {
@@ -6152,7 +4528,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-system",
-      "name": "helm-controller-6cddd88cf9-xf69c"
+      "name": "helm-controller-6cddd88cf9-78b6k"
     },
     "message": "success",
     "properties": {
@@ -6166,7 +4542,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-system",
-      "name": "kustomize-controller-6d68955cc4-27m5c"
+      "name": "kustomize-controller-6d68955cc4-hlxzg"
     },
     "message": "success",
     "properties": {
@@ -6180,7 +4556,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-system",
-      "name": "notification-controller-6c6fb7d545-64fsg"
+      "name": "notification-controller-6c6fb7d545-kd5bb"
     },
     "message": "success",
     "properties": {
@@ -6194,7 +4570,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-system",
-      "name": "source-controller-66f499ffc-jvz8m"
+      "name": "source-controller-66f499ffc-8ltkn"
     },
     "message": "success",
     "properties": {
@@ -6208,7 +4584,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-web",
-      "name": "flux-web-796bf56f94-bj5tt"
+      "name": "flux-web-66c79b7498-ddjwf"
     },
     "message": "success",
     "properties": {
@@ -6222,7 +4598,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "gateway",
-      "name": "gateway-istio-7b7f959d45-r2q48"
+      "name": "gateway-istio-695dbf989b-ms9rn"
     },
     "message": "success",
     "properties": {
@@ -6236,7 +4612,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istio-cni-node-79tpg"
+      "name": "istio-cni-node-g5bn2"
     },
     "message": "success",
     "properties": {
@@ -6250,7 +4626,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istio-cni-node-kdhbs"
+      "name": "istio-cni-node-mmnl7"
     },
     "message": "success",
     "properties": {
@@ -6264,7 +4640,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istio-cni-node-m4xhk"
+      "name": "istio-cni-node-z28p6"
     },
     "message": "success",
     "properties": {
@@ -6278,7 +4654,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istiod-6848d4bf48-9vsfc"
+      "name": "istiod-765cbfcb84-wf9n2"
     },
     "message": "success",
     "properties": {
@@ -6292,7 +4668,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "ztunnel-ns8h7"
+      "name": "ztunnel-44gzm"
     },
     "message": "success",
     "properties": {
@@ -6306,7 +4682,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "ztunnel-r6jzg"
+      "name": "ztunnel-8gpgk"
     },
     "message": "success",
     "properties": {
@@ -6320,7 +4696,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "ztunnel-zxnlj"
+      "name": "ztunnel-wdz7b"
     },
     "message": "success",
     "properties": {
@@ -6334,7 +4710,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "kyverno",
-      "name": "kyverno-admission-controller-846d6bbfdb-cxsl4"
+      "name": "kyverno-admission-controller-5c5778b-h4gbd"
     },
     "message": "success",
     "properties": {
@@ -6348,7 +4724,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "kyverno",
-      "name": "kyverno-admission-controller-846d6bbfdb-r4dmm"
+      "name": "kyverno-admission-controller-5c5778b-nbh7m"
     },
     "message": "success",
     "properties": {
@@ -6362,7 +4738,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "kyverno",
-      "name": "kyverno-reports-controller-57c6d45784-hbwlm"
+      "name": "kyverno-reports-controller-5c7ccc64d5-df7n5"
     },
     "message": "success",
     "properties": {
@@ -6376,35 +4752,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "payments",
-      "name": "payments-fcbf65bb6-7vw97"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-platform-pool",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-58957f7c5b"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-platform-pool",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-795d4855fc"
+      "name": "payments-fcbf65bb6-wh289"
     },
     "message": "success",
     "properties": {
@@ -6446,34 +4794,6 @@
     "scope": {
       "kind": "ReplicaSet",
       "namespace": "cert-manager",
-      "name": "cert-manager-cainjector-78b9b7f87f"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-platform-pool",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-cainjector-7c945f6579"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-platform-pool",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
       "name": "cert-manager-webhook-76fd7754f5"
     },
     "message": "success",
@@ -6487,36 +4807,8 @@
     "result": "pass",
     "scope": {
       "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-webhook-7c95bf7c89"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-platform-pool",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-webhook-968dfbb74"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-platform-pool",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
       "namespace": "cloudflared",
-      "name": "cloudflared-7fc87bb9c5"
+      "name": "cloudflared-5556d96865"
     },
     "message": "success",
     "properties": {
@@ -6627,92 +4919,8 @@
     "result": "pass",
     "scope": {
       "kind": "ReplicaSet",
-      "namespace": "flux-web",
-      "name": "flux-web-6c95bf868b"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-platform-pool",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "flux-web",
-      "name": "flux-web-79699664f"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-platform-pool",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "flux-web",
-      "name": "flux-web-796bf56f94"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-platform-pool",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
       "namespace": "gateway",
       "name": "gateway-istio-695dbf989b"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-platform-pool",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "gateway",
-      "name": "gateway-istio-766c7f6f49"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-platform-pool",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "gateway",
-      "name": "gateway-istio-7b7f959d45"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-platform-pool",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "istio-system",
-      "name": "istiod-6848d4bf48"
     },
     "message": "success",
     "properties": {
@@ -6739,162 +4947,8 @@
     "result": "pass",
     "scope": {
       "kind": "ReplicaSet",
-      "namespace": "istio-system",
-      "name": "istiod-bdb6b5768"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-platform-pool",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
       "namespace": "kyverno",
-      "name": "kyverno-admission-controller-58874695fb"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-platform-pool",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-58bcb6785d"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-platform-pool",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-5958f8dcbf"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-platform-pool",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-5d84db7f6"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-platform-pool",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-5dddcb45b9"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-platform-pool",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-6b84f4d7bc"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-platform-pool",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-768f8fbf64"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-platform-pool",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-7998df5854"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-platform-pool",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-846d6bbfdb"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-platform-pool",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-84b4f5fd55"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-platform-pool",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-85659ff484"
+      "name": "kyverno-admission-controller-5c5778b"
     },
     "message": "success",
     "properties": {
@@ -6921,8 +4975,8 @@
     "result": "pass",
     "scope": {
       "kind": "ReplicaSet",
-      "namespace": "payments",
-      "name": "payments-6fc5df789"
+      "namespace": "kyverno",
+      "name": "kyverno-reports-controller-5c7ccc64d5"
     },
     "message": "success",
     "properties": {
@@ -7202,7 +5256,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cert-manager",
-      "name": "cert-manager-58957f7c5b-dl42c"
+      "name": "cert-manager-8c69b68cc-l5fkx"
     },
     "message": "success",
     "properties": {
@@ -7216,7 +5270,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cert-manager",
-      "name": "cert-manager-cainjector-7c945f6579-t8l69"
+      "name": "cert-manager-cainjector-5bd6f749f6-9xdg4"
     },
     "message": "success",
     "properties": {
@@ -7230,7 +5284,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cert-manager",
-      "name": "cert-manager-webhook-968dfbb74-wvqtk"
+      "name": "cert-manager-webhook-76fd7754f5-wf9c6"
     },
     "message": "success",
     "properties": {
@@ -7244,7 +5298,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cloudflared",
-      "name": "cloudflared-7fc87bb9c5-5n8pl"
+      "name": "cloudflared-5556d96865-j5cxl"
     },
     "message": "success",
     "properties": {
@@ -7258,7 +5312,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-operator-bootstrap",
-      "name": "flux-operator-bootstrap-l88pr"
+      "name": "flux-operator-bootstrap-9rc8m"
     },
     "message": "success",
     "properties": {
@@ -7272,7 +5326,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-system",
-      "name": "flux-operator-77dc47bf49-zl2lv"
+      "name": "flux-operator-77dc47bf49-dj775"
     },
     "message": "success",
     "properties": {
@@ -7286,7 +5340,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-system",
-      "name": "helm-controller-6cddd88cf9-xf69c"
+      "name": "helm-controller-6cddd88cf9-78b6k"
     },
     "message": "success",
     "properties": {
@@ -7300,7 +5354,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-system",
-      "name": "kustomize-controller-6d68955cc4-27m5c"
+      "name": "kustomize-controller-6d68955cc4-hlxzg"
     },
     "message": "success",
     "properties": {
@@ -7314,7 +5368,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-system",
-      "name": "notification-controller-6c6fb7d545-64fsg"
+      "name": "notification-controller-6c6fb7d545-kd5bb"
     },
     "message": "success",
     "properties": {
@@ -7328,7 +5382,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-system",
-      "name": "source-controller-66f499ffc-jvz8m"
+      "name": "source-controller-66f499ffc-8ltkn"
     },
     "message": "success",
     "properties": {
@@ -7342,7 +5396,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-web",
-      "name": "flux-web-796bf56f94-bj5tt"
+      "name": "flux-web-66c79b7498-ddjwf"
     },
     "message": "success",
     "properties": {
@@ -7356,7 +5410,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "gateway",
-      "name": "gateway-istio-7b7f959d45-r2q48"
+      "name": "gateway-istio-695dbf989b-ms9rn"
     },
     "message": "success",
     "properties": {
@@ -7370,7 +5424,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istio-cni-node-79tpg"
+      "name": "istio-cni-node-g5bn2"
     },
     "message": "success",
     "properties": {
@@ -7384,7 +5438,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istio-cni-node-kdhbs"
+      "name": "istio-cni-node-mmnl7"
     },
     "message": "success",
     "properties": {
@@ -7398,7 +5452,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istio-cni-node-m4xhk"
+      "name": "istio-cni-node-z28p6"
     },
     "message": "success",
     "properties": {
@@ -7412,7 +5466,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istiod-6848d4bf48-9vsfc"
+      "name": "istiod-765cbfcb84-wf9n2"
     },
     "message": "success",
     "properties": {
@@ -7426,7 +5480,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "ztunnel-ns8h7"
+      "name": "ztunnel-44gzm"
     },
     "message": "success",
     "properties": {
@@ -7440,7 +5494,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "ztunnel-r6jzg"
+      "name": "ztunnel-8gpgk"
     },
     "message": "success",
     "properties": {
@@ -7454,7 +5508,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "ztunnel-zxnlj"
+      "name": "ztunnel-wdz7b"
     },
     "message": "success",
     "properties": {
@@ -7468,7 +5522,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "kyverno",
-      "name": "kyverno-admission-controller-846d6bbfdb-cxsl4"
+      "name": "kyverno-admission-controller-5c5778b-h4gbd"
     },
     "message": "success",
     "properties": {
@@ -7482,7 +5536,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "kyverno",
-      "name": "kyverno-admission-controller-846d6bbfdb-r4dmm"
+      "name": "kyverno-admission-controller-5c5778b-nbh7m"
     },
     "message": "success",
     "properties": {
@@ -7496,7 +5550,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "kyverno",
-      "name": "kyverno-reports-controller-57c6d45784-hbwlm"
+      "name": "kyverno-reports-controller-5c7ccc64d5-df7n5"
     },
     "message": "success",
     "properties": {
@@ -7510,35 +5564,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "payments",
-      "name": "payments-fcbf65bb6-7vw97"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-pod-token-mount",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-58957f7c5b"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-pod-token-mount",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-795d4855fc"
+      "name": "payments-fcbf65bb6-wh289"
     },
     "message": "success",
     "properties": {
@@ -7580,34 +5606,6 @@
     "scope": {
       "kind": "ReplicaSet",
       "namespace": "cert-manager",
-      "name": "cert-manager-cainjector-78b9b7f87f"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-pod-token-mount",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-cainjector-7c945f6579"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-pod-token-mount",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
       "name": "cert-manager-webhook-76fd7754f5"
     },
     "message": "success",
@@ -7621,36 +5619,8 @@
     "result": "pass",
     "scope": {
       "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-webhook-7c95bf7c89"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-pod-token-mount",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-webhook-968dfbb74"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-pod-token-mount",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
       "namespace": "cloudflared",
-      "name": "cloudflared-7fc87bb9c5"
+      "name": "cloudflared-5556d96865"
     },
     "message": "success",
     "properties": {
@@ -7761,92 +5731,8 @@
     "result": "pass",
     "scope": {
       "kind": "ReplicaSet",
-      "namespace": "flux-web",
-      "name": "flux-web-6c95bf868b"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-pod-token-mount",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "flux-web",
-      "name": "flux-web-79699664f"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-pod-token-mount",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "flux-web",
-      "name": "flux-web-796bf56f94"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-pod-token-mount",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
       "namespace": "gateway",
       "name": "gateway-istio-695dbf989b"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-pod-token-mount",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "gateway",
-      "name": "gateway-istio-766c7f6f49"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-pod-token-mount",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "gateway",
-      "name": "gateway-istio-7b7f959d45"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-pod-token-mount",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "istio-system",
-      "name": "istiod-6848d4bf48"
     },
     "message": "success",
     "properties": {
@@ -7873,162 +5759,8 @@
     "result": "pass",
     "scope": {
       "kind": "ReplicaSet",
-      "namespace": "istio-system",
-      "name": "istiod-bdb6b5768"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-pod-token-mount",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
       "namespace": "kyverno",
-      "name": "kyverno-admission-controller-58874695fb"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-pod-token-mount",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-58bcb6785d"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-pod-token-mount",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-5958f8dcbf"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-pod-token-mount",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-5d84db7f6"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-pod-token-mount",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-5dddcb45b9"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-pod-token-mount",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-6b84f4d7bc"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-pod-token-mount",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-768f8fbf64"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-pod-token-mount",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-7998df5854"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-pod-token-mount",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-846d6bbfdb"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-pod-token-mount",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-84b4f5fd55"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "disallow-team-pod-token-mount",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-85659ff484"
+      "name": "kyverno-admission-controller-5c5778b"
     },
     "message": "success",
     "properties": {
@@ -8055,8 +5787,8 @@
     "result": "pass",
     "scope": {
       "kind": "ReplicaSet",
-      "namespace": "payments",
-      "name": "payments-6fc5df789"
+      "namespace": "kyverno",
+      "name": "kyverno-reports-controller-5c7ccc64d5"
     },
     "message": "success",
     "properties": {
@@ -8452,7 +6184,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istio-cni-node-79tpg"
+      "name": "istio-cni-node-g5bn2"
     },
     "message": "rule is skipped due to policy exception: kyverno/istio-no-privilege-escalation",
     "properties": {
@@ -8467,7 +6199,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istio-cni-node-kdhbs"
+      "name": "istio-cni-node-mmnl7"
     },
     "message": "rule is skipped due to policy exception: kyverno/istio-no-privilege-escalation",
     "properties": {
@@ -8482,7 +6214,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istio-cni-node-m4xhk"
+      "name": "istio-cni-node-z28p6"
     },
     "message": "rule is skipped due to policy exception: kyverno/istio-no-privilege-escalation",
     "properties": {
@@ -8497,7 +6229,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "ztunnel-ns8h7"
+      "name": "ztunnel-44gzm"
     },
     "message": "rule is skipped due to policy exception: kyverno/istio-no-privilege-escalation",
     "properties": {
@@ -8512,7 +6244,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "ztunnel-r6jzg"
+      "name": "ztunnel-8gpgk"
     },
     "message": "rule is skipped due to policy exception: kyverno/istio-no-privilege-escalation",
     "properties": {
@@ -8527,7 +6259,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "ztunnel-zxnlj"
+      "name": "ztunnel-wdz7b"
     },
     "message": "rule is skipped due to policy exception: kyverno/istio-no-privilege-escalation",
     "properties": {
@@ -8654,7 +6386,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cert-manager",
-      "name": "cert-manager-58957f7c5b-dl42c"
+      "name": "cert-manager-8c69b68cc-l5fkx"
     },
     "message": "success",
     "properties": {
@@ -8668,7 +6400,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cert-manager",
-      "name": "cert-manager-cainjector-7c945f6579-t8l69"
+      "name": "cert-manager-cainjector-5bd6f749f6-9xdg4"
     },
     "message": "success",
     "properties": {
@@ -8682,7 +6414,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cert-manager",
-      "name": "cert-manager-webhook-968dfbb74-wvqtk"
+      "name": "cert-manager-webhook-76fd7754f5-wf9c6"
     },
     "message": "success",
     "properties": {
@@ -8696,7 +6428,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cloudflared",
-      "name": "cloudflared-7fc87bb9c5-5n8pl"
+      "name": "cloudflared-5556d96865-j5cxl"
     },
     "message": "success",
     "properties": {
@@ -8710,7 +6442,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-web",
-      "name": "flux-web-796bf56f94-bj5tt"
+      "name": "flux-web-66c79b7498-ddjwf"
     },
     "message": "success",
     "properties": {
@@ -8724,7 +6456,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "gateway",
-      "name": "gateway-istio-7b7f959d45-r2q48"
+      "name": "gateway-istio-695dbf989b-ms9rn"
     },
     "message": "success",
     "properties": {
@@ -8738,7 +6470,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istiod-6848d4bf48-9vsfc"
+      "name": "istiod-765cbfcb84-wf9n2"
     },
     "message": "success",
     "properties": {
@@ -8752,35 +6484,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "payments",
-      "name": "payments-fcbf65bb6-7vw97"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "require-no-privilege-escalation",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-58957f7c5b"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "require-no-privilege-escalation",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-795d4855fc"
+      "name": "payments-fcbf65bb6-wh289"
     },
     "message": "success",
     "properties": {
@@ -8822,34 +6526,6 @@
     "scope": {
       "kind": "ReplicaSet",
       "namespace": "cert-manager",
-      "name": "cert-manager-cainjector-78b9b7f87f"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "require-no-privilege-escalation",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-cainjector-7c945f6579"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "require-no-privilege-escalation",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
       "name": "cert-manager-webhook-76fd7754f5"
     },
     "message": "success",
@@ -8863,36 +6539,8 @@
     "result": "pass",
     "scope": {
       "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-webhook-7c95bf7c89"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "require-no-privilege-escalation",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-webhook-968dfbb74"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "require-no-privilege-escalation",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
       "namespace": "cloudflared",
-      "name": "cloudflared-7fc87bb9c5"
+      "name": "cloudflared-5556d96865"
     },
     "message": "success",
     "properties": {
@@ -8919,92 +6567,8 @@
     "result": "pass",
     "scope": {
       "kind": "ReplicaSet",
-      "namespace": "flux-web",
-      "name": "flux-web-6c95bf868b"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "require-no-privilege-escalation",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "flux-web",
-      "name": "flux-web-79699664f"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "require-no-privilege-escalation",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "flux-web",
-      "name": "flux-web-796bf56f94"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "require-no-privilege-escalation",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
       "namespace": "gateway",
       "name": "gateway-istio-695dbf989b"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "require-no-privilege-escalation",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "gateway",
-      "name": "gateway-istio-766c7f6f49"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "require-no-privilege-escalation",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "gateway",
-      "name": "gateway-istio-7b7f959d45"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "require-no-privilege-escalation",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "istio-system",
-      "name": "istiod-6848d4bf48"
     },
     "message": "success",
     "properties": {
@@ -9031,34 +6595,6 @@
     "result": "pass",
     "scope": {
       "kind": "ReplicaSet",
-      "namespace": "istio-system",
-      "name": "istiod-bdb6b5768"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "require-no-privilege-escalation",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "payments",
-      "name": "payments-6fc5df789"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "require-no-privilege-escalation",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
       "namespace": "payments",
       "name": "payments-fcbf65bb6"
     },
@@ -9088,21 +6624,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "payments",
-      "name": "payments-fcbf65bb6-7vw97"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "require-team-image-provenance",
-    "rule": "require-team-image-provenance",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "payments",
-      "name": "payments-6fc5df789"
+      "name": "payments-fcbf65bb6-wh289"
     },
     "message": "success",
     "properties": {
@@ -9144,21 +6666,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "payments",
-      "name": "payments-fcbf65bb6-7vw97"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "require-team-image-sbom",
-    "rule": "require-team-image-sbom",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "payments",
-      "name": "payments-6fc5df789"
+      "name": "payments-fcbf65bb6-wh289"
     },
     "message": "success",
     "properties": {
@@ -9200,21 +6708,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "payments",
-      "name": "payments-fcbf65bb6-7vw97"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "require-team-image-test-result",
-    "rule": "require-team-image-test-result",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "payments",
-      "name": "payments-6fc5df789"
+      "name": "payments-fcbf65bb6-wh289"
     },
     "message": "success",
     "properties": {
@@ -9256,21 +6750,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "payments",
-      "name": "payments-fcbf65bb6-7vw97"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "require-team-image-vulnerability-scan",
-    "rule": "require-team-image-vulnerability-scan",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "payments",
-      "name": "payments-6fc5df789"
+      "name": "payments-fcbf65bb6-wh289"
     },
     "message": "success",
     "properties": {
@@ -9550,7 +7030,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cert-manager",
-      "name": "cert-manager-58957f7c5b-dl42c"
+      "name": "cert-manager-8c69b68cc-l5fkx"
     },
     "message": "success",
     "properties": {
@@ -9564,7 +7044,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cert-manager",
-      "name": "cert-manager-cainjector-7c945f6579-t8l69"
+      "name": "cert-manager-cainjector-5bd6f749f6-9xdg4"
     },
     "message": "success",
     "properties": {
@@ -9578,7 +7058,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cert-manager",
-      "name": "cert-manager-webhook-968dfbb74-wvqtk"
+      "name": "cert-manager-webhook-76fd7754f5-wf9c6"
     },
     "message": "success",
     "properties": {
@@ -9592,7 +7072,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cloudflared",
-      "name": "cloudflared-7fc87bb9c5-5n8pl"
+      "name": "cloudflared-5556d96865-j5cxl"
     },
     "message": "success",
     "properties": {
@@ -9606,7 +7086,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-operator-bootstrap",
-      "name": "flux-operator-bootstrap-l88pr"
+      "name": "flux-operator-bootstrap-9rc8m"
     },
     "message": "success",
     "properties": {
@@ -9620,7 +7100,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-system",
-      "name": "flux-operator-77dc47bf49-zl2lv"
+      "name": "flux-operator-77dc47bf49-dj775"
     },
     "message": "success",
     "properties": {
@@ -9634,7 +7114,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-system",
-      "name": "helm-controller-6cddd88cf9-xf69c"
+      "name": "helm-controller-6cddd88cf9-78b6k"
     },
     "message": "success",
     "properties": {
@@ -9648,7 +7128,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-system",
-      "name": "kustomize-controller-6d68955cc4-27m5c"
+      "name": "kustomize-controller-6d68955cc4-hlxzg"
     },
     "message": "success",
     "properties": {
@@ -9662,7 +7142,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-system",
-      "name": "notification-controller-6c6fb7d545-64fsg"
+      "name": "notification-controller-6c6fb7d545-kd5bb"
     },
     "message": "success",
     "properties": {
@@ -9676,7 +7156,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-system",
-      "name": "source-controller-66f499ffc-jvz8m"
+      "name": "source-controller-66f499ffc-8ltkn"
     },
     "message": "success",
     "properties": {
@@ -9690,7 +7170,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-web",
-      "name": "flux-web-796bf56f94-bj5tt"
+      "name": "flux-web-66c79b7498-ddjwf"
     },
     "message": "success",
     "properties": {
@@ -9704,7 +7184,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "gateway",
-      "name": "gateway-istio-7b7f959d45-r2q48"
+      "name": "gateway-istio-695dbf989b-ms9rn"
     },
     "message": "success",
     "properties": {
@@ -9718,7 +7198,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istio-cni-node-79tpg"
+      "name": "istio-cni-node-g5bn2"
     },
     "message": "success",
     "properties": {
@@ -9732,7 +7212,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istio-cni-node-kdhbs"
+      "name": "istio-cni-node-mmnl7"
     },
     "message": "success",
     "properties": {
@@ -9746,7 +7226,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istio-cni-node-m4xhk"
+      "name": "istio-cni-node-z28p6"
     },
     "message": "success",
     "properties": {
@@ -9760,7 +7240,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istiod-6848d4bf48-9vsfc"
+      "name": "istiod-765cbfcb84-wf9n2"
     },
     "message": "success",
     "properties": {
@@ -9774,7 +7254,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "ztunnel-ns8h7"
+      "name": "ztunnel-44gzm"
     },
     "message": "success",
     "properties": {
@@ -9788,7 +7268,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "ztunnel-r6jzg"
+      "name": "ztunnel-8gpgk"
     },
     "message": "success",
     "properties": {
@@ -9802,7 +7282,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "ztunnel-zxnlj"
+      "name": "ztunnel-wdz7b"
     },
     "message": "success",
     "properties": {
@@ -9816,7 +7296,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "kyverno",
-      "name": "kyverno-admission-controller-846d6bbfdb-cxsl4"
+      "name": "kyverno-admission-controller-5c5778b-h4gbd"
     },
     "message": "success",
     "properties": {
@@ -9830,7 +7310,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "kyverno",
-      "name": "kyverno-admission-controller-846d6bbfdb-r4dmm"
+      "name": "kyverno-admission-controller-5c5778b-nbh7m"
     },
     "message": "success",
     "properties": {
@@ -9844,7 +7324,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "kyverno",
-      "name": "kyverno-reports-controller-57c6d45784-hbwlm"
+      "name": "kyverno-reports-controller-5c7ccc64d5-df7n5"
     },
     "message": "success",
     "properties": {
@@ -9858,35 +7338,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "payments",
-      "name": "payments-fcbf65bb6-7vw97"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "require-team-pod-resources",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-58957f7c5b"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "require-team-pod-resources",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-795d4855fc"
+      "name": "payments-fcbf65bb6-wh289"
     },
     "message": "success",
     "properties": {
@@ -9928,34 +7380,6 @@
     "scope": {
       "kind": "ReplicaSet",
       "namespace": "cert-manager",
-      "name": "cert-manager-cainjector-78b9b7f87f"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "require-team-pod-resources",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-cainjector-7c945f6579"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "require-team-pod-resources",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
       "name": "cert-manager-webhook-76fd7754f5"
     },
     "message": "success",
@@ -9969,36 +7393,8 @@
     "result": "pass",
     "scope": {
       "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-webhook-7c95bf7c89"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "require-team-pod-resources",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-webhook-968dfbb74"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "require-team-pod-resources",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
       "namespace": "cloudflared",
-      "name": "cloudflared-7fc87bb9c5"
+      "name": "cloudflared-5556d96865"
     },
     "message": "success",
     "properties": {
@@ -10109,92 +7505,8 @@
     "result": "pass",
     "scope": {
       "kind": "ReplicaSet",
-      "namespace": "flux-web",
-      "name": "flux-web-6c95bf868b"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "require-team-pod-resources",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "flux-web",
-      "name": "flux-web-79699664f"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "require-team-pod-resources",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "flux-web",
-      "name": "flux-web-796bf56f94"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "require-team-pod-resources",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
       "namespace": "gateway",
       "name": "gateway-istio-695dbf989b"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "require-team-pod-resources",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "gateway",
-      "name": "gateway-istio-766c7f6f49"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "require-team-pod-resources",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "gateway",
-      "name": "gateway-istio-7b7f959d45"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "require-team-pod-resources",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "istio-system",
-      "name": "istiod-6848d4bf48"
     },
     "message": "success",
     "properties": {
@@ -10221,162 +7533,8 @@
     "result": "pass",
     "scope": {
       "kind": "ReplicaSet",
-      "namespace": "istio-system",
-      "name": "istiod-bdb6b5768"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "require-team-pod-resources",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
       "namespace": "kyverno",
-      "name": "kyverno-admission-controller-58874695fb"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "require-team-pod-resources",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-58bcb6785d"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "require-team-pod-resources",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-5958f8dcbf"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "require-team-pod-resources",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-5d84db7f6"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "require-team-pod-resources",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-5dddcb45b9"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "require-team-pod-resources",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-6b84f4d7bc"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "require-team-pod-resources",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-768f8fbf64"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "require-team-pod-resources",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-7998df5854"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "require-team-pod-resources",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-846d6bbfdb"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "require-team-pod-resources",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-84b4f5fd55"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "require-team-pod-resources",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-85659ff484"
+      "name": "kyverno-admission-controller-5c5778b"
     },
     "message": "success",
     "properties": {
@@ -10403,8 +7561,8 @@
     "result": "pass",
     "scope": {
       "kind": "ReplicaSet",
-      "namespace": "payments",
-      "name": "payments-6fc5df789"
+      "namespace": "kyverno",
+      "name": "kyverno-reports-controller-5c7ccc64d5"
     },
     "message": "success",
     "properties": {
@@ -11832,7 +8990,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cert-manager",
-      "name": "cert-manager-58957f7c5b-dl42c"
+      "name": "cert-manager-8c69b68cc-l5fkx"
     },
     "message": "success",
     "properties": {
@@ -11846,7 +9004,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cert-manager",
-      "name": "cert-manager-cainjector-7c945f6579-t8l69"
+      "name": "cert-manager-cainjector-5bd6f749f6-9xdg4"
     },
     "message": "success",
     "properties": {
@@ -11860,7 +9018,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cert-manager",
-      "name": "cert-manager-webhook-968dfbb74-wvqtk"
+      "name": "cert-manager-webhook-76fd7754f5-wf9c6"
     },
     "message": "success",
     "properties": {
@@ -11874,7 +9032,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cloudflared",
-      "name": "cloudflared-7fc87bb9c5-5n8pl"
+      "name": "cloudflared-5556d96865-j5cxl"
     },
     "message": "success",
     "properties": {
@@ -11888,7 +9046,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-operator-bootstrap",
-      "name": "flux-operator-bootstrap-l88pr"
+      "name": "flux-operator-bootstrap-9rc8m"
     },
     "message": "success",
     "properties": {
@@ -11902,7 +9060,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-web",
-      "name": "flux-web-796bf56f94-bj5tt"
+      "name": "flux-web-66c79b7498-ddjwf"
     },
     "message": "success",
     "properties": {
@@ -11916,7 +9074,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "gateway",
-      "name": "gateway-istio-7b7f959d45-r2q48"
+      "name": "gateway-istio-695dbf989b-ms9rn"
     },
     "message": "success",
     "properties": {
@@ -11930,7 +9088,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istio-cni-node-79tpg"
+      "name": "istio-cni-node-g5bn2"
     },
     "message": "success",
     "properties": {
@@ -11944,7 +9102,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istio-cni-node-kdhbs"
+      "name": "istio-cni-node-mmnl7"
     },
     "message": "success",
     "properties": {
@@ -11958,7 +9116,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istio-cni-node-m4xhk"
+      "name": "istio-cni-node-z28p6"
     },
     "message": "success",
     "properties": {
@@ -11972,7 +9130,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istiod-6848d4bf48-9vsfc"
+      "name": "istiod-765cbfcb84-wf9n2"
     },
     "message": "success",
     "properties": {
@@ -11986,7 +9144,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "ztunnel-ns8h7"
+      "name": "ztunnel-44gzm"
     },
     "message": "success",
     "properties": {
@@ -12000,7 +9158,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "ztunnel-r6jzg"
+      "name": "ztunnel-8gpgk"
     },
     "message": "success",
     "properties": {
@@ -12014,7 +9172,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "ztunnel-zxnlj"
+      "name": "ztunnel-wdz7b"
     },
     "message": "success",
     "properties": {
@@ -12028,35 +9186,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "payments",
-      "name": "payments-fcbf65bb6-7vw97"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "restrict-platform-image-repositories",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-58957f7c5b"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "restrict-platform-image-repositories",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-795d4855fc"
+      "name": "payments-fcbf65bb6-wh289"
     },
     "message": "success",
     "properties": {
@@ -12098,34 +9228,6 @@
     "scope": {
       "kind": "ReplicaSet",
       "namespace": "cert-manager",
-      "name": "cert-manager-cainjector-78b9b7f87f"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "restrict-platform-image-repositories",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-cainjector-7c945f6579"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "restrict-platform-image-repositories",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
       "name": "cert-manager-webhook-76fd7754f5"
     },
     "message": "success",
@@ -12139,36 +9241,8 @@
     "result": "pass",
     "scope": {
       "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-webhook-7c95bf7c89"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "restrict-platform-image-repositories",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-webhook-968dfbb74"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "restrict-platform-image-repositories",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
       "namespace": "cloudflared",
-      "name": "cloudflared-7fc87bb9c5"
+      "name": "cloudflared-5556d96865"
     },
     "message": "success",
     "properties": {
@@ -12195,48 +9269,6 @@
     "result": "pass",
     "scope": {
       "kind": "ReplicaSet",
-      "namespace": "flux-web",
-      "name": "flux-web-6c95bf868b"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "restrict-platform-image-repositories",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "flux-web",
-      "name": "flux-web-79699664f"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "restrict-platform-image-repositories",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "flux-web",
-      "name": "flux-web-796bf56f94"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "restrict-platform-image-repositories",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
       "namespace": "gateway",
       "name": "gateway-istio-695dbf989b"
     },
@@ -12251,78 +9283,8 @@
     "result": "pass",
     "scope": {
       "kind": "ReplicaSet",
-      "namespace": "gateway",
-      "name": "gateway-istio-766c7f6f49"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "restrict-platform-image-repositories",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "gateway",
-      "name": "gateway-istio-7b7f959d45"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "restrict-platform-image-repositories",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "istio-system",
-      "name": "istiod-6848d4bf48"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "restrict-platform-image-repositories",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
       "namespace": "istio-system",
       "name": "istiod-765cbfcb84"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "restrict-platform-image-repositories",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "istio-system",
-      "name": "istiod-bdb6b5768"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "restrict-platform-image-repositories",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "payments",
-      "name": "payments-6fc5df789"
     },
     "message": "success",
     "properties": {
@@ -12602,7 +9564,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cert-manager",
-      "name": "cert-manager-58957f7c5b-dl42c"
+      "name": "cert-manager-8c69b68cc-l5fkx"
     },
     "message": "success",
     "properties": {
@@ -12616,7 +9578,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cert-manager",
-      "name": "cert-manager-cainjector-7c945f6579-t8l69"
+      "name": "cert-manager-cainjector-5bd6f749f6-9xdg4"
     },
     "message": "success",
     "properties": {
@@ -12630,7 +9592,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cert-manager",
-      "name": "cert-manager-webhook-968dfbb74-wvqtk"
+      "name": "cert-manager-webhook-76fd7754f5-wf9c6"
     },
     "message": "success",
     "properties": {
@@ -12644,7 +9606,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "cloudflared",
-      "name": "cloudflared-7fc87bb9c5-5n8pl"
+      "name": "cloudflared-5556d96865-j5cxl"
     },
     "message": "success",
     "properties": {
@@ -12658,7 +9620,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-operator-bootstrap",
-      "name": "flux-operator-bootstrap-l88pr"
+      "name": "flux-operator-bootstrap-9rc8m"
     },
     "message": "success",
     "properties": {
@@ -12672,7 +9634,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-system",
-      "name": "flux-operator-77dc47bf49-zl2lv"
+      "name": "flux-operator-77dc47bf49-dj775"
     },
     "message": "success",
     "properties": {
@@ -12686,7 +9648,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-system",
-      "name": "helm-controller-6cddd88cf9-xf69c"
+      "name": "helm-controller-6cddd88cf9-78b6k"
     },
     "message": "success",
     "properties": {
@@ -12700,7 +9662,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-system",
-      "name": "kustomize-controller-6d68955cc4-27m5c"
+      "name": "kustomize-controller-6d68955cc4-hlxzg"
     },
     "message": "success",
     "properties": {
@@ -12714,7 +9676,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-system",
-      "name": "notification-controller-6c6fb7d545-64fsg"
+      "name": "notification-controller-6c6fb7d545-kd5bb"
     },
     "message": "success",
     "properties": {
@@ -12728,7 +9690,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-system",
-      "name": "source-controller-66f499ffc-jvz8m"
+      "name": "source-controller-66f499ffc-8ltkn"
     },
     "message": "success",
     "properties": {
@@ -12742,7 +9704,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "flux-web",
-      "name": "flux-web-796bf56f94-bj5tt"
+      "name": "flux-web-66c79b7498-ddjwf"
     },
     "message": "success",
     "properties": {
@@ -12756,7 +9718,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "gateway",
-      "name": "gateway-istio-7b7f959d45-r2q48"
+      "name": "gateway-istio-695dbf989b-ms9rn"
     },
     "message": "success",
     "properties": {
@@ -12770,7 +9732,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istio-cni-node-79tpg"
+      "name": "istio-cni-node-g5bn2"
     },
     "message": "success",
     "properties": {
@@ -12784,7 +9746,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istio-cni-node-kdhbs"
+      "name": "istio-cni-node-mmnl7"
     },
     "message": "success",
     "properties": {
@@ -12798,7 +9760,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istio-cni-node-m4xhk"
+      "name": "istio-cni-node-z28p6"
     },
     "message": "success",
     "properties": {
@@ -12812,7 +9774,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "istiod-6848d4bf48-9vsfc"
+      "name": "istiod-765cbfcb84-wf9n2"
     },
     "message": "success",
     "properties": {
@@ -12826,7 +9788,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "ztunnel-ns8h7"
+      "name": "ztunnel-44gzm"
     },
     "message": "success",
     "properties": {
@@ -12840,7 +9802,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "ztunnel-r6jzg"
+      "name": "ztunnel-8gpgk"
     },
     "message": "success",
     "properties": {
@@ -12854,7 +9816,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "istio-system",
-      "name": "ztunnel-zxnlj"
+      "name": "ztunnel-wdz7b"
     },
     "message": "success",
     "properties": {
@@ -12868,7 +9830,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "kyverno",
-      "name": "kyverno-admission-controller-846d6bbfdb-cxsl4"
+      "name": "kyverno-admission-controller-5c5778b-h4gbd"
     },
     "message": "success",
     "properties": {
@@ -12882,7 +9844,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "kyverno",
-      "name": "kyverno-admission-controller-846d6bbfdb-r4dmm"
+      "name": "kyverno-admission-controller-5c5778b-nbh7m"
     },
     "message": "success",
     "properties": {
@@ -12896,7 +9858,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "kyverno",
-      "name": "kyverno-reports-controller-57c6d45784-hbwlm"
+      "name": "kyverno-reports-controller-5c7ccc64d5-df7n5"
     },
     "message": "success",
     "properties": {
@@ -12910,35 +9872,7 @@
     "scope": {
       "kind": "Pod",
       "namespace": "payments",
-      "name": "payments-fcbf65bb6-7vw97"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "restrict-team-image-repositories",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-58957f7c5b"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "restrict-team-image-repositories",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-795d4855fc"
+      "name": "payments-fcbf65bb6-wh289"
     },
     "message": "success",
     "properties": {
@@ -12980,34 +9914,6 @@
     "scope": {
       "kind": "ReplicaSet",
       "namespace": "cert-manager",
-      "name": "cert-manager-cainjector-78b9b7f87f"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "restrict-team-image-repositories",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-cainjector-7c945f6579"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "restrict-team-image-repositories",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
       "name": "cert-manager-webhook-76fd7754f5"
     },
     "message": "success",
@@ -13021,36 +9927,8 @@
     "result": "pass",
     "scope": {
       "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-webhook-7c95bf7c89"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "restrict-team-image-repositories",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "cert-manager",
-      "name": "cert-manager-webhook-968dfbb74"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "restrict-team-image-repositories",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
       "namespace": "cloudflared",
-      "name": "cloudflared-7fc87bb9c5"
+      "name": "cloudflared-5556d96865"
     },
     "message": "success",
     "properties": {
@@ -13161,92 +10039,8 @@
     "result": "pass",
     "scope": {
       "kind": "ReplicaSet",
-      "namespace": "flux-web",
-      "name": "flux-web-6c95bf868b"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "restrict-team-image-repositories",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "flux-web",
-      "name": "flux-web-79699664f"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "restrict-team-image-repositories",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "flux-web",
-      "name": "flux-web-796bf56f94"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "restrict-team-image-repositories",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
       "namespace": "gateway",
       "name": "gateway-istio-695dbf989b"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "restrict-team-image-repositories",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "gateway",
-      "name": "gateway-istio-766c7f6f49"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "restrict-team-image-repositories",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "gateway",
-      "name": "gateway-istio-7b7f959d45"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "restrict-team-image-repositories",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "istio-system",
-      "name": "istiod-6848d4bf48"
     },
     "message": "success",
     "properties": {
@@ -13273,162 +10067,8 @@
     "result": "pass",
     "scope": {
       "kind": "ReplicaSet",
-      "namespace": "istio-system",
-      "name": "istiod-bdb6b5768"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "restrict-team-image-repositories",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
       "namespace": "kyverno",
-      "name": "kyverno-admission-controller-58874695fb"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "restrict-team-image-repositories",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-58bcb6785d"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "restrict-team-image-repositories",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-5958f8dcbf"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "restrict-team-image-repositories",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-5d84db7f6"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "restrict-team-image-repositories",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-5dddcb45b9"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "restrict-team-image-repositories",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-6b84f4d7bc"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "restrict-team-image-repositories",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-768f8fbf64"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "restrict-team-image-repositories",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-7998df5854"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "restrict-team-image-repositories",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-846d6bbfdb"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "restrict-team-image-repositories",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-84b4f5fd55"
-    },
-    "message": "success",
-    "properties": {
-      "process": "background scan"
-    }
-  },
-  {
-    "policy": "restrict-team-image-repositories",
-    "rule": "validation",
-    "result": "pass",
-    "scope": {
-      "kind": "ReplicaSet",
-      "namespace": "kyverno",
-      "name": "kyverno-admission-controller-85659ff484"
+      "name": "kyverno-admission-controller-5c5778b"
     },
     "message": "success",
     "properties": {
@@ -13455,8 +10095,8 @@
     "result": "pass",
     "scope": {
       "kind": "ReplicaSet",
-      "namespace": "payments",
-      "name": "payments-6fc5df789"
+      "namespace": "kyverno",
+      "name": "kyverno-reports-controller-5c7ccc64d5"
     },
     "message": "success",
     "properties": {
