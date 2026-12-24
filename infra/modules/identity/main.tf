@@ -106,8 +106,7 @@ resource "aws_identitystore_group_membership" "test" {
 #
 # The resource is still named `persona` although there is one set per group: renaming changes its
 # address, so every set, and each resource that references it, would need a `moved` block or be
-# destroyed and recreated, which for a permission set of the same name could race (see the
-# `moved` blocks below).
+# destroyed and recreated, which for a permission set of the same name could race.
 resource "aws_ssoadmin_permission_set" "persona" {
   for_each = local.persona_of_group
 
@@ -116,29 +115,6 @@ resource "aws_ssoadmin_permission_set" "persona" {
   name             = each.key
   description      = "k8s-hardening-test ${each.value} persona"
   session_duration = "PT1H"
-}
-
-# Moving these two keeps the sets, and with them their roles' suffixes, instead of destroying and
-# recreating a set of the same name, which could race.
-# TODO(#131): drop these blocks once every bootstrap state has been applied past them.
-moved {
-  from = aws_ssoadmin_permission_set.persona["platform-engineer"]
-  to   = aws_ssoadmin_permission_set.persona["k8sht-platform-engineer"]
-}
-
-moved {
-  from = aws_ssoadmin_permission_set.persona["it-security"]
-  to   = aws_ssoadmin_permission_set.persona["k8sht-it-security"]
-}
-
-moved {
-  from = aws_ssoadmin_permission_set_inline_policy.persona["platform-engineer"]
-  to   = aws_ssoadmin_permission_set_inline_policy.persona["k8sht-platform-engineer"]
-}
-
-moved {
-  from = aws_ssoadmin_permission_set_inline_policy.persona["it-security"]
-  to   = aws_ssoadmin_permission_set_inline_policy.persona["k8sht-it-security"]
 }
 
 # Every persona gets the same two actions: enough for `aws eks update-kubeconfig`, nothing more.
