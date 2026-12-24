@@ -14,6 +14,7 @@ IP=203.0.113.7
 IPV6_PREFIX=2001:db8:7:7
 DOMAIN=lab.example.net
 EMAIL=owner@example.net
+SSO_SUFFIX=0123456789abcdef
 CF_ACCOUNT=0123456789abcdef0123456789abcdef
 IT_GROUP=90670b4d3c-1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c01
 LEAD_GROUP=90670b4d3c-1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c02
@@ -66,34 +67,14 @@ prepare() {
   export CANNED="$BATS_TEST_TMPDIR/canned"
   mkdir -p "$CANNED"
   canned_cluster
-  # Stub, not recorded: the access entries and their policies. evidence/aws/eks-access-entries.json
-  # holds only what the script keeps, so replaying it could not show what the script drops. Capture
-  # list-access-entries and list-associated-access-policies at the next session.
-  cat >"$CANNED/list-access-entries.json" <<JSON
-{"accessEntries": [
-  "arn:aws:iam::$ACCOUNT:role/k8sht-provisioner",
-  "arn:aws:iam::$ACCOUNT:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_k8sht-it-security_0123abcd"
-]}
-JSON
-  cat >"$CANNED/policies-k8sht-provisioner.json" <<JSON
-{"clusterName": "k8sht", "principalArn": "arn:aws:iam::$ACCOUNT:role/k8sht-provisioner",
- "associatedAccessPolicies": [{"policyArn": "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy",
-   "accessScope": {"type": "cluster", "namespaces": []},
-   "associatedAt": "2026-12-06T09:00:00+00:00", "modifiedAt": "2026-12-06T09:00:00+00:00"}]}
-JSON
-  cat >"$CANNED/policies-AWSReservedSSO_k8sht-it-security_0123abcd.json" <<JSON
-{"clusterName": "k8sht", "principalArn": "arn:aws:iam::$ACCOUNT:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_k8sht-it-security_0123abcd",
- "associatedAccessPolicies": []}
-JSON
+  # Three of the recorded access entries, their SSO role suffix filled in: an SSO role without a
+  # policy, the provisioner and the Argo CD capability's role.
+  fixture aws/eks-list-access-entries.json >"$CANNED/list-access-entries.json"
+  fixture aws/eks-list-associated-access-policies-it-security.json \
+    >"$CANNED/policies-AWSReservedSSO_k8sht-it-security_$SSO_SUFFIX.json"
+  fixture aws/eks-list-associated-access-policies-provisioner.json >"$CANNED/policies-k8sht-provisioner.json"
+  fixture aws/eks-list-associated-access-policies-argocd-capability.json >"$CANNED/policies-k8sht-argocd-capability.json"
   fixture aws/eks-describe-capability.json >"$CANNED/describe-capability.json"
-  cat >"$CANNED/policies-k8sht-argocd-capability.json" <<JSON
-{"clusterName": "k8sht", "principalArn": "arn:aws:iam::$ACCOUNT:role/k8sht-session/k8sht-argocd-capability",
- "associatedAccessPolicies": [
-  {"policyArn": "arn:aws:eks::aws:cluster-access-policy/AmazonEKSArgoCDPolicy", "accessScope": {"type": "namespace", "namespaces": ["argocd"]},
-   "associatedAt": "2026-12-21T09:00:00+00:00", "modifiedAt": "2026-12-21T09:00:00+00:00"},
-  {"policyArn": "arn:aws:eks::aws:cluster-access-policy/AmazonEKSArgoCDClusterPolicy", "accessScope": {"type": "cluster", "namespaces": []},
-   "associatedAt": "2026-12-21T09:00:00+00:00", "modifiedAt": "2026-12-21T09:00:00+00:00"}]}
-JSON
   # From the committed evidence/, not a raw answer (test/fixtures/README.md).
   fixture aws/iam-list-attached-role-policies.json >"$CANNED/list-attached-role-policies.json"
   fixture aws/iam-list-role-policies.json >"$CANNED/list-role-policies.json"
@@ -113,9 +94,7 @@ arg() {
     shift
   done
 }
-# Stub, not recorded: no session has kept a tool's version output; capture `aws --version`,
-# `kubescape version --format json` and `kubectl version --client -o json` at the next one.
-[[ "$1" == --version ]] && { echo "aws-cli/2.42.5 Python/3.13.11 Linux/7.3.3 exe/x86_64.fedora.44"; exit 0; }
+[[ "$1" == --version ]] && { cat "$FIXTURES/aws/version.txt"; exit 0; }
 [[ -n "${STUB_FAIL:-}" && "$1 $2" == "$STUB_FAIL" ]] && { echo "An error occurred (AccessDenied)" >&2; exit 254; }
 case "$1 $2" in
   "eks describe-cluster") cat "$CANNED/describe-cluster.json" ;;
@@ -145,7 +124,7 @@ STUB
 printf '%s\n' "$*" >>"$KUBESCAPE_CALLS"
 [[ "$1" == scan ]] && find "$KSTATE" -name 'Pod-probe-*.json' | wc -l >"$BATS_TEST_TMPDIR/pods-at-scan"
 [[ "$1" == scan ]] && printf '%s %s\n' "${AWS_PROFILE:-}" "${AWS_REGION:-}" >"$BATS_TEST_TMPDIR/aws-at-scan"
-[[ "$1" == version ]] && { echo '{"version":"v4.0.21","commit":"abc","date":"2026-11-30"}'; exit 0; }
+[[ "$1" == version ]] && { cat "$FIXTURES/kubescape/version.json"; exit 0; }
 [[ -n "${STUB_FAIL:-}" && "kubescape" == "$STUB_FAIL" ]] && { echo "failed to load framework" >&2; exit 1; }
 while (($#)); do
   if [[ "$1" == --output ]]; then
@@ -220,7 +199,7 @@ STUB
   cat >"$BATS_TEST_TMPDIR/bin/kubectl" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >>"$KUBECTL_CALLS"
-[[ "$1 $2" == "version --client" ]] && { echo '{"clientVersion":{"gitVersion":"v1.37.3"}}'; exit 0; }
+[[ "$1 $2" == "version --client" ]] && { cat "$FIXTURES/kubectl/version-client.json"; exit 0; }
 [[ "$1 $2" == "--context k8sht" ]] || { echo "kubectl stub: not the k8sht context: $*" >&2; exit 1; }
 shift 2
 [[ -n "${STUB_FAIL:-}" && "kubectl $1" == "$STUB_FAIL" ]] && { echo "error: timed out waiting for the condition" >&2; exit 1; }
@@ -299,6 +278,7 @@ case "$1" in
         if [[ "$*" == *"-n cloudflared"* || "$*" == *"--all-namespaces"* ]]; then cat "$CANNED/cloudflared-pods.json"; elif [[ "$*" == *"-n payments"* ]]; then
           jq --arg meshed "${STUB_UNMESHED:-}" 'if $meshed == "1" or $meshed == "payments" then del(.items[].metadata.annotations) else . end' "$CANNED/payments-pods.json"
         else
+          # Stub, not recorded: no run has kept the Kyverno pod listing the probe takes an address from.
           echo '{"items": [{"metadata": {"name": "kyverno-admission-controller-7d9f"}, "status": {"podIP": "10.0.3.70"}}]}'
         fi ;;
       clusternetworkpolicies.networking.k8s.aws) cat "$CANNED/clusternetworkpolicies.json" ;;
@@ -322,21 +302,29 @@ case "$1" in
       grep -v -e "${STUB_DROP_ZTUNNEL:-no-such-line-placeholder}" "$CANNED/ztunnel.log" || true
       exit 0
     fi
-    echo 'W1206 17:20:01.000000       1 util.go:100] Unable to get Kubernetes version'
-    jq -c . "$CANNED/kube-bench.json" ;;
+    cat "$CANNED/kube-bench.log" ;;
   exec)
     url="${*: -1}"
     if [[ "$2" == ingress-probe ]]; then
       printf '%s\n' "$*" >>"$BATS_TEST_TMPDIR/ingress-probe-calls"
       [[ "$url" == http://flux-web.* ]] && exit "${STUB_OUTSIDE_EXIT:-28}"
-      [[ "$url" == http://* ]] && { printf '000'; echo "curl: (56) Recv failure: Connection reset by peer" >&2; exit "${STUB_PLAIN_HTTP_EXIT:-56}"; }
+      if [[ "$url" == http://* ]]; then
+        cat "$CANNED/plain-http.stdout"
+        cat "$CANNED/plain-http.stderr" >&2
+        exit "${STUB_PLAIN_HTTP_EXIT:-56}"
+      fi
       [[ -n "${STUB_TLS_EXIT:-}" ]] && { printf '000'; echo "curl: (60) SSL certificate problem: unable to get local issuer certificate" >&2; exit "$STUB_TLS_EXIT"; }
       host=${url#https://}
       host=${host%/}
-      sed "s/HOSTNAME/$host/g" "$CANNED/tls-verbose.txt" >&2
+      listener=${host%%.*}
+      cat "$CANNED/tls-$listener.stderr" >&2
       [[ -n "${STUB_CLIENT_CERT:-}" ]] && echo '* TLSv1.3 (IN), TLS handshake, Request CERT (13):' >&2
-      if [[ "$host" == flux.* ]]; then printf '%s\n' "${STUB_FLUX_STATUS:-200}"; else printf '%s\n' "${STUB_INSIDE_STATUS:-404}"; fi
-      sed "s/HOSTNAME/$host/g" "$CANNED/tls-certs.txt"
+      # The answer's first line is the HTTP status, which a test can change.
+      if [[ "$listener" == flux ]]; then
+        sed "1s/.*/${STUB_FLUX_STATUS:-200}/" "$CANNED/tls-$listener.stdout"
+      else
+        sed "1s/.*/${STUB_INSIDE_STATUS:-404}/" "$CANNED/tls-$listener.stdout"
+      fi
       exit 0
     fi
     if [[ "$2" == flux-web-probe ]]; then
@@ -404,7 +392,7 @@ STUB
 fixture() {
   sed -e "s/<test-domain>/$DOMAIN/g" -e "s/<owner-email>/$EMAIL/g" -e "s/<workstation-ip>/$IP/g" \
     -e "s/<workstation-ipv6-prefix>/$IPV6_PREFIX/g" -e "s/<cloudflare-account-id>/$CF_ACCOUNT/g" \
-    -e "s/<sandbox-account-id>/$ACCOUNT/g" -e "s/<it-security-group-id>/$IT_GROUP/g" \
+    -e "s/<sandbox-account-id>/$ACCOUNT/g" -e "s/<it-security-group-id>/$IT_GROUP/g" -e "s/<sso-role-suffix>/$SSO_SUFFIX/g" \
     -e "s/<storefront-lead-group-id>/$LEAD_GROUP/g" -e "s/<platform-engineer-group-id>/$PE_GROUP/g" \
     "$BATS_TEST_DIRNAME/fixtures/$1"
 }
@@ -469,35 +457,18 @@ canned_ingress_ca() {
     "$BATS_TEST_DIRNAME/fixtures/kubectl/create-reviews-ingress-ca.json" >"$CANNED/ingress-ca-readers.txt"
 }
 
-# Stub, not recorded: the TLS lines, in the curl image's format against another host (2026-12-13),
-# with the Gateway's leaf-only chain and plain-HTTP exit 56 from that day's run. Capture the
-# probe's curl stdout and stderr at the next session.
+# Recordings of the probe's own curl commands, run again by hand in its pod (fixtures README). Their
+# certificates and signatures are placeholders, which the script keeps none of.
 canned_gateway() {
   fixture kubectl/gateway.json >"$CANNED/gateway.json"
   fixture kubectl/services.json >"$CANNED/services.json"
-  cat >"$CANNED/tls-verbose.txt" <<'TEXT'
-* Connecting to hostname: gateway-istio.gateway.svc.cluster.local
-* TLSv1.3 (OUT), TLS handshake, Client hello (1):
-* TLSv1.3 (IN), TLS handshake, Server hello (2):
-* TLSv1.3 (IN), TLS handshake, Encrypted Extensions (8):
-* TLSv1.3 (IN), TLS handshake, Certificate (11):
-* TLSv1.3 (IN), TLS handshake, CERT verify (15):
-* TLSv1.3 (IN), TLS handshake, Finished (20):
-* TLSv1.3 (OUT), TLS handshake, Finished (20):
-*   subjectAltName: "HOSTNAME" matches cert's "HOSTNAME"
-* SSL certificate verified via OpenSSL.
-TEXT
-  cat >"$CANNED/tls-certs.txt" <<'TEXT'
-Subject:
-Issuer:CN = ingress-ca
-Version:2
-Serial Number:5d1f0c3a9b7e
-X509v3 Extended Key Usage:TLS Web Server Authentication
-X509v3 Subject Alternative Name:DNS:HOSTNAME
-Cert:-----BEGIN CERTIFICATE-----
-MIIBszCCAVmgAwIBAgIQXR8MOpt+
------END CERTIFICATE-----
-TEXT
+  local listener stream
+  for stream in stdout stderr; do
+    for listener in flux storefront; do
+      fixture "kubectl/exec-curl-gateway-$listener.$stream.txt" >"$CANNED/tls-$listener.$stream"
+    done
+    fixture "kubectl/exec-curl-plain-http.$stream.txt" >"$CANNED/plain-http.$stream"
+  done
 }
 
 canned_flux_web() {
@@ -511,6 +482,7 @@ canned_flux_web() {
   fixture ztunnel/flux-web-node.log >>"$CANNED/ztunnel.log"
 }
 
+# Stub, not recorded: no run has kept `kubectl auth can-i --list`'s table, only the script's JSON of it.
 canned_can_i() {
   cat >"$CANNED/can-i-unbound.txt" <<'TABLE'
 Resources                                       Non-Resource URLs   Resource Names   Verbs
@@ -540,9 +512,7 @@ canned_team_access() {
     "$BATS_TEST_DIRNAME/fixtures/kubectl/team-access-answers.json" >"$CANNED/team-allowed.txt"
 }
 
-# The Applications, AppProjects and the capability's answers are recordings. Stub, not recorded:
-# the ConfigMap, whose answer no run has kept; capture
-# `kubectl get configmap flux-runtime-info -n flux-system -o json` at the next session.
+# The Applications, AppProjects, ConfigMap and the capability's answers are recordings.
 canned_tenancy() {
   local team
   fixture kubectl/applications.json >"$CANNED/applications.json"
@@ -551,8 +521,7 @@ canned_tenancy() {
     jq -r --arg team "$team" '.items[] | select(.metadata.name == $team) | .status.sync.revision' \
       "$CANNED/applications.json" >"$CANNED/digest-$team.txt"
   done
-  jq -n '{apiVersion: "v1", kind: "ConfigMap", metadata: {name: "flux-runtime-info", namespace: "flux-system"},
-          data: {argocd_capability_group: "k8sht:argocd", cluster_name: "k8sht"}}' >"$CANNED/flux-runtime-info.json"
+  fixture kubectl/configmap-flux-runtime-info.json >"$CANNED/flux-runtime-info.json"
   # From the committed evidence/ (test/fixtures/README.md), as lines "<namespace> <verb> <resource>".
   jq -r '.[] | select(.allowed) | "\(if .namespace == "all" then "-" else .namespace end) \(.verb) \(.resource)"' \
     "$BATS_TEST_DIRNAME/fixtures/kubectl/argocd-capability-access-answers.json" >"$CANNED/capability-allowed.txt"
@@ -568,46 +537,23 @@ canned_kubescape() {
   fixture kubescape/scan-cis-eks.json >"$CANNED/kubescape.json"
 }
 
-# Each probe node's instance is the recorded Auto Mode node under the probe's instance ID. It is
-# put in the one recorded subnet, another than its own.
+# Each probe node is the recorded Auto Mode node and its instance, under the probe's instance ID and
+# pool. The instance is put in the one recorded subnet, another than its own.
 canned_nodes() {
-  local pool az subnet
+  local pool subnet
   subnet=$(jq -r '.Subnets[0].SubnetId' "$BATS_TEST_DIRNAME/fixtures/aws/ec2-describe-subnets.json")
   fixture aws/ec2-describe-subnets.json >"$CANNED/subnet-$subnet.json"
   for pool in platform product; do
-    if [[ "$pool" == platform ]]; then az=a; else az=b; fi
-    # Stub, not recorded: no run has kept `kubectl get node -o json`; capture at the next session.
-    cat >"$CANNED/node-i-0$pool.json" <<JSON
-{"kind": "Node", "metadata": {"name": "i-0$pool", "labels": {"karpenter.sh/nodepool": "$pool"}},
- "spec": {"providerID": "aws:///eu-central-1$az/i-0$pool"},
- "status": {"addresses": [{"type": "InternalIP", "address": "10.0.1$az.5"}, {"type": "Hostname", "address": "i-0$pool.eu-central-1.compute.internal"}]}}
-JSON
+    fixture kubectl/node.json |
+      jq --arg id "i-0$pool" --arg pool "$pool" '.metadata.name = $id | .metadata.labels["karpenter.sh/nodepool"] = $pool
+        | .spec.providerID |= sub("[^/]+$"; $id)' >"$CANNED/node-i-0$pool.json"
     fixture aws/ec2-describe-instances-managed-running.json |
       jq --arg id "i-0$pool" --arg subnet "$subnet" '.Reservations[0].Instances[0] |=
         (.InstanceId = $id | .SubnetId = $subnet | .NetworkInterfaces[].SubnetId = $subnet)' \
         >"$CANNED/instance-i-0$pool.json"
   done
-  # Stub, not recorded: the NodeClass and NodePools. evidence/kubectl/ holds them without the
-  # status, metadata and per-session IDs whose removal the tests check. Capture at the next session.
-  cat >"$CANNED/nodeclasses.json" <<JSON
-{"apiVersion": "v1", "kind": "List", "items": [
- {"apiVersion": "eks.amazonaws.com/v1", "kind": "NodeClass",
-  "metadata": {"name": "k8sht", "uid": "0a1b", "resourceVersion": "42", "managedFields": [{"manager": "tofu"}]},
-  "spec": {"role": "k8sht-eks-node", "ephemeralStorage": {"kmsKeyID": "arn:aws:kms:eu-central-1:$ACCOUNT:key/11111111-aaaa-4bbb-8ccc-000000000002"},
-    "securityGroupSelectorTerms": [{"id": "sg-0a1b2c3d"}],
-    "subnetSelectorTerms": [{"id": "subnet-0a"}, {"id": "subnet-0b"}]},
-  "status": {"conditions": [{"type": "Ready", "status": "True"}]}}]}
-JSON
-  cat >"$CANNED/nodepools.json" <<'JSON'
-{"apiVersion": "v1", "kind": "List", "items": [
- {"apiVersion": "karpenter.sh/v1", "kind": "NodePool", "metadata": {"name": "product", "uid": "1"},
-  "spec": {"template": {"spec": {"nodeClassRef": {"group": "eks.amazonaws.com", "kind": "NodeClass", "name": "k8sht"}}}},
-  "status": {"resources": {"cpu": "2"}}},
- {"apiVersion": "karpenter.sh/v1", "kind": "NodePool", "metadata": {"name": "platform", "uid": "2"},
-  "spec": {"template": {"spec": {"taints": [{"key": "k8s-hardening-test/pool", "value": "platform", "effect": "NoSchedule"}],
-    "nodeClassRef": {"group": "eks.amazonaws.com", "kind": "NodeClass", "name": "k8sht"}}}},
-  "status": {"resources": {"cpu": "2"}}}]}
-JSON
+  fixture kubectl/nodeclasses.json >"$CANNED/nodeclasses.json"
+  fixture kubectl/nodepools.json >"$CANNED/nodepools.json"
 }
 
 # The network policy agent's log is in the line shape of the real agent's
@@ -647,51 +593,25 @@ canned_webhooks() {
 }
 
 # An exempted resource shows `result: skip`, `rule: exception`. The namespace's own report belongs
-# to the cluster-scoped kind and has no namespace.
+# to the cluster-scoped kind and has no namespace. The recorded reports are a Service's, an exempted
+# Pod's, the `default` Namespace's and the payments pod's.
 canned_policy_reports() {
-  cat >"$CANNED/policy-reports.json" <<'JSON'
-{"apiVersion": "v1", "kind": "List", "items": [
-  {"apiVersion": "wgpolicyk8s.io/v1alpha2", "kind": "PolicyReport",
-   "metadata": {"name": "b1c2", "namespace": "default", "uid": "u1", "creationTimestamp": "2026-12-06T09:00:00Z",
-                "ownerReferences": [{"kind": "Service", "name": "kubernetes", "uid": "u9"}]},
-   "scope": {"apiVersion": "v1", "kind": "Service", "name": "kubernetes", "namespace": "default", "uid": "u9"},
-   "summary": {"pass": 1, "fail": 0},
-   "results": [{"policy": "disallow-node-exposing-services", "rule": "validation", "result": "pass",
-                "source": "KyvernoValidatingPolicy", "scored": true, "timestamp": {"seconds": 1796547600, "nanos": 0}}]},
-  {"apiVersion": "wgpolicyk8s.io/v1alpha2", "kind": "PolicyReport",
-   "metadata": {"name": "a0z9", "namespace": "k8sht-evidence-kube-bench", "uid": "u2"},
-   "scope": {"apiVersion": "v1", "kind": "Service", "name": "exposed", "namespace": "k8sht-evidence-kube-bench", "uid": "u8"},
-   "results": [{"policy": "disallow-node-exposing-services", "rule": "validation", "result": "fail",
-                "message": "OWASP-K8S-2025 K06: Service exposed has type NodePort. Fix: use type ClusterIP.",
-                "source": "KyvernoValidatingPolicy", "scored": true, "timestamp": {"seconds": 1796547601, "nanos": 0}}]},
-  {"apiVersion": "wgpolicyk8s.io/v1alpha2", "kind": "ClusterPolicyReport",
-   "metadata": {"name": "c3d4", "uid": "u3"},
-   "scope": {"apiVersion": "v1", "kind": "Namespace", "name": "default", "uid": "u7"},
-   "results": [{"policy": "disallow-node-exposing-services", "rule": "exception", "result": "skip",
-                "properties": {"exceptions": "example-exception"},
-                "source": "KyvernoValidatingPolicy", "timestamp": {"seconds": 1796547602, "nanos": 0}}]}
-]}
-JSON
-  # The image policies' results are the recording of the payments pod's report. The reports above are
-  # Stub, not recorded: no live report holds a `fail`, and the run kept no report of these shapes
-  # trimmed; capture one with an exception's `skip` at the next session.
-  local reports
-  reports=$(jq --slurpfile recorded <(fixture kubectl/policyreport-payments-pod.json) '.items += $recorded[0].items' \
-    "$CANNED/policy-reports.json")
-  printf '%s\n' "$reports" >"$CANNED/policy-reports.json"
+  # Stub, not recorded: a `fail`, which no live report has held.
+  local failed='{"apiVersion": "wgpolicyk8s.io/v1alpha2", "kind": "PolicyReport",
+    "metadata": {"name": "a0z9", "namespace": "k8sht-evidence-kube-bench", "uid": "u2"},
+    "scope": {"apiVersion": "v1", "kind": "Service", "name": "exposed", "namespace": "k8sht-evidence-kube-bench", "uid": "u8"},
+    "results": [{"policy": "disallow-node-exposing-services", "rule": "validation", "result": "fail",
+      "message": "OWASP-K8S-2025 K06: Service exposed has type NodePort. Fix: use type ClusterIP.",
+      "source": "KyvernoValidatingPolicy", "scored": true, "timestamp": {"seconds": 1796547601, "nanos": 0}}]}'
+  jq --argjson failed "$failed" --slurpfile payments <(fixture kubectl/policyreport-payments-pod.json) \
+    '.items += [$failed] + $payments[0].items' <(fixture kubectl/policyreports.json) >"$CANNED/policy-reports.json"
 }
 
-# Stub, not recorded: #193 added these two calls after the last live session; capture both at the
-# next one. Only the fields the run reads, for policies canned_policy_reports covers.
+# The recorded policies are those canned_policy_reports covers, and one whose background scan is off.
 canned_background_policies() {
-  jq -n '{apiVersion: "v1", kind: "List", items: [
-    ("disallow-node-exposing-services" | {metadata: {name: .},
-      spec: {matchConstraints: {resourceRules: [{apiGroups: [""], resources: ["services"]}]}}}),
-    ("provenance", "sbom", "test-result", "vulnerability-scan" | {metadata: {name: "require-team-image-\(.)"},
-      spec: {evaluation: {background: {enabled: true}}, matchConstraints: {
-        namespaceSelector: {matchLabels: {"k8s-hardening-test/namespace-type": "team"}},
-        resourceRules: [{apiGroups: [""], resources: ["pods", "pods/ephemeralcontainers"]}]}}})
-  ]}' >"$CANNED/policies.json"
+  fixture kubectl/policies.json >"$CANNED/policies.json"
+  # Stub, not recorded: the listing is asked for only when a policy on certificates has no result,
+  # which no run has had.
   echo '{"apiVersion": "v1", "kind": "List", "items": []}' >"$CANNED/certificaterequests.json"
 }
 
@@ -722,57 +642,17 @@ canned_rejection() {
     >"$CANNED/rejection-ApplicationNetworkPolicy-anp-star.txt"
 }
 
-# Stub, not recorded: no raw kube-bench report was kept, and evidence/kube-bench/ holds both
-# answers without what the tests check is dropped. Capture at the next session.
-#
-# kube-bench v0.17.0 `run --json`, as seen live on 2026-12-06: `Controls[].tests[].results[]` with
-# `test_number`, `test_desc`, `status`, `scored`, `expected_result`, and the remediation and the
-# whole kubelet config (with the node's providerID) in `remediation` and `actual_value`. The
-# kubelet's `/configz` answer wraps its KubeletConfiguration in `kubeletconfig`.
+# The recorded log is kube-bench v0.17.0's, trimmed to one passed and the one failed check; the
+# failed one's `actual_value` is the node's whole kubelet config, providerID included.
 canned_kube_bench() {
-  cat >"$CANNED/kube-bench.json" <<JSON
-{"Controls": [{"id": "3", "version": "eks-1.8.0", "detected_version": "", "text": "Worker Node Security Configuration",
-  "node_type": "node", "tests": [
-  {"section": "3.1", "desc": "Worker Node Configuration Files", "results": [
-    {"test_number": "3.1.1", "test_desc": "Ensure that the kubeconfig file permissions are set to 644 or more restrictive (Automated)",
-     "audit": "stat", "status": "PASS", "scored": true, "expected_result": "permissions has permissions 600, expected 644 or more restrictive",
-     "actual_value": "permissions=600", "remediation": "chmod 644"}]},
-  {"section": "3.2", "desc": "Kubelet", "results": [
-    {"test_number": "3.2.9", "test_desc": "Ensure that the RotateKubeletServerCertificate argument is set to true (Automated)",
-     "audit": "/bin/ps -fC kubelet", "status": "FAIL", "scored": true,
-     "expected_result": "'{.featureGates.RotateKubeletServerCertificate}' is present",
-     "actual_value": "providerID: aws:///eu-central-1b/i-0product\nserverTLSBootstrap: true\nclusterName: arn:aws:eks:eu-central-1:$ACCOUNT:cluster/k8sht",
-     "remediation": "Remediation Method 1: ..."}]}],
-  "total_pass": 1, "total_fail": 1, "total_warn": 0, "total_info": 0}],
- "Totals": {"total_pass": 1, "total_fail": 1, "total_warn": 0, "total_info": 0}}
-JSON
-  cat >"$CANNED/configz.json" <<JSON
-{"kubeletconfig": {"kind": "KubeletConfiguration", "authentication": {"anonymous": {"enabled": false}},
-  "authorization": {"mode": "Webhook"}, "serverTLSBootstrap": true, "featureGates": {"DynamicResourceAllocation": true},
-  "providerID": "aws:///eu-central-1b/i-0product", "maxPods": 29, "kubeReserved": {"cpu": "70m"},
-  "staticPodPath": "/etc/kubernetes/static-pods/$ACCOUNT"}}
-JSON
+  fixture kube-bench/job.log >"$CANNED/kube-bench.log"
+  fixture kubectl/node-configz.json >"$CANNED/configz.json"
 }
 
-# Stub, not recorded: evidence/aws/eks-cluster.json lacks the fields the script reads for its
-# other calls (the VPC and the node role). Capture `aws eks describe-cluster` at the next session.
 canned_cluster() {
   local log_types=${1:-'["api", "audit", "authenticator", "controllerManager", "scheduler"]'}
-  cat >"$CANNED/describe-cluster.json" <<JSON
-{"cluster": {
-  "name": "k8sht", "arn": "arn:aws:eks:eu-central-1:$ACCOUNT:cluster/k8sht", "version": "1.37",
-  "createdAt": "2026-12-06T09:00:00+00:00", "endpoint": "https://EXAMPLE.gr7.eu-central-1.eks.amazonaws.com",
-  "roleArn": "arn:aws:iam::$ACCOUNT:role/k8sht-session/k8sht-eks-cluster",
-  "resourcesVpcConfig": {"subnetIds": ["subnet-0a", "subnet-0b"], "vpcId": "vpc-0a1b2c3d",
-    "clusterSecurityGroupId": "sg-0a1b2c3d", "endpointPublicAccess": true, "endpointPrivateAccess": true,
-    "publicAccessCidrs": ["$IP/32"]},
-  "logging": {"clusterLogging": [{"types": $log_types, "enabled": true}]},
-  "encryptionConfig": [{"resources": ["secrets"], "provider": {"keyArn": "arn:aws:kms:eu-central-1:$ACCOUNT:key/11111111-aaaa-4bbb-8ccc-000000000001"}}],
-  "accessConfig": {"authenticationMode": "API"},
-  "computeConfig": {"enabled": true, "nodePools": ["system"], "nodeRoleArn": "arn:aws:iam::$ACCOUNT:role/k8sht-session/k8sht-eks-node"},
-  "certificateAuthority": {"data": "EXAMPLE"}, "status": "ACTIVE"
-}}
-JSON
+  fixture aws/eks-describe-cluster.json |
+    jq --argjson types "$log_types" '.cluster.logging.clusterLogging[0].types = $types' >"$CANNED/describe-cluster.json"
 }
 
 files() { (cd "$REPO" && find evidence -type f | sort); }

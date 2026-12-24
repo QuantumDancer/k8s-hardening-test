@@ -180,7 +180,7 @@
 3 test/control-cross-check.bats
 4 test/ephemeral-containers.bats
 15 test/evidence.bats
-55 test/evidence-harness.sh
+47 test/evidence-harness.sh
 13 test/evidence-probes.bats
 3 test/fixtures.bats
 9 test/flux-sync.bats

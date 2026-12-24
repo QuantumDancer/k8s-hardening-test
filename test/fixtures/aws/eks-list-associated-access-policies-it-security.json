@@ -1,0 +1,5 @@
+{
+    "associatedAccessPolicies": [],
+    "clusterName": "k8sht",
+    "principalArn": "arn:aws:iam::<sandbox-account-id>:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_k8sht-it-security_<sso-role-suffix>"
+}

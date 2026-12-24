@@ -1,0 +1,51 @@
+{
+  "SpotInstanceRequests": [
+    {
+      "CreateTime": "2026-12-24T13:41:00+00:00",
+      "InstanceId": "i-09102a643dedb2f91",
+      "LaunchedAvailabilityZone": "eu-central-1a",
+      "LaunchedAvailabilityZoneId": "euc1-az2",
+      "ProductDescription": "Linux/UNIX",
+      "SpotInstanceRequestId": "sir-pyq262rg",
+      "SpotPrice": "0.087300",
+      "State": "closed",
+      "Status": {
+        "Code": "instance-terminated-by-user",
+        "Message": "Spot Instance terminated due to user-initiated termination.",
+        "UpdateTime": "2026-12-24T14:01:38+00:00"
+      },
+      "Tags": [
+        {
+          "Key": "eks:kubernetes-node-pool-name",
+          "Value": "product"
+        },
+        {
+          "Key": "unit",
+          "Value": "sandbox/eu-central-1/node-pools"
+        },
+        {
+          "Key": "project",
+          "Value": "k8s-hardening-test"
+        },
+        {
+          "Key": "eks:eks-cluster-name",
+          "Value": "k8sht"
+        },
+        {
+          "Key": "eks:kubernetes-node-class-name",
+          "Value": "k8sht"
+        },
+        {
+          "Key": "aws:ec2:managed-launch",
+          "Value": "eks-auto"
+        },
+        {
+          "Key": "kubernetes.io/cluster/k8sht",
+          "Value": "owned"
+        }
+      ],
+      "Type": "one-time",
+      "InstanceInterruptionBehavior": "terminate"
+    }
+  ]
+}

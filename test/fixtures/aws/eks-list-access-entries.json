@@ -1,0 +1,7 @@
+{
+  "accessEntries": [
+    "arn:aws:iam::<sandbox-account-id>:role/aws-reserved/sso.amazonaws.com/AWSReservedSSO_k8sht-it-security_<sso-role-suffix>",
+    "arn:aws:iam::<sandbox-account-id>:role/k8sht-provisioner",
+    "arn:aws:iam::<sandbox-account-id>:role/k8sht-session/k8sht-argocd-capability"
+  ]
+}

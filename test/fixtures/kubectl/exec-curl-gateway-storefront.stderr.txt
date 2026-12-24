@@ -1,0 +1,65 @@
+* Host gateway-istio.gateway.svc.cluster.local:443 was resolved.
+* IPv6: (none)
+* IPv4: 172.20.238.94
+*   Trying 172.20.238.94:443...
+* ALPN: curl offers h2,http/1.1
+} [5 bytes data]
+* TLSv1.3 (OUT), TLS handshake, Client hello (1):
+} [1566 bytes data]
+* SSL Trust Anchors:
+*   CAfile: /etc/ingress-ca/ca.crt
+{ [5 bytes data]
+* TLSv1.3 (IN), TLS handshake, Server hello (2):
+{ [1210 bytes data]
+* TLSv1.3 (IN), TLS change cipher, Change cipher spec (1):
+{ [1 bytes data]
+* TLSv1.3 (IN), TLS handshake, Encrypted Extensions (8):
+{ [15 bytes data]
+* TLSv1.3 (IN), TLS handshake, Certificate (11):
+{ [418 bytes data]
+* TLSv1.3 (IN), TLS handshake, CERT verify (15):
+{ [79 bytes data]
+* TLSv1.3 (IN), TLS handshake, Finished (20):
+{ [52 bytes data]
+* TLSv1.3 (OUT), TLS change cipher, Change cipher spec (1):
+} [1 bytes data]
+* TLSv1.3 (OUT), TLS handshake, Finished (20):
+} [52 bytes data]
+* SSL connection using TLSv1.3 / TLS_AES_256_GCM_SHA384 / X25519MLKEM768 / id-ecPublicKey
+* ALPN: server accepted h2
+* Server certificate:
+*   subject: 
+*   start date: Dec 24 13:40:06 2026 GMT
+*   expire date: Mar 24 13:40:06 2027 GMT
+*   issuer: CN=ingress-ca
+*   Certificate level 0: Public key type EC/prime256v1 (256/128 Bits/secBits), signed using ecdsa-with-SHA256
+*   Certificate level 1: Public key type EC/prime256v1 (256/128 Bits/secBits), signed using ecdsa-with-SHA256
+*   subjectAltName: "storefront.<test-domain>" matches cert's "storefront.<test-domain>"
+* OpenSSL verify result: 0
+* SSL certificate verified via OpenSSL.
+* Established connection to gateway-istio.gateway.svc.cluster.local (172.20.238.94 port 443) from 10.0.43.84 port 45478 
+* [HTTP/2] [1] OPENED stream for https://storefront.<test-domain>/
+* [HTTP/2] [1] [:method: GET]
+* [HTTP/2] [1] [:scheme: https]
+* [HTTP/2] [1] [:authority: storefront.<test-domain>]
+* [HTTP/2] [1] [:path: /]
+* [HTTP/2] [1] [user-agent: curl/8.24.0]
+* [HTTP/2] [1] [accept: */*]
+} [5 bytes data]
+> GET / HTTP/2
+> Host: storefront.<test-domain>
+> User-Agent: curl/8.24.0
+> Accept: */*
+> 
+* Request completely sent off
+} [5 bytes data]
+* TLSv1.3 (IN), TLS handshake, Newsession Ticket (4):
+{ [246 bytes data]
+* TLSv1.3 (IN), TLS handshake, Newsession Ticket (4):
+{ [246 bytes data]
+< HTTP/2 404 
+< date: Thu, 24 Dec 2026 13:53:37 GMT
+< server: istio-envoy
+< 
+} [5 bytes data]
+* Connection #0 to host storefront.<test-domain>:443 left intact

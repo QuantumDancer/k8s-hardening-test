@@ -1,0 +1,402 @@
+{
+  "apiVersion": "v1",
+  "items": [
+    {
+      "apiVersion": "karpenter.sh/v1",
+      "kind": "NodePool",
+      "metadata": {
+        "annotations": {
+          "karpenter.sh/nodepool-hash": "16677962052506741993",
+          "karpenter.sh/nodepool-hash-version": "v3"
+        },
+        "creationTimestamp": "2026-12-24T13:25:15Z",
+        "generation": 1,
+        "name": "platform",
+        "resourceVersion": "6232",
+        "uid": "b18f066c-b8e8-41ab-860b-1b3cbe2d1985"
+      },
+      "spec": {
+        "disruption": {
+          "budgets": [
+            {
+              "nodes": "10%"
+            }
+          ],
+          "consolidateAfter": "1m",
+          "consolidationPolicy": "WhenEmptyOrUnderutilized"
+        },
+        "limits": {
+          "cpu": 8
+        },
+        "template": {
+          "spec": {
+            "expireAfter": "336h",
+            "nodeClassRef": {
+              "group": "eks.amazonaws.com",
+              "kind": "NodeClass",
+              "name": "k8sht"
+            },
+            "requirements": [
+              {
+                "key": "kubernetes.io/arch",
+                "operator": "In",
+                "values": [
+                  "amd64"
+                ]
+              },
+              {
+                "key": "eks.amazonaws.com/instance-category",
+                "operator": "In",
+                "values": [
+                  "c",
+                  "m",
+                  "r"
+                ]
+              },
+              {
+                "key": "eks.amazonaws.com/instance-generation",
+                "operator": "Gt",
+                "values": [
+                  "4"
+                ]
+              },
+              {
+                "key": "eks.amazonaws.com/instance-size",
+                "operator": "In",
+                "values": [
+                  "large",
+                  "xlarge",
+                  "2xlarge"
+                ]
+              },
+              {
+                "key": "karpenter.sh/capacity-type",
+                "operator": "In",
+                "values": [
+                  "on-demand"
+                ]
+              }
+            ],
+            "taints": [
+              {
+                "effect": "NoSchedule",
+                "key": "k8s-hardening-test/pool",
+                "value": "platform"
+              }
+            ],
+            "terminationGracePeriod": "5m"
+          }
+        }
+      },
+      "status": {
+        "conditions": [
+          {
+            "lastTransitionTime": "2026-12-24T13:25:16Z",
+            "message": "",
+            "observedGeneration": 1,
+            "reason": "ValidationSucceeded",
+            "status": "True",
+            "type": "ValidationSucceeded"
+          },
+          {
+            "lastTransitionTime": "2026-12-24T13:25:27Z",
+            "message": "",
+            "observedGeneration": 1,
+            "reason": "NodeClassReady",
+            "status": "True",
+            "type": "NodeClassReady"
+          },
+          {
+            "lastTransitionTime": "2026-12-24T13:33:01Z",
+            "message": "",
+            "observedGeneration": 1,
+            "reason": "NodeRegistrationHealthy",
+            "status": "True",
+            "type": "NodeRegistrationHealthy"
+          },
+          {
+            "lastTransitionTime": "2026-12-24T13:25:27Z",
+            "message": "",
+            "observedGeneration": 1,
+            "reason": "Ready",
+            "status": "True",
+            "type": "Ready"
+          }
+        ],
+        "nodeClassObservedGeneration": 1,
+        "nodes": 2,
+        "resources": {
+          "cpu": "4",
+          "hugepages-1Gi": "0",
+          "hugepages-2Mi": "0",
+          "memory": "7851040Ki",
+          "nodes": "2",
+          "pods": "54"
+        }
+      }
+    },
+    {
+      "apiVersion": "karpenter.sh/v1",
+      "kind": "NodePool",
+      "metadata": {
+        "annotations": {
+          "karpenter.sh/nodepool-hash": "9744648646726174843",
+          "karpenter.sh/nodepool-hash-version": "v3"
+        },
+        "creationTimestamp": "2026-12-24T13:25:15Z",
+        "generation": 1,
+        "name": "product",
+        "resourceVersion": "11546",
+        "uid": "e993bba9-6628-4a24-a660-9062a1795638"
+      },
+      "spec": {
+        "disruption": {
+          "budgets": [
+            {
+              "nodes": "10%"
+            }
+          ],
+          "consolidateAfter": "1m",
+          "consolidationPolicy": "WhenEmptyOrUnderutilized"
+        },
+        "limits": {
+          "cpu": 8
+        },
+        "template": {
+          "spec": {
+            "expireAfter": "336h",
+            "nodeClassRef": {
+              "group": "eks.amazonaws.com",
+              "kind": "NodeClass",
+              "name": "k8sht"
+            },
+            "requirements": [
+              {
+                "key": "kubernetes.io/arch",
+                "operator": "In",
+                "values": [
+                  "amd64"
+                ]
+              },
+              {
+                "key": "eks.amazonaws.com/instance-category",
+                "operator": "In",
+                "values": [
+                  "c",
+                  "m",
+                  "r"
+                ]
+              },
+              {
+                "key": "eks.amazonaws.com/instance-generation",
+                "operator": "Gt",
+                "values": [
+                  "4"
+                ]
+              },
+              {
+                "key": "eks.amazonaws.com/instance-size",
+                "operator": "In",
+                "values": [
+                  "large",
+                  "xlarge",
+                  "2xlarge"
+                ]
+              },
+              {
+                "key": "karpenter.sh/capacity-type",
+                "operator": "In",
+                "values": [
+                  "spot",
+                  "on-demand"
+                ]
+              }
+            ],
+            "terminationGracePeriod": "5m"
+          }
+        }
+      },
+      "status": {
+        "conditions": [
+          {
+            "lastTransitionTime": "2026-12-24T13:25:15Z",
+            "message": "",
+            "observedGeneration": 1,
+            "reason": "ValidationSucceeded",
+            "status": "True",
+            "type": "ValidationSucceeded"
+          },
+          {
+            "lastTransitionTime": "2026-12-24T13:25:27Z",
+            "message": "",
+            "observedGeneration": 1,
+            "reason": "NodeClassReady",
+            "status": "True",
+            "type": "NodeClassReady"
+          },
+          {
+            "lastTransitionTime": "2026-12-24T13:41:13Z",
+            "message": "",
+            "observedGeneration": 1,
+            "reason": "NodeRegistrationHealthy",
+            "status": "True",
+            "type": "NodeRegistrationHealthy"
+          },
+          {
+            "lastTransitionTime": "2026-12-24T13:25:27Z",
+            "message": "",
+            "observedGeneration": 1,
+            "reason": "Ready",
+            "status": "True",
+            "type": "Ready"
+          }
+        ],
+        "nodeClassObservedGeneration": 1,
+        "nodes": 1,
+        "resources": {
+          "cpu": "2",
+          "hugepages-1Gi": "0",
+          "hugepages-2Mi": "0",
+          "memory": "3882508Ki",
+          "nodes": "1",
+          "pods": "27"
+        }
+      }
+    },
+    {
+      "apiVersion": "karpenter.sh/v1",
+      "kind": "NodePool",
+      "metadata": {
+        "annotations": {
+          "karpenter.sh/nodepool-hash": "4982684901400657622",
+          "karpenter.sh/nodepool-hash-version": "v3"
+        },
+        "creationTimestamp": "2026-12-24T13:23:09Z",
+        "generation": 1,
+        "labels": {
+          "app.kubernetes.io/managed-by": "eks"
+        },
+        "name": "system",
+        "resourceVersion": "748",
+        "uid": "0bc41e2c-3908-47e2-aff0-7ca2f884c6e4"
+      },
+      "spec": {
+        "disruption": {
+          "budgets": [
+            {
+              "nodes": "10%"
+            }
+          ],
+          "consolidateAfter": "30s",
+          "consolidationPolicy": "Balanced"
+        },
+        "template": {
+          "metadata": {},
+          "spec": {
+            "expireAfter": "336h",
+            "nodeClassRef": {
+              "group": "eks.amazonaws.com",
+              "kind": "NodeClass",
+              "name": "default"
+            },
+            "requirements": [
+              {
+                "key": "karpenter.sh/capacity-type",
+                "operator": "In",
+                "values": [
+                  "on-demand"
+                ]
+              },
+              {
+                "key": "eks.amazonaws.com/instance-category",
+                "operator": "In",
+                "values": [
+                  "c",
+                  "m",
+                  "r"
+                ]
+              },
+              {
+                "key": "eks.amazonaws.com/instance-generation",
+                "operator": "Gt",
+                "values": [
+                  "4"
+                ]
+              },
+              {
+                "key": "kubernetes.io/arch",
+                "operator": "In",
+                "values": [
+                  "amd64",
+                  "arm64"
+                ]
+              },
+              {
+                "key": "kubernetes.io/os",
+                "operator": "In",
+                "values": [
+                  "linux"
+                ]
+              }
+            ],
+            "taints": [
+              {
+                "effect": "NoSchedule",
+                "key": "CriticalAddonsOnly"
+              }
+            ],
+            "terminationGracePeriod": "24h0m0s"
+          }
+        }
+      },
+      "status": {
+        "conditions": [
+          {
+            "lastTransitionTime": "2026-12-24T13:23:30Z",
+            "message": "",
+            "observedGeneration": 1,
+            "reason": "ValidationSucceeded",
+            "status": "True",
+            "type": "ValidationSucceeded"
+          },
+          {
+            "lastTransitionTime": "2026-12-24T13:23:30Z",
+            "message": "object is awaiting reconciliation",
+            "observedGeneration": 1,
+            "reason": "AwaitingReconciliation",
+            "status": "Unknown",
+            "type": "NodeRegistrationHealthy"
+          },
+          {
+            "lastTransitionTime": "2026-12-24T13:23:41Z",
+            "message": "",
+            "observedGeneration": 1,
+            "reason": "NodeClassReady",
+            "status": "True",
+            "type": "NodeClassReady"
+          },
+          {
+            "lastTransitionTime": "2026-12-24T13:23:41Z",
+            "message": "",
+            "observedGeneration": 1,
+            "reason": "Ready",
+            "status": "True",
+            "type": "Ready"
+          }
+        ],
+        "nodeClassObservedGeneration": 1,
+        "nodes": 0,
+        "resources": {
+          "cpu": "0",
+          "memory": "0",
+          "nodes": "0",
+          "pods": "0"
+        }
+      }
+    }
+  ],
+  "kind": "List",
+  "metadata": {
+    "resourceVersion": ""
+  }
+}

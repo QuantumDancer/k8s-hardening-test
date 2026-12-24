@@ -1,0 +1,33 @@
+{
+    "apiVersion": "v1",
+    "data": {
+        "api_server_cidr_a": "10.0.0.0/18",
+        "api_server_cidr_b": "10.0.64.0/18",
+        "argocd_capability_group": "k8sht:argocd",
+        "argocd_capability_role_arn": "arn:aws:iam::<sandbox-account-id>:role/k8sht-session/k8sht-argocd-capability",
+        "cluster_arn": "arn:aws:eks:eu-central-1:<sandbox-account-id>:cluster/k8sht",
+        "cluster_name": "k8sht",
+        "cluster_region": "eu-central-1",
+        "flux_artifact_url": "oci://ghcr.io/quantumdancer/k8s-hardening-test-manifests",
+        "flux_sync_path": "clusters/sandbox",
+        "flux_sync_tag": "main",
+        "flux_verify_subject": "^https://github[.]com/QuantumDancer/k8s-hardening-test/[.]github/workflows/publish[.]yml@refs/heads/main$",
+        "flux_version": "2.10.x",
+        "group_id_it_security": "<it-security-group-id>",
+        "group_id_payments_developer": "<payments-developer-group-id>",
+        "group_id_payments_lead": "<payments-lead-group-id>",
+        "group_id_platform_engineer": "<platform-engineer-group-id>",
+        "group_id_storefront_developer": "<storefront-developer-group-id>",
+        "group_id_storefront_lead": "<storefront-lead-group-id>",
+        "kubernetes_service_cidr": "172.20.0.1/32",
+        "test_domain": "<test-domain>"
+    },
+    "kind": "ConfigMap",
+    "metadata": {
+        "creationTimestamp": "2026-12-24T13:33:12Z",
+        "name": "flux-runtime-info",
+        "namespace": "flux-system",
+        "resourceVersion": "4373",
+        "uid": "97836a99-3057-4a90-97d1-638d1b4f59ec"
+    }
+}

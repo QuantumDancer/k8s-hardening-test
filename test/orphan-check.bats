@@ -59,9 +59,7 @@ case "$1 $2" in
     fi
     ;;
   "iam list-roles")
-    # Stub, not recorded: the empty answer; after a stop.sh the listing was not kept. Capture at the
-    # next session.
-    cat "$CANNED/iam-roles.json" 2>/dev/null || echo '{"Roles":[]}'
+    cat "$CANNED/iam-roles.json" 2>/dev/null || cat "$RECORDINGS/iam-list-roles-session-none.json"
     ;;
   "logs describe-log-groups")
     prefix=$(arg --log-group-name-prefix "$@")
@@ -129,24 +127,26 @@ case "$1 $2" in
     # What EC2 answered for a resource that was gone, where a session kept it.
     if [[ -z "$state" ]]; then
       case "$2" in
-        describe-instances) cat "$RECORDINGS/ec2-describe-instances-gone.json" && exit 0 ;;
-        describe-volumes) cat "$RECORDINGS/ec2-describe-volumes-managed-gone.json" && exit 0 ;;
-        describe-network-interfaces) cat "$RECORDINGS/ec2-describe-network-interfaces-managed-gone.json" && exit 0 ;;
-        describe-subnets) cat "$RECORDINGS/ec2-describe-subnets-gone.json" && exit 0 ;;
+        describe-instances) gone=instances-gone ;;
+        describe-volumes) gone=volumes-managed-gone ;;
+        describe-network-interfaces) gone=network-interfaces-managed-gone ;;
+        describe-nat-gateways | describe-spot-instance-requests) gone="" ;;
+        *) gone=${2#describe-}-gone ;;
       esac
+      [[ -z "$gone" ]] || { cat "$RECORDINGS/ec2-describe-$gone.json"; exit; }
     fi
-    # Stub, not recorded: the states a test sets by hand (deleted, terminated, closed, cancelled),
-    # and the empty answer of the other types. No session has held a deleted NAT gateway or
-    # endpoint or a closed spot request, and no other type's gone answer was kept.
+    # Stub, not recorded: the states a test sets by hand (deleted endpoint, cancelled, a plain state
+    # of a made-up ID), and the empty answer of a NAT gateway or spot request EC2 has purged: a
+    # deleted NAT gateway and a closed spot request are still listed, and both are recorded.
     case "$2" in
-      describe-instances) template='{Reservations: [{Instances: [{InstanceId: $id, State: {Name: $state}}]}]}' empty='{Reservations: []}' ;;
+      describe-instances) template='{Reservations: [{Instances: [{InstanceId: $id, State: {Name: $state}}]}]}' ;;
       describe-nat-gateways) template='{NatGateways: [{NatGatewayId: $id, State: $state}]}' empty='{NatGateways: []}' ;;
-      describe-vpc-endpoints) template='{VpcEndpoints: [{VpcEndpointId: $id, State: $state}]}' empty='{VpcEndpoints: []}' ;;
-      describe-flow-logs) template='{FlowLogs: [{FlowLogId: $id, FlowLogStatus: $state}]}' empty='{FlowLogs: []}' ;;
-      describe-subnets) template='{Subnets: [{SubnetId: $id, State: $state}]}' empty='{Subnets: []}' ;;
-      describe-vpcs) template='{Vpcs: [{VpcId: $id, State: $state}]}' empty='{Vpcs: []}' ;;
-      describe-volumes) template='{Volumes: [{VolumeId: $id, State: $state}]}' empty='{Volumes: []}' ;;
-      describe-security-groups) template='{SecurityGroups: [{GroupId: $id}]}' empty='{SecurityGroups: []}' ;;
+      describe-vpc-endpoints) template='{VpcEndpoints: [{VpcEndpointId: $id, State: $state}]}' ;;
+      describe-flow-logs) template='{FlowLogs: [{FlowLogId: $id, FlowLogStatus: $state}]}' ;;
+      describe-subnets) template='{Subnets: [{SubnetId: $id, State: $state}]}' ;;
+      describe-vpcs) template='{Vpcs: [{VpcId: $id, State: $state}]}' ;;
+      describe-volumes) template='{Volumes: [{VolumeId: $id, State: $state}]}' ;;
+      describe-security-groups) template='{SecurityGroups: [{GroupId: $id}]}' ;;
       describe-spot-instance-requests) template='{SpotInstanceRequests: [{SpotInstanceRequestId: $id, State: $state}]}' empty='{SpotInstanceRequests: []}' ;;
       *) echo "aws stub: unexpected call: $*" >&2 && exit 1 ;;
     esac
@@ -178,6 +178,11 @@ tagged() {
 replay() {
   local recording=$1 id=$2
   cp "$RECORDINGS/$recording.json" "$CANNED/replay/$id.json"
+}
+
+as_instance() {
+  jq --arg id "$2" '.Reservations |= .[:1] | .Reservations[0].Instances |= .[:1]
+    | .Reservations[0].Instances[0].InstanceId = $id' "$RECORDINGS/$1.json" >"$CANNED/replay/$2.json"
 }
 
 # A recording's account is a placeholder, so an answer the check reads ARNs from carries the test's.
@@ -215,15 +220,14 @@ log_group() {
   replay_listing resourcegroupstaggingapi-get-resources-aws-eks-cluster-name tagging/eu-central-1/aws:eks:cluster-name.json
   replay_listing iam-list-roles-session iam-roles.json
   replay_listing logs-describe-log-groups-session logs/eu-central-1.json
-  replay ec2-describe-instances-managed-running i-046e060e1de1dd754
+  as_instance ec2-describe-instances-managed-running i-046e060e1de1dd754
   replay ec2-describe-volumes-managed-in-use vol-0f96a969c9b2bf61a
   replay ec2-describe-network-interfaces-managed-in-use eni-0acffe2693a8f75b4
   replay ec2-describe-fleets-active-instant fleet-0e3dbead-1286-4434-8e98-850847acc53e
   # The fleet's own instance is another one than the recorded running instance.
   local instance
   instance=$(jq -r '.Fleets[0].Instances[0].InstanceIds[0]' "$RECORDINGS/ec2-describe-fleets-active-instant.json")
-  jq --arg id "$instance" '.Reservations[0].Instances[0].InstanceId = $id' \
-    "$RECORDINGS/ec2-describe-instances-managed-running.json" >"$CANNED/replay/$instance.json"
+  as_instance ec2-describe-instances-managed-running "$instance"
   replay ec2-describe-spot-instance-requests-active sir-ktjj79rh
   replay ec2-describe-subnets subnet-035a541e7e7b42d12
   replay ec2-describe-vpcs vpc-0256755792edfacc3
@@ -341,26 +345,36 @@ log_group() {
   ((status == 0))
 }
 
-# Stub, not recorded: the tagging lists and states that `tagged` and the files under `ec2/` build in
-# the tests from here on are states no session has kept (deleted, gone but still listed, closed).
+# Stub, not recorded: the tagging lists `tagged` builds from here on (none was kept after a stop) and
+# the states under `ec2/` that no session has held (maintain, cancelled, deleted fleet or endpoint).
 @test "EC2 resources the tagging API still lists but EC2 reports gone or deleted are not reported" {
   local gone_subnet="arn:aws:ec2:eu-central-1:$ACCOUNT:subnet/subnet-0000000000000000a"
-  local deleted_nat="arn:aws:ec2:eu-central-1:$ACCOUNT:natgateway/nat-0000000000000000a"
+  local gone_vpc="arn:aws:ec2:eu-central-1:$ACCOUNT:vpc/vpc-0000000000000000a"
+  local gone_group="arn:aws:ec2:eu-central-1:$ACCOUNT:security-group/sg-0000000000000000a"
+  local gone_table="arn:aws:ec2:eu-central-1:$ACCOUNT:route-table/rtb-0000000000000000a"
+  local gone_gateway="arn:aws:ec2:eu-central-1:$ACCOUNT:internet-gateway/igw-0000000000000000a"
+  local gone_address="arn:aws:ec2:eu-central-1:$ACCOUNT:elastic-ip/eipalloc-0000000000000000a"
+  local gone_endpoint="arn:aws:ec2:eu-central-1:$ACCOUNT:vpc-endpoint/vpce-0000000000000000c"
+  local nat_id terminated_id
+  nat_id=$(jq -r '.NatGateways[0].NatGatewayId' "$RECORDINGS/ec2-describe-nat-gateways-deleted.json")
+  terminated_id=$(jq -r '.Reservations[0].Instances[0].InstanceId' "$RECORDINGS/ec2-describe-instances-managed-terminated.json")
+  local deleted_nat="arn:aws:ec2:eu-central-1:$ACCOUNT:natgateway/$nat_id"
   local deleted_endpoint="arn:aws:ec2:eu-central-1:$ACCOUNT:vpc-endpoint/vpce-0000000000000000a"
   local gone_flow_log="arn:aws:ec2:eu-central-1:$ACCOUNT:vpc-flow-log/fl-0000000000000000a"
-  local terminated="arn:aws:ec2:eu-central-1:$ACCOUNT:instance/i-0000000000000000a"
+  local terminated="arn:aws:ec2:eu-central-1:$ACCOUNT:instance/$terminated_id"
   local live_subnet="arn:aws:ec2:eu-central-1:$ACCOUNT:subnet/subnet-0000000000000000b"
   local live_nat="arn:aws:ec2:eu-central-1:$ACCOUNT:natgateway/nat-0000000000000000b"
   local live_flow_log="arn:aws:ec2:eu-central-1:$ACCOUNT:vpc-flow-log/fl-0000000000000000b"
   local arn
   for arn in "$gone_subnet" "$deleted_nat" "$deleted_endpoint" "$gone_flow_log" "$terminated" \
+    "$gone_vpc" "$gone_group" "$gone_table" "$gone_gateway" "$gone_address" "$gone_endpoint" \
     "$live_subnet" "$live_nat" "$live_flow_log"; do
     tagged eu-central-1 project "$arn" project=k8s-hardening-test unit=sandbox/eu-central-1/network
   done
-  echo deleted >"$CANNED/ec2/nat-0000000000000000a"
+  replay ec2-describe-nat-gateways-deleted "$nat_id"
+  replay ec2-describe-instances-managed-terminated "$terminated_id"
   # DescribeVpcEndpoints answers in lower case, though botocore's enum is capitalised.
   echo deleted >"$CANNED/ec2/vpce-0000000000000000a"
-  echo terminated >"$CANNED/ec2/i-0000000000000000a"
   echo available >"$CANNED/ec2/subnet-0000000000000000b"
   echo available >"$CANNED/ec2/nat-0000000000000000b"
   echo ACTIVE >"$CANNED/ec2/fl-0000000000000000b"
@@ -369,10 +383,15 @@ log_group() {
   [[ "$output" == *"$live_subnet"* && "$output" == *"$live_nat"* && "$output" == *"$live_flow_log"* ]]
   [[ "$output" != *"$gone_subnet"* && "$output" != *"$deleted_nat"* && "$output" != *"$deleted_endpoint"* ]]
   [[ "$output" != *"$gone_flow_log"* && "$output" != *"$terminated"* ]]
+  for arn in "$gone_vpc" "$gone_group" "$gone_table" "$gone_gateway" "$gone_address" "$gone_endpoint"; do
+    [[ "$output" != *"$arn"* ]] || return 1
+  done
 }
 
 @test "spot requests Auto Mode made are leftovers only while open or active" {
-  local closed="arn:aws:ec2:eu-central-1:$ACCOUNT:spot-instances-request/sir-0000000a"
+  local closed_id
+  closed_id=$(jq -r '.SpotInstanceRequests[0].SpotInstanceRequestId' "$RECORDINGS/ec2-describe-spot-instance-requests-closed.json")
+  local closed="arn:aws:ec2:eu-central-1:$ACCOUNT:spot-instances-request/$closed_id"
   local cancelled="arn:aws:ec2:eu-central-1:$ACCOUNT:spot-instances-request/sir-0000000b"
   local purged="arn:aws:ec2:eu-central-1:$ACCOUNT:spot-instances-request/sir-0000000c"
   local active="arn:aws:ec2:eu-central-1:$ACCOUNT:spot-instances-request/sir-0000000d"
@@ -380,7 +399,7 @@ log_group() {
   for arn in "$closed" "$cancelled" "$purged" "$active"; do
     tagged eu-central-1 eks:eks-cluster-name "$arn" eks:eks-cluster-name=k8sht
   done
-  echo closed >"$CANNED/ec2/sir-0000000a"
+  replay ec2-describe-spot-instance-requests-closed "$closed_id"
   echo cancelled >"$CANNED/ec2/sir-0000000b"
   echo active >"$CANNED/ec2/sir-0000000d"
   run "$CHECK"
@@ -483,15 +502,12 @@ log_group() {
   replay ec2-describe-fleets-active-instant "$fleet"
   arn=$(auto_mode_arn fleet "$fleet")
   # The recorded instances are other fleets', so one of each state is given this fleet's ID.
-  jq --arg id "$instance" '.Reservations[0].Instances[0].InstanceId = $id' \
-    "$RECORDINGS/ec2-describe-instances-managed-running.json" >"$CANNED/replay/$instance.json"
+  as_instance ec2-describe-instances-managed-running "$instance"
   run "$CHECK"
   ((status == 1))
   [[ "$output" == *"$arn"* ]]
 
-  jq --arg id "$instance" '.Reservations |= .[:1] | .Reservations[0].Instances |= .[:1]
-    | .Reservations[0].Instances[0].InstanceId = $id' \
-    "$RECORDINGS/ec2-describe-instances-managed-terminated.json" >"$CANNED/replay/$instance.json"
+  as_instance ec2-describe-instances-managed-terminated "$instance"
   run "$CHECK"
   ((status == 0))
 }

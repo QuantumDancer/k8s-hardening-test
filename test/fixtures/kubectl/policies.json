@@ -1,0 +1,251 @@
+{
+  "apiVersion": "v1",
+  "items": [
+    {
+      "apiVersion": "policies.kyverno.io/v1",
+      "kind": "ValidatingPolicy",
+      "metadata": {
+        "name": "disallow-node-exposing-services"
+      },
+      "spec": {
+        "matchConstraints": {
+          "namespaceSelector": {
+            "matchExpressions": [
+              {
+                "key": "kubernetes.io/metadata.name",
+                "operator": "NotIn",
+                "values": [
+                  "kube-system",
+                  "flux-system",
+                  "kyverno"
+                ]
+              }
+            ]
+          },
+          "resourceRules": [
+            {
+              "apiGroups": [
+                ""
+              ],
+              "apiVersions": [
+                "v1"
+              ],
+              "operations": [
+                "CREATE",
+                "UPDATE"
+              ],
+              "resources": [
+                "services"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "apiVersion": "policies.kyverno.io/v1",
+      "kind": "ImageValidatingPolicy",
+      "metadata": {
+        "name": "require-istio-image-signature"
+      },
+      "spec": {
+        "evaluation": {
+          "background": {
+            "enabled": false
+          }
+        },
+        "matchConstraints": {
+          "namespaceSelector": {
+            "matchExpressions": [
+              {
+                "key": "k8s-hardening-test/namespace-type",
+                "operator": "NotIn",
+                "values": [
+                  "team"
+                ]
+              }
+            ]
+          },
+          "resourceRules": [
+            {
+              "apiGroups": [
+                ""
+              ],
+              "apiVersions": [
+                "v1"
+              ],
+              "operations": [
+                "CREATE",
+                "UPDATE"
+              ],
+              "resources": [
+                "pods",
+                "pods/ephemeralcontainers"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "apiVersion": "policies.kyverno.io/v1",
+      "kind": "ImageValidatingPolicy",
+      "metadata": {
+        "name": "require-team-image-provenance"
+      },
+      "spec": {
+        "evaluation": {
+          "background": {
+            "enabled": true
+          }
+        },
+        "matchConstraints": {
+          "namespaceSelector": {
+            "matchLabels": {
+              "k8s-hardening-test/namespace-type": "team"
+            }
+          },
+          "resourceRules": [
+            {
+              "apiGroups": [
+                ""
+              ],
+              "apiVersions": [
+                "v1"
+              ],
+              "operations": [
+                "CREATE",
+                "UPDATE"
+              ],
+              "resources": [
+                "pods",
+                "pods/ephemeralcontainers"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "apiVersion": "policies.kyverno.io/v1",
+      "kind": "ImageValidatingPolicy",
+      "metadata": {
+        "name": "require-team-image-sbom"
+      },
+      "spec": {
+        "evaluation": {
+          "background": {
+            "enabled": true
+          }
+        },
+        "matchConstraints": {
+          "namespaceSelector": {
+            "matchLabels": {
+              "k8s-hardening-test/namespace-type": "team"
+            }
+          },
+          "resourceRules": [
+            {
+              "apiGroups": [
+                ""
+              ],
+              "apiVersions": [
+                "v1"
+              ],
+              "operations": [
+                "CREATE",
+                "UPDATE"
+              ],
+              "resources": [
+                "pods",
+                "pods/ephemeralcontainers"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "apiVersion": "policies.kyverno.io/v1",
+      "kind": "ImageValidatingPolicy",
+      "metadata": {
+        "name": "require-team-image-test-result"
+      },
+      "spec": {
+        "evaluation": {
+          "background": {
+            "enabled": true
+          }
+        },
+        "matchConstraints": {
+          "namespaceSelector": {
+            "matchLabels": {
+              "k8s-hardening-test/namespace-type": "team"
+            }
+          },
+          "resourceRules": [
+            {
+              "apiGroups": [
+                ""
+              ],
+              "apiVersions": [
+                "v1"
+              ],
+              "operations": [
+                "CREATE",
+                "UPDATE"
+              ],
+              "resources": [
+                "pods",
+                "pods/ephemeralcontainers"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "apiVersion": "policies.kyverno.io/v1",
+      "kind": "ImageValidatingPolicy",
+      "metadata": {
+        "name": "require-team-image-vulnerability-scan"
+      },
+      "spec": {
+        "evaluation": {
+          "background": {
+            "enabled": true
+          }
+        },
+        "matchConstraints": {
+          "namespaceSelector": {
+            "matchLabels": {
+              "k8s-hardening-test/namespace-type": "team"
+            }
+          },
+          "resourceRules": [
+            {
+              "apiGroups": [
+                ""
+              ],
+              "apiVersions": [
+                "v1"
+              ],
+              "operations": [
+                "CREATE",
+                "UPDATE"
+              ],
+              "resources": [
+                "pods",
+                "pods/ephemeralcontainers"
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "kind": "List",
+  "metadata": {
+    "resourceVersion": ""
+  }
+}

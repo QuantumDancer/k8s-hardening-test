@@ -1,0 +1,18 @@
+200
+Subject:
+Issuer:CN = ingress-ca
+Version:2
+Serial Number:36f5e37cb52dc7acae3a429d7a7d8a8c2d10a817
+Signature Algorithm:ecdsa-with-SHA256
+Public Key Algorithm:id-ecPublicKey
+X509v3 Key Usage:Digital Signature
+X509v3 Extended Key Usage:TLS Web Server Authentication
+X509v3 Basic Constraints:CA:FALSE
+X509v3 Authority Key Identifier:C2:90:05:34:B4:45:B2:A7:89:1B:30:F8:1C:61:00:97:57:4E:7D:E2
+X509v3 Subject Alternative Name:DNS:flux.<test-domain>
+Start date:Dec 24 13:40:06 2026 GMT
+Expire date:Mar 24 13:40:06 2027 GMT
+Signature:<signature>
+-----BEGIN CERTIFICATE-----
+<certificate>
+-----END CERTIFICATE-----
