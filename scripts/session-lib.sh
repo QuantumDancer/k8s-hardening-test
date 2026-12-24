@@ -426,6 +426,10 @@ session_resource_budget_seconds() {
 # the process to interrupt (a pipeline gives no pid); it signals Terragrunt alone, not a process
 # group, which stops OpenTofu the way Ctrl-C does. The status is 1 when the watcher interrupted the
 # run, whatever the interrupted tool exited with.
+#
+# The watcher gets a process group of its own (`set -m`), and the group is signalled and waited
+# for: a kubectl it had started through a process substitution outlived a kill of the watcher
+# alone (#120).
 session_run_watched() {
   local mode=$1 directory=$2 state watcher status=0
   shift 2
@@ -434,13 +438,16 @@ session_run_watched() {
   session_watch_fatal=''
   # By the absolute repo root, not this file's own path: start.sh sources this library by a
   # relative path and then changes into infra/, so a relative path no longer resolves (#107).
-  "$session_artifact_repo_root/scripts/session-watch.sh" run "$mode" "$state" "$$" &
+  set -m
+  "$session_artifact_repo_root/scripts/session-watch.sh" run "$mode" "$state" "$$" </dev/null &
   watcher=$!
+  set +m
   # shellcheck disable=SC2064 # the values are fixed now, deliberately
-  trap "kill $watcher 2>/dev/null || true; rm -rf '$state'" EXIT
+  trap "kill -- -$watcher 2>/dev/null || true; rm -rf '$state'" EXIT
   bash -c 'echo $$ >"$1"; cd "$2" && shift 2 && exec "$@"' _ "$state/terragrunt.pid" "$directory" "$@" 2>&1 | tee "$state/terragrunt.log" || status=$?
-  kill "$watcher" 2>/dev/null || true
+  kill -- "-$watcher" 2>/dev/null || true
   wait "$watcher" 2>/dev/null || true
+  while kill -0 -- "-$watcher" 2>/dev/null; do sleep 0.05; done
   if [[ -s "$state/fatal" ]]; then
     session_watch_fatal=$(<"$state/fatal")
     status=1

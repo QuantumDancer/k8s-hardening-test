@@ -158,7 +158,7 @@
 7 scripts/retro-digest.jq
 8 scripts/select-build-images.sh
 5 scripts/select-rescan-images.sh
-114 scripts/session-lib.sh
+118 scripts/session-lib.sh
 10 scripts/session-status.sh
 36 scripts/session-watch.sh
 18 scripts/start.sh
@@ -207,7 +207,7 @@
 18 test/runtime-info.bats
 2 test/select-rescan-images.bats
 23 test/session.bats
-18 test/session-watch.bats
+21 test/session-watch.bats
 4 test/state-passphrase.bats
 3 test/team-artifact.bats
 1 test/tenant-apps.bats
