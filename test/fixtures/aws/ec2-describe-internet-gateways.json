@@ -1,0 +1,28 @@
+{
+  "InternetGateways": [
+    {
+      "Attachments": [
+        {
+          "State": "available",
+          "VpcId": "vpc-0256755792edfacc3"
+        }
+      ],
+      "InternetGatewayId": "igw-0bc3c2d42b504721f",
+      "OwnerId": "<sandbox-account-id>",
+      "Tags": [
+        {
+          "Key": "unit",
+          "Value": "sandbox/eu-central-1/network"
+        },
+        {
+          "Key": "Name",
+          "Value": "k8sht-session"
+        },
+        {
+          "Key": "project",
+          "Value": "k8s-hardening-test"
+        }
+      ]
+    }
+  ]
+}
