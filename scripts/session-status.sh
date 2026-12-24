@@ -97,6 +97,19 @@ case $(session_cluster_state) in
   *) echo "Cluster $session_cluster: unknown, the list call failed" ;;
 esac
 
+# The issues' messages are left out, so that the output holds no ARN.
+if [[ "$cluster_up" == true ]]; then
+  capability_read=(aws eks describe-capability --cluster-name "$session_cluster" --capability-name argocd
+    --profile k8sht-sandbox --region "$session_region")
+  if ! capability=$("${capability_read[@]}" --output json 2>/dev/null |
+    jq -er '.capability | .status + ([.health.issues[]?.code] | if . == [] then "" else " (\(join(", ")))" end)'); then
+    capability='unknown, the read failed'
+  elif [[ "$capability" != ACTIVE ]]; then
+    capability+="; read the issues with: ${capability_read[*]} --query capability.health"
+  fi
+  echo "Argo CD capability: $capability"
+fi
+
 # A persona's `update-kubeconfig` without its own --user-alias once overwrote the `k8sht` user, and
 # the evidence run then signed in as the persona; naming the profile shows it before a live step
 # does.

@@ -125,6 +125,13 @@ printf '%s\n' "${entries[@]}" |
 
 # Controls: OWASP-K8S-2025 K02
 capability_json=$(aws_provisioner eks describe-capability --cluster-name "$cluster" --capability-name argocd)
+capability_status=$(jq -r '.capability.status' <<<"$capability_json")
+if [[ "$capability_status" != ACTIVE ]]; then
+  capability_issues=$(jq -r '[.capability.health.issues[]? | "\(.code): \(.message)"]
+    | if length == 0 then "no health issue is reported" else join("; ") end' <<<"$capability_json")
+  echo "evidence.sh: the Argo CD capability is $capability_status, not ACTIVE: $capability_issues" >&2
+  exit 1
+fi
 capability_role_arn=$(jq -r '.capability.roleArn' <<<"$capability_json")
 capability_policies_json=$(aws_provisioner eks list-associated-access-policies --cluster-name "$cluster" --principal-arn "$capability_role_arn")
 jq -n --argjson capability "$capability_json" --argjson policies "$capability_policies_json" '

@@ -68,6 +68,7 @@ STUB
   : >"$SSO_CALLS"
   export TOKEN
   unset STUB_REFRESH_TO STUB_ACCOUNT_FAIL STUB_SNS_eu_central_1 STUB_SNS_us_east_1
+  unset STUB_CAPABILITY_STATUS STUB_CAPABILITY_FAIL
   cat >"$BATS_TEST_TMPDIR/bin/aws" <<'STUB'
 #!/usr/bin/env bash
 if [[ "$1 $2" == "configure get" ]]; then
@@ -136,6 +137,18 @@ case "$1 $2" in
     esac
     jq -n --arg topic "$topic" --arg arn "$arn" --arg account "$account" \
       '{Subscriptions: [{SubscriptionArn: $arn, Owner: $account, Protocol: "email", Endpoint: "owner@example.net", TopicArn: $topic}]}'
+    exit 0
+    ;;
+  # Stub, not recorded: no run has kept a `describe-capability` answer; capture one at the next
+  # session. The DEGRADED one is a state no run can ask for. Shape: botocore 2.44.1 (Capability,
+  # CapabilityStatus, CapabilityHealth).
+  "eks describe-capability")
+    printf '%s\n' "$*" >>"$AWS_CALLS"
+    [[ -z "${STUB_CAPABILITY_FAIL:-}" ]] || exit 254
+    jq -n --arg status "${STUB_CAPABILITY_STATUS:-ACTIVE}" \
+      '{capability: {status: $status, health: {issues: (if $status == "DEGRADED"
+          then [{code: "AccessDenied", message: ("arn:aws:iam::" + "1111" + "2222" + "3333" + ":role/example was refused")}]
+          else [] end)}}}'
     exit 0
     ;;
   "eks list-clusters") printf '%s\n' "$*" >>"$AWS_CALLS" && echo "{\"clusters\":${STUB_CLUSTERS:-[]}}" && exit 0 ;;
@@ -984,6 +997,34 @@ kubeconfig_with_profile() {
   STUB_CLUSTERS='["other","k8sht"]' run "$STATUS"
   echo "$output"
   [[ "$output" == *"Cluster k8sht: up"* ]]
+}
+
+@test "status shows a running cluster's Argo CD capability, read through k8sht-sandbox" {
+  STUB_CLUSTERS='["k8sht"]' run "$STATUS"
+  echo "$output"
+  grep -qx "Argo CD capability: ACTIVE" <<<"$output"
+  grep -q -- "^eks describe-capability --cluster-name k8sht --capability-name argocd --profile k8sht-sandbox " "$AWS_CALLS"
+}
+
+@test "status names a DEGRADED capability's issue codes, without their messages and without failing" {
+  STUB_CLUSTERS='["k8sht"]' STUB_CAPABILITY_STATUS=DEGRADED run "$STATUS"
+  echo "$output"
+  ((status == 0))
+  grep -q "^Argo CD capability: DEGRADED (AccessDenied); read the issues with: aws eks describe-capability " <<<"$output"
+  [[ "$output" != *arn:* ]]
+}
+
+@test "status says the capability is unknown when the read fails" {
+  STUB_CLUSTERS='["k8sht"]' STUB_CAPABILITY_FAIL=1 run "$STATUS"
+  echo "$output"
+  ((status == 0))
+  grep -qx "Argo CD capability: unknown, the read failed" <<<"$output"
+}
+
+@test "status reads no capability without a running cluster" {
+  run "$STATUS"
+  [[ "$output" != *"Argo CD capability"* ]]
+  run ! grep -q describe-capability "$AWS_CALLS"
 }
 
 @test "status names the profile the k8sht kube context authenticates with, and flags a persona's" {

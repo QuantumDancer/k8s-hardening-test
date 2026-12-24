@@ -116,6 +116,12 @@ It prints one `Alert subscription` line for each Region's `k8sht-alerts` topic, 
 subscription) or `unknown` (a call failed). Anything but `confirmed` means that Region's alerts may
 not reach the owner (`docs/account-bootstrap.md`, step 4). It does not change the exit status.
 
+While the cluster is up it also prints `Argo CD capability:` with the capability's status and the
+codes of its health issues, read through `k8sht-sandbox`; anything but `ACTIVE` names the command
+that prints the messages. It does not change the exit status, since a stop must still run. The
+status can turn some time after a start, so look again before a later live step.
+`mise run evidence` fails, naming each health issue, when the capability is not `ACTIVE`.
+
 `start.sh` also installs Flux (the `flux` unit, ADR 0007), which syncs `clusters/sandbox/` from the
 signed platform artifact of the `main` branch in GHCR and verifies its signature first. To run a
 work branch instead, export its name before `start.sh` or any apply of the `flux` unit:
@@ -147,6 +153,11 @@ line last:
   pod Pending, in `ImagePullBackOff` or in `CrashLoopBackOff` for 3;
 - at stop, a NodeClaim being deleted for 2 minutes beside a PodDisruptionBudget that allows no
   disruption, which the line names.
+
+A capability that turns `DEGRADED` is deliberately not one of them (#160). It turned some time
+after the start when it was seen, so a watcher that ends with the start can miss it, and it was
+slow to recover, so interrupting the start would mend nothing and leave a half-built cluster that
+bills. `session:status` (above) and `mise run evidence` report it instead.
 
 A resource "Still creating" or "Still destroying" past its budget (`session_resource_budget_seconds`
 in `scripts/session-lib.sh`, beside the measured durations) prints `watch: over budget: ...`. That is

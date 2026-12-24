@@ -71,6 +71,9 @@ that starts the script, as `docs/session.md`, section 3, shows.
 Any other line that says `start.sh` would refuse, or a missing persona profile before persona checks,
 is reported the same way before the phase starts.
 
+An `Argo CD capability` line that is not `ACTIVE` is reported too, with the command it names run
+first. It does not stop a stop.
+
 ## Fixing what a live run finds
 
 The cluster is the fastest test there is, and its time is what costs. The orchestrator, in order:
