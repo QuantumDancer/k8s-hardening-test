@@ -1,0 +1,39 @@
+{
+  "Vpcs": [
+    {
+      "OwnerId": "<sandbox-account-id>",
+      "InstanceTenancy": "default",
+      "CidrBlockAssociationSet": [
+        {
+          "AssociationId": "vpc-cidr-assoc-08a66c2c4cce58a6a",
+          "CidrBlock": "10.0.0.0/16",
+          "CidrBlockState": {
+            "State": "associated"
+          }
+        }
+      ],
+      "IsDefault": false,
+      "Tags": [
+        {
+          "Key": "unit",
+          "Value": "sandbox/eu-central-1/network"
+        },
+        {
+          "Key": "Name",
+          "Value": "k8sht-session"
+        },
+        {
+          "Key": "project",
+          "Value": "k8s-hardening-test"
+        }
+      ],
+      "BlockPublicAccessStates": {
+        "InternetGatewayBlockMode": "off"
+      },
+      "VpcId": "vpc-0256755792edfacc3",
+      "State": "available",
+      "CidrBlock": "10.0.0.0/16",
+      "DhcpOptionsId": "dopt-0b3ebc9d425f772e7"
+    }
+  ]
+}

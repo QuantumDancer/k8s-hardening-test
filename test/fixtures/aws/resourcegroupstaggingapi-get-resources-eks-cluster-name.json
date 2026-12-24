@@ -1,0 +1,185 @@
+{
+  "ResourceTagMappingList": [
+    {
+      "ResourceARN": "arn:aws:ec2:eu-central-1:<sandbox-account-id>:volume/vol-0f96a969c9b2bf61a",
+      "Tags": [
+        {
+          "Key": "eks:kubernetes-node-pool-name",
+          "Value": "platform"
+        },
+        {
+          "Key": "unit",
+          "Value": "sandbox/eu-central-1/node-pools"
+        },
+        {
+          "Key": "project",
+          "Value": "k8s-hardening-test"
+        },
+        {
+          "Key": "eks:eks-cluster-name",
+          "Value": "k8sht"
+        },
+        {
+          "Key": "eks:kubernetes-node-class-name",
+          "Value": "k8sht"
+        },
+        {
+          "Key": "aws:ec2:managed-launch",
+          "Value": "eks-auto"
+        },
+        {
+          "Key": "kubernetes.io/cluster/k8sht",
+          "Value": "owned"
+        }
+      ]
+    },
+    {
+      "ResourceARN": "arn:aws:ec2:eu-central-1:<sandbox-account-id>:fleet/fleet-0e3dbead-1286-4434-8e98-850847acc53e",
+      "Tags": [
+        {
+          "Key": "eks:kubernetes-node-pool-name",
+          "Value": "platform"
+        },
+        {
+          "Key": "unit",
+          "Value": "sandbox/eu-central-1/node-pools"
+        },
+        {
+          "Key": "project",
+          "Value": "k8s-hardening-test"
+        },
+        {
+          "Key": "eks:eks-cluster-name",
+          "Value": "k8sht"
+        },
+        {
+          "Key": "eks:kubernetes-node-class-name",
+          "Value": "k8sht"
+        },
+        {
+          "Key": "aws:ec2:managed-launch",
+          "Value": "eks-auto"
+        },
+        {
+          "Key": "kubernetes.io/cluster/k8sht",
+          "Value": "owned"
+        }
+      ]
+    },
+    {
+      "ResourceARN": "arn:aws:ec2:eu-central-1:<sandbox-account-id>:network-interface/eni-0acffe2693a8f75b4",
+      "Tags": [
+        {
+          "Key": "eks:kubernetes-node-pool-name",
+          "Value": "platform"
+        },
+        {
+          "Key": "unit",
+          "Value": "sandbox/eu-central-1/node-pools"
+        },
+        {
+          "Key": "project",
+          "Value": "k8s-hardening-test"
+        },
+        {
+          "Key": "eks:eks-cluster-name",
+          "Value": "k8sht"
+        },
+        {
+          "Key": "eks:kubernetes-node-class-name",
+          "Value": "k8sht"
+        },
+        {
+          "Key": "aws:ec2:managed-launch",
+          "Value": "eks-auto"
+        },
+        {
+          "Key": "kubernetes.io/cluster/k8sht",
+          "Value": "owned"
+        }
+      ]
+    },
+    {
+      "ResourceARN": "arn:aws:ec2:eu-central-1:<sandbox-account-id>:spot-instances-request/sir-ktjj79rh",
+      "Tags": [
+        {
+          "Key": "eks:kubernetes-node-pool-name",
+          "Value": "product"
+        },
+        {
+          "Key": "unit",
+          "Value": "sandbox/eu-central-1/node-pools"
+        },
+        {
+          "Key": "project",
+          "Value": "k8s-hardening-test"
+        },
+        {
+          "Key": "eks:eks-cluster-name",
+          "Value": "k8sht"
+        },
+        {
+          "Key": "eks:kubernetes-node-class-name",
+          "Value": "k8sht"
+        },
+        {
+          "Key": "aws:ec2:managed-launch",
+          "Value": "eks-auto"
+        },
+        {
+          "Key": "kubernetes.io/cluster/k8sht",
+          "Value": "owned"
+        }
+      ]
+    },
+    {
+      "ResourceARN": "arn:aws:ec2:eu-central-1:<sandbox-account-id>:instance/i-046e060e1de1dd754",
+      "Tags": [
+        {
+          "Key": "eks:kubernetes-node-pool-name",
+          "Value": "product"
+        },
+        {
+          "Key": "aws:ec2:fleet-id",
+          "Value": "fleet-26a41f0f-e835-6b94-2632-0400c0cf78d5"
+        },
+        {
+          "Key": "unit",
+          "Value": "sandbox/eu-central-1/node-pools"
+        },
+        {
+          "Key": "aws:eks:cluster-name",
+          "Value": "k8sht"
+        },
+        {
+          "Key": "project",
+          "Value": "k8s-hardening-test"
+        },
+        {
+          "Key": "eks:eks-cluster-name",
+          "Value": "k8sht"
+        },
+        {
+          "Key": "eks:kubernetes-node-class-name",
+          "Value": "k8sht"
+        },
+        {
+          "Key": "aws:ec2launchtemplate:version",
+          "Value": "1"
+        },
+        {
+          "Key": "aws:ec2:managed-launch",
+          "Value": "eks-auto"
+        },
+        {
+          "Key": "aws:ec2launchtemplate:id",
+          "Value": "lt-07a5504527935a855"
+        },
+        {
+          "Key": "kubernetes.io/cluster/k8sht",
+          "Value": "owned"
+        }
+      ]
+    }
+  ]
+}

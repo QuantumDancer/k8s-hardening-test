@@ -2,23 +2,19 @@
 # The EC2 response shapes and the singular `--filter` of DescribeNatGateways and DescribeFlowLogs
 # follow botocore's EC2 service model (2016-11-15).
 #
-# Stub, not recorded: every answer below is hand-written from the docs and botocore. Increment 2's
-# live runs returned real ones, but only trimmed fragments were committed, no raw response. Capture
-# at the next cluster session, into test/fixtures/aws/ (test/fixtures/README.md): the tagging API
-# (one GetResources per key filter), ec2 describe-instances, -nat-gateways, -vpc-endpoints,
-# -flow-logs, -subnets, -vpcs, -volumes, -security-groups, -spot-instance-requests and
-# -fleets (with a deleted-state fleet and the not-found error), iam list-roles, logs
-# describe-log-groups and kms describe-key (with the not-found error).
+# The answers replay recordings of 2026-12-24 (test/fixtures/README.md names the calls). Each
+# hand-written answer that is left carries `Stub, not recorded:` with its reason.
 
 bats_require_minimum_version 1.5.0
 
 CHECK="$BATS_TEST_DIRNAME/../scripts/orphan-check.sh"
+RECORDINGS="$BATS_TEST_DIRNAME/fixtures/aws"
 ACCOUNT="fake-account"
 
 setup() {
   export CANNED="$BATS_TEST_TMPDIR/canned"
-  mkdir -p "$CANNED/tagging/eu-central-1" "$CANNED/tagging/us-east-1" "$CANNED/logs" "$CANNED/kms" "$CANNED/ec2"
-  export K8SHT_ORPHAN_CHECK_WAIT_SECONDS=0
+  mkdir -p "$CANNED/tagging/eu-central-1" "$CANNED/tagging/us-east-1" "$CANNED/logs" "$CANNED/kms" "$CANNED/ec2" "$CANNED/replay"
+  export K8SHT_ORPHAN_CHECK_WAIT_SECONDS=0 RECORDINGS
   unset STUB_TAGGING_LAG
 
   mkdir -p "$BATS_TEST_TMPDIR/bin"
@@ -33,6 +29,16 @@ arg() {
   done
 }
 region=$(arg --region "$@")
+managed=""
+if [[ " $* " == *" --include-managed-resources "* ]]; then
+  case "$2" in
+    describe-instances | describe-volumes | describe-network-interfaces) managed=1 ;;
+    *)
+      echo "aws: error: Unknown options: --include-managed-resources" >&2
+      exit 252
+      ;;
+  esac
+fi
 case "$1 $2" in
   "resourcegroupstaggingapi get-resources")
     filter=$(arg --tag-filters "$@")
@@ -49,34 +55,41 @@ case "$1 $2" in
       fi
       if [[ -n "${STUB_TAGGING_LAG:-}" ]]; then rm "$file"; fi
     else
-      echo '{"ResourceTagMappingList":[]}'
+      cat "$RECORDINGS/resourcegroupstaggingapi-get-resources-none.json"
     fi
     ;;
   "iam list-roles")
+    # Stub, not recorded: the empty answer; after a stop.sh the listing was not kept. Capture at the
+    # next session.
     cat "$CANNED/iam-roles.json" 2>/dev/null || echo '{"Roles":[]}'
     ;;
   "logs describe-log-groups")
     prefix=$(arg --log-group-name-prefix "$@")
     jq --arg prefix "$prefix" '{logGroups: [.logGroups[] | select(.logGroupName | startswith($prefix))]}' \
-      "$CANNED/logs/$region.json" 2>/dev/null || echo '{"logGroups":[]}'
+      "$CANNED/logs/$region.json" 2>/dev/null || cat "$RECORDINGS/logs-describe-log-groups-none.json"
     ;;
   "kms describe-key")
     key_id=$(arg --key-id "$@")
-    state_file="$CANNED/kms/${key_id##*/}"
-    if [[ ! -e "$state_file" ]]; then
-      echo "An error occurred (NotFoundException) when calling the DescribeKey operation" >&2
+    if [[ ! -e "$CANNED/replay/${key_id##*/}.json" ]]; then
+      cat "$RECORDINGS/kms-describe-key-notfound.txt" >&2
       exit 254
     fi
-    jq -n --arg arn "$key_id" --arg state "$(<"$state_file")" '{KeyMetadata: {Arn: $arn, KeyState: $state}}'
+    cat "$CANNED/replay/${key_id##*/}.json"
     ;;
   "ec2 describe-fleets")
     # DescribeFleets has no ID filter: it takes the ID in --fleet-ids, and answers an ID it does
     # not know with an error (checked live on 2026-12-06).
     id=$(arg --fleet-ids "$@")
+    if [[ -e "$CANNED/replay/$id.json" ]]; then
+      cat "$CANNED/replay/$id.json"
+      exit 0
+    fi
     if [[ ! -e "$CANNED/ec2/$id" ]]; then
-      echo "An error occurred (InvalidFleetId.NotFound) when calling the DescribeFleets operation" >&2
+      cat "$RECORDINGS/ec2-describe-fleets-notfound.txt" >&2
       exit 254
     fi
+    # Stub, not recorded: the states a test sets by hand (deleted, maintain, instances gone). No
+    # session has held a deleted or a maintain fleet.
     instances=$(cat "$CANNED/ec2/$id.instances" 2>/dev/null || true)
     type=$(cat "$CANNED/ec2/$id.type" 2>/dev/null || echo instant)
     jq -n --arg id "$id" --arg state "$(<"$CANNED/ec2/$id")" --arg type "$type" --arg instances "$instances" \
@@ -93,8 +106,38 @@ case "$1 $2" in
       exit 252
     fi
     id=${filter##*Values=}
+    # A recording is narrowed as EC2 would: to the ID asked for, without hidden resources unless
+    # the call passes the flag (seen live on 2026-12-24, #192).
+    if [[ -e "$CANNED/replay/$id.json" ]]; then
+      jq --arg id "$id" --arg managed "$managed" '
+        def listed: $managed != "" or .Operator.HiddenByDefault != true;
+        def narrow(key; field): if has(key) then .[key] |= map(select(.[field] == $id and listed)) else . end;
+        if has("Reservations") then
+          .Reservations |= (map(.Instances |= map(select(.InstanceId == $id and listed))) | map(select(.Instances != [])))
+        else
+          narrow("Volumes"; "VolumeId") | narrow("NetworkInterfaces"; "NetworkInterfaceId")
+          | narrow("NatGateways"; "NatGatewayId") | narrow("VpcEndpoints"; "VpcEndpointId")
+          | narrow("FlowLogs"; "FlowLogId") | narrow("Subnets"; "SubnetId") | narrow("Vpcs"; "VpcId")
+          | narrow("SecurityGroups"; "GroupId") | narrow("RouteTables"; "RouteTableId")
+          | narrow("InternetGateways"; "InternetGatewayId") | narrow("Addresses"; "AllocationId")
+          | narrow("SpotInstanceRequests"; "SpotInstanceRequestId")
+        end' "$CANNED/replay/$id.json"
+      exit 0
+    fi
     state=""
     [[ -e "$CANNED/ec2/$id" ]] && state=$(<"$CANNED/ec2/$id")
+    # What EC2 answered for a resource that was gone, where a session kept it.
+    if [[ -z "$state" ]]; then
+      case "$2" in
+        describe-instances) echo '{"Reservations": []}' && exit 0 ;;
+        describe-volumes) cat "$RECORDINGS/ec2-describe-volumes-managed-gone.json" && exit 0 ;;
+        describe-network-interfaces) cat "$RECORDINGS/ec2-describe-network-interfaces-managed-gone.json" && exit 0 ;;
+        describe-subnets) cat "$RECORDINGS/ec2-describe-subnets-gone.json" && exit 0 ;;
+      esac
+    fi
+    # Stub, not recorded: the states a test sets by hand (deleted, terminated, closed, cancelled),
+    # and the empty answer of the other types. No session has held a deleted NAT gateway or
+    # endpoint or a closed spot request, and no other type's gone answer was kept.
     case "$2" in
       describe-instances) template='{Reservations: [{Instances: [{InstanceId: $id, State: {Name: $state}}]}]}' empty='{Reservations: []}' ;;
       describe-nat-gateways) template='{NatGateways: [{NatGatewayId: $id, State: $state}]}' empty='{NatGateways: []}' ;;
@@ -132,6 +175,24 @@ tagged() {
   mv "$file.new" "$file"
 }
 
+replay() {
+  local recording=$1 id=$2
+  cp "$RECORDINGS/$recording.json" "$CANNED/replay/$id.json"
+}
+
+# A recording's account is a placeholder, so an answer the check reads ARNs from carries the test's.
+replay_listing() {
+  local recording=$1 target=$2
+  sed "s/<sandbox-account-id>/$ACCOUNT/g" "$RECORDINGS/$recording.json" >"$CANNED/$target"
+}
+
+auto_mode_arn() {
+  local type=$1 id=$2
+  local arn="arn:aws:ec2:eu-central-1:$ACCOUNT:$type/$id"
+  tagged eu-central-1 eks:eks-cluster-name "$arn" eks:eks-cluster-name=k8sht
+  echo "$arn"
+}
+
 log_group() {
   local file="$CANNED/logs/$1.json"
   local arn="arn:aws:logs:$1:$ACCOUNT:log-group:$2"
@@ -144,6 +205,48 @@ log_group() {
 @test "an empty account passes" {
   run "$CHECK"
   ((status == 0))
+}
+
+# One running session's recordings, so the Describe calls answer for the tagging API's IDs.
+@test "every resource of a running session is reported, and neither the account's own nor a key pending deletion" {
+  replay_listing resourcegroupstaggingapi-get-resources-project tagging/eu-central-1/project.json
+  replay_listing resourcegroupstaggingapi-get-resources-project-global tagging/us-east-1/project.json
+  replay_listing resourcegroupstaggingapi-get-resources-eks-cluster-name tagging/eu-central-1/eks:eks-cluster-name.json
+  replay_listing resourcegroupstaggingapi-get-resources-aws-eks-cluster-name tagging/eu-central-1/aws:eks:cluster-name.json
+  replay_listing iam-list-roles-session iam-roles.json
+  replay_listing logs-describe-log-groups-session logs/eu-central-1.json
+  replay ec2-describe-instances-managed-running i-046e060e1de1dd754
+  replay ec2-describe-volumes-managed-in-use vol-0f96a969c9b2bf61a
+  replay ec2-describe-network-interfaces-managed-in-use eni-0acffe2693a8f75b4
+  replay ec2-describe-fleets-active-instant fleet-0e3dbead-1286-4434-8e98-850847acc53e
+  # The fleet's own instance is another one than the recorded running instance.
+  local instance
+  instance=$(jq -r '.Fleets[0].Instances[0].InstanceIds[0]' "$RECORDINGS/ec2-describe-fleets-active-instant.json")
+  jq --arg id "$instance" '.Reservations[0].Instances[0].InstanceId = $id' \
+    "$RECORDINGS/ec2-describe-instances-managed-running.json" >"$CANNED/replay/$instance.json"
+  replay ec2-describe-spot-instance-requests-active sir-ktjj79rh
+  replay ec2-describe-subnets subnet-035a541e7e7b42d12
+  replay ec2-describe-vpcs vpc-0256755792edfacc3
+  replay ec2-describe-nat-gateways nat-0fdfee2399c0a85c1
+  replay ec2-describe-vpc-endpoints vpce-00277949c818ea2b2
+  replay ec2-describe-flow-logs fl-0e05cd45bc81e2e05
+  replay ec2-describe-route-tables rtb-0363318cd3db45e53
+  replay ec2-describe-internet-gateways igw-0bc3c2d42b504721f
+  replay ec2-describe-addresses eipalloc-09b7397fb165aa5b1
+  replay ec2-describe-security-groups sg-04a1c05572a24b77d
+  replay kms-describe-key-enabled 74e31c3a-0a15-488f-8af6-64ce92dfc5b7
+  replay kms-describe-key-pending-deletion 1c1d24db-3222-423b-bf84-d6cf2064e3ce
+
+  run "$CHECK"
+  ((status == 1))
+  local arn expected
+  # The alerts topic is the account bootstrap's (`unit` under `_global/`).
+  local bootstrap="sns:eu-central-1:$ACCOUNT:k8sht-alerts" pending=key/1c1d24db-3222-423b-bf84-d6cf2064e3ce
+  expected=$(jq -r --arg bootstrap "arn:aws:$bootstrap" --arg pending "$pending" \
+    '.ResourceTagMappingList[].ResourceARN | select(. != $bootstrap and (endswith($pending) | not))' \
+    "$CANNED"/tagging/eu-central-1/*.json && jq -r '.Roles[].Arn' "$CANNED/iam-roles.json")
+  for arn in $expected; do [[ "$output" == *"$arn"* ]] || { echo "missing: $arn" && return 1; }; done
+  [[ "$output" != *"$pending"* && "$output" != *"$bootstrap"* && "$output" != *:us-east-1:* ]]
 }
 
 @test "a project-tagged per-session resource in either Region is reported by ARN" {
@@ -168,16 +271,20 @@ log_group() {
   [[ "$output" != *"arn:aws"* ]]
 }
 
-@test "a per-session KMS key pending deletion is not a leftover, one that is not pending is" {
-  local pending="arn:aws:kms:eu-central-1:$ACCOUNT:key/11111111-aaaa-4bbb-8ccc-000000000001"
-  local enabled="arn:aws:kms:eu-central-1:$ACCOUNT:key/11111111-aaaa-4bbb-8ccc-000000000002"
-  tagged eu-central-1 project "$pending" project=k8s-hardening-test unit=sandbox/eu-central-1/cluster
-  tagged eu-central-1 project "$enabled" project=k8s-hardening-test unit=sandbox/eu-central-1/cluster
-  echo PendingDeletion >"$CANNED/kms/${pending##*/}"
-  echo Enabled >"$CANNED/kms/${enabled##*/}"
+@test "a per-session KMS key pending deletion is not a leftover, one that is not pending or cannot be read is" {
+  local prefix="arn:aws:kms:eu-central-1:$ACCOUNT:key"
+  local pending="$prefix/1c1d24db-3222-423b-bf84-d6cf2064e3ce"
+  local enabled="$prefix/74e31c3a-0a15-488f-8af6-64ce92dfc5b7"
+  local unreadable="$prefix/00000000-0000-4000-8000-000000000000"
+  local arn
+  for arn in "$pending" "$enabled" "$unreadable"; do
+    tagged eu-central-1 project "$arn" project=k8s-hardening-test unit=sandbox/eu-central-1/cluster
+  done
+  replay kms-describe-key-pending-deletion "${pending##*/}"
+  replay kms-describe-key-enabled "${enabled##*/}"
   run "$CHECK"
   ((status == 1))
-  [[ "$output" == *"$enabled"* ]]
+  [[ "$output" == *"$enabled"* && "$output" == *"$unreadable"* ]]
   [[ "$output" != *"$pending"* ]]
 }
 
@@ -199,25 +306,30 @@ log_group() {
 }
 
 @test "an IAM role on the per-session path is reported, though the tagging API does not list it" {
-  local role="arn:aws:iam::$ACCOUNT:role/k8sht-session/k8sht-vpc-flow-logs"
-  jq -n --arg arn "$role" '{Roles: [{Path: "/k8sht-session/", RoleName: "k8sht-vpc-flow-logs", Arn: $arn}]}' \
-    >"$CANNED/iam-roles.json"
+  replay_listing iam-list-roles-session iam-roles.json
   run "$CHECK"
   ((status == 1))
-  [[ "$output" == *"$role"* ]]
+  [[ "$output" == *"arn:aws:iam::$ACCOUNT:role/k8sht-session/k8sht-vpc-flow-logs"* ]]
 }
 
 @test "log groups under the per-session prefixes are reported once, other log groups are not" {
-  log_group eu-central-1 /k8sht-session/vpc-flow-logs
-  log_group eu-central-1 /aws/eks/k8sht/cluster
+  replay_listing logs-describe-log-groups-session logs/eu-central-1.json
+  # Stub, not recorded: the two groups under other prefixes; the session asked by prefix, so its
+  # answers hold none.
   log_group eu-central-1 /aws/lambda/unrelated
   log_group eu-central-1 /aws/eks/karpenter-blueprints/cluster
-  tagged eu-central-1 project "arn:aws:logs:eu-central-1:$ACCOUNT:log-group:/k8sht-session/vpc-flow-logs" \
-    project=k8s-hardening-test unit=sandbox/eu-central-1/network
+  local cluster_group
+  cluster_group=$(jq -r '.logGroups[0].logGroupArn' "$RECORDINGS/logs-describe-log-groups-eks.json" |
+    sed "s/<sandbox-account-id>/$ACCOUNT/")
+  jq --slurpfile eks <(sed "s/<sandbox-account-id>/$ACCOUNT/g" "$RECORDINGS/logs-describe-log-groups-eks.json") \
+    '.logGroups += $eks[0].logGroups' "$CANNED/logs/eu-central-1.json" >"$CANNED/logs/eu-central-1.new"
+  mv "$CANNED/logs/eu-central-1.new" "$CANNED/logs/eu-central-1.json"
+  local flow_group="arn:aws:logs:eu-central-1:$ACCOUNT:log-group:/k8sht-session/vpc-flow-logs"
+  tagged eu-central-1 project "$flow_group" project=k8s-hardening-test unit=sandbox/eu-central-1/network
   run "$CHECK"
   ((status == 1))
-  [[ "$(grep -c -F "arn:aws:logs:eu-central-1:$ACCOUNT:log-group:/k8sht-session/vpc-flow-logs" <<<"$output")" -eq 1 ]]
-  [[ "$output" == *"arn:aws:logs:eu-central-1:$ACCOUNT:log-group:/aws/eks/k8sht/cluster"* ]]
+  [[ "$(grep -c -F "$flow_group" <<<"$output")" -eq 1 ]]
+  [[ "$output" == *"$cluster_group"* ]]
   [[ "$output" != *"/aws/lambda/unrelated"* ]]
   [[ "$output" != *"/aws/eks/karpenter-blueprints/"* ]]
 }
@@ -229,6 +341,8 @@ log_group() {
   ((status == 0))
 }
 
+# Stub, not recorded: the tagging lists and states that `tagged` and the files under `ec2/` build in
+# the tests from here on are states no session has kept (deleted, gone but still listed, closed).
 @test "EC2 resources the tagging API still lists but EC2 reports gone or deleted are not reported" {
   local gone_subnet="arn:aws:ec2:eu-central-1:$ACCOUNT:subnet/subnet-0000000000000000a"
   local deleted_nat="arn:aws:ec2:eu-central-1:$ACCOUNT:natgateway/nat-0000000000000000a"
@@ -311,6 +425,7 @@ log_group() {
 }
 
 @test "a check whose AWS calls fail does not pass, and says it could not check" {
+  # Stub, not recorded: an expired sign-in's error, which no run has kept.
   printf '#!/usr/bin/env bash\necho "Unable to locate credentials." >&2\nexit 253\n' >"$BATS_TEST_TMPDIR/bin/aws"
   run "$CHECK"
   ((status != 0))
@@ -328,4 +443,55 @@ log_group() {
   ((status == 1))
   [[ "$output" == *"$capability"* ]]
   [[ "$output" == *"$role"* ]]
+}
+
+@test "Auto Mode's instances, volumes and network interfaces are leftovers while they run, not once a stop removed them" {
+  local running="$RECORDINGS/ec2-describe-instances-managed-running.json"
+  local instance volume eni
+  instance=$(jq -r '.Reservations[0].Instances[0].InstanceId' "$running")
+  volume=$(jq -r '.Volumes[0].VolumeId' "$RECORDINGS/ec2-describe-volumes-managed-in-use.json")
+  eni=$(jq -r '.NetworkInterfaces[0].NetworkInterfaceId' "$RECORDINGS/ec2-describe-network-interfaces-managed-in-use.json")
+  replay ec2-describe-instances-managed-running "$instance"
+  replay ec2-describe-volumes-managed-in-use "$volume"
+  replay ec2-describe-network-interfaces-managed-in-use "$eni"
+  # The running node's recording lends its volume and interface IDs to two that are gone.
+  local terminated gone_volume gone_eni
+  terminated=$(jq -r --arg running "$instance" \
+    'first(.Reservations[].Instances[].InstanceId | select(. != $running))' \
+    "$RECORDINGS/ec2-describe-instances-managed-terminated.json")
+  gone_volume=$(jq -r '.Reservations[0].Instances[0].BlockDeviceMappings[0].Ebs.VolumeId' "$running")
+  gone_eni=$(jq -r '.Reservations[0].Instances[0].NetworkInterfaces[0].NetworkInterfaceId' "$running")
+  replay ec2-describe-instances-managed-terminated "$terminated"
+  replay ec2-describe-volumes-managed-gone "$gone_volume"
+  replay ec2-describe-network-interfaces-managed-gone "$gone_eni"
+
+  local live_arns gone_arns arn
+  live_arns=("$(auto_mode_arn instance "$instance")" "$(auto_mode_arn volume "$volume")"
+    "$(auto_mode_arn network-interface "$eni")")
+  gone_arns=("$(auto_mode_arn instance "$terminated")" "$(auto_mode_arn volume "$gone_volume")"
+    "$(auto_mode_arn network-interface "$gone_eni")")
+  run "$CHECK"
+  ((status == 1))
+  for arn in "${live_arns[@]}"; do [[ "$output" == *"$arn"* ]] || return 1; done
+  for arn in "${gone_arns[@]}"; do [[ "$output" != *"$arn"* ]] || return 1; done
+}
+
+@test "Auto Mode's instant fleet is a leftover while its managed instance runs, not once it is terminated" {
+  local fleet instance arn
+  fleet=$(jq -r '.Fleets[0].FleetId' "$RECORDINGS/ec2-describe-fleets-active-instant.json")
+  instance=$(jq -r '.Fleets[0].Instances[0].InstanceIds[0]' "$RECORDINGS/ec2-describe-fleets-active-instant.json")
+  replay ec2-describe-fleets-active-instant "$fleet"
+  arn=$(auto_mode_arn fleet "$fleet")
+  # The recorded instances are other fleets', so one of each state is given this fleet's ID.
+  jq --arg id "$instance" '.Reservations[0].Instances[0].InstanceId = $id' \
+    "$RECORDINGS/ec2-describe-instances-managed-running.json" >"$CANNED/replay/$instance.json"
+  run "$CHECK"
+  ((status == 1))
+  [[ "$output" == *"$arn"* ]]
+
+  jq --arg id "$instance" '.Reservations |= .[:1] | .Reservations[0].Instances |= .[:1]
+    | .Reservations[0].Instances[0].InstanceId = $id' \
+    "$RECORDINGS/ec2-describe-instances-managed-terminated.json" >"$CANNED/replay/$instance.json"
+  run "$CHECK"
+  ((status == 0))
 }

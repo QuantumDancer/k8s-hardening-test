@@ -1,0 +1,12 @@
+{
+  "AttachedPolicies": [
+    {
+      "PolicyName": "AmazonEC2ContainerRegistryPullOnly",
+      "PolicyArn": "arn:aws:iam::aws:policy/AmazonEC2ContainerRegistryPullOnly"
+    },
+    {
+      "PolicyName": "AmazonEKSWorkerNodeMinimalPolicy",
+      "PolicyArn": "arn:aws:iam::aws:policy/AmazonEKSWorkerNodeMinimalPolicy"
+    }
+  ]
+}

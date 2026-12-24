@@ -1,0 +1,26 @@
+{
+  "SecurityGroups": [
+    {
+      "GroupId": "sg-04a1c05572a24b77d",
+      "Tags": [
+        {
+          "Key": "Name",
+          "Value": "eks-cluster-sg-k8sht-100598898"
+        },
+        {
+          "Key": "kubernetes.io/cluster/k8sht",
+          "Value": "owned"
+        },
+        {
+          "Key": "aws:eks:cluster-name",
+          "Value": "k8sht"
+        }
+      ],
+      "VpcId": "vpc-0256755792edfacc3",
+      "SecurityGroupArn": "arn:aws:ec2:eu-central-1:<sandbox-account-id>:security-group/sg-04a1c05572a24b77d",
+      "OwnerId": "<sandbox-account-id>",
+      "GroupName": "eks-cluster-sg-k8sht-100598898",
+      "Description": "EKS created security group applied to ENI that is attached to EKS Control Plane master nodes, as well as any managed workloads."
+    }
+  ]
+}

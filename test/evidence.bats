@@ -551,12 +551,14 @@ setup_file() { share_default_run; }
   local capability="$REPO/evidence/aws/argocd-capability.json"
   grep -q -- "eks describe-capability --cluster-name k8sht --capability-name argocd" "$AWS_CALLS"
   grep -q -- "eks list-associated-access-policies --cluster-name k8sht --principal-arn arn:aws:iam::$ACCOUNT:role/k8sht-session/k8sht-argocd-capability" "$AWS_CALLS"
-  [[ "$(jq -r '"\(.capabilityName) \(.status) \(.version)"' "$capability")" == "argocd ACTIVE 3.1.7-eks-1" ]]
+  [[ "$(jq -r '"\(.capabilityName) \(.status) \(.version)"' "$capability")" == "argocd ACTIVE 3.5.4-eks-5" ]]
   [[ "$(jq -r '.roleArn' "$capability")" == "arn:aws:iam::<sandbox-account-id>:role/k8sht-session/k8sht-argocd-capability" ]]
-  [[ "$(jq -c '.rbacRoleMappings' "$capability")" == '[{"role":"VIEWER","identities":[{"id":"<it-security-group-id>","type":"SSO_GROUP"},{"id":"<storefront-lead-group-id>","type":"SSO_GROUP"}]}]' ]]
+  [[ "$(jq -r '.rbacRoleMappings[] | .role + " " + ([.identities[].id] | join(" "))' "$capability")" == \
+    "VIEWER <storefront-lead-group-id> <platform-engineer-group-id> <storefront-developer-group-id> <payments-lead-group-id> <payments-developer-group-id> <it-security-group-id>" ]]
   [[ "$(jq -r '.accessPolicies[] | "\(.policyArn | split("/")[-1]) \(.accessScope.type)"' "$capability")" == \
     $'AmazonEKSArgoCDClusterPolicy cluster\nAmazonEKSArgoCDPolicy namespace' ]]
   [[ "$(cat "$capability")" != *"$IT_GROUP"* && "$(cat "$capability")" != *"$LEAD_GROUP"* && "$(cat "$capability")" != *associatedAt* ]]
+  [[ "$(cat "$capability")" != *serverUrl* && "$(cat "$capability")" != *createdAt* ]]
 }
 
 # Stub, not recorded: no run has kept a DEGRADED or UPDATING answer, and none can be asked for; capture
@@ -650,13 +652,13 @@ setup_file() { share_default_run; }
   grep -q -- "--keep-local" "$KUBESCAPE_CALLS"
   grep -q -E -- "--controls-version v[0-9]+\.[0-9]+\.[0-9]+" "$KUBESCAPE_CALLS"
   local scan="$REPO/evidence/kubescape/cis-eks-t1.8.0.json"
-  [[ "$(jq -c .framework "$scan")" == '{"name":"cis-eks-t1.8.0","version":"v1.0.0","complianceScore":71.52}' ]]
+  [[ "$(jq -c .framework "$scan")" == '{"name":"cis-eks-t1.8.0","version":"","complianceScore":42.46}' ]]
   [[ "$(jq -r '.controls[] | "\(.controlID) \(.status)"' "$scan")" == $'C-0172 skipped\nC-0228 failed\nC-0229 passed' ]]
   [[ "$(jq -r '.controls[] | select(.controlID == "C-0172") | .name' "$scan")" == "CIS-3.2.1 "* ]]
-  [[ "$(jq -r '.controls[] | select(.controlID == "C-0172") | .info' "$scan")" == *"Kubescape operator"* ]]
-  [[ "$(jq -r '.controls[] | select(.controlID == "C-0228") | .failedResources[]' "$scan")" == *"ClusterDescribe"*"<sandbox-account-id>"* ]]
+  [[ "$(jq -r '.controls[] | select(.controlID == "C-0172") | .info' "$scan")" == "missing: hostdata."*KubeletInfo ]]
+  [[ "$(jq -r '.controls[] | select(.controlID == "C-0228") | .failedResources[]' "$scan")" == eks.amazonaws.com/v1/ClusterDescribe/k8sht ]]
   [[ "$(jq '.controls[] | select(.controlID == "C-0229") | .failedResources | length' "$scan")" -eq 0 ]]
-  run ! grep -q RAWDUMP "$scan"
+  run ! grep -q -e PublicAccessCidrs -e CertificateAuthority -e subnet-0 "$scan"
 }
 
 @test "each persona group's reach is exported from kubectl auth can-i --list, run through impersonation" {
@@ -953,7 +955,7 @@ TEXT
   ((status == 0))
   local probe="$REPO/evidence/node-probe/nodes.json"
   [[ "$(jq -r '.[] | "\(.pool) \(.nodePool) \(.subnet.name) \(.subnet.mapPublicIpOnLaunch) \(.publicIp)"' "$probe")" == \
-    $'platform platform k8sht-session-private-a false null\nproduct product k8sht-session-private-b false null' ]]
+    $'platform platform k8sht-session-private-b false null\nproduct product k8sht-session-private-b false null' ]]
   [[ "$(jq -c '[.[] | .networkInterfaces[]]' "$probe")" == \
     '[{"inNodeSubnet":true,"publicIp":null},{"inNodeSubnet":true,"publicIp":null}]' ]]
   run ! grep -q -e i-0 -e subnet-0 -e eni-0 "$probe"
@@ -1017,7 +1019,7 @@ TEXT
 }
 
 # Seen live on 2026-12-06: a scan that exits 0 but reports "Kubescape did not scan any resources",
-# with no framework in the report.
+# with no framework in the report. Stub, not recorded: nobody kept that report.
 @test "a Kubescape report without the framework's results fails the run and writes no scan file" {
   echo '{"summaryDetails":{"frameworks":[],"controls":{}},"results":[]}' >"$BATS_TEST_TMPDIR/empty-scan.json"
   STUB_KUBESCAPE_REPORT="$BATS_TEST_TMPDIR/empty-scan.json" run "$UNREDACTED"

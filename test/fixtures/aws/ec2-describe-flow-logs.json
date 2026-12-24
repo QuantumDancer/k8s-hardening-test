@@ -1,0 +1,28 @@
+{
+  "FlowLogs": [
+    {
+      "CreationTime": "2026-12-24T09:49:43.690000+00:00",
+      "DeliverLogsPermissionArn": "arn:aws:iam::<sandbox-account-id>:role/k8sht-session/k8sht-vpc-flow-logs",
+      "DeliverLogsStatus": "SUCCESS",
+      "FlowLogId": "fl-0e05cd45bc81e2e05",
+      "FlowLogStatus": "ACTIVE",
+      "LogGroupName": "/k8sht-session/vpc-flow-logs",
+      "ResourceId": "vpc-0256755792edfacc3",
+      "TrafficType": "ALL",
+      "LogDestinationType": "cloud-watch-logs",
+      "LogDestination": "arn:aws:logs:eu-central-1:<sandbox-account-id>:log-group:/k8sht-session/vpc-flow-logs",
+      "LogFormat": "${version} ${account-id} ${interface-id} ${srcaddr} ${dstaddr} ${srcport} ${dstport} ${protocol} ${packets} ${bytes} ${start} ${end} ${action} ${log-status}",
+      "Tags": [
+        {
+          "Key": "project",
+          "Value": "k8s-hardening-test"
+        },
+        {
+          "Key": "unit",
+          "Value": "sandbox/eu-central-1/network"
+        }
+      ],
+      "MaxAggregationInterval": 600
+    }
+  ]
+}

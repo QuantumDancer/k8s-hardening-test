@@ -34,9 +34,10 @@ trap 'rm -f "$redacted"' EXIT
 # 3. An Identity Center role name keeps the permission set, which the repo names itself, and loses
 #    the 16-hex-digit suffix, unique to the owner's Identity Center instance (owner's decision on
 #    #72). The lazy match lets a permission set name contain underscores.
-# 4. The IAM identifiers `kubectl auth whoami` prints for an EKS session: neither the temporary
-#    access key ID nor the role's unique ID is a secret on its own, but both identify the
-#    account's principals, and nothing else here would catch them (seen live on 2026-12-12, #107).
+# 4. IAM identifiers in `kubectl auth whoami` and DescribeInstances answers: none of the temporary
+#    access key ID, the role's or the instance profile's unique ID is a secret on its own, but each
+#    identifies the account's principals, and nothing else here would catch them (#107, #192).
+# 5. EC2's `ClientToken` is an idempotency token, not a credential, but gitleaks takes it for one.
 jq -Rrsj --argjson values "$values" '
   def literal: gsub("(?<c>[\\\\.+*?^$|()\\[\\]{}])"; "\\\(.c)");
   ($values | keys | sort_by(-length) | map(literal) | join("|")) as $alternation
@@ -44,7 +45,9 @@ jq -Rrsj --argjson values "$values" '
   | gsub("(?<![0-9A-Za-z])[0-9]{12}(?![0-9A-Za-z])"; "<account-id>")
   | gsub("(?<role>AWSReservedSSO_[\\w+=,.@-]+?)_[0-9a-f]{16}(?![0-9A-Za-z])"; "\(.role)_<sso-role-suffix>")
   | gsub("(?<![0-9A-Za-z])(ASIA|AKIA)[0-9A-Z]{16}(?![0-9A-Za-z])"; "<access-key-id>")
-  | gsub("(?<![0-9A-Za-z])AROA[0-9A-Z]{17}(?![0-9A-Za-z])"; "<role-unique-id>")' >"$redacted"
+  | gsub("(?<![0-9A-Za-z])AROA[0-9A-Z]{17}(?![0-9A-Za-z])"; "<role-unique-id>")
+  | gsub("(?<![0-9A-Za-z])AIPA[0-9A-Z]{17}(?![0-9A-Za-z])"; "<instance-profile-unique-id>")
+  | gsub("(?<key>\"ClientToken\"\\s*:\\s*)\"[^\"]+\""; "\(.key)\"<client-token>\"")' >"$redacted"
 
 # The pre-commit hook would block the commit anyway; checking here names the problem at
 # collection time, before a file is written.
