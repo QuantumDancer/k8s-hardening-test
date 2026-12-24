@@ -86,17 +86,17 @@ It is destroyed after the cluster, so the tunnel has no live connection left whe
 Nothing is left at Cloudflare after a stop; the orphan check does not look there, since only
 OpenTofu creates those resources.
 
-Both first check that the `k8sht-sandbox` SSO token outlasts the run: 20 minutes for a start (the
-measured 13 with margin) and 12 for a stop (the measured 9 to 10: about a minute to prune the Flux
+Both first check that the `k8sht-sandbox` SSO token outlasts the run: 25 minutes for a start (the
+measured 11 to 19 with margin) and 12 for a stop (the measured 9 to 10: about a minute to prune the Flux
 layers, 2.5 to drain the nodes and 5 to destroy), overridable with
 `K8SHT_START_EXPECTED_MINUTES` and `K8SHT_STOP_EXPECTED_MINUTES`. The token lasts an hour after
 `aws sso login`, so sign in shortly before a start or stop. Increment 4's closing gate (#115,
 2026-12-12, from stopped, everything so far) measured a start of 13m55s, `mise run evidence` 12m47s
-and a stop of 12m35s with a clean orphan check, some 46 minutes in all. With increment 7,
-`mise run evidence` took 984 s and 2174 s (2026-12-23): Kubescape's IAM download (#130) ranged from
-8 to 27 minutes, so start the run on a fresh token. That stop was slower than
-the 9 to 10 above because the cluster's destroy took 6m57s; the 12-minute guard is a floor, not a
-limit, so sign in just before a stop.
+and a stop of 12m35s with a clean orphan check, some 46 minutes in all. On
+2026-12-24, before increment 8, a start took 19m12s (EKS 7m34s, the Argo CD capability 6m55s) and
+the last Flux layer was Ready 6 minutes after it, `mise run evidence` took 6m28s and a stop 9m04s.
+The stop of increment 4 was slower than the 9 to 10 above because the cluster's destroy took 6m57s;
+the 12-minute guard is a floor, not a limit, so sign in just before a stop.
 When it does not, or the token cannot be read, they change nothing and name the
 `aws sso login --profile k8sht-sandbox` that fixes it. They then delete the provisioner cache, so
 that each makes its own assumption, named `start` or `stop`; `stop.sh` deletes it again at the end.

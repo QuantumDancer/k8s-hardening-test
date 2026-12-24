@@ -22,7 +22,7 @@
   session_flux_default_ref=main
 
   # Kept here, not in start.sh and stop.sh, so that session-status.sh judges a run exactly as the
-  # guard will. Start measured 11 to 14 minutes from empty; 20 covers a slow EKS create. Stop
+  # guard will. Start measured 11 to 19 minutes from empty; 25 covers a slow EKS create. Stop
   # measured 9 to 13 minutes; 12 covers a healthy prune and destroy. The last stop ran past it and
   # still finished, since the guard only reads the token's remaining time at the start.
   #
@@ -34,7 +34,7 @@
   # runs out of token: that one fails at the destroy, with the orphan check naming what is left,
   # and running stop.sh again after signing in finishes the job. Revisit when a measured prune or
   # destroy shows it is slower than the 12 minutes.
-  session_start_expected_minutes=20
+  session_start_expected_minutes=25
   session_stop_expected_minutes=12
 }
 

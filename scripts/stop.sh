@@ -104,8 +104,8 @@ if ((status == 0)) && [[ $(session_cluster_state) != not-running ]] && grep -qxF
   # admission plugin refuses (Kubernetes docs, "Admission Controllers"). The webhook configurations
   # are cluster-scoped, so the Namespace's deletion does not remove them, and the controllers that
   # delete them on termination (Kyverno docs, "Uninstalling Kyverno", "Clean up Webhooks") may have
-  # lost their RBAC by then. Whether the hook, the controllers or neither won the race has not been
-  # observed live. A fail-closed webhook with no backend would reject the destroy's NodePool and
+  # lost their RBAC by then. They outlived the layer in both stops watched (2026-12-23 and
+  # 2026-12-24). A fail-closed webhook with no backend would reject the destroy's NodePool and
   # NodeClass deletions, so they are deleted here by name: the configurations are the
   # `kyverno-*-webhook-cfg` ones of the docs' manual-cleanup list.
   mapfile -t kyverno_webhooks < <("${kubectl_flux[@]}" get validatingwebhookconfigurations,mutatingwebhookconfigurations -o name 2>/dev/null |

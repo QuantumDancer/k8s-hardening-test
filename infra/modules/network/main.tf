@@ -148,9 +148,8 @@ resource "aws_cloudwatch_log_group" "flow_logs" {
 # The policy leaves out `logs:CreateLogGroup`, which the VPC user guide lists among the role's
 # permissions (flow-logs-iam-role.html), because the unit creates the group itself. With it, a
 # live stop showed flow-log delivery recreating the group 8 seconds after the destroy deleted it,
-# untagged and without retention, and the orphan check rightly reported it. The guide does not say
-# whether delivery into an existing group needs the permission.
-# TODO(#133): confirm live that delivery status is SUCCESS and records arrive without it.
+# untagged and without retention, and the orphan check rightly reported it. Delivery into the
+# existing group works without it: status SUCCESS, records in every stream (live, 2026-12-24).
 resource "aws_iam_role" "flow_logs" {
   name = "k8sht-vpc-flow-logs"
   path = var.session_iam_path

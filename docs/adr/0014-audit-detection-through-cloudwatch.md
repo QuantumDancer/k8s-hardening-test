@@ -36,6 +36,12 @@ Every assumption alerts. `start.sh` and `stop.sh` assume the role once each (ADR
 session costs about two emails, and the session name only labels them. Filtering on it would be
 cosmetic: anyone holding the owner's SSO session can choose any name.
 
+The rule compares the ARN exactly as the caller spelled it. That leaves no way around it: STS
+refused all five variants tried (upper-case role name, one letter in the other case, an inserted
+path, a doubled slash, `Role/` for `role/`) with `AccessDenied`, for a caller who may assume the
+role under its real ARN (live, 2026-12-24, #134). CloudTrail records a refused call without its
+`requestParameters`, so refused attempts do not alert.
+
 This rests on an unverified fact: that the organization trail, owned by the management account,
 delivers the sandbox account's management events to its EventBridge. It is the first check of
 the implementation. If it fails, the alert becomes an exception and `lookup-events` stays the
