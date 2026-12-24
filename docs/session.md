@@ -111,6 +111,11 @@ It also says whether the workstation's egress IP still matches `workstation-ip` 
 profiles are missing; neither changes the exit status, since a stop must still run. An agent refreshes
 an expired sign-in itself (`docs/agents/live-phases.md`, "Gating").
 
+It prints one `Alert subscription` line for each Region's `k8sht-alerts` topic, read through
+`k8sht-sandbox`: `confirmed`, `not confirmed`, `missing` (no topic, or no active email
+subscription) or `unknown` (a call failed). Anything but `confirmed` means that Region's alerts may
+not reach the owner (`docs/account-bootstrap.md`, step 4). It does not change the exit status.
+
 `start.sh` also installs Flux (the `flux` unit, ADR 0007), which syncs `clusters/sandbox/` from the
 signed platform artifact of the `main` branch in GHCR and verifies its signature first. To run a
 work branch instead, export its name before `start.sh` or any apply of the `flux` unit:

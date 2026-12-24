@@ -159,7 +159,7 @@
 8 scripts/select-build-images.sh
 5 scripts/select-rescan-images.sh
 118 scripts/session-lib.sh
-10 scripts/session-status.sh
+13 scripts/session-status.sh
 36 scripts/session-watch.sh
 18 scripts/start.sh
 13 scripts/state-passphrase.sh

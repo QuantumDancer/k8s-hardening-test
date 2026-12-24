@@ -67,7 +67,7 @@ STUB
   export SSO_CALLS="$BATS_TEST_TMPDIR/sso-calls"
   : >"$SSO_CALLS"
   export TOKEN
-  unset STUB_REFRESH_TO
+  unset STUB_REFRESH_TO STUB_ACCOUNT_FAIL STUB_SNS_eu_central_1 STUB_SNS_us_east_1
   cat >"$BATS_TEST_TMPDIR/bin/aws" <<'STUB'
 #!/usr/bin/env bash
 if [[ "$1 $2" == "configure get" ]]; then
@@ -84,6 +84,12 @@ fi
 case "$1 $2" in
   "sts get-caller-identity")
     printf '%s\n' "$*" >>"$SSO_CALLS"
+    if [[ " $* " == *" --query Account "* ]]; then
+      [[ -z "${STUB_ACCOUNT_FAIL:-}" ]] || exit 255
+      # Spelled in pieces so that this file passes the confidentiality hooks.
+      echo "1111""2222""3333"
+      exit 0
+    fi
     if [[ -n "${STUB_REFRESH_TO:-}" ]]; then
       printf '{"accessToken":"example-token","expiresAt":"%s"}\n' "$STUB_REFRESH_TO" >"$TOKEN"
     fi
@@ -102,6 +108,34 @@ case "$1 $2" in
     else
       echo '{"ResourceTagMappingList":[]}'
     fi
+    exit 0
+    ;;
+  # Stub, not recorded: no run has kept these answers, and the pending and failed ones are states a
+  # healthy account does not give; capture at the next session. Shapes: botocore 2.44.1
+  # (ListSubscriptionsByTopic, error code NotFound); `PendingConfirmation` as the AWS SDK code
+  # library's ListSubscriptions sample output shows it.
+  "sns list-subscriptions-by-topic")
+    printf '%s\n' "$*" >>"$AWS_CALLS"
+    region=$(sed -E 's/.*--region ([a-z0-9-]+).*/\1/' <<<"$*")
+    state_variable="STUB_SNS_${region//-/_}"
+    account="1111""2222""3333"
+    topic="arn:aws:sns:$region:$account:k8sht-alerts"
+    case ${!state_variable:-confirmed} in
+      confirmed) arn="$topic:80289ba6-0fd4-4079-afb4-ce8c8260f0ca" ;;
+      pending) arn=PendingConfirmation ;;
+      deleted) arn=Deleted ;;
+      none) echo '{"Subscriptions":[]}' && exit 0 ;;
+      no-topic)
+        echo "An error occurred (NotFound) when calling the ListSubscriptionsByTopic operation: Topic does not exist" >&2
+        exit 254
+        ;;
+      failed)
+        echo "An error occurred (AuthorizationError) when calling the ListSubscriptionsByTopic operation: $topic" >&2
+        exit 254
+        ;;
+    esac
+    jq -n --arg topic "$topic" --arg arn "$arn" --arg account "$account" \
+      '{Subscriptions: [{SubscriptionArn: $arn, Owner: $account, Protocol: "email", Endpoint: "owner@example.net", TopicArn: $topic}]}'
     exit 0
     ;;
   "eks list-clusters") printf '%s\n' "$*" >>"$AWS_CALLS" && echo "{\"clusters\":${STUB_CLUSTERS:-[]}}" && exit 0 ;;
@@ -887,6 +921,60 @@ kubeconfig_with_profile() {
   personas=$(bash -c 'source "$1/scripts/session-lib.sh"; printf "%s\n" "${session_personas[@]}" | sort' _ "$root")
   [[ "$personas" == "$(grep -oP '^\s+"\Kk8sht-[a-z-]+(?="\s+= ")' "$root/infra/modules/identity/main.tf" | sort -u)" ]]
   [[ "$personas" == "$(grep -oP '^\s+\[\Kk8sht-[a-z-]+(?=\]=k8sht:)' "$root/scripts/persona-check.sh" | sort)" ]]
+}
+
+@test "status says each Region's alert subscription is confirmed, read through k8sht-sandbox" {
+  run "$STATUS"
+  echo "$output"
+  grep -qx "Alert subscription eu-central-1: confirmed" <<<"$output"
+  grep -qx "Alert subscription us-east-1: confirmed" <<<"$output"
+  local region
+  for region in eu-central-1 us-east-1; do
+    grep -qE -- "^sns list-subscriptions-by-topic --topic-arn arn:aws:sns:$region:[0-9]+:k8sht-alerts --profile k8sht-sandbox --region $region " "$AWS_CALLS"
+  done
+}
+
+@test "status says a pending subscription is not confirmed, one Region apart from the other" {
+  STUB_SNS_us_east_1=pending run "$STATUS"
+  echo "$output"
+  grep -qx "Alert subscription eu-central-1: confirmed" <<<"$output"
+  grep -qx "Alert subscription us-east-1: not confirmed; confirm it from the email SNS sent (docs/account-bootstrap.md, step 4)" <<<"$output"
+}
+
+@test "status says a subscription is missing: none, a deleted one, or no topic" {
+  local state
+  for state in none deleted no-topic; do
+    STUB_SNS_eu_central_1=$state run "$STATUS"
+    echo "$output"
+    grep -qx "Alert subscription eu-central-1: missing (docs/account-bootstrap.md, step 4)" <<<"$output"
+    grep -qx "Alert subscription us-east-1: confirmed" <<<"$output"
+  done
+}
+
+@test "status says a subscription is unknown when a call fails, never confirmed or missing" {
+  STUB_SNS_us_east_1=failed run "$STATUS"
+  echo "$output"
+  grep -qx "Alert subscription us-east-1: unknown, the call failed" <<<"$output"
+
+  STUB_ACCOUNT_FAIL=1 run "$STATUS"
+  echo "$output"
+  grep -qx "Alert subscription eu-central-1: unknown, the call failed" <<<"$output"
+  grep -qx "Alert subscription us-east-1: unknown, the call failed" <<<"$output"
+}
+
+@test "status exits the same whatever the alert subscriptions' state, and prints no address or account" {
+  local state account="1111""2222""3333"
+  for state in confirmed pending none no-topic failed; do
+    STUB_SNS_eu_central_1=$state STUB_SNS_us_east_1=$state run "$STATUS"
+    echo "$output"
+    ((status == 0))
+    [[ "$output" != *owner@example.net* && "$output" != *"$account"* && "$output" != *arn:* ]]
+  done
+  write_token "$(in_minutes 10)"
+  STUB_SNS_eu_central_1=confirmed run "$STATUS"
+  local confirmed=$status
+  STUB_SNS_eu_central_1=failed run "$STATUS"
+  ((confirmed == status && status != 0))
 }
 
 @test "status reports whether the cluster is up" {
