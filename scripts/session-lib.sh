@@ -29,7 +29,7 @@
   # Stop is not sized for its worst case, on purpose. Since the Flux layers are pruned before the
   # destroy (stop.sh), a stop in which every layer runs into its `spec.timeout` plus the client's
   # minute takes about 40 minutes for the prune and about 13 for the destroy, some 53 in all. A
-  # guard set to that would refuse a stop in all but the first 13 minutes of the token's hour,
+  # guard set to that would refuse a stop in all but the first 7 minutes of the token's hour,
   # and a refused stop leaves the billable cluster running, which costs more than the stop that
   # runs out of token: that one fails at the destroy, with the orphan check naming what is left,
   # and running stop.sh again after signing in finishes the job. Revisit when a measured prune or
