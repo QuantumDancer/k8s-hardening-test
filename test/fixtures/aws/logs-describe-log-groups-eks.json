@@ -1,0 +1,16 @@
+{
+  "logGroups": [
+    {
+      "logGroupName": "/aws/eks/k8sht/cluster",
+      "creationTime": 1798105879120,
+      "retentionInDays": 1,
+      "metricFilterCount": 0,
+      "arn": "arn:aws:logs:eu-central-1:<sandbox-account-id>:log-group:/aws/eks/k8sht/cluster:*",
+      "storedBytes": 0,
+      "logGroupClass": "STANDARD",
+      "logGroupArn": "arn:aws:logs:eu-central-1:<sandbox-account-id>:log-group:/aws/eks/k8sht/cluster",
+      "deletionProtectionEnabled": false,
+      "bearerTokenAuthenticationEnabled": false
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "Subnets": [
+    {
+      "AvailabilityZoneId": "euc1-az3",
+      "MapCustomerOwnedIpOnLaunch": false,
+      "OwnerId": "<sandbox-account-id>",
+      "AssignIpv6AddressOnCreation": false,
+      "Ipv6CidrBlockAssociationSet": [],
+      "Tags": [
+        {
+          "Key": "unit",
+          "Value": "sandbox/eu-central-1/network"
+        },
+        {
+          "Key": "Name",
+          "Value": "k8sht-session-private-b"
+        },
+        {
+          "Key": "kubernetes.io/role/internal-elb",
+          "Value": "1"
+        },
+        {
+          "Key": "project",
+          "Value": "k8s-hardening-test"
+        }
+      ],
+      "SubnetArn": "arn:aws:ec2:eu-central-1:<sandbox-account-id>:subnet/subnet-035a541e7e7b42d12",
+      "EnableDns64": false,
+      "Ipv6Native": false,
+      "PrivateDnsNameOptionsOnLaunch": {
+        "HostnameType": "ip-name",
+        "EnableResourceNameDnsARecord": false,
+        "EnableResourceNameDnsAAAARecord": false
+      },
+      "BlockPublicAccessStates": {
+        "InternetGatewayBlockMode": "off"
+      },
+      "SubnetId": "subnet-035a541e7e7b42d12",
+      "State": "available",
+      "VpcId": "vpc-0256755792edfacc3",
+      "CidrBlock": "10.0.64.0/18",
+      "AvailableIpAddressCount": 16361,
+      "AvailabilityZone": "eu-central-1b",
+      "DefaultForAz": false,
+      "MapPublicIpOnLaunch": false
+    }
+  ]
+}

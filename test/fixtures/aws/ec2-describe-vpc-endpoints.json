@@ -1,0 +1,43 @@
+{
+  "VpcEndpoints": [
+    {
+      "VpcEndpointId": "vpce-00277949c818ea2b2",
+      "VpcEndpointType": "Gateway",
+      "VpcId": "vpc-0256755792edfacc3",
+      "ServiceName": "com.amazonaws.eu-central-1.s3",
+      "State": "available",
+      "PolicyDocument": "{\"Version\":\"2008-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":\"*\",\"Action\":\"*\",\"Resource\":\"*\"}]}",
+      "RouteTableIds": [
+        "rtb-04a71140fe26b9916",
+        "rtb-0363318cd3db45e53"
+      ],
+      "SubnetIds": [],
+      "Groups": [],
+      "IpAddressType": "ipv4",
+      "DnsOptions": {
+        "DnsRecordIpType": "service-defined"
+      },
+      "PrivateDnsEnabled": false,
+      "RequesterManaged": false,
+      "NetworkInterfaceIds": [],
+      "DnsEntries": [],
+      "CreationTimestamp": "2026-12-24T09:49:44+00:00",
+      "Tags": [
+        {
+          "Key": "project",
+          "Value": "k8s-hardening-test"
+        },
+        {
+          "Key": "unit",
+          "Value": "sandbox/eu-central-1/network"
+        },
+        {
+          "Key": "Name",
+          "Value": "k8sht-session-s3"
+        }
+      ],
+      "OwnerId": "<sandbox-account-id>",
+      "ServiceRegion": "eu-central-1"
+    }
+  ]
+}

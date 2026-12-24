@@ -1,0 +1,70 @@
+{
+  "ResourceTagMappingList": [
+    {
+      "ResourceARN": "arn:aws:ec2:eu-central-1:<sandbox-account-id>:security-group/sg-04a1c05572a24b77d",
+      "Tags": [
+        {
+          "Key": "aws:eks:cluster-name",
+          "Value": "k8sht"
+        },
+        {
+          "Key": "Name",
+          "Value": "eks-cluster-sg-k8sht-100598898"
+        },
+        {
+          "Key": "kubernetes.io/cluster/k8sht",
+          "Value": "owned"
+        }
+      ]
+    },
+    {
+      "ResourceARN": "arn:aws:ec2:eu-central-1:<sandbox-account-id>:instance/i-046e060e1de1dd754",
+      "Tags": [
+        {
+          "Key": "eks:kubernetes-node-pool-name",
+          "Value": "product"
+        },
+        {
+          "Key": "aws:ec2:fleet-id",
+          "Value": "fleet-26a41f0f-e835-6b94-2632-0400c0cf78d5"
+        },
+        {
+          "Key": "unit",
+          "Value": "sandbox/eu-central-1/node-pools"
+        },
+        {
+          "Key": "aws:eks:cluster-name",
+          "Value": "k8sht"
+        },
+        {
+          "Key": "project",
+          "Value": "k8s-hardening-test"
+        },
+        {
+          "Key": "eks:eks-cluster-name",
+          "Value": "k8sht"
+        },
+        {
+          "Key": "eks:kubernetes-node-class-name",
+          "Value": "k8sht"
+        },
+        {
+          "Key": "aws:ec2launchtemplate:version",
+          "Value": "1"
+        },
+        {
+          "Key": "aws:ec2:managed-launch",
+          "Value": "eks-auto"
+        },
+        {
+          "Key": "aws:ec2launchtemplate:id",
+          "Value": "lt-07a5504527935a855"
+        },
+        {
+          "Key": "kubernetes.io/cluster/k8sht",
+          "Value": "owned"
+        }
+      ]
+    }
+  ]
+}

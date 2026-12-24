@@ -1,0 +1,412 @@
+{
+  "ResourceTagMappingList": [
+    {
+      "ResourceARN": "arn:aws:ec2:eu-central-1:<sandbox-account-id>:volume/vol-0f96a969c9b2bf61a",
+      "Tags": [
+        {
+          "Key": "eks:kubernetes-node-pool-name",
+          "Value": "platform"
+        },
+        {
+          "Key": "unit",
+          "Value": "sandbox/eu-central-1/node-pools"
+        },
+        {
+          "Key": "project",
+          "Value": "k8s-hardening-test"
+        },
+        {
+          "Key": "eks:eks-cluster-name",
+          "Value": "k8sht"
+        },
+        {
+          "Key": "eks:kubernetes-node-class-name",
+          "Value": "k8sht"
+        },
+        {
+          "Key": "aws:ec2:managed-launch",
+          "Value": "eks-auto"
+        },
+        {
+          "Key": "kubernetes.io/cluster/k8sht",
+          "Value": "owned"
+        }
+      ]
+    },
+    {
+      "ResourceARN": "arn:aws:ec2:eu-central-1:<sandbox-account-id>:fleet/fleet-0e3dbead-1286-4434-8e98-850847acc53e",
+      "Tags": [
+        {
+          "Key": "eks:kubernetes-node-pool-name",
+          "Value": "platform"
+        },
+        {
+          "Key": "unit",
+          "Value": "sandbox/eu-central-1/node-pools"
+        },
+        {
+          "Key": "project",
+          "Value": "k8s-hardening-test"
+        },
+        {
+          "Key": "eks:eks-cluster-name",
+          "Value": "k8sht"
+        },
+        {
+          "Key": "eks:kubernetes-node-class-name",
+          "Value": "k8sht"
+        },
+        {
+          "Key": "aws:ec2:managed-launch",
+          "Value": "eks-auto"
+        },
+        {
+          "Key": "kubernetes.io/cluster/k8sht",
+          "Value": "owned"
+        }
+      ]
+    },
+    {
+      "ResourceARN": "arn:aws:ec2:eu-central-1:<sandbox-account-id>:vpc-endpoint/vpce-00277949c818ea2b2",
+      "Tags": [
+        {
+          "Key": "unit",
+          "Value": "sandbox/eu-central-1/network"
+        },
+        {
+          "Key": "project",
+          "Value": "k8s-hardening-test"
+        },
+        {
+          "Key": "Name",
+          "Value": "k8sht-session-s3"
+        }
+      ]
+    },
+    {
+      "ResourceARN": "arn:aws:ec2:eu-central-1:<sandbox-account-id>:route-table/rtb-0363318cd3db45e53",
+      "Tags": [
+        {
+          "Key": "unit",
+          "Value": "sandbox/eu-central-1/network"
+        },
+        {
+          "Key": "project",
+          "Value": "k8s-hardening-test"
+        },
+        {
+          "Key": "Name",
+          "Value": "k8sht-session-private-a"
+        }
+      ]
+    },
+    {
+      "ResourceARN": "arn:aws:ec2:eu-central-1:<sandbox-account-id>:vpc-flow-log/fl-0e05cd45bc81e2e05",
+      "Tags": [
+        {
+          "Key": "unit",
+          "Value": "sandbox/eu-central-1/network"
+        },
+        {
+          "Key": "project",
+          "Value": "k8s-hardening-test"
+        }
+      ]
+    },
+    {
+      "ResourceARN": "arn:aws:eks:eu-central-1:<sandbox-account-id>:capability/k8sht/argocd/argocd/fad153bf-0f19-5e8f-fdcb-0af6768d606a",
+      "Tags": [
+        {
+          "Key": "unit",
+          "Value": "sandbox/eu-central-1/argocd"
+        },
+        {
+          "Key": "project",
+          "Value": "k8s-hardening-test"
+        }
+      ]
+    },
+    {
+      "ResourceARN": "arn:aws:ec2:eu-central-1:<sandbox-account-id>:vpc/vpc-0256755792edfacc3",
+      "Tags": [
+        {
+          "Key": "unit",
+          "Value": "sandbox/eu-central-1/network"
+        },
+        {
+          "Key": "project",
+          "Value": "k8s-hardening-test"
+        },
+        {
+          "Key": "Name",
+          "Value": "k8sht-session"
+        }
+      ]
+    },
+    {
+      "ResourceARN": "arn:aws:ec2:eu-central-1:<sandbox-account-id>:subnet/subnet-035a541e7e7b42d12",
+      "Tags": [
+        {
+          "Key": "unit",
+          "Value": "sandbox/eu-central-1/network"
+        },
+        {
+          "Key": "project",
+          "Value": "k8s-hardening-test"
+        },
+        {
+          "Key": "kubernetes.io/role/internal-elb",
+          "Value": "1"
+        },
+        {
+          "Key": "Name",
+          "Value": "k8sht-session-private-b"
+        }
+      ]
+    },
+    {
+      "ResourceARN": "arn:aws:ec2:eu-central-1:<sandbox-account-id>:network-interface/eni-0acffe2693a8f75b4",
+      "Tags": [
+        {
+          "Key": "eks:kubernetes-node-pool-name",
+          "Value": "platform"
+        },
+        {
+          "Key": "unit",
+          "Value": "sandbox/eu-central-1/node-pools"
+        },
+        {
+          "Key": "project",
+          "Value": "k8s-hardening-test"
+        },
+        {
+          "Key": "eks:eks-cluster-name",
+          "Value": "k8sht"
+        },
+        {
+          "Key": "eks:kubernetes-node-class-name",
+          "Value": "k8sht"
+        },
+        {
+          "Key": "aws:ec2:managed-launch",
+          "Value": "eks-auto"
+        },
+        {
+          "Key": "kubernetes.io/cluster/k8sht",
+          "Value": "owned"
+        }
+      ]
+    },
+    {
+      "ResourceARN": "arn:aws:kms:eu-central-1:<sandbox-account-id>:key/74e31c3a-0a15-488f-8af6-64ce92dfc5b7",
+      "Tags": [
+        {
+          "Key": "unit",
+          "Value": "sandbox/eu-central-1/cluster"
+        },
+        {
+          "Key": "project",
+          "Value": "k8s-hardening-test"
+        }
+      ]
+    },
+    {
+      "ResourceARN": "arn:aws:sns:eu-central-1:<sandbox-account-id>:k8sht-alerts",
+      "Tags": [
+        {
+          "Key": "unit",
+          "Value": "sandbox/_global/alerts"
+        },
+        {
+          "Key": "project",
+          "Value": "k8s-hardening-test"
+        }
+      ]
+    },
+    {
+      "ResourceARN": "arn:aws:ec2:eu-central-1:<sandbox-account-id>:spot-instances-request/sir-ktjj79rh",
+      "Tags": [
+        {
+          "Key": "eks:kubernetes-node-pool-name",
+          "Value": "product"
+        },
+        {
+          "Key": "unit",
+          "Value": "sandbox/eu-central-1/node-pools"
+        },
+        {
+          "Key": "project",
+          "Value": "k8s-hardening-test"
+        },
+        {
+          "Key": "eks:eks-cluster-name",
+          "Value": "k8sht"
+        },
+        {
+          "Key": "eks:kubernetes-node-class-name",
+          "Value": "k8sht"
+        },
+        {
+          "Key": "aws:ec2:managed-launch",
+          "Value": "eks-auto"
+        },
+        {
+          "Key": "kubernetes.io/cluster/k8sht",
+          "Value": "owned"
+        }
+      ]
+    },
+    {
+      "ResourceARN": "arn:aws:eks:eu-central-1:<sandbox-account-id>:cluster/k8sht",
+      "Tags": [
+        {
+          "Key": "unit",
+          "Value": "sandbox/eu-central-1/cluster"
+        },
+        {
+          "Key": "project",
+          "Value": "k8s-hardening-test"
+        }
+      ]
+    },
+    {
+      "ResourceARN": "arn:aws:ec2:eu-central-1:<sandbox-account-id>:elastic-ip/eipalloc-09b7397fb165aa5b1",
+      "Tags": [
+        {
+          "Key": "unit",
+          "Value": "sandbox/eu-central-1/network"
+        },
+        {
+          "Key": "project",
+          "Value": "k8s-hardening-test"
+        },
+        {
+          "Key": "Name",
+          "Value": "k8sht-session-nat"
+        }
+      ]
+    },
+    {
+      "ResourceARN": "arn:aws:ec2:eu-central-1:<sandbox-account-id>:internet-gateway/igw-0bc3c2d42b504721f",
+      "Tags": [
+        {
+          "Key": "unit",
+          "Value": "sandbox/eu-central-1/network"
+        },
+        {
+          "Key": "project",
+          "Value": "k8s-hardening-test"
+        },
+        {
+          "Key": "Name",
+          "Value": "k8sht-session"
+        }
+      ]
+    },
+    {
+      "ResourceARN": "arn:aws:logs:eu-central-1:<sandbox-account-id>:log-group:/k8sht-session/vpc-flow-logs",
+      "Tags": [
+        {
+          "Key": "unit",
+          "Value": "sandbox/eu-central-1/network"
+        },
+        {
+          "Key": "project",
+          "Value": "k8s-hardening-test"
+        }
+      ]
+    },
+    {
+      "ResourceARN": "arn:aws:ec2:eu-central-1:<sandbox-account-id>:instance/i-046e060e1de1dd754",
+      "Tags": [
+        {
+          "Key": "eks:kubernetes-node-pool-name",
+          "Value": "product"
+        },
+        {
+          "Key": "aws:ec2:fleet-id",
+          "Value": "fleet-26a41f0f-e835-6b94-2632-0400c0cf78d5"
+        },
+        {
+          "Key": "unit",
+          "Value": "sandbox/eu-central-1/node-pools"
+        },
+        {
+          "Key": "aws:eks:cluster-name",
+          "Value": "k8sht"
+        },
+        {
+          "Key": "project",
+          "Value": "k8s-hardening-test"
+        },
+        {
+          "Key": "eks:eks-cluster-name",
+          "Value": "k8sht"
+        },
+        {
+          "Key": "eks:kubernetes-node-class-name",
+          "Value": "k8sht"
+        },
+        {
+          "Key": "aws:ec2launchtemplate:version",
+          "Value": "1"
+        },
+        {
+          "Key": "aws:ec2:managed-launch",
+          "Value": "eks-auto"
+        },
+        {
+          "Key": "aws:ec2launchtemplate:id",
+          "Value": "lt-07a5504527935a855"
+        },
+        {
+          "Key": "kubernetes.io/cluster/k8sht",
+          "Value": "owned"
+        }
+      ]
+    },
+    {
+      "ResourceARN": "arn:aws:kms:eu-central-1:<sandbox-account-id>:key/1c1d24db-3222-423b-bf84-d6cf2064e3ce",
+      "Tags": [
+        {
+          "Key": "unit",
+          "Value": "sandbox/eu-central-1/cluster"
+        },
+        {
+          "Key": "project",
+          "Value": "k8s-hardening-test"
+        }
+      ]
+    },
+    {
+      "ResourceARN": "arn:aws:logs:eu-central-1:<sandbox-account-id>:log-group:/aws/eks/k8sht/cluster",
+      "Tags": [
+        {
+          "Key": "unit",
+          "Value": "sandbox/eu-central-1/cluster"
+        },
+        {
+          "Key": "project",
+          "Value": "k8s-hardening-test"
+        }
+      ]
+    },
+    {
+      "ResourceARN": "arn:aws:ec2:eu-central-1:<sandbox-account-id>:natgateway/nat-0fdfee2399c0a85c1",
+      "Tags": [
+        {
+          "Key": "unit",
+          "Value": "sandbox/eu-central-1/network"
+        },
+        {
+          "Key": "project",
+          "Value": "k8s-hardening-test"
+        },
+        {
+          "Key": "Name",
+          "Value": "k8sht-session"
+        }
+      ]
+    }
+  ]
+}

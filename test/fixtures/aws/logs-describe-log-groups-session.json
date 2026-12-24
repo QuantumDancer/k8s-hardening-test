@@ -1,0 +1,16 @@
+{
+  "logGroups": [
+    {
+      "logGroupName": "/k8sht-session/vpc-flow-logs",
+      "creationTime": 1798105781989,
+      "retentionInDays": 1,
+      "metricFilterCount": 0,
+      "arn": "arn:aws:logs:eu-central-1:<sandbox-account-id>:log-group:/k8sht-session/vpc-flow-logs:*",
+      "storedBytes": 0,
+      "logGroupClass": "STANDARD",
+      "logGroupArn": "arn:aws:logs:eu-central-1:<sandbox-account-id>:log-group:/k8sht-session/vpc-flow-logs",
+      "deletionProtectionEnabled": false,
+      "bearerTokenAuthenticationEnabled": false
+    }
+  ]
+}

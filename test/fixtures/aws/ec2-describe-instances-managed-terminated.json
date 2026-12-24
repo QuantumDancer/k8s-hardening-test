@@ -1,0 +1,390 @@
+{
+    "Reservations": [
+        {
+            "ReservationId": "r-0b06cfcbb4fa00392",
+            "OwnerId": "<sandbox-account-id>",
+            "RequesterId": "<account-id>",
+            "Groups": [],
+            "Instances": [
+                {
+                    "Architecture": "x86_64",
+                    "BlockDeviceMappings": [],
+                    "ClientToken": "<client-token>",
+                    "EbsOptimized": false,
+                    "EnaSupport": true,
+                    "Hypervisor": "xen",
+                    "InstanceLifecycle": "spot",
+                    "NetworkInterfaces": [],
+                    "RootDeviceName": "/dev/xvda",
+                    "RootDeviceType": "ebs",
+                    "SecurityGroups": [],
+                    "SpotInstanceRequestId": "sir-ktjj79rh",
+                    "StateReason": {
+                        "Code": "Client.UserInitiatedShutdown",
+                        "Message": "Client.UserInitiatedShutdown: User initiated shutdown"
+                    },
+                    "Tags": [
+                        {
+                            "Key": "aws:ec2launchtemplate:version",
+                            "Value": "1"
+                        },
+                        {
+                            "Key": "eks:kubernetes-node-class-name",
+                            "Value": "k8sht"
+                        },
+                        {
+                            "Key": "eks:kubernetes-node-pool-name",
+                            "Value": "product"
+                        },
+                        {
+                            "Key": "aws:ec2:fleet-id",
+                            "Value": "fleet-26a41f0f-e835-6b94-2632-0400c0cf78d5"
+                        },
+                        {
+                            "Key": "aws:ec2:managed-launch",
+                            "Value": "eks-auto"
+                        },
+                        {
+                            "Key": "aws:ec2launchtemplate:id",
+                            "Value": "lt-07a5504527935a855"
+                        },
+                        {
+                            "Key": "kubernetes.io/cluster/k8sht",
+                            "Value": "owned"
+                        },
+                        {
+                            "Key": "project",
+                            "Value": "k8s-hardening-test"
+                        },
+                        {
+                            "Key": "unit",
+                            "Value": "sandbox/eu-central-1/node-pools"
+                        },
+                        {
+                            "Key": "eks:eks-cluster-name",
+                            "Value": "k8sht"
+                        }
+                    ],
+                    "VirtualizationType": "hvm",
+                    "CpuOptions": {
+                        "CoreCount": 1,
+                        "ThreadsPerCore": 2
+                    },
+                    "CapacityReservationSpecification": {
+                        "CapacityReservationPreference": "open"
+                    },
+                    "HibernationOptions": {
+                        "Configured": false
+                    },
+                    "MetadataOptions": {
+                        "State": "pending",
+                        "HttpTokens": "required",
+                        "HttpPutResponseHopLimit": 1,
+                        "HttpEndpoint": "enabled",
+                        "HttpProtocolIpv6": "disabled",
+                        "InstanceMetadataTags": "disabled"
+                    },
+                    "EnclaveOptions": {
+                        "Enabled": false
+                    },
+                    "BootMode": "uefi-preferred",
+                    "PlatformDetails": "Linux/UNIX",
+                    "UsageOperation": "RunInstances",
+                    "UsageOperationUpdateTime": "2026-12-24T10:14:52+00:00",
+                    "MaintenanceOptions": {
+                        "AutoRecovery": "default",
+                        "RebootMigration": "default"
+                    },
+                    "CurrentInstanceBootMode": "uefi",
+                    "NetworkPerformanceOptions": {
+                        "BandwidthWeighting": "default"
+                    },
+                    "Operator": {
+                        "Managed": true,
+                        "Principal": "eks.amazonaws.com",
+                        "HiddenByDefault": true
+                    },
+                    "SecondaryInterfaces": [],
+                    "InstanceId": "i-046e060e1de1dd754",
+                    "ImageId": "ami-0c28690c29da35aff",
+                    "State": {
+                        "Code": 48,
+                        "Name": "terminated"
+                    },
+                    "PrivateDnsName": "",
+                    "PublicDnsName": "",
+                    "StateTransitionReason": "User initiated (2026-12-24 10:56:48 GMT)",
+                    "AmiLaunchIndex": 0,
+                    "ProductCodes": [],
+                    "InstanceType": "m6a.large",
+                    "LaunchTime": "2026-12-24T10:14:52+00:00",
+                    "Placement": {
+                        "AvailabilityZoneId": "euc1-az2",
+                        "GroupName": "",
+                        "Tenancy": "default",
+                        "AvailabilityZone": "eu-central-1a"
+                    },
+                    "Monitoring": {
+                        "State": "disabled"
+                    }
+                }
+            ]
+        },
+        {
+            "ReservationId": "r-063e8a07585fab443",
+            "OwnerId": "<sandbox-account-id>",
+            "RequesterId": "<account-id>",
+            "Groups": [],
+            "Instances": [
+                {
+                    "Architecture": "x86_64",
+                    "BlockDeviceMappings": [],
+                    "ClientToken": "<client-token>",
+                    "EbsOptimized": false,
+                    "EnaSupport": true,
+                    "Hypervisor": "xen",
+                    "NetworkInterfaces": [],
+                    "RootDeviceName": "/dev/xvda",
+                    "RootDeviceType": "ebs",
+                    "SecurityGroups": [],
+                    "StateReason": {
+                        "Code": "Client.UserInitiatedShutdown",
+                        "Message": "Client.UserInitiatedShutdown: User initiated shutdown"
+                    },
+                    "Tags": [
+                        {
+                            "Key": "aws:ec2:fleet-id",
+                            "Value": "fleet-a62c9f27-ea97-eb14-849a-060a31f102d3"
+                        },
+                        {
+                            "Key": "eks:eks-cluster-name",
+                            "Value": "k8sht"
+                        },
+                        {
+                            "Key": "unit",
+                            "Value": "sandbox/eu-central-1/node-pools"
+                        },
+                        {
+                            "Key": "aws:ec2launchtemplate:version",
+                            "Value": "1"
+                        },
+                        {
+                            "Key": "project",
+                            "Value": "k8s-hardening-test"
+                        },
+                        {
+                            "Key": "aws:ec2launchtemplate:id",
+                            "Value": "lt-0f140ebb2f79520f0"
+                        },
+                        {
+                            "Key": "eks:kubernetes-node-pool-name",
+                            "Value": "platform"
+                        },
+                        {
+                            "Key": "aws:ec2:managed-launch",
+                            "Value": "eks-auto"
+                        },
+                        {
+                            "Key": "kubernetes.io/cluster/k8sht",
+                            "Value": "owned"
+                        },
+                        {
+                            "Key": "eks:kubernetes-node-class-name",
+                            "Value": "k8sht"
+                        }
+                    ],
+                    "VirtualizationType": "hvm",
+                    "CpuOptions": {
+                        "CoreCount": 1,
+                        "ThreadsPerCore": 2
+                    },
+                    "CapacityReservationSpecification": {
+                        "CapacityReservationPreference": "open"
+                    },
+                    "HibernationOptions": {
+                        "Configured": false
+                    },
+                    "MetadataOptions": {
+                        "State": "pending",
+                        "HttpTokens": "required",
+                        "HttpPutResponseHopLimit": 1,
+                        "HttpEndpoint": "enabled",
+                        "HttpProtocolIpv6": "disabled",
+                        "InstanceMetadataTags": "disabled"
+                    },
+                    "EnclaveOptions": {
+                        "Enabled": false
+                    },
+                    "BootMode": "uefi-preferred",
+                    "PlatformDetails": "Linux/UNIX",
+                    "UsageOperation": "RunInstances",
+                    "UsageOperationUpdateTime": "2026-12-24T10:07:05+00:00",
+                    "MaintenanceOptions": {
+                        "AutoRecovery": "default",
+                        "RebootMigration": "default"
+                    },
+                    "CurrentInstanceBootMode": "uefi",
+                    "NetworkPerformanceOptions": {
+                        "BandwidthWeighting": "default"
+                    },
+                    "Operator": {
+                        "Managed": true,
+                        "Principal": "eks.amazonaws.com",
+                        "HiddenByDefault": true
+                    },
+                    "SecondaryInterfaces": [],
+                    "InstanceId": "i-038820ac805ea8718",
+                    "ImageId": "ami-0c28690c29da35aff",
+                    "State": {
+                        "Code": 48,
+                        "Name": "terminated"
+                    },
+                    "PrivateDnsName": "",
+                    "PublicDnsName": "",
+                    "StateTransitionReason": "User initiated (2026-12-24 10:57:25 GMT)",
+                    "AmiLaunchIndex": 0,
+                    "ProductCodes": [],
+                    "InstanceType": "c5a.large",
+                    "LaunchTime": "2026-12-24T10:07:05+00:00",
+                    "Placement": {
+                        "AvailabilityZoneId": "euc1-az2",
+                        "GroupName": "",
+                        "Tenancy": "default",
+                        "AvailabilityZone": "eu-central-1a"
+                    },
+                    "Monitoring": {
+                        "State": "disabled"
+                    }
+                }
+            ]
+        },
+        {
+            "ReservationId": "r-08d4292c72f66e023",
+            "OwnerId": "<sandbox-account-id>",
+            "RequesterId": "<account-id>",
+            "Groups": [],
+            "Instances": [
+                {
+                    "Architecture": "x86_64",
+                    "BlockDeviceMappings": [],
+                    "ClientToken": "<client-token>",
+                    "EbsOptimized": false,
+                    "EnaSupport": true,
+                    "Hypervisor": "xen",
+                    "NetworkInterfaces": [],
+                    "RootDeviceName": "/dev/xvda",
+                    "RootDeviceType": "ebs",
+                    "SecurityGroups": [],
+                    "StateReason": {
+                        "Code": "Client.UserInitiatedShutdown",
+                        "Message": "Client.UserInitiatedShutdown: User initiated shutdown"
+                    },
+                    "Tags": [
+                        {
+                            "Key": "aws:ec2:managed-launch",
+                            "Value": "eks-auto"
+                        },
+                        {
+                            "Key": "aws:ec2:fleet-id",
+                            "Value": "fleet-ae359cad-ba04-4c34-0e30-8f0224fdf929"
+                        },
+                        {
+                            "Key": "project",
+                            "Value": "k8s-hardening-test"
+                        },
+                        {
+                            "Key": "unit",
+                            "Value": "sandbox/eu-central-1/node-pools"
+                        },
+                        {
+                            "Key": "aws:ec2launchtemplate:version",
+                            "Value": "1"
+                        },
+                        {
+                            "Key": "eks:eks-cluster-name",
+                            "Value": "k8sht"
+                        },
+                        {
+                            "Key": "aws:ec2launchtemplate:id",
+                            "Value": "lt-0e19603cc8ed8c71b"
+                        },
+                        {
+                            "Key": "kubernetes.io/cluster/k8sht",
+                            "Value": "owned"
+                        },
+                        {
+                            "Key": "eks:kubernetes-node-class-name",
+                            "Value": "k8sht"
+                        },
+                        {
+                            "Key": "eks:kubernetes-node-pool-name",
+                            "Value": "platform"
+                        }
+                    ],
+                    "VirtualizationType": "hvm",
+                    "CpuOptions": {
+                        "CoreCount": 1,
+                        "ThreadsPerCore": 2
+                    },
+                    "CapacityReservationSpecification": {
+                        "CapacityReservationPreference": "open"
+                    },
+                    "HibernationOptions": {
+                        "Configured": false
+                    },
+                    "MetadataOptions": {
+                        "State": "pending",
+                        "HttpTokens": "required",
+                        "HttpPutResponseHopLimit": 1,
+                        "HttpEndpoint": "enabled",
+                        "HttpProtocolIpv6": "disabled",
+                        "InstanceMetadataTags": "disabled"
+                    },
+                    "EnclaveOptions": {
+                        "Enabled": false
+                    },
+                    "BootMode": "uefi-preferred",
+                    "PlatformDetails": "Linux/UNIX",
+                    "UsageOperation": "RunInstances",
+                    "UsageOperationUpdateTime": "2026-12-24T10:09:00+00:00",
+                    "MaintenanceOptions": {
+                        "AutoRecovery": "default",
+                        "RebootMigration": "default"
+                    },
+                    "CurrentInstanceBootMode": "uefi",
+                    "NetworkPerformanceOptions": {
+                        "BandwidthWeighting": "default"
+                    },
+                    "Operator": {
+                        "Managed": true,
+                        "Principal": "eks.amazonaws.com",
+                        "HiddenByDefault": true
+                    },
+                    "SecondaryInterfaces": [],
+                    "InstanceId": "i-03b037aa48e9a5bf4",
+                    "ImageId": "ami-0c28690c29da35aff",
+                    "State": {
+                        "Code": 48,
+                        "Name": "terminated"
+                    },
+                    "PrivateDnsName": "",
+                    "PublicDnsName": "",
+                    "StateTransitionReason": "User initiated (2026-12-24 10:57:26 GMT)",
+                    "AmiLaunchIndex": 0,
+                    "ProductCodes": [],
+                    "InstanceType": "c5a.large",
+                    "LaunchTime": "2026-12-24T10:09:00+00:00",
+                    "Placement": {
+                        "AvailabilityZoneId": "euc1-az3",
+                        "GroupName": "",
+                        "Tenancy": "default",
+                        "AvailabilityZone": "eu-central-1b"
+                    },
+                    "Monitoring": {
+                        "State": "disabled"
+                    }
+                }
+            ]
+        }
+    ]
+}

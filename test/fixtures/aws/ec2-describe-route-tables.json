@@ -1,0 +1,55 @@
+{
+  "RouteTables": [
+    {
+      "Associations": [
+        {
+          "Main": false,
+          "RouteTableAssociationId": "rtbassoc-033788633c54bfe88",
+          "RouteTableId": "rtb-0363318cd3db45e53",
+          "SubnetId": "subnet-0aba88882619ed018",
+          "AssociationState": {
+            "State": "associated"
+          }
+        }
+      ],
+      "PropagatingVgws": [],
+      "RouteTableId": "rtb-0363318cd3db45e53",
+      "Routes": [
+        {
+          "DestinationCidrBlock": "10.0.0.0/16",
+          "GatewayId": "local",
+          "Origin": "CreateRouteTable",
+          "State": "active"
+        },
+        {
+          "DestinationCidrBlock": "0.0.0.0/0",
+          "NatGatewayId": "nat-0fdfee2399c0a85c1",
+          "Origin": "CreateRoute",
+          "State": "active"
+        },
+        {
+          "DestinationPrefixListId": "pl-6ea54007",
+          "GatewayId": "vpce-00277949c818ea2b2",
+          "Origin": "CreateRoute",
+          "State": "active"
+        }
+      ],
+      "Tags": [
+        {
+          "Key": "Name",
+          "Value": "k8sht-session-private-a"
+        },
+        {
+          "Key": "project",
+          "Value": "k8s-hardening-test"
+        },
+        {
+          "Key": "unit",
+          "Value": "sandbox/eu-central-1/network"
+        }
+      ],
+      "VpcId": "vpc-0256755792edfacc3",
+      "OwnerId": "<sandbox-account-id>"
+    }
+  ]
+}
