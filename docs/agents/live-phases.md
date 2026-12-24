@@ -27,7 +27,7 @@ Each phase ends in a state the next phase can check.
 |---|---|---|
 | start | `scripts/start.sh 2>&1 \| tee tmp/start.log` with a Monitor on its `watch:` lines, then `kubectl --context k8sht get nodes` | cluster up, nodes Ready |
 | persona checks | each persona's context, then the checks the increment names (`docs/session.md`, section 3) | every check's result recorded in the handover file; the wizard removes the persona's context and user itself |
-| evidence | `mise run evidence`, review the diff, commit | evidence committed, no `k8sht-evidence-*` namespace left |
+| evidence, a trial run included | `mise run evidence` as in "Waiting for an evidence run", review the diff, commit | evidence committed, no `k8sht-evidence-*` namespace left |
 | stop | `scripts/stop.sh 2>&1 \| tee tmp/stop.log` with a Monitor on its `watch:` lines, which ends with the orphan check (`docs/session.md`, section 4) | cluster down, orphan check exits 0, or each leftover's ARN is in the handover file |
 
 A phase that fails leaves its end state unreached and says so in the handover file. The
@@ -41,6 +41,17 @@ ends (30 minutes) while the script still runs. A `watch: FATAL` line has already
 run; the agent reports its diagnosis and records it in the handover file. `docs/session.md`,
 "The watchdog", lists what is watched.
 
+## Waiting for an evidence run
+
+`mise run evidence` takes 16 to 36 minutes, and a subagent's prompt cache lasts 5, so waking after the
+wait sends the agent's whole context again. The orchestrator therefore gives every evidence run a
+fresh agent of its own; checks an increment names go to another agent before it. In increment 7 one
+agent did both and polled: about 770k of its 995k uncached tokens were such re-sends.
+
+The agent starts the run with `run_in_background`, output to `tmp/evidence-<increment>.log`, and ends
+its turn. The run exits by itself on success and on failure, and that exit wakes the agent, so the
+log is read once, then.
+
 ## Gating
 
 Every live phase starts with `mise run session:status`.
@@ -53,6 +64,9 @@ It opens the owner's browser, whose Identity Center session usually completes th
 (7 seconds, 2026-12-22). When it times out, or the new token is still too short, the browser needs
 the owner: report it and stop without starting the phase. This holds for the sandbox profile only. A
 persona's test profile is always the owner's to sign in, in a private window.
+
+A start, a stop and an evidence run also need `CLOUDFLARE_API_TOKEN`. Export it in the same command
+that starts the script, as `docs/session.md`, section 3, shows.
 
 Any other line that says `start.sh` would refuse, or a missing persona profile before persona checks,
 is reported the same way before the phase starts.

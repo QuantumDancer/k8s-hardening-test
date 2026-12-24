@@ -907,6 +907,25 @@ TEXT
   [[ "$output" == *"'a Deployment in default'"*"CIS-EKSAM-1.1.0 4.5.2"* ]]
 }
 
+@test "every dry-run that fails is named in one run, before any probe pod or scan starts" {
+  rm "$CANNED/rejection-Service-nodeport-service.txt" "$CANNED/rejection-Deployment-image-volume-probe.txt"
+  run "$UNREDACTED"
+  ((status != 0))
+  [[ "$output" == *"the dry-run 'a NodePort Service in default' was admitted"* ]]
+  [[ "$output" == *"the dry-run 'a Deployment with an image volume in a team namespace' was admitted"* ]]
+  [[ ! -e "$REPO/evidence/kyverno/dry-run-rejections.json" ]]
+  [[ ! -s "$KUBECTL_APPLIED" ]]
+  [[ ! -e "$KUBESCAPE_CALLS" ]]
+}
+
+@test "a failed dry-run in the kube-bench namespace fails the run too" {
+  rm "$CANNED/rejection-Pod-host-pid-probe.txt"
+  run "$UNREDACTED"
+  ((status != 0))
+  [[ "$output" == *"the dry-run 'a hostPID Pod under another name in the kube-bench namespace' was admitted"* ]]
+  [[ ! -e "$REPO/evidence/kyverno/dry-run-rejections.json" ]]
+}
+
 @test "the node probe records each pool's node: its private subnet, network interface and no public IP" {
   default_run
   ((status == 0))

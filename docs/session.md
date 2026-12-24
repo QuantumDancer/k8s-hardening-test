@@ -349,7 +349,9 @@ mise run evidence
 
 It reads the running cluster as the provisioner, through the `k8sht` kubeconfig context that
 `start.sh` writes, and overwrites the files under `evidence/`, `evidence/manifest.json` and the
-date and commit SHA in the coverage matrix header. Besides the AWS exports it runs Kubescape's
+date and commit SHA in the coverage matrix header. Early on it dry-runs the requests admission must
+refuse and stops there, naming each case that went wrong, before the long steps start (two cases
+that need the kube-bench namespace follow later). Besides the AWS exports it runs Kubescape's
 `cis-eks-t1.8.0` scan, exports the NodeClass and NodePools, and probes one node per pool: it
 starts a pod on each pool in the namespace `k8sht-evidence-probe`, waits up to ten minutes for
 Auto Mode to launch the nodes, and records their subnets and network interfaces. While those

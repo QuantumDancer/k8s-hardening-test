@@ -393,28 +393,34 @@ classification_labels='{"k8s-hardening-test/namespace-type": "platform", "k8s-ha
 # The expected text (a control token, or PSA's `violates PodSecurity`) is checked because Kyverno
 # serves its policies through several webhook entries and the API server stops at the first one
 # that denies: a case that two policies would reject names only one of them, and may not be the
-# one it is there to demonstrate. Such a case fails the run; make the manifest comply with every
-# other policy.
+# one it is there to demonstrate. Such a case fails the run, once the cases beside it are tried too;
+# make the manifest comply with every other policy.
 #
 # The privileged Pod is meant for PSA, so `default` must carry its `restricted` label (the
 # `policies` layer applies it).
 # Controls: OWASP-K8S-2025 K01, OWASP-K8S-2025 K06, OWASP-K8S-2025 K07, CIS-EKSAM-1.1.0 4.5.2
 dry_run_cases=()
+dry_run_failures=0
 dry_run_rejection() {
   local case_name=$1 expected=$2 manifest=$3 message alternative matched=
   if message=$(kubectl_session apply --dry-run=server -f - <<<"$manifest" 2>&1); then
     echo "evidence.sh: the dry-run '$case_name' was admitted, not rejected; nothing was written for the dry-runs." >&2
-    exit 1
+    dry_run_failures=$((dry_run_failures + 1))
+    return
   fi
   for alternative in "$expected" "${@:4}"; do
     [[ "$message" != *"$alternative"* ]] || matched=1
   done
   if [[ -z "$matched" ]]; then
     echo "evidence.sh: the dry-run '$case_name' was rejected without '$expected' in the message, so it does not demonstrate that control; nothing was written for the dry-runs. Message: $message" >&2
-    exit 1
+    dry_run_failures=$((dry_run_failures + 1))
+    return
   fi
   dry_run_cases+=("$(jq -n --arg case "$case_name" --argjson request "$manifest" --arg message "$message" \
     '{case: $case, request: $request, message: $message}')")
+}
+require_dry_runs() {
+  ((dry_run_failures == 0)) || { echo "evidence.sh: $dry_run_failures dry-runs failed, each named above." >&2; exit 1; }
 }
 dry_run_rejection "a NodePort Service in default" "OWASP-K8S-2025 K06" '{
   "apiVersion": "v1", "kind": "Service",
@@ -460,6 +466,101 @@ dry_run_rejection "a Pod with an image from an unlisted repository in a platform
       "securityContext": {"allowPrivilegeEscalation": false, "capabilities": {"drop": ["ALL"]}}}]
   }
 }'
+# The API server validates each request against the ANP CRD first, which Auto Mode serves once the
+# network policy controller is on.
+# Controls: OWASP-K8S-2025 K07, OWASP-K8S-2025 K08
+anp_case() {
+  local case_name=$1 expected=$2 name=$3 peer=$4
+  dry_run_rejection "$case_name" "$expected" '{
+    "apiVersion": "networking.k8s.aws/v1alpha1", "kind": "ApplicationNetworkPolicy",
+    "metadata": {"name": "'"$name"'", "namespace": "storefront"},
+    "spec": {"podSelector": {}, "policyTypes": ["Egress"], "egress": [{"to": ['"$peer"']}]}
+  }'
+}
+anp_case "an ApplicationNetworkPolicy with an ipBlock in a team namespace" \
+  "Policy disallow-anp-ipblock failed: OWASP-K8S-2025 K07" anp-ipblock '{"ipBlock": {"cidr": "0.0.0.0/0"}}'
+# `*` and `*.com` are refused by the CRD's own OpenAPI pattern on domainNames, which wants at least
+# two labels after an optional `*.` (live, 2026-12-12: the API server answered `The
+# ApplicationNetworkPolicy "..." is invalid: spec.egress[0].to[0].domainNames[0]: Invalid value:
+# ...` and Kyverno never saw the request). So these two cases record the schema's rejection, not
+# Kyverno's message (restrict-anp-domain-names is defence in depth for them).
+anp_case "an ApplicationNetworkPolicy with the domain name * in a team namespace (rejected by the CRD schema)" \
+  'The ApplicationNetworkPolicy "anp-star" is invalid: spec.egress[0].to[0].domainNames[0]: Invalid value: "*"' anp-star '{"domainNames": ["*"]}'
+anp_case "an ApplicationNetworkPolicy with the domain name *.com in a team namespace (rejected by the CRD schema)" \
+  'The ApplicationNetworkPolicy "anp-star-com" is invalid: spec.egress[0].to[0].domainNames[0]: Invalid value: "*.com"' anp-star-com '{"domainNames": ["*.com"]}'
+anp_case "an ApplicationNetworkPolicy with *.amazonaws.com in a team namespace" \
+  "Policy restrict-anp-aws-endpoints failed: OWASP-K8S-2025 K08" anp-aws-wildcard '{"domainNames": ["*.amazonaws.com"]}'
+anp_case "an ApplicationNetworkPolicy with an AWS host and no Pod Identity opt-in in a team namespace" \
+  "Policy restrict-anp-aws-endpoints failed: OWASP-K8S-2025 K08" anp-aws-host '{"domainNames": ["dynamodb.eu-central-1.amazonaws.com"]}'
+anp_case "an ApplicationNetworkPolicy named platform-egress in a team namespace" \
+  "Policy disallow-anp-platform-name failed: OWASP-K8S-2025 K07" platform-egress '{"domainNames": ["api.example.com"]}'
+# A Deployment, not a Pod: the ServiceAccount plugin refuses a Pod whose ServiceAccount does not
+# exist before any webhook runs, and autogen carries the rules to the Deployment. Each manifest
+# satisfies every other rule, so only the named one rejects it.
+#
+# Controls: OWASP-K8S-2025 K01, OWASP-K8S-2025 K07, CIS-EKSAM-1.1.0 4.1.5, CIS-EKSAM-1.1.0 4.1.6
+team_deployment() {
+  local labels=${4:-} image=${5:-$toolbox_image}
+  [[ -n "$labels" ]] || labels='{}'
+  jq -nc --arg name "$1" --argjson pod "$2" --argjson resources "$3" --argjson labels "$labels" --arg image "$image" '{
+    apiVersion: "apps/v1", kind: "Deployment",
+    metadata: {name: $name, namespace: "storefront"},
+    spec: {replicas: 1, selector: {matchLabels: {app: $name}}, template: {
+      metadata: {labels: ({app: $name} + $labels)},
+      spec: ({
+        securityContext: {runAsNonRoot: true, runAsUser: 65535, seccompProfile: {type: "RuntimeDefault"}},
+        containers: [{name: "app", image: $image,
+          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: ["ALL"]}}} + $resources]
+      } + $pod)}}}'
+}
+bounded_resources='{"resources": {"requests": {"cpu": "10m", "memory": "16Mi"}, "limits": {"memory": "16Mi"}}}'
+# A bare Pod without resources is rejected by the team LimitRange before Kyverno (live, #151).
+# Controls: OWASP-K8S-2025 K07
+dry_run_rejection "a Deployment that opts out of the mesh in a team namespace" "Policy disallow-mesh-opt-out failed: OWASP-K8S-2025 K07" \
+  "$(team_deployment mesh-opt-out '{"serviceAccountName": "evidence-probe"}' "$bounded_resources" '{"istio.io/dataplane-mode": "none"}')"
+# Controls: OWASP-K8S-2025 K07
+dry_run_rejection "a Certificate from the ingress-ca issuer in a team namespace" "Policy restrict-ingress-ca-issuer failed: OWASP-K8S-2025 K07" '{
+  "apiVersion": "cert-manager.io/v1", "kind": "Certificate",
+  "metadata": {"name": "storefront-listener", "namespace": "storefront"},
+  "spec": {"secretName": "storefront-listener", "dnsNames": ["storefront.example.com"],
+           "issuerRef": {"group": "cert-manager.io", "kind": "ClusterIssuer", "name": "ingress-ca"}}
+}'
+dry_run_rejection "a Deployment without requests in a team namespace" "Policy require-team-pod-resources failed: OWASP-K8S-2025 K01" \
+  "$(team_deployment no-requests-probe '{"serviceAccountName": "evidence-probe"}' '{}')"
+dry_run_rejection "a Deployment on the default ServiceAccount in a team namespace" "Policy disallow-team-default-service-account failed: CIS-EKSAM-1.1.0 4.1.5" \
+  "$(team_deployment default-sa-probe '{}' "$bounded_resources")"
+dry_run_rejection "a Deployment tolerating the platform taint in a team namespace" "Policy disallow-team-platform-pool failed: OWASP-K8S-2025 K07" \
+  "$(team_deployment platform-toleration-probe '{"serviceAccountName": "evidence-probe", "tolerations": [{"key": "k8s-hardening-test/pool", "operator": "Equal", "value": "platform", "effect": "NoSchedule"}]}' "$bounded_resources")"
+dry_run_rejection "a Deployment setting automountServiceAccountToken itself in a team namespace" "Policy disallow-team-pod-token-mount failed: CIS-EKSAM-1.1.0 4.1.6" \
+  "$(team_deployment token-probe '{"serviceAccountName": "evidence-probe", "automountServiceAccountToken": true}' "$bounded_resources")"
+# Controls: CIS-EKSAM-1.1.0 5.1.4
+team_image_case() {
+  local case_name=$1 name=$2 reason=$3 image=$4
+  dry_run_rejection "a Deployment with $case_name in a team namespace" \
+    "Policy restrict-team-image-repositories failed: CIS-EKSAM-1.1.0 5.1.4: Deployment $name uses an image $reason" \
+    "$(team_deployment "$name" '{"serviceAccountName": "evidence-probe"}' "$bounded_resources" '' "$image")" \
+    "${@:5}"
+}
+other_team_image=$(jq -er '.spec.containers[0].image' <<<"$identity_pod_json")
+# The image policies refuse an untagged digest too (`verifyDigest: true`, ADR 0012), and the API
+# server reports whichever webhook answers first, so either refusal demonstrates the control.
+untagged_image=${toolbox_image%@*}
+untagged_refusals=()
+for predicate in provenance sbom test-result vulnerability-scan; do
+  untagged_refusals+=("Policy require-team-image-$predicate failed: image $untagged_image does not have a digest")
+done
+team_image_case "an image without a digest" untagged-image-probe "without a sha256 digest" "$untagged_image" \
+  "${untagged_refusals[@]}"
+team_image_case "the other team's image" other-team-image-probe "outside the path of team storefront" "$other_team_image"
+team_image_case "an image from a disallowed registry" foreign-registry-image-probe "outside the path of team storefront" "$session_curl_image"
+dry_run_rejection "a Deployment with an image volume in a team namespace" "Policy disallow-image-volumes failed: CIS-EKSAM-1.1.0 5.1.4" \
+  "$(team_deployment image-volume-probe \
+    "$(jq -nc --arg image "$toolbox_image" '{serviceAccountName: "evidence-probe", volumes: [{name: "payload", image: {reference: $image}}]}')" \
+    "$bounded_resources")"
+unattested_image=$("$script_dir/unattested-image.sh" "$toolbox_image")
+dry_run_rejection "a Deployment with an image without attestations in a team namespace" "signed by publish-image.yml on main" \
+  "$(team_deployment unattested-image-probe '{"serviceAccountName": "evidence-probe"}' "$bounded_resources" '' "$unattested_image")"
+require_dry_runs
 
 # Pools are targeted by the `karpenter.sh/nodepool` label Auto Mode sets on every node
 # (automode/associate-workload.adoc).
@@ -674,100 +775,7 @@ dry_run_rejection "a Deployment without allowPrivilegeEscalation in the kube-ben
     }
   }
 }'
-# The API server validates each request against the ANP CRD first, which Auto Mode serves once the
-# network policy controller is on.
-# Controls: OWASP-K8S-2025 K07, OWASP-K8S-2025 K08
-anp_case() {
-  local case_name=$1 expected=$2 name=$3 peer=$4
-  dry_run_rejection "$case_name" "$expected" '{
-    "apiVersion": "networking.k8s.aws/v1alpha1", "kind": "ApplicationNetworkPolicy",
-    "metadata": {"name": "'"$name"'", "namespace": "storefront"},
-    "spec": {"podSelector": {}, "policyTypes": ["Egress"], "egress": [{"to": ['"$peer"']}]}
-  }'
-}
-anp_case "an ApplicationNetworkPolicy with an ipBlock in a team namespace" \
-  "Policy disallow-anp-ipblock failed: OWASP-K8S-2025 K07" anp-ipblock '{"ipBlock": {"cidr": "0.0.0.0/0"}}'
-# `*` and `*.com` are refused by the CRD's own OpenAPI pattern on domainNames, which wants at least
-# two labels after an optional `*.` (live, 2026-12-12: the API server answered `The
-# ApplicationNetworkPolicy "..." is invalid: spec.egress[0].to[0].domainNames[0]: Invalid value:
-# ...` and Kyverno never saw the request). So these two cases record the schema's rejection, not
-# Kyverno's message (restrict-anp-domain-names is defence in depth for them).
-anp_case "an ApplicationNetworkPolicy with the domain name * in a team namespace (rejected by the CRD schema)" \
-  'The ApplicationNetworkPolicy "anp-star" is invalid: spec.egress[0].to[0].domainNames[0]: Invalid value: "*"' anp-star '{"domainNames": ["*"]}'
-anp_case "an ApplicationNetworkPolicy with the domain name *.com in a team namespace (rejected by the CRD schema)" \
-  'The ApplicationNetworkPolicy "anp-star-com" is invalid: spec.egress[0].to[0].domainNames[0]: Invalid value: "*.com"' anp-star-com '{"domainNames": ["*.com"]}'
-anp_case "an ApplicationNetworkPolicy with *.amazonaws.com in a team namespace" \
-  "Policy restrict-anp-aws-endpoints failed: OWASP-K8S-2025 K08" anp-aws-wildcard '{"domainNames": ["*.amazonaws.com"]}'
-anp_case "an ApplicationNetworkPolicy with an AWS host and no Pod Identity opt-in in a team namespace" \
-  "Policy restrict-anp-aws-endpoints failed: OWASP-K8S-2025 K08" anp-aws-host '{"domainNames": ["dynamodb.eu-central-1.amazonaws.com"]}'
-anp_case "an ApplicationNetworkPolicy named platform-egress in a team namespace" \
-  "Policy disallow-anp-platform-name failed: OWASP-K8S-2025 K07" platform-egress '{"domainNames": ["api.example.com"]}'
-# A Deployment, not a Pod: the ServiceAccount plugin refuses a Pod whose ServiceAccount does not
-# exist before any webhook runs, and autogen carries the rules to the Deployment. Each manifest
-# satisfies every other rule, so only the named one rejects it.
-#
-# Controls: OWASP-K8S-2025 K01, OWASP-K8S-2025 K07, CIS-EKSAM-1.1.0 4.1.5, CIS-EKSAM-1.1.0 4.1.6
-team_deployment() {
-  local labels=${4:-} image=${5:-$toolbox_image}
-  [[ -n "$labels" ]] || labels='{}'
-  jq -nc --arg name "$1" --argjson pod "$2" --argjson resources "$3" --argjson labels "$labels" --arg image "$image" '{
-    apiVersion: "apps/v1", kind: "Deployment",
-    metadata: {name: $name, namespace: "storefront"},
-    spec: {replicas: 1, selector: {matchLabels: {app: $name}}, template: {
-      metadata: {labels: ({app: $name} + $labels)},
-      spec: ({
-        securityContext: {runAsNonRoot: true, runAsUser: 65535, seccompProfile: {type: "RuntimeDefault"}},
-        containers: [{name: "app", image: $image,
-          securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: ["ALL"]}}} + $resources]
-      } + $pod)}}}'
-}
-bounded_resources='{"resources": {"requests": {"cpu": "10m", "memory": "16Mi"}, "limits": {"memory": "16Mi"}}}'
-# A bare Pod without resources is rejected by the team LimitRange before Kyverno (live, #151).
-# Controls: OWASP-K8S-2025 K07
-dry_run_rejection "a Deployment that opts out of the mesh in a team namespace" "Policy disallow-mesh-opt-out failed: OWASP-K8S-2025 K07" \
-  "$(team_deployment mesh-opt-out '{"serviceAccountName": "evidence-probe"}' "$bounded_resources" '{"istio.io/dataplane-mode": "none"}')"
-# Controls: OWASP-K8S-2025 K07
-dry_run_rejection "a Certificate from the ingress-ca issuer in a team namespace" "Policy restrict-ingress-ca-issuer failed: OWASP-K8S-2025 K07" '{
-  "apiVersion": "cert-manager.io/v1", "kind": "Certificate",
-  "metadata": {"name": "storefront-listener", "namespace": "storefront"},
-  "spec": {"secretName": "storefront-listener", "dnsNames": ["storefront.example.com"],
-           "issuerRef": {"group": "cert-manager.io", "kind": "ClusterIssuer", "name": "ingress-ca"}}
-}'
-dry_run_rejection "a Deployment without requests in a team namespace" "Policy require-team-pod-resources failed: OWASP-K8S-2025 K01" \
-  "$(team_deployment no-requests-probe '{"serviceAccountName": "evidence-probe"}' '{}')"
-dry_run_rejection "a Deployment on the default ServiceAccount in a team namespace" "Policy disallow-team-default-service-account failed: CIS-EKSAM-1.1.0 4.1.5" \
-  "$(team_deployment default-sa-probe '{}' "$bounded_resources")"
-dry_run_rejection "a Deployment tolerating the platform taint in a team namespace" "Policy disallow-team-platform-pool failed: OWASP-K8S-2025 K07" \
-  "$(team_deployment platform-toleration-probe '{"serviceAccountName": "evidence-probe", "tolerations": [{"key": "k8s-hardening-test/pool", "operator": "Equal", "value": "platform", "effect": "NoSchedule"}]}' "$bounded_resources")"
-dry_run_rejection "a Deployment setting automountServiceAccountToken itself in a team namespace" "Policy disallow-team-pod-token-mount failed: CIS-EKSAM-1.1.0 4.1.6" \
-  "$(team_deployment token-probe '{"serviceAccountName": "evidence-probe", "automountServiceAccountToken": true}' "$bounded_resources")"
-# Controls: CIS-EKSAM-1.1.0 5.1.4
-team_image_case() {
-  local case_name=$1 name=$2 reason=$3 image=$4
-  dry_run_rejection "a Deployment with $case_name in a team namespace" \
-    "Policy restrict-team-image-repositories failed: CIS-EKSAM-1.1.0 5.1.4: Deployment $name uses an image $reason" \
-    "$(team_deployment "$name" '{"serviceAccountName": "evidence-probe"}' "$bounded_resources" '' "$image")" \
-    "${@:5}"
-}
-other_team_image=$(jq -er '.spec.containers[0].image' <<<"$identity_pod_json")
-# The image policies refuse an untagged digest too (`verifyDigest: true`, ADR 0012), and the API
-# server reports whichever webhook answers first, so either refusal demonstrates the control.
-untagged_image=${toolbox_image%@*}
-untagged_refusals=()
-for predicate in provenance sbom test-result vulnerability-scan; do
-  untagged_refusals+=("Policy require-team-image-$predicate failed: image $untagged_image does not have a digest")
-done
-team_image_case "an image without a digest" untagged-image-probe "without a sha256 digest" "$untagged_image" \
-  "${untagged_refusals[@]}"
-team_image_case "the other team's image" other-team-image-probe "outside the path of team storefront" "$other_team_image"
-team_image_case "an image from a disallowed registry" foreign-registry-image-probe "outside the path of team storefront" "$session_curl_image"
-dry_run_rejection "a Deployment with an image volume in a team namespace" "Policy disallow-image-volumes failed: CIS-EKSAM-1.1.0 5.1.4" \
-  "$(team_deployment image-volume-probe \
-    "$(jq -nc --arg image "$toolbox_image" '{serviceAccountName: "evidence-probe", volumes: [{name: "payload", image: {reference: $image}}]}')" \
-    "$bounded_resources")"
-unattested_image=$("$script_dir/unattested-image.sh" "$toolbox_image")
-dry_run_rejection "a Deployment with an image without attestations in a team namespace" "signed by publish-image.yml on main" \
-  "$(team_deployment unattested-image-probe '{"serviceAccountName": "evidence-probe"}' "$bounded_resources" '' "$unattested_image")"
+require_dry_runs
 jq -s 'sort_by(.case)' <<<"${dry_run_cases[*]}" | evidence_write kyverno/dry-run-rejections.json
 
 # `kubectl logs` merges kube-bench's stderr into its stdout, so warnings can come before the
