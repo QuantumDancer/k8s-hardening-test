@@ -45,3 +45,9 @@ recordings() { find "$FIXTURES" -type f -name '*.json' | sort; }
     "$BATS_TEST_DIRNAME/../scripts/confidentiality-scan.sh" "$values" "a fixture" <"$file" || return 1
   done < <(find "$FIXTURES" -type f -print0)
 }
+
+@test "every recording has a row in the README that names it in full, and every row a recording" {
+  diff <(cd "$FIXTURES" && find . -mindepth 2 -type f -printf '%P\n' | sort) \
+    <(awk -F'|' '/^## Recordings$/ { on = 1 }
+      on && /^\| \140/ { n = split($2, name, "\140"); for (i = 2; i <= n; i += 2) print name[i] }' "$FIXTURES/README.md" | sort)
+}
