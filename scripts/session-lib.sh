@@ -431,7 +431,7 @@ session_resource_budget_seconds() {
 # for: a kubectl it had started through a process substitution outlived a kill of the watcher
 # alone (#120).
 session_run_watched() {
-  local mode=$1 directory=$2 state watcher status=0
+  local mode=$1 directory=$2 state watcher tries status=0
   shift 2
   state=$(mktemp -d)
   : >"$state/terragrunt.log"
@@ -447,7 +447,11 @@ session_run_watched() {
   bash -c 'echo $$ >"$1"; cd "$2" && shift 2 && exec "$@"' _ "$state/terragrunt.pid" "$directory" "$@" 2>&1 | tee "$state/terragrunt.log" || status=$?
   kill -- "-$watcher" 2>/dev/null || true
   wait "$watcher" 2>/dev/null || true
-  while kill -0 -- "-$watcher" 2>/dev/null; do sleep 0.05; done
+  for ((tries = 0; tries < 100; tries++)); do
+    kill -0 -- "-$watcher" 2>/dev/null || break
+    sleep 0.05
+  done
+  kill -KILL -- "-$watcher" 2>/dev/null || true
   if [[ -s "$state/fatal" ]]; then
     session_watch_fatal=$(<"$state/fatal")
     status=1

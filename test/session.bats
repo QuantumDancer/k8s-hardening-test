@@ -87,7 +87,8 @@ case "$1 $2" in
     printf '%s\n' "$*" >>"$SSO_CALLS"
     if [[ " $* " == *" --query Account "* ]]; then
       [[ -z "${STUB_ACCOUNT_FAIL:-}" ]] || exit 255
-      # Spelled in pieces so that this file passes the confidentiality hooks.
+      # Stub, not recorded: a real answer is an account ID. Spelled in pieces so that this file
+      # passes the confidentiality hooks.
       echo "1111""2222""3333"
       exit 0
     fi
@@ -371,6 +372,8 @@ write_token() {
 }
 
 call() { cat "$TERRAGRUNT_CALLS"; }
+
+STOP_KUBECTL_CALLS=$'config current-context\nconfig unset current-context\nconfig delete-context k8sht\nconfig delete-user k8sht'
 
 assert_kubectl_calls() {
   local calls
@@ -702,7 +705,7 @@ validatingwebhookconfiguration.admissionregistration.k8s.io/aws-load-balancer-we
   echo "$output"
   ((status == 0))
   [[ "$(cat "$ORDER_CALLS")" == "destroy" ]]
-  assert_kubectl_calls $'config current-context\nconfig unset current-context\nconfig delete-context k8sht\nconfig delete-user k8sht'
+  assert_kubectl_calls "$STOP_KUBECTL_CALLS"
 }
 
 # Flux deletes only what a Kustomization owns once it is told to wait for the removal: the default
@@ -773,14 +776,14 @@ LAYERS_READY='{"items":[
 @test "a successful stop removes the kubeconfig context and user that start made" {
   run "$STOP"
   ((status == 0))
-  assert_kubectl_calls $'config current-context\nconfig unset current-context\nconfig delete-context k8sht\nconfig delete-user k8sht'
+  assert_kubectl_calls "$STOP_KUBECTL_CALLS"
 }
 
 @test "a watcher that looks during the destroy leaves the stop's own kubectl calls as they are" {
   STUB_AWAIT_WATCHER=1 run "$STOP"
   ((status == 0))
   [[ -s "$WATCHER_CALLS" ]]
-  assert_kubectl_calls $'config current-context\nconfig unset current-context\nconfig delete-context k8sht\nconfig delete-user k8sht'
+  assert_kubectl_calls "$STOP_KUBECTL_CALLS"
 }
 
 @test "a successful stop leaves another active context alone" {
@@ -1018,7 +1021,7 @@ kubeconfig_with_profile() {
   STUB_CLUSTERS='["k8sht"]' STUB_CAPABILITY_FAIL=1 run "$STATUS"
   echo "$output"
   ((status == 0))
-  grep -qx "Argo CD capability: unknown, the read failed" <<<"$output"
+  grep -q "^Argo CD capability: unknown, the read failed; read the issues with: aws eks describe-capability " <<<"$output"
 }
 
 @test "status reads no capability without a running cluster" {

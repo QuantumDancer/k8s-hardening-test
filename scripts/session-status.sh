@@ -19,22 +19,22 @@ exec {images_report}< <(if report=$(session_image_check); then echo "$report"; e
 # `PendingConfirmation` in place of the ARN: AWS SDK code library, ListSubscriptions sample output.
 # The topic name and the Regions are those of infra/modules/alerts; change them together.
 alert_subscriptions() {
-  local account region state error runbook='docs/account-bootstrap.md, step 4'
+  local account region fd answer state runbook='docs/account-bootstrap.md, step 4'
   local -a regions=("$session_region" us-east-1) reads=()
   account=$(aws sts get-caller-identity --profile k8sht-sandbox --query Account --output text 2>/dev/null) || account=''
   for region in "${regions[@]}"; do
-    exec {state}< <(
+    exec {fd}< <(
       [[ -n "$account" ]] || exit 0
-      if error=$(aws sns list-subscriptions-by-topic --topic-arn "arn:aws:sns:$region:$account:k8sht-alerts" \
+      if answer=$(aws sns list-subscriptions-by-topic --topic-arn "arn:aws:sns:$region:$account:k8sht-alerts" \
         --profile k8sht-sandbox --region "$region" --output json 2>&1); then
         jq -r '[.Subscriptions[] | select(.Protocol == "email") | .SubscriptionArn]
           | if any(startswith("arn:")) then "confirmed"
-            elif any(. == "PendingConfirmation") then "pending" else "missing" end' <<<"$error"
-      elif [[ "$error" == *"(NotFound)"* ]]; then
+            elif any(. == "PendingConfirmation") then "pending" else "missing" end' <<<"$answer"
+      elif [[ "$answer" == *"(NotFound)"* ]]; then
         echo missing
       fi
     )
-    reads+=("$state")
+    reads+=("$fd")
   done
   for n in "${!regions[@]}"; do
     case $(cat <&"${reads[n]}") in
@@ -104,9 +104,9 @@ if [[ "$cluster_up" == true ]]; then
   if ! capability=$("${capability_read[@]}" --output json 2>/dev/null |
     jq -er '.capability | .status + ([.health.issues[]?.code] | if . == [] then "" else " (\(join(", ")))" end)'); then
     capability='unknown, the read failed'
-  elif [[ "$capability" != ACTIVE ]]; then
-    capability+="; read the issues with: ${capability_read[*]} --query capability.health"
   fi
+  [[ "$capability" == ACTIVE ]] ||
+    capability+="; read the issues with: ${capability_read[*]} --query capability.health"
   echo "Argo CD capability: $capability"
 fi
 

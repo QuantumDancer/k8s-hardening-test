@@ -559,8 +559,8 @@ setup_file() { share_default_run; }
   [[ "$(cat "$capability")" != *"$IT_GROUP"* && "$(cat "$capability")" != *"$LEAD_GROUP"* && "$(cat "$capability")" != *associatedAt* ]]
 }
 
-# Stub, not recorded: no run has kept a DEGRADED answer, and none can be asked for; capture one when
-# a session shows it. Shape: botocore 2.44.1 (CapabilityStatus, CapabilityHealth, CapabilityIssue).
+# Stub, not recorded: no run has kept a DEGRADED or UPDATING answer, and none can be asked for; capture
+# one when a session shows it. The next two tests use it. Shape: botocore 2.44.1 (CapabilityStatus, CapabilityHealth, CapabilityIssue).
 @test "a DEGRADED Argo CD capability fails the run, naming its health issue, and writes no export for it" {
   jq '.capability.status = "DEGRADED"
     | .capability.health = {issues: [{code: "AccessDenied", message: "example denial on the argocd namespace"}]}' \
