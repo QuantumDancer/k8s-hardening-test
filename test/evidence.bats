@@ -1490,3 +1490,41 @@ require-team-image-vulnerability-scan pass" ]]
   [[ $output == *"has not passed require-team-image-sbom"* ]]
   [ ! -e "$REPO/evidence/kyverno/team-image-attestations.json" ]
 }
+
+add_unreported_policy() {
+  jq --argjson rules "$1" --argjson selector "${2:-null}" --argjson background "${3:-true}" \
+    '.items += [{metadata: {name: "restrict-ingress-ca-issuer"}, spec: {evaluation: {background: {enabled: $background}},
+      matchConstraints: ({resourceRules: $rules} + if $selector then {namespaceSelector: $selector} else {} end)}}]' \
+    "$CANNED/policies.json" >"$CANNED/policies.tmp" && mv "$CANNED/policies.tmp" "$CANNED/policies.json"
+}
+
+CERTIFICATE_RULES='[{"apiGroups": ["cert-manager.io"], "resources": ["certificates", "certificaterequests"]}]'
+
+@test "a policy that matches objects of the cluster and has no background result fails the run, named" {
+  add_unreported_policy "$CERTIFICATE_RULES" \
+    '{"matchExpressions": [{"key": "kubernetes.io/metadata.name", "operator": "NotIn", "values": ["kube-system"]}]}'
+  run "$UNREDACTED"
+  ((status != 0))
+  [[ $output == *"no background result"*"restrict-ingress-ca-issuer"* ]]
+}
+
+@test "a policy without a background result passes the run when the cluster holds nothing it matches, or its scans are off" {
+  add_unreported_policy "$CERTIFICATE_RULES" \
+    '{"matchExpressions": [{"key": "k8s-hardening-test/namespace-type", "operator": "In", "values": ["absent"]}]}'
+  add_unreported_policy "$CERTIFICATE_RULES" null false
+  add_unreported_policy '[{"apiGroups": [""], "resources": ["namespaces"]}]' \
+    '{"matchLabels": {"k8s-hardening-test/namespace-type": "absent"}}'
+  # Past Linux's 128 KiB cap on one argument, which a live cluster's reports exceed.
+  jq '.items[0].results[0].message = ("x" * 200000)' "$CANNED/policy-reports.json" >"$CANNED/policy-reports.tmp" &&
+    mv "$CANNED/policy-reports.tmp" "$CANNED/policy-reports.json"
+  run "$UNREDACTED"
+  ((status == 0))
+}
+
+@test "a Namespace policy selects by the Namespace's own labels" {
+  add_unreported_policy '[{"apiGroups": [""], "resources": ["namespaces"]}]' \
+    '{"matchLabels": {"k8s-hardening-test/namespace-type": "team"}}'
+  run "$UNREDACTED"
+  ((status != 0))
+  [[ $output == *"no background result"*"restrict-ingress-ca-issuer"* ]]
+}

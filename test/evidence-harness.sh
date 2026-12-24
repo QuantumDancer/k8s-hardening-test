@@ -208,6 +208,7 @@ STUB
   canned_payments
   canned_webhooks
   canned_policy_reports
+  canned_background_policies
   canned_rejection
   canned_network_policy
   canned_cloudflare
@@ -282,6 +283,8 @@ case "$1" in
       nodeclasses.eks.amazonaws.com) cat "$CANNED/nodeclasses.json" ;;
       nodepools.karpenter.sh) cat "$CANNED/nodepools.json" ;;
       validatingwebhookconfigurations) cat "$CANNED/webhooks.json" ;;
+      validatingpolicies.policies.kyverno.io,imagevalidatingpolicies.policies.kyverno.io) cat "$CANNED/policies.json" ;;
+      certificaterequests.cert-manager.io) cat "$CANNED/certificaterequests.json" ;;
       applications.argoproj.io) cat "$CANNED/applications.json" ;;
       appprojects.argoproj.io) cat "$CANNED/appprojects.json" ;;
       configmap) cat "$CANNED/flux-runtime-info.json" ;;
@@ -676,6 +679,19 @@ JSON
   reports=$(jq --slurpfile recorded <(fixture kubectl/policyreport-payments-pod.json) '.items += $recorded[0].items' \
     "$CANNED/policy-reports.json")
   printf '%s\n' "$reports" >"$CANNED/policy-reports.json"
+}
+
+# Stub, not recorded: only the fields the run reads; canned_policy_reports covers every policy here.
+canned_background_policies() {
+  jq -n '{apiVersion: "v1", kind: "List", items: [
+    ("disallow-node-exposing-services" | {metadata: {name: .},
+      spec: {matchConstraints: {resourceRules: [{apiGroups: [""], resources: ["services"]}]}}}),
+    ("provenance", "sbom", "test-result", "vulnerability-scan" | {metadata: {name: "require-team-image-\(.)"},
+      spec: {evaluation: {background: {enabled: true}}, matchConstraints: {
+        namespaceSelector: {matchLabels: {"k8s-hardening-test/namespace-type": "team"}},
+        resourceRules: [{apiGroups: [""], resources: ["pods", "pods/ephemeralcontainers"]}]}}})
+  ]}' >"$CANNED/policies.json"
+  echo '{"apiVersion": "v1", "kind": "List", "items": []}' >"$CANNED/certificaterequests.json"
 }
 
 # Recordings: each case's message as `kubectl apply --dry-run=server` printed it (fixtures README).

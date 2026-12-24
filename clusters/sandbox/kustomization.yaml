@@ -3,6 +3,7 @@ kind: Kustomization
 resources:
   - flux.yaml
   - access.yaml
+  - cert-manager-crds.yaml
   - kyverno.yaml
   - policies.yaml
   - platform-services.yaml

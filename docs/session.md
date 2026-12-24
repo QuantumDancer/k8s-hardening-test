@@ -133,8 +133,8 @@ and fails naming it otherwise; the other layers' states are printed, not waited 
 `stop.sh` removes the `flux` unit from state instead of destroying it. While the cluster is up and
 the `k8sht` context exists, it also has Flux remove the platform layers first (ADR 0007): it
 suspends the `flux` layer, the `FluxInstance` and the root `flux-system` Kustomization, then
-deletes the `ingress`, `tenant-apps`, `tenants`, `mesh`, `platform-services`, `policies` and
-`kyverno` Kustomizations in reverse `dependsOn` order (`tenant-apps` before `tenants`, so that the
+deletes the `ingress`, `tenant-apps`, `tenants`, `mesh`, `platform-services`, `policies`,
+`kyverno` and `cert-manager-crds` Kustomizations in reverse `dependsOn` order (`tenant-apps` before `tenants`, so that the
 Applications' finalizers empty the team namespaces while their AppProjects exist), each
 waiting until what it applied is gone. Otherwise a PodDisruptionBudget such as Kyverno's would
 block the nodes' drain once the NodePools are gone, and the NodeClass destroy would time out. A
@@ -453,7 +453,7 @@ gh workflow run publish.yml --ref <branch>
 ```
 
 Dispatch only when a session will sync that branch, never on every push: most pushes never reach
-a session, and each run takes CI time and leaves its tags in the package. The run checks the
+a session, and each run takes CI time and adds versions to the packages. The run checks the
 commit with `mise run check`, then pushes `clusters/` and `platform/` to
 `ghcr.io/quantumdancer/k8s-hardening-test-manifests` with the commit recorded as the revision,
 signs the digest with cosign keyless, and tags it `sha-<commit>` and with the branch name, `/`
@@ -494,6 +494,20 @@ DOCKER_CONFIG=$(mktemp -d) flux list artifacts oci://ghcr.io/quantumdancer/k8s-h
 ```
 
 `start.sh` refuses until both packages are public and current.
+
+**Old versions are pruned.** After publishing from `main`, the workflow's `prune` job deletes from
+these three packages every digest older than 14 days that has no tag but `sha-<commit>`, together
+with its signature (`scripts/prune-artifacts.sh`, ADR 0008). A branch tag's digest stays, also
+after its branch is deleted. List what would go, without deleting, from the workstation (needs
+`read:packages`; a few minutes) or from a dispatch on any branch:
+
+```sh
+mise exec -- scripts/prune-artifacts.sh
+gh workflow run publish.yml --ref <branch> -f prune-dry-run=true
+```
+
+The job deletes with the job token, so the repository needs the Admin role on each package
+(package settings, Manage Actions access).
 
 **Team images** are published from `main` only, never for a work branch: a push that changes an
 image's source (`teams/images.json`) builds, tests and scans it in `.github/workflows/image.yml`,

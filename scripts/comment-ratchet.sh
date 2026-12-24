@@ -73,7 +73,8 @@ done < <(rename_diffs || true)
 while IFS= read -r -d '' file; do
   case "$file" in
   *.md | *.json | *.lock.hcl | mise.lock | .comment-baseline | test/fixtures/* | evidence/* | \
-    platform/platform-services/gateway-api/standard-install.yaml) continue ;;
+    platform/platform-services/gateway-api/standard-install.yaml | \
+    platform/cert-manager-crds/cert-manager.crds.yaml) continue ;;
   esac
   [[ -f "$root/$file" && ! -L "$root/$file" ]] || continue
   n=$(count_prose "$root/$file")
