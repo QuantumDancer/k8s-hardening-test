@@ -313,6 +313,12 @@ write_token() {
 
 call() { cat "$TERRAGRUNT_CALLS"; }
 
+assert_kubectl_calls() {
+  local calls
+  calls=$(cat "$KUBECTL_CALLS")
+  [[ "$calls" == "$1" ]] || { printf 'kubectl calls:\n%s\n' "$calls" >&2 && return 1; }
+}
+
 assert_refused() {
   ((status != 0))
   [[ "$output" == *"aws sso login --profile k8sht-sandbox"* ]]
@@ -637,7 +643,7 @@ validatingwebhookconfiguration.admissionregistration.k8s.io/aws-load-balancer-we
   echo "$output"
   ((status == 0))
   [[ "$(cat "$ORDER_CALLS")" == "destroy" ]]
-  [[ "$(cat "$KUBECTL_CALLS")" == $'config current-context\nconfig unset current-context\nconfig delete-context k8sht\nconfig delete-user k8sht' ]]
+  assert_kubectl_calls $'config current-context\nconfig unset current-context\nconfig delete-context k8sht\nconfig delete-user k8sht'
 }
 
 # Flux deletes only what a Kustomization owns once it is told to wait for the removal: the default
@@ -708,7 +714,7 @@ LAYERS_READY='{"items":[
 @test "a successful stop removes the kubeconfig context and user that start made" {
   run "$STOP"
   ((status == 0))
-  [[ "$(cat "$KUBECTL_CALLS")" == $'config current-context\nconfig unset current-context\nconfig delete-context k8sht\nconfig delete-user k8sht' ]]
+  assert_kubectl_calls $'config current-context\nconfig unset current-context\nconfig delete-context k8sht\nconfig delete-user k8sht'
 }
 
 @test "a successful stop leaves another active context alone" {
@@ -725,7 +731,7 @@ LAYERS_READY='{"items":[
 @test "a failed destroy leaves the kubeconfig context in place" {
   STUB_TERRAGRUNT_EXIT=1 run "$STOP"
   ((status != 0))
-  [[ ! -s "$KUBECTL_CALLS" ]]
+  assert_kubectl_calls ''
 }
 
 @test "a failed start exits non-zero and advises re-running start or running stop" {
