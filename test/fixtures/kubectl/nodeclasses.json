@@ -1,0 +1,296 @@
+{
+    "apiVersion": "v1",
+    "items": [
+        {
+            "apiVersion": "eks.amazonaws.com/v1",
+            "kind": "NodeClass",
+            "metadata": {
+                "annotations": {
+                    "eks.amazonaws.com/nodeclass-hash": "3937767678152592856",
+                    "eks.amazonaws.com/nodeclass-hash-version": "v2"
+                },
+                "creationTimestamp": "2026-12-24T13:23:09Z",
+                "finalizers": [
+                    "eks.amazonaws.com/termination"
+                ],
+                "generation": 1,
+                "labels": {
+                    "app.kubernetes.io/managed-by": "eks"
+                },
+                "name": "default",
+                "resourceVersion": "9227",
+                "uid": "f8aa617c-329f-4d57-8abd-baa012f85d5f"
+            },
+            "spec": {
+                "ephemeralStorage": {
+                    "iops": 3000,
+                    "size": "80Gi",
+                    "throughput": 125
+                },
+                "networkPolicy": "DefaultAllow",
+                "networkPolicyEventLogs": "Disabled",
+                "role": "k8sht-session/k8sht-eks-node",
+                "securityGroupSelectorTerms": [
+                    {
+                        "id": "sg-0182fbe4c589d7d8b"
+                    }
+                ],
+                "snatPolicy": "Random",
+                "subnetSelectorTerms": [
+                    {
+                        "id": "subnet-065b71a3f422086e0"
+                    },
+                    {
+                        "id": "subnet-007364871e4848b31"
+                    }
+                ]
+            },
+            "status": {
+                "conditions": [
+                    {
+                        "lastTransitionTime": "2026-12-24T13:23:30Z",
+                        "message": "",
+                        "observedGeneration": 1,
+                        "reason": "SubnetsReady",
+                        "status": "True",
+                        "type": "SubnetsReady"
+                    },
+                    {
+                        "lastTransitionTime": "2026-12-24T13:23:31Z",
+                        "message": "",
+                        "observedGeneration": 1,
+                        "reason": "SecurityGroupsReady",
+                        "status": "True",
+                        "type": "SecurityGroupsReady"
+                    },
+                    {
+                        "lastTransitionTime": "2026-12-24T13:23:31Z",
+                        "message": "",
+                        "observedGeneration": 1,
+                        "reason": "PodSubnetsReady",
+                        "status": "True",
+                        "type": "PodSubnetsReady"
+                    },
+                    {
+                        "lastTransitionTime": "2026-12-24T13:23:31Z",
+                        "message": "",
+                        "observedGeneration": 1,
+                        "reason": "PodSecurityGroupsReady",
+                        "status": "True",
+                        "type": "PodSecurityGroupsReady"
+                    },
+                    {
+                        "lastTransitionTime": "2026-12-24T13:23:32Z",
+                        "message": "",
+                        "observedGeneration": 1,
+                        "reason": "InstanceProfileReady",
+                        "status": "True",
+                        "type": "InstanceProfileReady"
+                    },
+                    {
+                        "lastTransitionTime": "2026-12-24T13:23:32Z",
+                        "message": "",
+                        "observedGeneration": 1,
+                        "reason": "CapacityReservationsReady",
+                        "status": "True",
+                        "type": "CapacityReservationsReady"
+                    },
+                    {
+                        "lastTransitionTime": "2026-12-24T13:23:32Z",
+                        "message": "",
+                        "observedGeneration": 1,
+                        "reason": "PlacementGroupReady",
+                        "status": "True",
+                        "type": "PlacementGroupReady"
+                    },
+                    {
+                        "lastTransitionTime": "2026-12-24T13:23:41Z",
+                        "message": "",
+                        "observedGeneration": 1,
+                        "reason": "ValidationSucceeded",
+                        "status": "True",
+                        "type": "ValidationSucceeded"
+                    },
+                    {
+                        "lastTransitionTime": "2026-12-24T13:23:41Z",
+                        "message": "",
+                        "observedGeneration": 1,
+                        "reason": "Ready",
+                        "status": "True",
+                        "type": "Ready"
+                    }
+                ],
+                "instanceProfile": "eks-eu-central-1-k8sht-5255444182501695753",
+                "securityGroups": [
+                    {
+                        "id": "sg-0182fbe4c589d7d8b",
+                        "name": "eks-cluster-sg-k8sht-100598898"
+                    }
+                ],
+                "subnets": [
+                    {
+                        "id": "subnet-065b71a3f422086e0",
+                        "zone": "eu-central-1b",
+                        "zoneID": "euc1-az3"
+                    },
+                    {
+                        "id": "subnet-007364871e4848b31",
+                        "zone": "eu-central-1a",
+                        "zoneID": "euc1-az2"
+                    }
+                ]
+            }
+        },
+        {
+            "apiVersion": "eks.amazonaws.com/v1",
+            "kind": "NodeClass",
+            "metadata": {
+                "annotations": {
+                    "eks.amazonaws.com/nodeclass-hash": "15155726082777694368",
+                    "eks.amazonaws.com/nodeclass-hash-version": "v2"
+                },
+                "creationTimestamp": "2026-12-24T13:25:15Z",
+                "finalizers": [
+                    "eks.amazonaws.com/termination"
+                ],
+                "generation": 1,
+                "name": "k8sht",
+                "resourceVersion": "9226",
+                "uid": "2b5e2be7-97ff-424a-8c62-470b4a7210b8"
+            },
+            "spec": {
+                "advancedNetworking": {
+                    "associatePublicIPAddress": false,
+                    "enableV4Egress": true,
+                    "ipv4PrefixSize": "Auto"
+                },
+                "ephemeralStorage": {
+                    "iops": 3000,
+                    "kmsKeyID": "arn:aws:kms:eu-central-1:<sandbox-account-id>:key/a99f9c9e-1e27-4c06-8918-ff6d0bc81ee7",
+                    "size": "80Gi",
+                    "throughput": 125
+                },
+                "networkPolicy": "DefaultDeny",
+                "networkPolicyEventLogs": "Enabled",
+                "role": "k8sht-session/k8sht-eks-node",
+                "securityGroupSelectorTerms": [
+                    {
+                        "id": "sg-0182fbe4c589d7d8b"
+                    }
+                ],
+                "snatPolicy": "Random",
+                "subnetSelectorTerms": [
+                    {
+                        "id": "subnet-007364871e4848b31"
+                    },
+                    {
+                        "id": "subnet-065b71a3f422086e0"
+                    }
+                ],
+                "tags": {
+                    "project": "k8s-hardening-test",
+                    "unit": "sandbox/eu-central-1/node-pools"
+                }
+            },
+            "status": {
+                "conditions": [
+                    {
+                        "lastTransitionTime": "2026-12-24T13:25:15Z",
+                        "message": "",
+                        "observedGeneration": 1,
+                        "reason": "SubnetsReady",
+                        "status": "True",
+                        "type": "SubnetsReady"
+                    },
+                    {
+                        "lastTransitionTime": "2026-12-24T13:25:15Z",
+                        "message": "",
+                        "observedGeneration": 1,
+                        "reason": "SecurityGroupsReady",
+                        "status": "True",
+                        "type": "SecurityGroupsReady"
+                    },
+                    {
+                        "lastTransitionTime": "2026-12-24T13:25:15Z",
+                        "message": "",
+                        "observedGeneration": 1,
+                        "reason": "PodSubnetsReady",
+                        "status": "True",
+                        "type": "PodSubnetsReady"
+                    },
+                    {
+                        "lastTransitionTime": "2026-12-24T13:25:15Z",
+                        "message": "",
+                        "observedGeneration": 1,
+                        "reason": "PodSecurityGroupsReady",
+                        "status": "True",
+                        "type": "PodSecurityGroupsReady"
+                    },
+                    {
+                        "lastTransitionTime": "2026-12-24T13:25:16Z",
+                        "message": "",
+                        "observedGeneration": 1,
+                        "reason": "InstanceProfileReady",
+                        "status": "True",
+                        "type": "InstanceProfileReady"
+                    },
+                    {
+                        "lastTransitionTime": "2026-12-24T13:25:16Z",
+                        "message": "",
+                        "observedGeneration": 1,
+                        "reason": "CapacityReservationsReady",
+                        "status": "True",
+                        "type": "CapacityReservationsReady"
+                    },
+                    {
+                        "lastTransitionTime": "2026-12-24T13:25:16Z",
+                        "message": "",
+                        "observedGeneration": 1,
+                        "reason": "PlacementGroupReady",
+                        "status": "True",
+                        "type": "PlacementGroupReady"
+                    },
+                    {
+                        "lastTransitionTime": "2026-12-24T13:25:27Z",
+                        "message": "",
+                        "observedGeneration": 1,
+                        "reason": "ValidationSucceeded",
+                        "status": "True",
+                        "type": "ValidationSucceeded"
+                    },
+                    {
+                        "lastTransitionTime": "2026-12-24T13:25:27Z",
+                        "message": "",
+                        "observedGeneration": 1,
+                        "reason": "Ready",
+                        "status": "True",
+                        "type": "Ready"
+                    }
+                ],
+                "instanceProfile": "eks-eu-central-1-k8sht-7270762134986560768",
+                "securityGroups": [
+                    {
+                        "id": "sg-0182fbe4c589d7d8b",
+                        "name": "eks-cluster-sg-k8sht-100598898"
+                    }
+                ],
+                "subnets": [
+                    {
+                        "id": "subnet-065b71a3f422086e0",
+                        "zone": "eu-central-1b",
+                        "zoneID": "euc1-az3"
+                    },
+                    {
+                        "id": "subnet-007364871e4848b31",
+                        "zone": "eu-central-1a",
+                        "zoneID": "euc1-az2"
+                    }
+                ]
+            }
+        }
+    ],
+    "kind": "List",
+    "metadata": {
+        "resourceVersion": ""
+    }
+}

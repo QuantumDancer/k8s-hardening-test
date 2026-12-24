@@ -1,0 +1,1 @@
+aws-cli/2.44.1 Python/3.14.10 Linux/7.3.10-300.fc45.x86_64 exe/x86_64.fedora.45

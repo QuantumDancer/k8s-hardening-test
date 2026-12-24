@@ -273,6 +273,37 @@
         }
       },
       {
+        "name": "vpol.validate.kyverno.svc-fail-7a0728cf",
+        "failurePolicy": "Fail",
+        "namespaceSelector": {
+          "matchExpressions": [
+            {
+              "key": "kubernetes.io/metadata.name",
+              "operator": "In",
+              "values": [
+                "istio-system"
+              ]
+            },
+            {
+              "key": "kubernetes.io/metadata.name",
+              "operator": "NotIn",
+              "values": [
+                "kube-system",
+                "flux-system",
+                "kyverno"
+              ]
+            },
+            {
+              "key": "kubernetes.io/metadata.name",
+              "operator": "NotIn",
+              "values": [
+                "kyverno"
+              ]
+            }
+          ]
+        }
+      },
+      {
         "name": "vpol.validate.kyverno.svc-fail-7ddc4899",
         "failurePolicy": "Fail",
         "namespaceSelector": {

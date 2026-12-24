@@ -1,0 +1,26 @@
+{
+    "associatedAccessPolicies": [
+        {
+            "policyArn": "arn:aws:eks::aws:cluster-access-policy/AmazonEKSArgoCDClusterPolicy",
+            "accessScope": {
+                "type": "cluster",
+                "namespaces": []
+            },
+            "associatedAt": "2026-12-24T14:25:48.870000+01:00",
+            "modifiedAt": "2026-12-24T14:25:48.870000+01:00"
+        },
+        {
+            "policyArn": "arn:aws:eks::aws:cluster-access-policy/AmazonEKSArgoCDPolicy",
+            "accessScope": {
+                "type": "namespace",
+                "namespaces": [
+                    "argocd"
+                ]
+            },
+            "associatedAt": "2026-12-24T14:25:48.620000+01:00",
+            "modifiedAt": "2026-12-24T14:25:48.620000+01:00"
+        }
+    ],
+    "clusterName": "k8sht",
+    "principalArn": "arn:aws:iam::<sandbox-account-id>:role/k8sht-session/k8sht-argocd-capability"
+}

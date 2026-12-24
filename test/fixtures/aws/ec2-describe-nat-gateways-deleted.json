@@ -1,0 +1,40 @@
+{
+  "NatGateways": [
+    {
+      "CreateTime": "2026-12-24T13:13:57+00:00",
+      "DeleteTime": "2026-12-24T14:06:42+00:00",
+      "NatGatewayAddresses": [
+        {
+          "AllocationId": "eipalloc-070dca324c15899f6",
+          "NetworkInterfaceId": "eni-0df681a4cb6a8daa9",
+          "PrivateIp": "10.0.128.222",
+          "PublicIp": "203.0.113.50",
+          "AssociationId": "eipassoc-0e0ce8e3457ec2ae5",
+          "IsPrimary": true,
+          "Status": "succeeded"
+        }
+      ],
+      "NatGatewayId": "nat-0060f4f4e87898974",
+      "State": "deleted",
+      "SubnetId": "subnet-070ddc1980ffd89c3",
+      "VpcId": "vpc-091bb80a12a4a1d00",
+      "Tags": [
+        {
+          "Key": "project",
+          "Value": "k8s-hardening-test"
+        },
+        {
+          "Key": "unit",
+          "Value": "sandbox/eu-central-1/network"
+        },
+        {
+          "Key": "Name",
+          "Value": "k8sht-session"
+        }
+      ],
+      "ConnectivityType": "public",
+      "AvailabilityMode": "zonal",
+      "AttachedAppliances": []
+    }
+  ]
+}

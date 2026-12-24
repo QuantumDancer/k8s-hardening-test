@@ -1,7 +1,7 @@
 {
     "Reservations": [
         {
-            "ReservationId": "r-0b06cfcbb4fa00392",
+            "ReservationId": "r-0d95d9eeb66955fa4",
             "OwnerId": "<sandbox-account-id>",
             "RequesterId": "<account-id>",
             "Groups": [],
@@ -12,10 +12,10 @@
                         {
                             "DeviceName": "/dev/xvda",
                             "Ebs": {
-                                "AttachTime": "2026-12-24T10:14:53+00:00",
+                                "AttachTime": "2026-12-24T13:32:48+00:00",
                                 "DeleteOnTermination": true,
                                 "Status": "attached",
-                                "VolumeId": "vol-08eaf35de8c5aed14",
+                                "VolumeId": "vol-0c5e83596ebeb6945",
                                 "EbsCardIndex": 0,
                                 "TrimState": "disabled"
                             }
@@ -23,10 +23,10 @@
                         {
                             "DeviceName": "/dev/xvdb",
                             "Ebs": {
-                                "AttachTime": "2026-12-24T10:14:52.387000+00:00",
+                                "AttachTime": "2026-12-24T13:32:47.233000+00:00",
                                 "DeleteOnTermination": true,
                                 "Status": "attached",
-                                "VolumeId": "vol-0b559c89ee696e948",
+                                "VolumeId": "vol-020b8875df2794409",
                                 "EbsCardIndex": 0,
                                 "TrimState": "disabled"
                             }
@@ -37,15 +37,14 @@
                     "EnaSupport": true,
                     "Hypervisor": "xen",
                     "IamInstanceProfile": {
-                        "Arn": "arn:aws:iam::<sandbox-account-id>:instance-profile/eks/eu-central-1/k8sht/eks-eu-central-1-k8sht-412653263592686943",
+                        "Arn": "arn:aws:iam::<sandbox-account-id>:instance-profile/eks/eu-central-1/k8sht/eks-eu-central-1-k8sht-7270762134986560768",
                         "Id": "<instance-profile-unique-id>"
                     },
-                    "InstanceLifecycle": "spot",
                     "NetworkInterfaces": [
                         {
                             "Attachment": {
-                                "AttachTime": "2026-12-24T10:14:52+00:00",
-                                "AttachmentId": "eni-attach-049b9cea11662591e",
+                                "AttachTime": "2026-12-24T13:32:47+00:00",
+                                "AttachmentId": "eni-attach-0290a4866e735040c",
                                 "DeleteOnTermination": true,
                                 "DeviceIndex": 0,
                                 "Status": "attached",
@@ -54,31 +53,34 @@
                             "Description": "",
                             "Groups": [
                                 {
-                                    "GroupId": "sg-04a1c05572a24b77d",
+                                    "GroupId": "sg-0182fbe4c589d7d8b",
                                     "GroupName": "eks-cluster-sg-k8sht-100598898"
                                 }
                             ],
                             "Ipv6Addresses": [],
-                            "MacAddress": "02:ff:d5:18:16:83",
-                            "NetworkInterfaceId": "eni-06a0f3e0b50d911a0",
+                            "MacAddress": "02:ff:d6:9f:69:49",
+                            "NetworkInterfaceId": "eni-061ec4355dc8c9ba5",
                             "OwnerId": "<sandbox-account-id>",
-                            "PrivateDnsName": "ip-10-0-24-136.eu-central-1.compute.internal",
-                            "PrivateIpAddress": "10.0.24.136",
+                            "PrivateDnsName": "ip-10-0-1-6.eu-central-1.compute.internal",
+                            "PrivateIpAddress": "10.0.1.6",
                             "PrivateIpAddresses": [
                                 {
                                     "Primary": true,
-                                    "PrivateDnsName": "ip-10-0-24-136.eu-central-1.compute.internal",
-                                    "PrivateIpAddress": "10.0.24.136"
+                                    "PrivateDnsName": "ip-10-0-1-6.eu-central-1.compute.internal",
+                                    "PrivateIpAddress": "10.0.1.6"
                                 }
                             ],
                             "SourceDestCheck": true,
                             "Status": "in-use",
-                            "SubnetId": "subnet-0aba88882619ed018",
-                            "VpcId": "vpc-0256755792edfacc3",
+                            "SubnetId": "subnet-007364871e4848b31",
+                            "VpcId": "vpc-091bb80a12a4a1d00",
                             "InterfaceType": "interface",
                             "Ipv4Prefixes": [
                                 {
-                                    "Ipv4Prefix": "10.0.13.0/28"
+                                    "Ipv4Prefix": "10.0.33.64/28"
+                                },
+                                {
+                                    "Ipv4Prefix": "10.0.62.32/28"
                                 }
                             ],
                             "Ipv6Prefixes": [],
@@ -92,36 +94,15 @@
                     "RootDeviceType": "ebs",
                     "SecurityGroups": [
                         {
-                            "GroupId": "sg-04a1c05572a24b77d",
+                            "GroupId": "sg-0182fbe4c589d7d8b",
                             "GroupName": "eks-cluster-sg-k8sht-100598898"
                         }
                     ],
                     "SourceDestCheck": true,
-                    "SpotInstanceRequestId": "sir-ktjj79rh",
                     "Tags": [
-                        {
-                            "Key": "aws:ec2launchtemplate:version",
-                            "Value": "1"
-                        },
-                        {
-                            "Key": "eks:kubernetes-node-class-name",
-                            "Value": "k8sht"
-                        },
-                        {
-                            "Key": "eks:kubernetes-node-pool-name",
-                            "Value": "product"
-                        },
-                        {
-                            "Key": "aws:ec2:fleet-id",
-                            "Value": "fleet-26a41f0f-e835-6b94-2632-0400c0cf78d5"
-                        },
                         {
                             "Key": "aws:ec2:managed-launch",
                             "Value": "eks-auto"
-                        },
-                        {
-                            "Key": "aws:ec2launchtemplate:id",
-                            "Value": "lt-07a5504527935a855"
                         },
                         {
                             "Key": "kubernetes.io/cluster/k8sht",
@@ -132,16 +113,36 @@
                             "Value": "k8s-hardening-test"
                         },
                         {
+                            "Key": "eks:kubernetes-node-class-name",
+                            "Value": "k8sht"
+                        },
+                        {
+                            "Key": "eks:kubernetes-node-pool-name",
+                            "Value": "platform"
+                        },
+                        {
+                            "Key": "eks:eks-cluster-name",
+                            "Value": "k8sht"
+                        },
+                        {
                             "Key": "unit",
                             "Value": "sandbox/eu-central-1/node-pools"
+                        },
+                        {
+                            "Key": "aws:ec2:fleet-id",
+                            "Value": "fleet-a61f3e05-382c-6436-0638-8d029af5f42a"
                         },
                         {
                             "Key": "aws:eks:cluster-name",
                             "Value": "k8sht"
                         },
                         {
-                            "Key": "eks:eks-cluster-name",
-                            "Value": "k8sht"
+                            "Key": "aws:ec2launchtemplate:version",
+                            "Value": "1"
+                        },
+                        {
+                            "Key": "aws:ec2launchtemplate:id",
+                            "Value": "lt-06fb9ccd54f860a54"
                         }
                     ],
                     "VirtualizationType": "hvm",
@@ -169,7 +170,7 @@
                     "BootMode": "uefi-preferred",
                     "PlatformDetails": "Linux/UNIX",
                     "UsageOperation": "RunInstances",
-                    "UsageOperationUpdateTime": "2026-12-24T10:14:52+00:00",
+                    "UsageOperationUpdateTime": "2026-12-24T13:32:47+00:00",
                     "PrivateDnsNameOptions": {
                         "HostnameType": "ip-name",
                         "EnableResourceNameDnsARecord": false,
@@ -189,19 +190,19 @@
                         "HiddenByDefault": true
                     },
                     "SecondaryInterfaces": [],
-                    "InstanceId": "i-046e060e1de1dd754",
+                    "InstanceId": "i-039aac8431d2eadc4",
                     "ImageId": "ami-0c28690c29da35aff",
                     "State": {
                         "Code": 16,
                         "Name": "running"
                     },
-                    "PrivateDnsName": "ip-10-0-24-136.eu-central-1.compute.internal",
+                    "PrivateDnsName": "ip-10-0-1-6.eu-central-1.compute.internal",
                     "PublicDnsName": "",
                     "StateTransitionReason": "",
                     "AmiLaunchIndex": 0,
                     "ProductCodes": [],
-                    "InstanceType": "m6a.large",
-                    "LaunchTime": "2026-12-24T10:14:52+00:00",
+                    "InstanceType": "c5a.large",
+                    "LaunchTime": "2026-12-24T13:32:47+00:00",
                     "Placement": {
                         "AvailabilityZoneId": "euc1-az2",
                         "GroupName": "",
@@ -211,9 +212,9 @@
                     "Monitoring": {
                         "State": "disabled"
                     },
-                    "SubnetId": "subnet-0aba88882619ed018",
-                    "VpcId": "vpc-0256755792edfacc3",
-                    "PrivateIpAddress": "10.0.24.136"
+                    "SubnetId": "subnet-007364871e4848b31",
+                    "VpcId": "vpc-091bb80a12a4a1d00",
+                    "PrivateIpAddress": "10.0.1.6"
                 }
             ]
         }

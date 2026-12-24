@@ -1,6 +1,6 @@
 {
   "collectionDate": "2026-12-24",
-  "commit": "7399c63a203ee2f66620423ea8c0d618015ccc2d8008adace08b464634f87bc2",
+  "commit": "7caa0214645a9e79322230ba2bece9aa76af9cba80b262051cd4fc8b817fe3cf",
   "kubernetesVersion": "1.37",
   "tools": {
     "aws-cli": "2.44.1",

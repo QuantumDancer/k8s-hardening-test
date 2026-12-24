@@ -114,22 +114,19 @@ case "$1 $2" in
     fi
     exit 0
     ;;
-  # Stub, not recorded: no run has kept these answers, and the pending and failed ones are states a
-  # healthy account does not give; capture `aws sns list-subscriptions-by-topic` at the next session.
-  # Shapes: botocore 2.44.1
-  # (ListSubscriptionsByTopic, error code NotFound); `PendingConfirmation` as the AWS SDK code
-  # library's ListSubscriptions sample output shows it.
+  # The recording of each Region's confirmed subscription. Stub, not recorded: the pending, deleted
+  # and missing ones and the errors, written onto it or by hand, as a healthy account gives none.
+  # Shapes: botocore 2.44.1 (ListSubscriptionsByTopic, error code NotFound); `PendingConfirmation` as
+  # the AWS SDK code library's ListSubscriptions sample output shows it.
   "sns list-subscriptions-by-topic")
     printf '%s\n' "$*" >>"$AWS_CALLS"
     region=$(sed -E 's/.*--region ([a-z0-9-]+).*/\1/' <<<"$*")
     state_variable="STUB_SNS_${region//-/_}"
     account="1111""2222""3333"
     topic="arn:aws:sns:$region:$account:k8sht-alerts"
-    case ${!state_variable:-confirmed} in
-      confirmed) arn="$topic:80289ba6-0fd4-4079-afb4-ce8c8260f0ca" ;;
-      pending) arn=PendingConfirmation ;;
-      deleted) arn=Deleted ;;
-      none) echo '{"Subscriptions":[]}' && exit 0 ;;
+    state=${!state_variable:-confirmed}
+    case $state in
+      confirmed | pending | deleted | none) ;;
       no-topic)
         echo "An error occurred (NotFound) when calling the ListSubscriptionsByTopic operation: Topic does not exist" >&2
         exit 254
@@ -139,8 +136,11 @@ case "$1 $2" in
         exit 254
         ;;
     esac
-    jq -n --arg topic "$topic" --arg arn "$arn" --arg account "$account" \
-      '{Subscriptions: [{SubscriptionArn: $arn, Owner: $account, Protocol: "email", Endpoint: "owner@example.net", TopicArn: $topic}]}'
+    sed "s/<sandbox-account-id>/$account/g" "$FIXTURES/aws/sns-list-subscriptions-by-topic-$region.json" |
+      jq --arg state "$state" 'if $state == "pending" then .Subscriptions[].SubscriptionArn = "PendingConfirmation"
+        elif $state == "deleted" then .Subscriptions[].SubscriptionArn = "Deleted"
+        elif $state == "none" then .Subscriptions = []
+        else . end'
     exit 0
     ;;
   # The recording of 2026-12-24. Stub, not recorded: the DEGRADED state and its issue, written onto
@@ -157,8 +157,7 @@ case "$1 $2" in
   # Stub, not recorded: which clusters exist is what each test sets.
   "eks list-clusters") printf '%s\n' "$*" >>"$AWS_CALLS" && echo "{\"clusters\":${STUB_CLUSTERS:-[]}}" && exit 0 ;;
   "logs describe-log-groups") cat "$FIXTURES/aws/logs-describe-log-groups-none.json" && exit 0 ;;
-  # Stub, not recorded: the listing after a stop.sh was not kept; capture at the next session.
-  "iam list-roles") echo '{"Roles":[]}' && exit 0 ;;
+  "iam list-roles") cat "$FIXTURES/aws/iam-list-roles-session-none.json" && exit 0 ;;
 esac
 exit 1
 STUB

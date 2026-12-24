@@ -1,0 +1,15 @@
+{
+    "associatedAccessPolicies": [
+        {
+            "policyArn": "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy",
+            "accessScope": {
+                "type": "cluster",
+                "namespaces": []
+            },
+            "associatedAt": "2026-12-24T14:25:06.381000+01:00",
+            "modifiedAt": "2026-12-24T14:25:06.381000+01:00"
+        }
+    ],
+    "clusterName": "k8sht",
+    "principalArn": "arn:aws:iam::<sandbox-account-id>:role/k8sht-provisioner"
+}

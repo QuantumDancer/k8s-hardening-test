@@ -1,5 +1,5 @@
 {
-  "pod": "payments/payments-fcbf65bb6-wh289",
+  "pod": "payments/payments-fcbf65bb6-n25hk",
   "image": "ghcr.io/quantumdancer/k8s-hardening-test/payments/payments:main@sha256:17e7ce20ae6604da4fd635976b4d92b5ce55d8685b85bf9381bf92f9dafd34a4",
   "policies": [
     {

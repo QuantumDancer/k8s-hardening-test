@@ -13,7 +13,7 @@
     },
     "syncStatus": "Synced",
     "healthStatus": "Healthy",
-    "syncedDigest": "sha256:b93b0a0ed80d9a2d92bff6f067befdeb0673536fddd61bc5767d1359862095c3"
+    "syncedDigest": "sha256:ca2ad82accb476af08f910bcb4aa477407d797af19e41e05549f9254bfd9a5f8"
   },
   {
     "name": "storefront",
@@ -29,6 +29,6 @@
     },
     "syncStatus": "Synced",
     "healthStatus": "Healthy",
-    "syncedDigest": "sha256:fe06461636af9bb386db46812177b58523d1468e01e533c8c1ad6425342ec0f5"
+    "syncedDigest": "sha256:547d17e7fcfe76f60cb2cf0c42e17673a3d58289eb7e0882c7a2d6e37a6a7101"
   }
 ]

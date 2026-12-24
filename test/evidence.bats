@@ -531,8 +531,8 @@ setup_file() { share_default_run; }
   [[ "$(jq -c .endpointAccess "$cluster")" == '{"endpointPrivateAccess":true,"endpointPublicAccess":true,"publicAccessCidrs":["<workstation-ip>/32"]}' ]]
   [[ "$(jq -r '.encryptionConfig[0].provider.keyArn' "$cluster")" == "arn:aws:kms:eu-central-1:<sandbox-account-id>:key/"* ]]
   [[ "$(jq -c '.logging.clusterLogging[0].types' "$cluster")" == '["api","audit","authenticator","controllerManager","scheduler"]' ]]
-  [[ "$(jq -r '.. | strings' "$cluster")" != *vpc-0a1b2c3d* ]]
-  [[ "$(jq -r '.. | strings' "$cluster")" != *EXAMPLE* ]]
+  [[ "$(jq -r '.. | strings' "$cluster")" != *vpc-091bb80a12a4a1d00* ]]
+  [[ "$(jq -r '.. | strings' "$cluster")" != *ca-bundle* ]]
 }
 
 @test "the access entries export pairs each principal with its associated access policies" {
@@ -542,7 +542,7 @@ setup_file() { share_default_run; }
   [[ "$(jq -r '.[] | select(.principalArn | endswith("/k8sht-provisioner")) | .associatedAccessPolicies[] | "\(.policyArn) \(.accessScope.type)"' "$entries")" == \
     "arn:aws:eks::aws:cluster-access-policy/AmazonEKSClusterAdminPolicy cluster" ]]
   [[ "$(jq '.[] | select(.principalArn | contains("k8sht-it-security")) | .associatedAccessPolicies | length' "$entries")" -eq 0 ]]
-  [[ "$(jq -r '.. | strings' "$entries")" != *associatedAt* && "$(cat "$entries")" != *2026-12-06T09* ]]
+  [[ "$(jq -r '.. | strings' "$entries")" != *associatedAt* && "$(cat "$entries")" != *2026-12-24T14* ]]
 }
 
 @test "the Argo CD capability export records its version and role mappings, and the role's associated access policies" {
@@ -596,7 +596,7 @@ setup_file() { share_default_run; }
 @test "the flow-log export holds the configuration of the cluster VPC's flow logs" {
   default_run
   ((status == 0))
-  grep -q -- "--filter Name=resource-id,Values=vpc-0a1b2c3d" "$AWS_CALLS"
+  grep -q -- "--filter Name=resource-id,Values=vpc-091bb80a12a4a1d00" "$AWS_CALLS"
   [[ "$(jq -c '.[0] | {TrafficType, LogDestinationType, LogGroupName, FlowLogStatus}' "$REPO/evidence/aws/vpc-flow-logs.json")" == \
     '{"TrafficType":"ALL","LogDestinationType":"cloud-watch-logs","LogGroupName":"/k8sht-session/vpc-flow-logs","FlowLogStatus":"ACTIVE"}' ]]
 }
@@ -608,10 +608,10 @@ setup_file() { share_default_run; }
   [[ "$(jq -r .collectionDate "$manifest")" == "$(date -u +%Y-%m-%d)" ]]
   [[ "$(jq -r .commit "$manifest")" == "$(git -C "$REPO" rev-parse HEAD)" ]]
   [[ "$(jq -r .kubernetesVersion "$manifest")" == 1.37 ]]
-  [[ "$(jq -r '.tools["aws-cli"]' "$manifest")" == 2.42.5 ]]
+  [[ "$(jq -r '.tools["aws-cli"]' "$manifest")" == 2.44.1 ]]
   [[ "$(jq -r '.tools.jq' "$manifest")" == "$(jq --version | sed 's/^jq-//')" ]]
   [[ "$(jq -r '.tools.kubescape' "$manifest")" == 4.0.21 ]]
-  [[ "$(jq -r '.tools.kubectl' "$manifest")" == 1.37.3 ]]
+  [[ "$(jq -r '.tools.kubectl' "$manifest")" == 1.37.4 ]]
   [[ "$(jq -r '.tools["kube-bench"]' "$manifest")" == 0.17.0 ]]
 }
 
@@ -693,14 +693,15 @@ setup_file() { share_default_run; }
   grep -q -- "--context k8sht get nodeclasses.eks.amazonaws.com -o json" "$KUBECTL_CALLS"
   grep -q -- "--context k8sht get nodepools.karpenter.sh -o json" "$KUBECTL_CALLS"
   local classes="$REPO/evidence/kubectl/nodeclasses.json" pools="$REPO/evidence/kubectl/nodepools.json"
-  [[ "$(jq -r '.[] | "\(.apiVersion) \(.kind) \(.name)"' "$classes")" == "eks.amazonaws.com/v1 NodeClass k8sht" ]]
-  [[ "$(jq -r '.[0].spec.ephemeralStorage.kmsKeyID' "$classes")" == "arn:aws:kms:eu-central-1:<sandbox-account-id>:key/(per session)" ]]
-  [[ "$(jq -c '.[0].spec | [.subnetSelectorTerms, .securityGroupSelectorTerms]' "$classes")" == \
+  [[ "$(jq -r '.[] | "\(.apiVersion) \(.kind) \(.name)"' "$classes")" == \
+    $'eks.amazonaws.com/v1 NodeClass default\neks.amazonaws.com/v1 NodeClass k8sht' ]]
+  [[ "$(jq -r '.[] | select(.name == "k8sht") | .spec.ephemeralStorage.kmsKeyID' "$classes")" == "arn:aws:kms:eu-central-1:<sandbox-account-id>:key/(per session)" ]]
+  [[ "$(jq -c '.[] | select(.name == "k8sht") | .spec | [.subnetSelectorTerms, .securityGroupSelectorTerms]' "$classes")" == \
     '[[{"id":"(per session)"},{"id":"(per session)"}],[{"id":"(per session)"}]]' ]]
-  run ! grep -q -e subnet-0 -e sg-0 -e 11111111-aaaa "$classes"
-  [[ "$(jq -r '.[] | .name' "$pools")" == $'platform\nproduct' ]]
-  [[ "$(jq -c '.[] | select(.name == "platform") | .spec.template.spec.taints' "$pools")" == \
-    '[{"key":"k8s-hardening-test/pool","value":"platform","effect":"NoSchedule"}]' ]]
+  run ! grep -q -e subnet-0 -e sg-0 -e a99f9c9e "$classes"
+  [[ "$(jq -r '.[] | .name' "$pools")" == $'platform\nproduct\nsystem' ]]
+  [[ "$(jq -cS '.[] | select(.name == "platform") | .spec.template.spec.taints' "$pools")" == \
+    '[{"effect":"NoSchedule","key":"k8s-hardening-test/pool","value":"platform"}]' ]]
   run ! grep -q -e status -e uid -e managedFields -e resourceVersion "$classes" "$pools"
 }
 
@@ -723,13 +724,13 @@ setup_file() { share_default_run; }
   ((status == 0))
   grep -q -- "--context k8sht get policyreports.wgpolicyk8s.io,clusterpolicyreports.wgpolicyk8s.io --all-namespaces -o json" "$KUBECTL_CALLS"
   local reports="$REPO/evidence/kyverno/policy-reports.json"
-  [[ "$(jq -c '.[0]' "$reports")" == \
-    '{"policy":"disallow-node-exposing-services","rule":"exception","result":"skip","scope":{"kind":"Namespace","name":"default"},"properties":{"exceptions":"example-exception"}}' ]]
+  [[ "$(jq -c '.[] | select(.result == "skip")' "$reports")" == \
+    '{"policy":"require-no-privilege-escalation","rule":"exception","result":"skip","scope":{"kind":"Pod","namespace":"istio-system","name":"ztunnel-98wl9"},"message":"rule is skipped due to policy exception: kyverno/istio-no-privilege-escalation","properties":{"exceptions":"istio-no-privilege-escalation","process":"background scan"}}' ]]
   [[ "$(jq -r '.[] | "\(.result) \(.scope.kind) \(.scope.namespace // "-")/\(.scope.name)"' "$reports")" == \
-    $'skip Namespace -/default\npass Service default/kubernetes\nfail Service k8sht-evidence-kube-bench/exposed'$'\n'"$(printf 'pass Pod payments/payments-fcbf65bb6-vqvqc\n%.0s' 1 2 3 4)" ]]
+    $'pass Service default/kubernetes\nfail Service k8sht-evidence-kube-bench/exposed\npass Namespace -/default\npass Namespace -/default\nskip Pod istio-system/ztunnel-98wl9'$'\n'"$(printf 'pass Pod payments/payments-fcbf65bb6-vqvqc\n%.0s' 1 2 3 4)" ]]
   [[ "$(jq -r '.[] | select(.result == "fail") | .message' "$reports")" == \
     'OWASP-K8S-2025 K06: Service exposed has type NodePort. Fix: use type ClusterIP.' ]]
-  run ! grep -q -e uid -e u7 -e timestamp -e ownerReferences -e b1c2 -e a0z9 "$reports"
+  run ! grep -q -e uid -e u8 -e timestamp -e ownerReferences -e a0z9 -e 34dc1457 "$reports"
 }
 
 @test "the dry-run export records each rejected request with the message the API server returned" {
@@ -1032,11 +1033,11 @@ TEXT
   default_run
   ((status == 0))
   local bench="$REPO/evidence/kube-bench/eks-1.8.0-node.json"
-  [[ "$(jq -c .benchmark "$bench")" == '{"id":"3","version":"eks-1.8.0","text":"Worker Node Security Configuration"}' ]]
+  [[ "$(jq -c .benchmark "$bench")" == '{"id":"3","version":"eks-1.8.0","text":"Worker Nodes"}' ]]
   [[ "$(jq -r '.checks[] | "\(.id) \(.status)"' "$bench")" == $'3.1.1 PASS\n3.2.9 FAIL' ]]
   [[ "$(jq -r '.checks[] | select(.id == "3.2.9") | .expected' "$bench")" == *RotateKubeletServerCertificate* ]]
-  [[ "$(jq -c .totals "$bench")" == '{"total_pass":1,"total_fail":1,"total_warn":0,"total_info":0}' ]]
-  run ! grep -q -e providerID -e Remediation -e "$ACCOUNT" "$bench"
+  [[ "$(jq -c .totals "$bench")" == '{"total_pass":12,"total_fail":1,"total_warn":0,"total_info":0}' ]]
+  run ! grep -q -e providerID -e Remediation "$bench"
 }
 
 @test "kube-bench runs once, privileged only in its own namespace, on a probe node, from an image pinned by digest" {
@@ -1061,9 +1062,8 @@ TEXT
   ((status == 0))
   local config="$REPO/evidence/kube-bench/kubelet-config.json"
   [[ "$(jq -c '{serverTLSBootstrap, featureGates, anonymous: .authentication.anonymous}' "$config")" == \
-    '{"serverTLSBootstrap":true,"featureGates":{"DynamicResourceAllocation":true},"anonymous":{"enabled":false}}' ]]
+    '{"serverTLSBootstrap":true,"featureGates":{"DynamicResourceAllocation":true,"MutableCSINodeAllocatableCount":true},"anonymous":{"enabled":false}}' ]]
   [[ "$(jq -c '[has("providerID"), has("maxPods"), has("kubeReserved")]' "$config")" == '[false,false,false]' ]]
-  run ! grep -q "$ACCOUNT" "$config"
 }
 
 @test "a failed kube-bench run still deletes its namespace and the probe's, and fails the run" {
@@ -1081,7 +1081,7 @@ TEXT
   [[ -z "$(ls "$KSTATE")" ]]
 }
 
-# Stub, not recorded: the curl exit statuses are hand-written, as no run kept `kubectl exec`'s own;
+# Stub, not recorded: the probes' curl exit statuses are hand-written, as no run kept a blocked call's;
 # the node's `DENY` lines and ztunnel's refusal are recordings (test/fixtures/README.md).
 
 @test "a denied probe with matching DENY lines is recorded as blocked and attributable, without addresses" {

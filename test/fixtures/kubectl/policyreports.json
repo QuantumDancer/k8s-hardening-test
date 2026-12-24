@@ -1,0 +1,178 @@
+{
+  "apiVersion": "v1",
+  "items": [
+    {
+      "apiVersion": "wgpolicyk8s.io/v1alpha2",
+      "kind": "PolicyReport",
+      "metadata": {
+        "creationTimestamp": "2026-12-24T13:37:04Z",
+        "generation": 2,
+        "labels": {
+          "app.kubernetes.io/managed-by": "kyverno"
+        },
+        "name": "34dc1457-050e-4b32-814f-d673a224f339",
+        "namespace": "default",
+        "ownerReferences": [
+          {
+            "apiVersion": "v1",
+            "kind": "Service",
+            "name": "kubernetes",
+            "uid": "34dc1457-050e-4b32-814f-d673a224f339"
+          }
+        ],
+        "resourceVersion": "8477",
+        "uid": "4cb21b46-6d62-4629-adc2-7c59f3f3e6c1"
+      },
+      "results": [
+        {
+          "message": "success",
+          "policy": "disallow-node-exposing-services",
+          "properties": {
+            "process": "background scan"
+          },
+          "result": "pass",
+          "rule": "validation",
+          "scored": true,
+          "source": "KyvernoValidatingPolicy",
+          "timestamp": {
+            "nanos": 362795292,
+            "seconds": 1798119460
+          }
+        }
+      ],
+      "scope": {
+        "apiVersion": "v1",
+        "kind": "Service",
+        "name": "kubernetes",
+        "namespace": "default",
+        "uid": "34dc1457-050e-4b32-814f-d673a224f339"
+      },
+      "summary": {
+        "error": 0,
+        "fail": 0,
+        "pass": 1,
+        "skip": 0,
+        "warn": 0
+      }
+    },
+    {
+      "apiVersion": "wgpolicyk8s.io/v1alpha2",
+      "kind": "PolicyReport",
+      "metadata": {
+        "creationTimestamp": "2026-12-24T13:39:31Z",
+        "generation": 1,
+        "labels": {
+          "app.kubernetes.io/managed-by": "kyverno"
+        },
+        "name": "3e0a2cd9-571e-4a8c-a217-19a917103e09",
+        "namespace": "istio-system",
+        "ownerReferences": [
+          {
+            "apiVersion": "v1",
+            "kind": "Pod",
+            "name": "ztunnel-98wl9",
+            "uid": "3e0a2cd9-571e-4a8c-a217-19a917103e09"
+          }
+        ],
+        "resourceVersion": "9894",
+        "uid": "8f5a462c-5309-4f3d-8671-dbc6f0b4167e"
+      },
+      "results": [
+        {
+          "message": "rule is skipped due to policy exception: kyverno/istio-no-privilege-escalation",
+          "policy": "require-no-privilege-escalation",
+          "properties": {
+            "exceptions": "istio-no-privilege-escalation",
+            "process": "background scan"
+          },
+          "result": "skip",
+          "rule": "exception",
+          "scored": true,
+          "source": "KyvernoValidatingPolicy",
+          "timestamp": {
+            "nanos": 907332520,
+            "seconds": 1798119560
+          }
+        }
+      ],
+      "scope": {
+        "apiVersion": "v1",
+        "kind": "Pod",
+        "name": "ztunnel-98wl9",
+        "namespace": "istio-system",
+        "uid": "3e0a2cd9-571e-4a8c-a217-19a917103e09"
+      }
+    },
+    {
+      "apiVersion": "wgpolicyk8s.io/v1alpha2",
+      "kind": "ClusterPolicyReport",
+      "metadata": {
+        "creationTimestamp": "2026-12-24T13:37:10Z",
+        "generation": 2,
+        "labels": {
+          "app.kubernetes.io/managed-by": "kyverno"
+        },
+        "name": "154e15ad-5ca3-49bb-a753-9a4dc5a2448a",
+        "ownerReferences": [
+          {
+            "apiVersion": "v1",
+            "kind": "Namespace",
+            "name": "default",
+            "uid": "154e15ad-5ca3-49bb-a753-9a4dc5a2448a"
+          }
+        ],
+        "resourceVersion": "8536",
+        "uid": "0fb8b3f5-2510-4878-8217-deca2402a5f8"
+      },
+      "results": [
+        {
+          "message": "success",
+          "policy": "require-namespace-classification",
+          "properties": {
+            "process": "background scan"
+          },
+          "result": "pass",
+          "rule": "validation",
+          "scored": true,
+          "source": "KyvernoValidatingPolicy",
+          "timestamp": {
+            "nanos": 475393336,
+            "seconds": 1798119464
+          }
+        },
+        {
+          "message": "success",
+          "policy": "require-namespace-psa-level",
+          "properties": {
+            "process": "background scan"
+          },
+          "result": "pass",
+          "rule": "validation",
+          "scored": true,
+          "source": "KyvernoValidatingPolicy",
+          "timestamp": {
+            "nanos": 482153219,
+            "seconds": 1798119464
+          }
+        }
+      ],
+      "scope": {
+        "apiVersion": "v1",
+        "kind": "Namespace",
+        "name": "default",
+        "uid": "154e15ad-5ca3-49bb-a753-9a4dc5a2448a"
+      },
+      "summary": {
+        "error": 0,
+        "fail": 0,
+        "pass": 2,
+        "skip": 0,
+        "warn": 0
+      }
+    }
+  ],
+  "kind": "List",
+  "metadata": {
+    "resourceVersion": ""
+  }
+}

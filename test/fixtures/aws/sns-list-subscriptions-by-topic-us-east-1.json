@@ -1,0 +1,11 @@
+{
+  "Subscriptions": [
+    {
+      "SubscriptionArn": "arn:aws:sns:us-east-1:<sandbox-account-id>:k8sht-alerts:aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+      "Owner": "<sandbox-account-id>",
+      "Protocol": "email",
+      "Endpoint": "<owner-email>",
+      "TopicArn": "arn:aws:sns:us-east-1:<sandbox-account-id>:k8sht-alerts"
+    }
+  ]
+}

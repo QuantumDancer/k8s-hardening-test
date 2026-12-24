@@ -1,0 +1,98 @@
+{
+  "cluster": {
+    "name": "k8sht",
+    "arn": "arn:aws:eks:eu-central-1:<sandbox-account-id>:cluster/k8sht",
+    "createdAt": "2026-12-24T14:16:12.351000+01:00",
+    "version": "1.37",
+    "endpoint": "https://00000000000000000000000000000000.gr7.eu-central-1.eks.amazonaws.com",
+    "roleArn": "arn:aws:iam::<sandbox-account-id>:role/k8sht-session/k8sht-eks-cluster",
+    "resourcesVpcConfig": {
+      "subnetIds": [
+        "subnet-065b71a3f422086e0",
+        "subnet-007364871e4848b31"
+      ],
+      "securityGroupIds": [],
+      "clusterSecurityGroupId": "sg-0182fbe4c589d7d8b",
+      "vpcId": "vpc-091bb80a12a4a1d00",
+      "endpointPublicAccess": true,
+      "endpointPrivateAccess": true,
+      "publicAccessCidrs": [
+        "<workstation-ip>/32"
+      ],
+      "controlPlaneEgressMode": "AWS_MANAGED"
+    },
+    "kubernetesNetworkConfig": {
+      "serviceIpv4Cidr": "172.20.0.0/16",
+      "ipFamily": "ipv4",
+      "elasticLoadBalancing": {
+        "enabled": true,
+        "gatewayApi": {
+          "crds": {
+            "managed": false
+          }
+        }
+      }
+    },
+    "logging": {
+      "clusterLogging": [
+        {
+          "types": [
+            "api",
+            "audit",
+            "authenticator",
+            "controllerManager",
+            "scheduler"
+          ],
+          "enabled": true
+        }
+      ]
+    },
+    "identity": {
+      "oidc": {
+        "issuer": "https://oidc.eks.eu-central-1.amazonaws.com/id/00000000000000000000000000000000"
+      }
+    },
+    "status": "ACTIVE",
+    "certificateAuthority": {
+      "data": "<ca-bundle>",
+      "active": {
+        "id": "9c00c798-b56e-359f-baaa-2695e943d878",
+        "activatedBy": "EKS"
+      }
+    },
+    "platformVersion": "eks.11",
+    "tags": {
+      "project": "k8s-hardening-test",
+      "unit": "sandbox/eu-central-1/cluster"
+    },
+    "encryptionConfig": [
+      {
+        "resources": [
+          "secrets"
+        ],
+        "provider": {
+          "keyArn": "arn:aws:kms:eu-central-1:<sandbox-account-id>:key/2637be5f-9a0f-45de-bd0e-17af6754bd94"
+        }
+      }
+    ],
+    "accessConfig": {
+      "authenticationMode": "API"
+    },
+    "upgradePolicy": {
+      "supportType": "STANDARD"
+    },
+    "computeConfig": {
+      "enabled": true,
+      "nodePools": [
+        "system"
+      ],
+      "nodeRoleArn": "arn:aws:iam::<sandbox-account-id>:role/k8sht-session/k8sht-eks-node"
+    },
+    "storageConfig": {
+      "blockStorage": {
+        "enabled": true
+      }
+    },
+    "deletionProtection": false
+  }
+}
