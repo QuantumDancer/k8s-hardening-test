@@ -77,8 +77,9 @@ services, delivered through OpenTofu and Flux.
 _Avoid_: infra, base layer
 
 **Layer**:
-One of the **platform**'s ordered Flux units (`access`, `kyverno`, `policies`,
-`platform-services`, `mesh`, `ingress`, `tenants`, `tenant-apps`), each reconciled only after those it depends on are ready.
+One of the **platform**'s ordered Flux units (`access`, `cert-manager-crds`, `kyverno`,
+`policies`, `platform-services`, `mesh`, `ingress`, `tenants`, `tenant-apps`), each reconciled only
+after those it depends on are ready.
 _Avoid_: stage, phase, tier
 
 **Platform artifact**:

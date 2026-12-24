@@ -1,0 +1,71 @@
+{
+    "Volumes": [
+        {
+            "AvailabilityZoneId": "euc1-az3",
+            "Iops": 3000,
+            "Tags": [
+                {
+                    "Key": "unit",
+                    "Value": "sandbox/eu-central-1/node-pools"
+                },
+                {
+                    "Key": "eks:kubernetes-node-class-name",
+                    "Value": "k8sht"
+                },
+                {
+                    "Key": "eks:kubernetes-node-pool-name",
+                    "Value": "platform"
+                },
+                {
+                    "Key": "aws:ec2:managed-launch",
+                    "Value": "eks-auto"
+                },
+                {
+                    "Key": "project",
+                    "Value": "k8s-hardening-test"
+                },
+                {
+                    "Key": "kubernetes.io/cluster/k8sht",
+                    "Value": "owned"
+                },
+                {
+                    "Key": "eks:eks-cluster-name",
+                    "Value": "k8sht"
+                }
+            ],
+            "VolumeType": "gp3",
+            "MultiAttachEnabled": false,
+            "Throughput": 125,
+            "Operator": {
+                "Managed": true,
+                "Principal": "eks.amazonaws.com",
+                "HiddenByDefault": true
+            },
+            "VolumeArn": "arn:aws:ec2:eu-central-1:<sandbox-account-id>:volume/vol-0f96a969c9b2bf61a",
+            "OwnerId": "<sandbox-account-id>",
+            "TrimOnAttach": "disabled",
+            "VolumeId": "vol-0f96a969c9b2bf61a",
+            "Size": 80,
+            "SnapshotId": "snap-05aeb72186aae3931",
+            "AvailabilityZone": "eu-central-1b",
+            "State": "in-use",
+            "CreateTime": "2026-12-24T10:09:00.674000+00:00",
+            "Attachments": [
+                {
+                    "DeleteOnTermination": true,
+                    "EbsCardIndex": 0,
+                    "AvailabilityZone": "eu-central-1b",
+                    "AvailabilityZoneId": "euc1-az3",
+                    "TrimState": "disabled",
+                    "VolumeId": "vol-0f96a969c9b2bf61a",
+                    "InstanceId": "i-03b037aa48e9a5bf4",
+                    "Device": "/dev/xvdb",
+                    "State": "attached",
+                    "AttachTime": "2026-12-24T10:09:00+00:00"
+                }
+            ],
+            "Encrypted": true,
+            "KmsKeyId": "arn:aws:kms:eu-central-1:<sandbox-account-id>:key/74e31c3a-0a15-488f-8af6-64ce92dfc5b7"
+        }
+    ]
+}

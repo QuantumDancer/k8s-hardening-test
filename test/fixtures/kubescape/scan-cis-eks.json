@@ -1,0 +1,248 @@
+{
+  "clusterName": "k8sht",
+  "generationTime": "2026-12-24T10:16:59Z",
+  "summaryDetails": {
+    "complianceScore": 42.461605,
+    "frameworks": [
+      {
+        "name": "cis-eks-t1.8.0",
+        "version": "",
+        "complianceScore": 42.461605,
+        "controls": {
+          "C-0172": {
+            "statusInfo": {
+              "status": "skipped",
+              "subStatus": "notEvaluated",
+              "info": "missing: hostdata.kubescape.cloud/v1beta0/KubeletInfo"
+            },
+            "controlID": "C-0172",
+            "name": "CIS-3.2.1 Ensure that the Anonymous Auth is Not Enabled",
+            "status": "skipped",
+            "resourceIDs": {},
+            "ResourceCounters": {
+              "passedResources": 0,
+              "failedResources": 0,
+              "skippedResources": 0,
+              "excludedResources": 0
+            },
+            "subStatusCounters": {
+              "ignoredResources": 0,
+              "acknowledgedResources": 0
+            },
+            "score": 0,
+            "complianceScore": 0,
+            "scoreFactor": 7,
+            "category": {
+              "name": "Control plane",
+              "id": "Cat-1"
+            }
+          },
+          "C-0228": {
+            "statusInfo": {
+              "status": "failed"
+            },
+            "controlID": "C-0228",
+            "name": "CIS-5.4.2 Ensure clusters are created with Private Endpoint Enabled and Public Access Disabled",
+            "status": "failed",
+            "resourceIDs": {},
+            "ResourceCounters": {
+              "passedResources": 0,
+              "failedResources": 1,
+              "skippedResources": 0,
+              "excludedResources": 0
+            },
+            "subStatusCounters": {
+              "ignoredResources": 0,
+              "acknowledgedResources": 0
+            },
+            "score": 100,
+            "complianceScore": 0,
+            "scoreFactor": 8
+          },
+          "C-0229": {
+            "statusInfo": {
+              "status": "passed"
+            },
+            "controlID": "C-0229",
+            "name": "CIS-5.4.3 Ensure clusters are created with Private Nodes",
+            "status": "passed",
+            "resourceIDs": {},
+            "ResourceCounters": {
+              "passedResources": 1,
+              "failedResources": 0,
+              "skippedResources": 0,
+              "excludedResources": 0
+            },
+            "subStatusCounters": {
+              "ignoredResources": 0,
+              "acknowledgedResources": 0
+            },
+            "score": 0,
+            "complianceScore": 100,
+            "scoreFactor": 8
+          }
+        }
+      }
+    ],
+    "controls": {
+      "C-0172": {
+        "statusInfo": {
+          "status": "skipped",
+          "subStatus": "notEvaluated",
+          "info": "missing: hostdata.kubescape.cloud/v1beta0/KubeletInfo"
+        },
+        "controlID": "C-0172",
+        "name": "CIS-3.2.1 Ensure that the Anonymous Auth is Not Enabled",
+        "status": "skipped",
+        "resourceIDs": {},
+        "ResourceCounters": {
+          "passedResources": 0,
+          "failedResources": 0,
+          "skippedResources": 0,
+          "excludedResources": 0
+        },
+        "subStatusCounters": {
+          "ignoredResources": 0,
+          "acknowledgedResources": 0
+        },
+        "score": 0,
+        "complianceScore": 0,
+        "scoreFactor": 7,
+        "category": {
+          "name": "Control plane",
+          "id": "Cat-1"
+        },
+        "severity": "High"
+      },
+      "C-0228": {
+        "statusInfo": {
+          "status": "failed"
+        },
+        "controlID": "C-0228",
+        "name": "CIS-5.4.2 Ensure clusters are created with Private Endpoint Enabled and Public Access Disabled",
+        "status": "failed",
+        "resourceIDs": {},
+        "ResourceCounters": {
+          "passedResources": 0,
+          "failedResources": 1,
+          "skippedResources": 0,
+          "excludedResources": 0
+        },
+        "subStatusCounters": {
+          "ignoredResources": 0,
+          "acknowledgedResources": 0
+        },
+        "score": 100,
+        "complianceScore": 0,
+        "scoreFactor": 8,
+        "severity": "High"
+      },
+      "C-0229": {
+        "statusInfo": {
+          "status": "passed"
+        },
+        "controlID": "C-0229",
+        "name": "CIS-5.4.3 Ensure clusters are created with Private Nodes",
+        "status": "passed",
+        "resourceIDs": {},
+        "ResourceCounters": {
+          "passedResources": 1,
+          "failedResources": 0,
+          "skippedResources": 0,
+          "excludedResources": 0
+        },
+        "subStatusCounters": {
+          "ignoredResources": 0,
+          "acknowledgedResources": 0
+        },
+        "score": 0,
+        "complianceScore": 100,
+        "scoreFactor": 8,
+        "severity": "High"
+      }
+    }
+  },
+  "results": [
+    {
+      "resourceID": "eks.amazonaws.com/v1/ClusterDescribe/k8sht",
+      "controls": [
+        {
+          "controlID": "C-0228",
+          "name": "CIS-5.4.2 Ensure clusters are created with Private Endpoint Enabled and Public Access Disabled",
+          "status": {
+            "status": "failed"
+          },
+          "rules": [
+            {
+              "name": "ensure-endpointprivateaccess-is-enabled-and-endpointpublicaccess-is-disabled-eks",
+              "status": "failed",
+              "subStatus": "",
+              "paths": [
+                {
+                  "resourceID": "eks.amazonaws.com/v1/ClusterDescribe/k8sht",
+                  "fixPath": {
+                    "path": "",
+                    "value": ""
+                  },
+                  "fixCommand": "aws eks update-cluster-config --region $AWS_REGION --name $CLUSTER_NAME --resources-vpc-config endpointPrivateAccess=true,endpointPublicAccess=true,publicAccessCidrs='203.0.113.5/32'"
+                }
+              ]
+            }
+          ],
+          "severity": "High"
+        },
+        {
+          "controlID": "C-0229",
+          "name": "CIS-5.4.3 Ensure clusters are created with Private Nodes",
+          "status": {
+            "status": "passed"
+          },
+          "rules": [
+            {
+              "name": "ensure-endpointpublicaccess-is-disabled-on-private-nodes-eks",
+              "status": "passed",
+              "subStatus": ""
+            }
+          ],
+          "severity": "High"
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "resourceID": "eks.amazonaws.com/v1/ClusterDescribe/k8sht",
+      "object": {
+        "apiVersion": "eks.amazonaws.com/v1",
+        "data": {
+          "Cluster": {
+            "Arn": "arn:aws:eks:eu-central-1:<sandbox-account-id>:cluster/k8sht",
+            "ResourcesVpcConfig": {
+              "ClusterSecurityGroupId": "sg-04a1c05572a24b77d",
+              "EndpointPrivateAccess": true,
+              "EndpointPublicAccess": true,
+              "PublicAccessCidrs": [
+                "<workstation-ip>/32"
+              ],
+              "SecurityGroupIds": [],
+              "SubnetIds": [
+                "subnet-0aba88882619ed018",
+                "subnet-035a541e7e7b42d12"
+              ],
+              "VpcId": "vpc-0256755792edfacc3"
+            },
+            "CertificateAuthority": {
+              "Data": "<ca-bundle>"
+            }
+          },
+          "ResultMetadata": {}
+        },
+        "kind": "ClusterDescribe",
+        "metadata": {
+          "name": "k8sht",
+          "provider": "eks"
+        }
+      }
+    }
+  ]
+}

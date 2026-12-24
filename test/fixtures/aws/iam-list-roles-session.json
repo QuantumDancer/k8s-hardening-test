@@ -1,0 +1,29 @@
+{
+  "Roles": [
+    {
+      "Path": "/k8sht-session/",
+      "RoleName": "k8sht-argocd-capability",
+      "Arn": "arn:aws:iam::<sandbox-account-id>:role/k8sht-session/k8sht-argocd-capability"
+    },
+    {
+      "Path": "/k8sht-session/",
+      "RoleName": "k8sht-eks-cluster",
+      "Arn": "arn:aws:iam::<sandbox-account-id>:role/k8sht-session/k8sht-eks-cluster"
+    },
+    {
+      "Path": "/k8sht-session/",
+      "RoleName": "k8sht-eks-node",
+      "Arn": "arn:aws:iam::<sandbox-account-id>:role/k8sht-session/k8sht-eks-node"
+    },
+    {
+      "Path": "/k8sht-session/",
+      "RoleName": "k8sht-payments-payments",
+      "Arn": "arn:aws:iam::<sandbox-account-id>:role/k8sht-session/k8sht-payments-payments"
+    },
+    {
+      "Path": "/k8sht-session/",
+      "RoleName": "k8sht-vpc-flow-logs",
+      "Arn": "arn:aws:iam::<sandbox-account-id>:role/k8sht-session/k8sht-vpc-flow-logs"
+    }
+  ]
+}

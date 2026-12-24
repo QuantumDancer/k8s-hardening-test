@@ -17,7 +17,8 @@ into an ADR, not a comment.
 ## What the check counts
 
 The check counts full-line `#` and `//` comments in every tracked file except Markdown, JSON, lock
-files, `test/fixtures/`, `evidence/` and the vendored Gateway API install. Lines inside heredoc
+files, `test/fixtures/`, `evidence/` and two vendored manifests, the Gateway API install and
+`platform/cert-manager-crds/cert-manager.crds.yaml`. Lines inside heredoc
 bodies are not counted. These are exempt because a tool or a rule reads them, each only when it
 starts the comment:
 

@@ -11,7 +11,7 @@
   session_iam_path=/k8sht-session/
 
   # The names are declared in clusters/sandbox/; change both together.
-  session_flux_layers=(access kyverno policies platform-services mesh ingress tenants tenant-apps)
+  session_flux_layers=(access cert-manager-crds kyverno policies platform-services mesh ingress tenants tenant-apps)
   session_flux_wait_layer=access
 
   # The identity unit's groups (infra/modules/identity); persona-check.sh maps each to its
@@ -28,8 +28,8 @@
   #
   # Stop is not sized for its worst case, on purpose. Since the Flux layers are pruned before the
   # destroy (stop.sh), a stop in which every layer runs into its `spec.timeout` plus the client's
-  # minute takes about 34 minutes for the prune and about 13 for the destroy, some 47 in all. A
-  # guard set to that would refuse a stop in all but the first 13 minutes of the token's hour,
+  # minute takes about 40 minutes for the prune and about 13 for the destroy, some 53 in all. A
+  # guard set to that would refuse a stop in all but the first 7 minutes of the token's hour,
   # and a refused stop leaves the billable cluster running, which costs more than the stop that
   # runs out of token: that one fails at the destroy, with the orphan check naming what is left,
   # and running stop.sh again after signing in finishes the job. Revisit when a measured prune or
@@ -69,8 +69,8 @@ session_cluster_state() {
 #
 # So that it sees a refresh the CLI would do anyway, the guard first makes one cheap call through
 # the profile (`sts get-caller-identity`) and only then reads `expiresAt`. This helps only partly:
-# the CLI refreshes only under 15 minutes left, and the default expected duration is 20, so a token
-# with 15 to 20 minutes left is still refused without the call having changed it.
+# the CLI refreshes only under 15 minutes left, and the default expected duration is 25, so a token
+# with 15 to 25 minutes left is still refused without the call having changed it.
 #
 # HYPOTHESIS, not verified: a login that reuses a browser's open access-portal session can get a
 # token capped at that session's end. Seen live: a token that expired 23 minutes after the login.

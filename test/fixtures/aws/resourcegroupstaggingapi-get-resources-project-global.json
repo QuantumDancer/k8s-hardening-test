@@ -1,0 +1,30 @@
+{
+  "ResourceTagMappingList": [
+    {
+      "ResourceARN": "arn:aws:events:us-east-1:<sandbox-account-id>:rule/k8sht-provisioner-assumed",
+      "Tags": [
+        {
+          "Key": "unit",
+          "Value": "sandbox/_global/provisioner"
+        },
+        {
+          "Key": "project",
+          "Value": "k8s-hardening-test"
+        }
+      ]
+    },
+    {
+      "ResourceARN": "arn:aws:sns:us-east-1:<sandbox-account-id>:k8sht-alerts",
+      "Tags": [
+        {
+          "Key": "unit",
+          "Value": "sandbox/_global/alerts"
+        },
+        {
+          "Key": "project",
+          "Value": "k8s-hardening-test"
+        }
+      ]
+    }
+  ]
+}

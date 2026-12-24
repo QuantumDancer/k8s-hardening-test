@@ -1,0 +1,21 @@
+{
+  "KeyMetadata": {
+    "AWSAccountId": "<sandbox-account-id>",
+    "KeyId": "1c1d24db-3222-423b-bf84-d6cf2064e3ce",
+    "Arn": "arn:aws:kms:eu-central-1:<sandbox-account-id>:key/1c1d24db-3222-423b-bf84-d6cf2064e3ce",
+    "CreationDate": "2026-12-23T13:25:07.238000+01:00",
+    "Enabled": false,
+    "Description": "k8sht eks-secrets: envelope encryption of the session cluster's API data",
+    "KeyUsage": "ENCRYPT_DECRYPT",
+    "KeyState": "PendingDeletion",
+    "DeletionDate": "2026-12-30T18:05:40.787000+01:00",
+    "Origin": "AWS_KMS",
+    "KeyManager": "CUSTOMER",
+    "CustomerMasterKeySpec": "SYMMETRIC_DEFAULT",
+    "KeySpec": "SYMMETRIC_DEFAULT",
+    "EncryptionAlgorithms": [
+      "SYMMETRIC_DEFAULT"
+    ],
+    "MultiRegion": false
+  }
+}

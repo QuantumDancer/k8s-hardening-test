@@ -1,6 +1,6 @@
-# The chart's own values, but for scheduling, the image pins and one change: its leader-election
-# Role and RoleBinding default to `kube-system`, and stay in this namespace instead. The chart has
-# no global toleration value, so each component carries its own (v1.21.3 values).
+# The chart's own values, but for scheduling, the image pins, the CRDs (platform/cert-manager-crds)
+# and the leader-election Role and RoleBinding, kept here instead of `kube-system`. The chart has no
+# global toleration value, so each component carries its own (v1.21.3 values).
 #
 # Every image is pinned by the index digest upstream signed (it signs no platform digest), and
 # admission verifies the signature (platform/policies/require-cert-manager-image-signature.yaml).
@@ -37,7 +37,7 @@ spec:
         repository: quay.io/jetstack/cert-manager-acmesolver
         tag: v1.21.3@sha256:c8c1225bb2fe8ab37a330b77f0d8c2ee6a41210fcb54fc07ca606ab9a022b8b7
     crds:
-      enabled: true
+      enabled: false
     global:
       leaderElection:
         namespace: cert-manager

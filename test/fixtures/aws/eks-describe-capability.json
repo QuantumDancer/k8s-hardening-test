@@ -1,0 +1,63 @@
+{
+  "capability": {
+    "capabilityName": "argocd",
+    "arn": "arn:aws:eks:eu-central-1:<sandbox-account-id>:capability/k8sht/argocd/argocd/fad153bf-0f19-5e8f-fdcb-0af6768d606a",
+    "clusterName": "k8sht",
+    "type": "ARGOCD",
+    "roleArn": "arn:aws:iam::<sandbox-account-id>:role/k8sht-session/k8sht-argocd-capability",
+    "status": "ACTIVE",
+    "version": "3.5.4-eks-5",
+    "configuration": {
+      "argoCd": {
+        "namespace": "argocd",
+        "awsIdc": {
+          "idcInstanceArn": "arn:aws:sso:::instance/<identity-center-instance-id>",
+          "idcRegion": "us-east-1",
+          "idcManagedApplicationArn": "arn:aws:sso::<management-account-id>:application/<identity-center-instance-id>/apl-0000000000000000"
+        },
+        "rbacRoleMappings": [
+          {
+            "role": "VIEWER",
+            "identities": [
+              {
+                "id": "<storefront-lead-group-id>",
+                "type": "SSO_GROUP"
+              },
+              {
+                "id": "<platform-engineer-group-id>",
+                "type": "SSO_GROUP"
+              },
+              {
+                "id": "<storefront-developer-group-id>",
+                "type": "SSO_GROUP"
+              },
+              {
+                "id": "<payments-lead-group-id>",
+                "type": "SSO_GROUP"
+              },
+              {
+                "id": "<payments-developer-group-id>",
+                "type": "SSO_GROUP"
+              },
+              {
+                "id": "<it-security-group-id>",
+                "type": "SSO_GROUP"
+              }
+            ]
+          }
+        ],
+        "serverUrl": "https://argocd.example.invalid"
+      }
+    },
+    "tags": {
+      "project": "k8s-hardening-test",
+      "unit": "sandbox/eu-central-1/argocd"
+    },
+    "health": {
+      "issues": []
+    },
+    "createdAt": "2026-12-24T10:59:50.371000+01:00",
+    "modifiedAt": "2026-12-24T10:59:50.371000+01:00",
+    "deletePropagationPolicy": "RETAIN"
+  }
+}

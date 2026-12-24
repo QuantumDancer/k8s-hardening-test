@@ -94,6 +94,19 @@ principalId   $role_id:test-user"
   [[ "$output" != *"$key"* && "$output" != *"$role_id"* ]]
 }
 
+@test "an instance profile unique ID is replaced by a placeholder" {
+  local profile_id="AIPA""ABCDEFGHIJKLMNOPQ"
+  run --separate-stderr "$REDACT" "$VALUES" <<<"{\"Id\": \"$profile_id\"}"
+  ((status == 0))
+  [[ "$output" == '{"Id": "<instance-profile-unique-id>"}' ]]
+}
+
+@test "an EC2 client token is replaced by a placeholder" {
+  run --separate-stderr "$REDACT" "$VALUES" <<<'{"ClientToken": "fleet-example-0", "State": "active"}'
+  ((status == 0))
+  [[ "$output" == '{"ClientToken": "<client-token>", "State": "active"}' ]]
+}
+
 @test "a name that merely contains ASIA or AROA is left alone" {
   local raw='{"name": "ASIAN-markets", "other": "xAROA''ABCDEFGHIJKLMNOPQ"}'
   run --separate-stderr "$REDACT" "$VALUES" <<<"$raw"

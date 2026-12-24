@@ -5,13 +5,18 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      prune-dry-run:
+        description: Only list what the prune job would delete; publish and delete nothing
+        type: boolean
+        default: false
 
 permissions: {}
 
 # Runs for one branch go one at a time, and a newer pending run replaces an older one, so the
 # branch tag never moves back from a newer commit to an older one.
 concurrency:
-  group: publish-${{ github.ref }}
+  group: publish-${{ github.ref }}${{ inputs.prune-dry-run && '-dry-run' || '' }}
   cancel-in-progress: false
 
 jobs:
@@ -31,11 +36,12 @@ jobs:
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
       - run: mise run check
 
-  # The only job with write and signing rights (ADR 0008). Besides the two pinned actions it runs
+  # The only job with signing rights (ADR 0008). Besides the two pinned actions it runs
   # only the four tools it installs, and no scanner, so no other tool holds these rights.
   publish:
     name: publish
     needs: check
+    if: ${{ !inputs.prune-dry-run }}
     runs-on: ubuntu-latest
     permissions:
       contents: read # checkout
@@ -115,8 +121,6 @@ jobs:
       # Push under the commit tag, sign that digest, and only then move the branch tag to it, so
       # the tag a cluster follows never points at an unsigned digest. scripts/session-lib.sh
       # compares the `--add-ignore-paths` paths to skip a republish; change them together.
-      #
-      # TODO(#127): old sha-<commit> tags and their signatures are never pruned.
       - name: Push, sign and tag the platform artifact
         env:
           BRANCH_TAG: ${{ steps.names.outputs.branch-tag }}
@@ -166,3 +170,38 @@ jobs:
             oras tag "$repository@$digest" "$BRANCH_TAG"
             echo "Published $REVISION as $repository@$digest, tagged $COMMIT_TAG and $BRANCH_TAG."
           done
+
+  # A job of its own, so that deleting is kept away from the signing identity (ADR 0008).
+  prune:
+    name: prune
+    needs: [check, publish]
+    # A status function, or a skipped `publish` would skip this job too.
+    if: >-
+      !cancelled() && needs.check.result == 'success' &&
+      ((needs.publish.result == 'success' && github.ref == 'refs/heads/main') ||
+      (needs.publish.result == 'skipped' && inputs.prune-dry-run))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read # checkout
+      packages: write # delete package versions; the repository also needs the Admin role on each
+    env:
+      MISE_LOCKED: "1"
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          install_args: jq oras
+          cache: false # as in the publish job: these binaries run with the right to delete
+      # The packages are public, so `oras` reads the manifests without a login.
+      - name: Prune old artifact versions
+        env:
+          DRY_RUN: ${{ inputs.prune-dry-run }}
+        run: |
+          args=()
+          if [[ "$GITHUB_REF" == refs/heads/main && "$DRY_RUN" != true ]]; then
+            args=(--delete)
+          fi
+          scripts/prune-artifacts.sh "${args[@]}"

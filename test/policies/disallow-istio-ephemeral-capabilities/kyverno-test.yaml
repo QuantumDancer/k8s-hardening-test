@@ -1,0 +1,72 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: disallow-istio-ephemeral-capabilities
+policies:
+  - ../../../platform/policies/disallow-istio-ephemeral-capabilities.yaml
+resources:
+  - resources.yaml
+variables: values.yaml
+results:
+  - policy: disallow-istio-ephemeral-capabilities
+    isValidatingPolicy: true
+    kind: Pod
+    resources:
+      - istio-system/ztunnel-x7k2p
+      - istio-system/istio-cni-node-x7k2p
+      - istio-system/ztunnel-restricted-debug
+      - istio-system/istio-cni-node-restricted-debug
+      - istio-system/ztunnel-empty-add-debug
+    result: pass
+  - policy: disallow-istio-ephemeral-capabilities
+    isValidatingPolicy: true
+    kind: DaemonSet
+    resources:
+      - istio-system/ztunnel
+      - istio-system/istio-cni-node
+    result: pass
+  - policy: disallow-istio-ephemeral-capabilities
+    isValidatingPolicy: true
+    kind: Pod
+    resources:
+      - istio-system/ztunnel-netadmin-debug
+      - istio-system/istio-cni-node-sys-admin-debug
+      - istio-system/istiod-mixed-debug
+    result: fail
+  - policy: disallow-istio-ephemeral-capabilities
+    isValidatingPolicy: true
+    kind: Pod
+    resources:
+      - flux-web/netadmin-debug
+    result: skip
+checks:
+  - match:
+      policy:
+        kind: ValidatingPolicy
+        metadata:
+          name: disallow-istio-ephemeral-capabilities
+      resource:
+        kind: Pod
+        metadata:
+          name: ztunnel-netadmin-debug
+    assert:
+      status: fail
+      message: >-
+        OWASP-K8S-2025 K01: Pod ztunnel-netadmin-debug adds Linux capabilities to an ephemeral
+        container (debugger: NET_ADMIN, NET_RAW). Fix: remove securityContext.capabilities.add;
+        kubectl debug --profile=restricted works, --profile=netadmin does not.
+  - match:
+      policy:
+        kind: ValidatingPolicy
+        metadata:
+          name: disallow-istio-ephemeral-capabilities
+      resource:
+        kind: Pod
+        metadata:
+          name: istiod-mixed-debug
+    assert:
+      status: fail
+      message: >-
+        OWASP-K8S-2025 K01: Pod istiod-mixed-debug adds Linux capabilities to an ephemeral
+        container (debugger: SYS_PTRACE). Fix: remove securityContext.capabilities.add;
+        kubectl debug --profile=restricted works, --profile=netadmin does not.
