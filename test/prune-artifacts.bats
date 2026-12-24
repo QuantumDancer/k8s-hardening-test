@@ -8,7 +8,9 @@ FIXTURES="$BATS_TEST_DIRNAME/fixtures"
 # The recorded listing holds four digests, each with its signature bundle (untagged) and its
 # referrers index (`sha256-<hex>`): the tip of `main`, the tip of `feat-inc3-flux-policy`
 # (2026-12-08), and two that carry only their commit tag, of 2026-12-08 and 2026-12-12. All three
-# packages are answered with it. At PRUNE_NOW the 14 days end at 2026-12-10T12:00:00Z.
+# packages are answered with it. The first of the two is of `main` too, replaced by the tip on
+# 2026-12-24T11:24:13Z; the second is the only one of `feat/increment-4`. At PRUNE_NOW the 14 days end
+# at 2026-12-25T12:00:00Z.
 OLD_ARTIFACT=1bb34b5b1081
 OLD_INDEX=4272b0facf39
 OLD_BUNDLE=d41bbacfdf14
@@ -17,7 +19,7 @@ YOUNG_ARTIFACT=934445a3a0bc
 setup() {
   export LISTING="$BATS_TEST_TMPDIR/listing.json" CALLS="$BATS_TEST_TMPDIR/calls"
   export REREAD="$LISTING" MANIFESTS="$FIXTURES/oras/manifests" PACKAGE="$FIXTURES/github/package.json"
-  export PRUNE_NOW=2026-12-24T12:00:00Z GH_FAIL='' DELETE_EXIT=0 COUNT_OFFSET=0
+  export PRUNE_NOW=2027-01-08T12:00:00Z GH_FAIL='' DELETE_EXIT=0 COUNT_OFFSET=0
   unset GITHUB_ACTIONS GITHUB_REF
   cp "$FIXTURES/github/package-versions.json" "$LISTING"
   : >"$CALLS"
@@ -25,8 +27,9 @@ setup() {
   mkdir -p "$BATS_TEST_TMPDIR/bin"
   # The package and the listing are recordings; `version_count` is set to the trimmed listing's
   # length. One version is answered with its listing item, which is what GitHub answered for the
-  # single version on 2026-12-24. Stub, not recorded: the DELETE and the failures, since no live
-  # run has deleted a version yet; capture at the first real run.
+  # single version on 2026-12-24.
+  # Stub, not recorded: the DELETE and the failures, since no live run has deleted a version yet;
+  # capture at the first real run.
   cat >"$BATS_TEST_TMPDIR/bin/gh" <<'STUB'
 #!/usr/bin/env bash
 echo "gh $*" >>"$CALLS"
@@ -85,13 +88,50 @@ no_delete() { ! grep -q -- '--method DELETE' "$CALLS"; }
   done
 }
 
-@test "a branch tag's digest and its signature stay, whatever their age" {
+@test "a digest stays for 14 days after its replacement, however old it is itself" {
+  PRUNE_NOW=2027-01-07T11:24:12Z run "$PRUNE" --delete
+
+  ((status == 0))
+  no_delete
+
+  PRUNE_NOW=2027-01-07T11:24:13Z run "$PRUNE" --delete
+
+  ((status == 0))
+  [ "$(deleted)" = "$(printf '%s\n' $OLD_ARTIFACT $OLD_INDEX $OLD_BUNDLE)" ]
+}
+
+@test "a newer artifact that was never signed does not count as a replacement" {
+  # A publish that stopped between the push and the signature never moved the branch tag.
+  edit 'map(map(select(.name[7:19] | IN("300b3a10cf34", "724ca3afa32a") | not)))'
+  run "$PRUNE" --delete
+
+  ((status == 0))
+  no_delete
+}
+
+@test "a digest whose manifest names no branch stays" {
+  cp -R "$MANIFESTS" "$BATS_TEST_TMPDIR/manifests"
+  local file revision recorded
+  recorded=$(echo "$MANIFESTS"/1bb34b*.json)
+  file="$BATS_TEST_TMPDIR/manifests/${recorded##*/}"
+
+  # Stub, not recorded: publish.yml always writes the annotation.
+  for revision in 'del(.annotations)' '.annotations["org.opencontainers.image.revision"] = "main"'; do
+    jq "$revision" "$recorded" >"$file"
+    MANIFESTS="$BATS_TEST_TMPDIR/manifests" run "$PRUNE" --delete
+
+    ((status == 0))
+    no_delete
+  done
+}
+
+@test "a branch's newest digest, a branch tip and their signatures stay, whatever their age" {
   PRUNE_NOW=2030-01-01T00:00:00Z run "$PRUNE" --delete
 
   ((status == 0))
   run deleted
-  # The two commit-tag-only digests and their signatures; nothing of `main` or of the branch.
-  [ "$(printf '%s\n' "${lines[@]}" | sort | tr '\n' ' ')" = "$(printf '%s\n' $OLD_ARTIFACT $OLD_INDEX $OLD_BUNDLE $YOUNG_ARTIFACT ae722d512382 d03a80c818c5 | sort | tr '\n' ' ')" ]
+  # Only the replaced `main` digest and its signature.
+  [ "$output" = "$(printf '%s\n' $OLD_ARTIFACT $OLD_INDEX $OLD_BUNDLE)" ]
 }
 
 @test "any tag that is not a commit or signature tag keeps its digest" {
@@ -116,7 +156,7 @@ no_delete() { ! grep -q -- '--method DELETE' "$CALLS"; }
 }
 
 @test "a signature newer than the retention age keeps its digest" {
-  edit '(.[][] | select(.name | startswith("sha256:d41bba")) | .updated_at) = "2026-12-23T00:00:00Z"'
+  edit '(.[][] | select(.name | startswith("sha256:d41bba")) | .updated_at) = "2027-01-07T00:00:00Z"'
   run "$PRUNE" --delete
 
   ((status == 0))
@@ -187,7 +227,7 @@ refuses() {
   local file
   file=$(echo "$BATS_TEST_TMPDIR"/manifests/934445*.json)
 
-  # Stubs, not recorded: a multi-arch index, another referrer than a signature bundle, and no JSON.
+  # Stub, not recorded: publish.yml pushes no multi-arch index, other referrer or non-JSON.
   echo '{"mediaType": "application/vnd.oci.image.index.v1+json", "manifests": [{"mediaType": "application/vnd.oci.image.manifest.v1+json", "digest": "sha256:0"}]}' >"$file"
   MANIFESTS="$BATS_TEST_TMPDIR/manifests" refuses
   echo '{"mediaType": "application/vnd.oci.image.manifest.v1+json", "artifactType": "application/spdx+json", "subject": {"digest": "sha256:0"}}' >"$file"
@@ -220,6 +260,14 @@ refuses() {
   GITHUB_REF=refs/heads/main run "$PRUNE" --delete
   ((status == 0))
   [ -n "$(deleted)" ]
+}
+
+@test "a real delete does not say it would delete" {
+  run "$PRUNE" --delete
+
+  ((status == 0))
+  [[ $output == *"will delete"*"$OLD_ARTIFACT"* ]]
+  [[ $output != *"would delete"* ]]
 }
 
 @test "refuses an argument it does not know" {

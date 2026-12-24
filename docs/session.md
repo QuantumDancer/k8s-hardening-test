@@ -496,10 +496,12 @@ DOCKER_CONFIG=$(mktemp -d) flux list artifacts oci://ghcr.io/quantumdancer/k8s-h
 `start.sh` refuses until both packages are public and current.
 
 **Old versions are pruned.** After publishing from `main`, the workflow's `prune` job deletes from
-these three packages every digest older than 14 days that has no tag but `sha-<commit>`, together
-with its signature (`scripts/prune-artifacts.sh`, ADR 0008). A branch tag's digest stays, also
-after its branch is deleted. List what would go, without deleting, from the workstation (needs
-`read:packages`; a few minutes) or from a dispatch on any branch:
+these three packages every digest that has no tag but `sha-<commit>` and was replaced more than 14
+days ago, that is, a newer signed artifact of the same branch is older than that, together with its
+signature (`scripts/prune-artifacts.sh`, ADR 0008). A branch's newest artifact and a branch tag's
+digest stay, also after the branch is deleted. List what would go, without deleting, from the
+workstation (needs `read:packages`; a few minutes) or from a dispatch on any branch, which publishes
+nothing:
 
 ```sh
 mise exec -- scripts/prune-artifacts.sh

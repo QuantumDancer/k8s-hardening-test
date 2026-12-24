@@ -28,8 +28,11 @@ if $delete && [[ -n "${GITHUB_ACTIONS-}" && "${GITHUB_REF-}" != refs/heads/main 
   fail "in GitHub Actions, --delete runs on refs/heads/main only, not on '${GITHUB_REF-}'."
 fi
 
-# Longer than any session, so no cluster still syncs what goes.
+# Longer than any session, and counted from when a newer artifact of the branch replaced the digest,
+# not from its publication: a session may sync a digest published long ago until the tag moves.
 retention_days=14
+verb="would delete"
+! $delete || verb="will delete"
 
 # shellcheck source=scripts/session-lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/session-lib.sh"
@@ -47,10 +50,8 @@ api_path() {
   echo "/users/${owner_and_name%%/*}/packages/container/${owner_and_name#*/}"
 }
 
-plan() {
-  local repository=$1 path package pages count name manifest
-  path=$(api_path "$repository")
-
+fetch() {
+  local repository=$1 path=$2 package count name manifest
   package=$(gh api "$path")
   pages=$(gh api --paginate --slurp "$path/versions?per_page=100")
   # The count catches a listing that is short without any call having failed.
@@ -71,6 +72,12 @@ plan() {
     jq -ec --arg name "$name" '{name: $name, manifest: .}' <<<"$manifest" >>"$work/manifests" ||
       fail "$repository@$name is not a manifest."
   done
+}
+
+plan() {
+  local repository=$1 path pages
+  path=$(api_path "$repository")
+  fetch "$repository" "$path"
 
   jq --slurpfile manifests "$work/manifests" --arg now "$now" --argjson days "$retention_days" '
     "application/vnd.dev.sigstore.bundle.v0.3+json" as $bundle
@@ -98,25 +105,38 @@ plan() {
             | if ($subjects | length) > 1 then error("\(.name) lists signatures of several digests")
               else $subjects[0] // .name end
           end;
+      def branch:
+        [$manifest[.name].annotations["org.opencontainers.image.revision"] | strings
+         | capture("^(?<branch>.+)@sha256:[0-9a-f]{64}$").branch][0];
       (($now | fromdateiso8601) - $days * 86400) as $cutoff
     | [.[][] | .kind = kind | .subject = subject]
-    | group_by(.subject)
+    # Signed artifacts only: a publish that stopped before signing never moved the branch tag.
+    | (INDEX(.[] | select(.kind == "signature"); .subject)) as $signed
+    | [.[] | select(.kind == "artifact" and $signed[.name] != null)
+       | {branch: branch, created: (.created_at | fromdateiso8601)}] as $published
+    | def replaced:
+        branch as $branch
+        | (.created_at | fromdateiso8601) as $created
+        | $branch != null
+          and any($published[]; .branch == $branch and .created > $created and .created <= $cutoff);
+    group_by(.subject)
     | map(
-        (all(.[];
+        (all(.[] | select(.kind == "artifact"); replaced)
+         and all(.[];
           . as $v
           | ([.created_at, .updated_at] | map(fromdateiso8601) | max) <= $cutoff
             and all(.metadata.container.tags[];
-              test("^sha-[0-9a-f]{64}$") or . == "sha256-" + $v.subject[7:]))) as $old
+              test("^sha-[0-9a-f]{64}$") or . == "sha256-" + $v.subject[7:]))) as $gone
         | sort_by({artifact: 0, index: 1, signature: 2}[.kind])
-        | .[] | .delete = $old)
+        | .[] | .delete = $gone)
   ' <<<"$pages" >"$work/versions" || fail "cannot tell what the versions of $repository are."
 
-  jq -r --arg repository "$repository" '
+  jq -r --arg repository "$repository" --arg verb "$verb" '
     (.[] | select(.delete)
-     | "would delete \($repository) \(.id) \(.name[:19]) \(.kind) created \(.created_at) "
+     | "\($verb) \($repository) \(.id) \(.name[:19]) \(.kind) created \(.created_at) "
        + (.metadata.container.tags | if . == [] then "untagged" else join(",") end)),
     (map(select(.delete)) as $gone
-     | "\($repository): \(length) versions, keep \(length - ($gone | length)), would delete \($gone | length) ("
+     | "\($repository): \(length) versions, keep \(length - ($gone | length)), \($verb) \($gone | length) ("
        + ([("artifact", "index", "signature") as $kind
            | "\($gone | map(select(.kind == $kind)) | length) \($kind)"] | join(", ")) + ")")
   ' "$work/versions"

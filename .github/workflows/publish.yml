@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       prune-dry-run:
-        description: List what the prune job would delete, and delete nothing
+        description: Only list what the prune job would delete; publish and delete nothing
         type: boolean
         default: false
 
@@ -16,7 +16,7 @@ permissions: {}
 # Runs for one branch go one at a time, and a newer pending run replaces an older one, so the
 # branch tag never moves back from a newer commit to an older one.
 concurrency:
-  group: publish-${{ github.ref }}
+  group: publish-${{ github.ref }}${{ inputs.prune-dry-run && '-dry-run' || '' }}
   cancel-in-progress: false
 
 jobs:
@@ -41,6 +41,7 @@ jobs:
   publish:
     name: publish
     needs: check
+    if: ${{ !inputs.prune-dry-run }}
     runs-on: ubuntu-latest
     permissions:
       contents: read # checkout
@@ -173,8 +174,12 @@ jobs:
   # A job of its own, so that deleting is kept away from the signing identity (ADR 0008).
   prune:
     name: prune
-    needs: publish
-    if: github.ref == 'refs/heads/main' || inputs.prune-dry-run
+    needs: [check, publish]
+    # A status function, or a skipped `publish` would skip this job too.
+    if: >-
+      !cancelled() && needs.check.result == 'success' &&
+      ((needs.publish.result == 'success' && github.ref == 'refs/heads/main') ||
+      (needs.publish.result == 'skipped' && inputs.prune-dry-run))
     runs-on: ubuntu-latest
     permissions:
       contents: read # checkout

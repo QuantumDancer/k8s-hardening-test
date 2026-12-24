@@ -15,7 +15,7 @@
 7 .githooks/pre-commit
 24 .github/workflows/image.yml
 19 .github/workflows/publish-image.yml
-42 .github/workflows/publish.yml
+43 .github/workflows/publish.yml
 3 .github/workflows/scorecard.yml
 4 .gitleaksignore
 11 .gitleaks.toml
@@ -155,7 +155,7 @@
 73 scripts/orphan-check.sh
 73 scripts/persona-check.sh
 23 scripts/provisioner-credentials.sh
-10 scripts/prune-artifacts.sh
+12 scripts/prune-artifacts.sh
 5 scripts/push-team-artifact.sh
 23 scripts/redact.sh
 7 scripts/retro-digest.jq
@@ -198,7 +198,7 @@
 10 test/network-policy.bats
 16 test/orphan-check.bats
 13 test/persona-check.bats
-10 test/prune-artifacts.bats
+12 test/prune-artifacts.bats
 3 test/policies/disallow-anp-ipblock/kyverno-test.yaml
 6 test/policies/disallow-node-exposing-services/kyverno-test.yaml
 1 test/policies/disallow-node-exposing-services/resources.yaml

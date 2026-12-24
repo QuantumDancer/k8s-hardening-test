@@ -40,14 +40,18 @@ with Flux's verify subject pinned to that ref. Here the subject is pinned to the
 which already rejects an artifact that another branch's run pushed under this branch's tag.
 
 As amended after increment 7 (#127), that workflow has a second job holding `packages: write`: the
-`prune` job, which runs after the publish job and deletes what is older than 14 days, longer than
-any session, from the platform and team artifact packages. A digest with a tag other than
-`sha-<commit>` stays with its signature, so every branch tag keeps what it points at. The job holds
-no `id-token: write`, so it cannot sign, and installs only `jq` and `oras` from `mise.lock`, without
-the mise cache; `gh` is the runner's own. It deletes on `main` only. A dry run lists the deletions
-from the workstation (`scripts/prune-artifacts.sh`) or from a dispatch with `prune-dry-run`. A
-separate job rather than a step of the publish job keeps deletion away from the signing identity.
-The team image packages are not pruned.
+`prune` job, which runs after the publish job and deletes old versions from the platform and team
+artifact packages. An artifact goes only once a newer signed artifact of the same branch, read from
+its revision annotation, has been published for 14 days, longer than any session; its own age does
+not count, because a session may sync it until the tag moves. A branch's newest artifact therefore
+stays, as does one whose branch cannot be read. A digest with a tag other than `sha-<commit>` stays
+with its signature, so every branch tag keeps what it points at. The job holds no `id-token: write`,
+so it cannot sign, and installs only `jq` and `oras` from `mise.lock`, without the mise cache; `gh`
+is the runner's own. It deletes on `main` only. A dry run lists the deletions from the workstation
+(`scripts/prune-artifacts.sh`) or from a dispatch with `prune-dry-run`, which skips the publish job,
+so it signs nothing and moves no tag, and only lists, on `main` too. A separate job rather than a
+step of the publish job keeps deletion away from the signing identity. The team image packages are
+not pruned.
 
 ## Considered Options
 
