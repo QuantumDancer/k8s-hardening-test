@@ -133,8 +133,8 @@ and fails naming it otherwise; the other layers' states are printed, not waited 
 `stop.sh` removes the `flux` unit from state instead of destroying it. While the cluster is up and
 the `k8sht` context exists, it also has Flux remove the platform layers first (ADR 0007): it
 suspends the `flux` layer, the `FluxInstance` and the root `flux-system` Kustomization, then
-deletes the `ingress`, `tenant-apps`, `tenants`, `mesh`, `platform-services`, `policies` and
-`kyverno` Kustomizations in reverse `dependsOn` order (`tenant-apps` before `tenants`, so that the
+deletes the `ingress`, `tenant-apps`, `tenants`, `mesh`, `platform-services`, `policies`,
+`kyverno` and `cert-manager-crds` Kustomizations in reverse `dependsOn` order (`tenant-apps` before `tenants`, so that the
 Applications' finalizers empty the team namespaces while their AppProjects exist), each
 waiting until what it applied is gone. Otherwise a PodDisruptionBudget such as Kyverno's would
 block the nodes' drain once the NodePools are gone, and the NodeClass destroy would time out. A

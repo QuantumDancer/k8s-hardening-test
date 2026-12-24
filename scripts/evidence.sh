@@ -392,6 +392,48 @@ team_image_record=$(jq --arg pod "$identity_pod" --arg image "$payments_image" -
 }
 evidence_write kyverno/team-image-attestations.json <<<"$team_image_record"
 
+# The reports controller can miss a kind altogether, and nothing in the cluster says so (#193).
+# "Matches" reads resources and namespaceSelector only: a background policy that narrows further
+# (matchConditions, objectSelector) could fail this without cause.
+policies_json=$(kubectl_session get validatingpolicies.policies.kyverno.io,imagevalidatingpolicies.policies.kyverno.io -o json)
+unreported=$(jq -r --slurpfile reports <(printf '%s' "$reports_json") '
+  [$reports[0].items[].results[]?.policy] as $reported
+  | .items[] | select(.spec.evaluation.background.enabled != false)
+  | select(.metadata.name | IN($reported[]) | not)
+  | .metadata.name as $policy | .spec.matchConstraints as $match
+  | $match.resourceRules[] | .apiGroups[] as $group | .resources[] | select(contains("/") | not)
+  | [$policy, . + (if $group == "" then "" else ".\($group)" end), ($match.namespaceSelector // {} | tojson)]
+  | @tsv' <<<"$policies_json")
+background_gaps=()
+if [[ -n "$unreported" ]]; then
+  policy_namespaces_json=$(kubectl_session get namespaces -o json)
+  while IFS=$'\t' read -r policy resource selector; do
+    [[ " ${background_gaps[*]} " != *" $policy "* ]] || continue
+    objects_json=$(kubectl_session get "$resource" --all-namespaces -o json)
+    matched=$(jq --argjson selector "$selector" --slurpfile namespaces <(printf '%s' "$policy_namespaces_json") '
+      def selected($labels):
+        all($selector.matchLabels // {} | to_entries[]; $labels[.key] == .value)
+        and all($selector.matchExpressions // [] | .[]; . as {$key, $operator, $values}
+          | ($labels | has($key)) as $present
+          | if $operator == "In" then $present and ($labels[$key] | IN($values[]))
+            elif $operator == "NotIn" then ($present and ($labels[$key] | IN($values[]))) | not
+            elif $operator == "Exists" then $present
+            else $present | not end);
+      (INDEX($namespaces[0].items[]; .metadata.name) | map_values(.metadata.labels // {})) as $labels
+      | [.items[]
+          | if .kind == "Namespace" then selected(.metadata.labels // {})
+            elif .metadata.namespace then selected($labels[.metadata.namespace] // {})
+            else true end
+          | select(.)] | length' <<<"$objects_json")
+    ((matched == 0)) || background_gaps+=("$policy")
+  done <<<"$unreported"
+fi
+if ((${#background_gaps[@]} > 0)); then
+  echo "evidence.sh: no background result from ${background_gaps[*]}, though the cluster holds objects the policy matches." \
+    "See 'kubectl --context $session_cluster -n kyverno logs deployment/kyverno-reports-controller'; a restart of it makes it watch the kinds again." >&2
+  exit 1
+fi
+
 # Without these labels the namespace classification policy
 # (platform/policies/require-namespace-classification.yaml) would refuse the throwaway namespaces
 # below.

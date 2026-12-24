@@ -22,7 +22,8 @@ so team `HTTPRoute`s omit `hostnames` and inherit the hostname of their team's G
 Flux applies the platform in layers. `access` (human RBAC) depends on nothing, so people can reach
 the cluster even when Kyverno is broken; RBAC objects are not pods and give Kyverno nothing to
 judge. Then come `kyverno`, `policies` (ADR 0005), `platform-services`, and last `tenants` (as
-amended in increment 4, #113, below, `mesh` comes between the last two).
+amended below, `mesh` comes between the last two since increment 4, #113, and `cert-manager-crds`
+before `kyverno` since #193).
 `start.sh` waits until `access` is Ready and reports `tenants` without waiting on it.
 Flux is at least 2.8, and every chart comes through an `OCIRepository` that verifies the
 upstream signature where one exists (ADR 0012).
@@ -143,3 +144,31 @@ lockdown would make each layer reconcile as its own ServiceAccount, but it would
 Production-grade alternative: the lockdown (`--no-cross-namespace-refs`,
 `--default-service-account` on the controllers, a scoped ServiceAccount per layer), together with
 an artifact that only a protected branch can sign, which this blueprint already has.
+
+As amended before increment 8 (#193), a layer is added before `kyverno`: `cert-manager-crds`,
+cert-manager's CRDs from a vendored file, with the chart's own CRD install off. After a start from
+stopped, the background scan of `restrict-ingress-ca-issuer` reported no `Certificate` or
+`CertificateRequest`: the CRDs came with `platform-services`, 40 seconds after the policy, and
+Kyverno 1.20.0's reports controller resolves a policy's kinds only when the policy itself changes.
+So a kind that a background policy matches must be installed before `kyverno`. Of the platform's
+policies only this one matched a kind that arrived later: the others match built-in kinds and
+EKS's `ApplicationNetworkPolicy`, which the cluster serves before Flux starts. `mise run evidence`
+now fails when a policy has no background result although the cluster holds objects it matches.
+Upstream fixed the controller on `main` (kyverno/kyverno#19030), in no release as of 2026-12-24.
+
+The price is a window in which the cert-manager kinds exist and no policy judges them: from this
+layer until the `policies` layer is Ready. In it, only full administrators can create them: the
+provisioner, a platform engineer who impersonates `platform-elevated`, and Flux's controllers,
+which apply only the signed platform artifact. The personas' roles read these kinds at most, and
+neither the Argo CD capability's access policies nor `k8sht:argocd-deploy` name them (the roles
+cert-manager's chart aggregates to `admin` and `edit` arrive later, with the chart, and this repo
+binds neither). cert-manager is not running yet either, so nothing is signed in the window, but a
+request left there would be signed once it starts: the policy refuses only creates and updates, and
+the background scan reports it. The window opens once per session, on a cluster that holds no
+workload but Flux.
+
+Considered instead: restarting the reports controller after `platform-services` (a manual or
+scripted step on every start), and moving `kyverno` and `policies` behind `platform-services`
+(cert-manager would then start before any policy is enforced, which is the wider window).
+Production-grade alternative: the same order; drop the layer once a Kyverno release retries kinds
+it could not resolve.

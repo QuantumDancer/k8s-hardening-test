@@ -556,7 +556,8 @@ STOP_LAYERS='{"items":[
   {"metadata":{"name":"tenant-apps"},"spec":{"timeout":"10m","dependsOn":[{"name":"tenants"}]}},
   {"metadata":{"name":"mesh"},"spec":{"timeout":"5m","dependsOn":[{"name":"platform-services"}]}},
   {"metadata":{"name":"flux"},"spec":{"timeout":"10m"}},
-  {"metadata":{"name":"kyverno"},"spec":{"timeout":"10m"}},
+  {"metadata":{"name":"kyverno"},"spec":{"timeout":"10m","dependsOn":[{"name":"cert-manager-crds"}]}},
+  {"metadata":{"name":"cert-manager-crds"},"spec":{"timeout":"5m"}},
   {"metadata":{"name":"flux-system"},"spec":{"timeout":"10m"}},
   {"metadata":{"name":"platform-services"},"spec":{"timeout":"10m","dependsOn":[{"name":"policies"}]}},
   {"metadata":{"name":"access"},"spec":{"timeout":"5m"}},
@@ -567,7 +568,7 @@ STOP_LAYERS='{"items":[
   STUB_CLUSTERS='["k8sht"]' STUB_LAYERS="$STOP_LAYERS" run "$STOP"
   echo "$output"
   ((status == 0))
-  [[ "$(cat "$ORDER_CALLS")" == $'suspend-flux\nsuspend-instance\nsuspend-root\ndelete-tenant-apps\ndelete-tenants\ndelete-mesh\ndelete-platform-services\ndelete-policies\ndelete-kyverno\ndestroy' ]]
+  [[ "$(cat "$ORDER_CALLS")" == $'suspend-flux\nsuspend-instance\nsuspend-root\ndelete-tenant-apps\ndelete-tenants\ndelete-mesh\ndelete-platform-services\ndelete-policies\ndelete-kyverno\ndelete-cert-manager-crds\ndestroy' ]]
 }
 
 @test "stop suspends through the operator's reconcile annotation and the Kustomization's suspend field" {
@@ -651,7 +652,7 @@ STOP_LAYERS='{"items":[
   echo "$output"
   ((status == 0))
   [[ "$output" == *"policies"* && "$output" == *"warn"* ]]
-  [[ "$(cat "$ORDER_CALLS")" == $'suspend-flux\nsuspend-instance\nsuspend-root\ndelete-tenant-apps\ndelete-tenants\ndelete-mesh\ndelete-platform-services\ndelete-policies\ndelete-kyverno\ndestroy' ]]
+  [[ "$(cat "$ORDER_CALLS")" == $'suspend-flux\nsuspend-instance\nsuspend-root\ndelete-tenant-apps\ndelete-tenants\ndelete-mesh\ndelete-platform-services\ndelete-policies\ndelete-kyverno\ndelete-cert-manager-crds\ndestroy' ]]
 }
 
 @test "stop deletes Kyverno's webhook configurations after the layers, before the destroy, and no others" {
@@ -660,7 +661,7 @@ mutatingwebhookconfiguration.admissionregistration.k8s.io/kyverno-resource-mutat
 validatingwebhookconfiguration.admissionregistration.k8s.io/aws-load-balancer-webhook
 ' run "$STOP"
   ((status == 0))
-  [[ "$(cat "$ORDER_CALLS")" == $'suspend-flux\nsuspend-instance\nsuspend-root\ndelete-tenant-apps\ndelete-tenants\ndelete-mesh\ndelete-platform-services\ndelete-policies\ndelete-kyverno\ndelete-webhooks:validatingwebhookconfiguration.admissionregistration.k8s.io/kyverno-resource-validating-webhook-cfg mutatingwebhookconfiguration.admissionregistration.k8s.io/kyverno-resource-mutating-webhook-cfg\ndestroy' ]]
+  [[ "$(cat "$ORDER_CALLS")" == $'suspend-flux\nsuspend-instance\nsuspend-root\ndelete-tenant-apps\ndelete-tenants\ndelete-mesh\ndelete-platform-services\ndelete-policies\ndelete-kyverno\ndelete-cert-manager-crds\ndelete-webhooks:validatingwebhookconfiguration.admissionregistration.k8s.io/kyverno-resource-validating-webhook-cfg mutatingwebhookconfiguration.admissionregistration.k8s.io/kyverno-resource-mutating-webhook-cfg\ndestroy' ]]
 }
 
 @test "a webhook configuration that cannot be deleted is a warning, and the destroy still runs" {
@@ -712,7 +713,7 @@ validatingwebhookconfiguration.admissionregistration.k8s.io/aws-load-balancer-we
 # policy mirrors `prune` and does not wait, so the next layer's removal would start too early.
 @test "every pruned layer in the platform waits for termination, and access and flux do not" {
   local layer
-  for layer in kyverno policies platform-services tenants tenant-apps; do
+  for layer in cert-manager-crds kyverno policies platform-services tenants tenant-apps; do
     grep -qx '  deletionPolicy: WaitForTermination' "$BATS_TEST_DIRNAME/../clusters/sandbox/$layer.yaml"
   done
   run ! grep -l 'deletionPolicy' "$BATS_TEST_DIRNAME/../clusters/sandbox/access.yaml" "$BATS_TEST_DIRNAME/../clusters/sandbox/flux.yaml"

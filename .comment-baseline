@@ -1,5 +1,6 @@
 19 .claude/hooks/scan-gh-text.sh
 2 clusters/sandbox/access.yaml
+2 clusters/sandbox/cert-manager-crds.yaml
 14 clusters/sandbox/flux/fluxinstance.yaml
 7 clusters/sandbox/flux/helmrelease.yaml
 6 clusters/sandbox/flux/ocirepository.yaml
@@ -125,7 +126,7 @@
 14 platform/tenants/component/network-defaults.yaml
 4 platform/tenants/component/persona-access.yaml
 8 platform/tenants/component/resource-bounds.yaml
-12 renovate.json5
+13 renovate.json5
 19 scripts/admission-check.sh
 6 scripts/affected-tests.sh
 26 scripts/apply-github-settings.sh
@@ -135,7 +136,7 @@
 19 scripts/control-cross-check.sh
 5 scripts/evidence-check.sh
 7 scripts/evidence-lib.sh
-211 scripts/evidence.sh
+214 scripts/evidence.sh
 6 scripts/image-attestation-count.sh
 5 scripts/image-build.sh
 26 scripts/image-evidence.sh
@@ -172,10 +173,11 @@
 3 teams/storefront/src/toolbox/Dockerfile
 5 teams/storefront/src/toolbox/test.sh
 2 test/access-rbac.bats
+3 test/cert-manager-crds.bats
 2 test/confidentiality-hooks.bats
 3 test/control-cross-check.bats
 4 test/ephemeral-containers.bats
-14 test/evidence.bats
+15 test/evidence.bats
 54 test/evidence-harness.sh
 13 test/evidence-probes.bats
 3 test/fixtures.bats

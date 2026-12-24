@@ -25,6 +25,14 @@
       ],
     },
     {
+      // cert-manager's CRDs; Renovate tracks no chart here, so that moves by hand with them.
+      customType: "regex",
+      managerFilePatterns: ["/^platform/cert-manager-crds/cert-manager\\.crds\\.yaml$/"],
+      matchStrings: [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n# cert-manager-version: (?<currentValue>\\S+)",
+      ],
+    },
+    {
       // The BuildKit and the registry images that the team image scripts run.
       customType: "regex",
       managerFilePatterns: ["/^scripts/image-build\\.sh$/", "/^teams/storefront/src/toolbox/test\\.sh$/"],
