@@ -1004,6 +1004,7 @@ TEXT
   ((status == 0))
   [[ "$(cat "$BATS_TEST_TMPDIR/pods-at-scan")" -eq 2 ]]
   grep -q -E -- "^scan framework .*--exclude-namespaces k8sht-evidence-probe( |$)" "$KUBESCAPE_CALLS"
+  grep -q -E -- "^scan framework .*--exclude-controls C-0222,C-0223( |$)" "$KUBESCAPE_CALLS"
 }
 
 # Kubescape describes the cluster through the AWS SDK's default credentials; without them, the

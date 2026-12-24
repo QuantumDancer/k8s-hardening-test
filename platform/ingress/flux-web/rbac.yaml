@@ -7,8 +7,7 @@
 #   the nodes summary and the namespace list read with the server's rights (same doc, sections 1,
 #   5, 8 and 9; the informers in cmd/operator/main.go). The reader role adds nothing to it, since
 #   the account may impersonate the anonymous identity anyway.
-# Trimmed to the grants the EKS audit log showed in use on 2026-12-13 (#126).
-# TODO(#141): confirm the trimmed set in the next live session.
+# Trimmed to the grants the EKS audit log showed in use (#141); `events` stay refused by decision.
 #
 # Controls: CIS-EKSAM-1.1.0 4.1.2, CIS-EKSAM-1.1.0 4.1.3, CIS-EKSAM-1.1.0 4.1.8, OWASP-K8S-2025 K06
 apiVersion: rbac.authorization.k8s.io/v1

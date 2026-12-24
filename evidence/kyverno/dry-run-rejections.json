@@ -507,7 +507,7 @@
         }
       }
     },
-    "message": "Error from server: error when creating \"STDIN\": admission webhook \"ivpol.validate.kyverno.svc-fail-finegrained-require-team-image-provenance\" denied the request: Policy require-team-image-provenance failed: image ghcr.io/quantumdancer/k8s-hardening-test/storefront/toolbox:main does not have a digest"
+    "message": "Error from server: error when creating \"STDIN\": admission webhook \"ivpol.validate.kyverno.svc-fail-finegrained-require-team-image-vulnerability-scan\" denied the request: Policy require-team-image-vulnerability-scan failed: image ghcr.io/quantumdancer/k8s-hardening-test/storefront/toolbox:main does not have a digest"
   },
   {
     "case": "a Deployment with an image without attestations in a team namespace",

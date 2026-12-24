@@ -22,7 +22,6 @@ locals {
 #
 # There is no filter on the session name: anyone holding the owner's SSO session can choose any
 # name, so filtering would only hide noise (ADR 0014).
-# TODO(#134): check whether STS accepts a variant spelling of the role ARN that this match misses.
 resource "aws_cloudwatch_event_rule" "provisioner_assumed" {
   for_each = local.regions
 

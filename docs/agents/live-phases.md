@@ -43,7 +43,7 @@ records it in the handover file.
 
 ## Waiting for an evidence run
 
-`mise run evidence` takes 16 to 36 minutes, and a subagent's prompt cache lasts 5, so waking after the
+`mise run evidence` takes about 7 minutes (it took 16 to 36 until #130), and a subagent's prompt cache lasts 5, so waking after the
 wait sends the agent's whole context again. The orchestrator therefore gives every evidence run a
 fresh agent of its own; checks an increment names go to another agent before it. In increment 7 one
 agent did both and polled: about 770k of its 995k uncached tokens were such re-sends.

@@ -674,13 +674,12 @@ cleanup_files+=("$kubescape_report")
 # The controls that read the cluster's AWS description (C-0227, C-0228, C-0229, C-0285 and the
 # ECR ones) need AWS credentials, which Kubescape takes from the SDK's defaults: without them it
 # skipped those controls as `cloud-describe-unavailable`. AWS_PROFILE hands it the provisioner.
-# The IAM calls cost about eight minutes per scan (2026-12-06), yet only C-0222 and C-0223 read
-# that data (regolibrary v2.0.39 rule metadata); the cheap cluster-describe controls are why
-# AWS_PROFILE stays.
-# TODO(#130): try `--exclude-controls C-0222,C-0223` to skip the IAM download.
+# Only C-0222 and C-0223 read the account's IAM policies (regolibrary v2.0.39 rule metadata), and
+# downloading those took 8 to 27 minutes per scan: without the two, a scan took 9 seconds
+# (2026-12-24, #130). The coverage matrix covers both controls without Kubescape.
 AWS_PROFILE=$session_provisioner_profile AWS_REGION=$session_region \
   kubescape scan framework cis-eks-t1.8.0 --kube-context "$session_cluster" --keep-local \
-  --exclude-namespaces "$probe_namespace_name" \
+  --exclude-namespaces "$probe_namespace_name" --exclude-controls C-0222,C-0223 \
   --controls-version "$kubescape_controls_version" --format json --output "$kubescape_report"
 # A scan can exit 0 having scanned nothing ("Kubescape did not scan any resources", seen live on
 # 2026-12-06), and then the report holds no framework. The trim would turn that into an empty

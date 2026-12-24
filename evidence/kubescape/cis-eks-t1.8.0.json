@@ -2,7 +2,7 @@
   "framework": {
     "name": "cis-eks-t1.8.0",
     "version": "",
-    "complianceScore": 42.77
+    "complianceScore": 42.46
   },
   "controls": [
     {
@@ -520,7 +520,7 @@
       "status": "failed",
       "info": null,
       "resourceCounters": {
-        "passed": 314,
+        "passed": 309,
         "failed": 5,
         "skipped": 0
       },
@@ -539,32 +539,6 @@
       "info": null,
       "resourceCounters": {
         "passed": 1,
-        "failed": 0,
-        "skipped": 0
-      },
-      "failedResources": []
-    },
-    {
-      "controlID": "C-0222",
-      "name": "CIS-5.1.2 Minimize user access to Amazon ECR",
-      "status": "failed",
-      "info": null,
-      "resourceCounters": {
-        "passed": 0,
-        "failed": 1,
-        "skipped": 0
-      },
-      "failedResources": [
-        "eks.amazonaws.com/v1//PolicyVersion/k8sht"
-      ]
-    },
-    {
-      "controlID": "C-0223",
-      "name": "CIS-5.1.3 Minimize cluster access to read-only for Amazon ECR",
-      "status": "passed",
-      "info": null,
-      "resourceCounters": {
-        "passed": 2,
         "failed": 0,
         "skipped": 0
       },

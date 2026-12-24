@@ -5,7 +5,7 @@
     "reached": true
   },
   "callWithBoth": {
-    "curlExitCode": 56,
+    "curlExitCode": 52,
     "reached": true
   },
   "evaluatedFirst": "Accept",
