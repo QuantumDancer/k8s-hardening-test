@@ -420,12 +420,12 @@ assert_refused() {
   assert_refused
 }
 
-@test "start and stop run on a token with 25 minutes left" {
-  write_token "$(in_minutes 25)"
+@test "start and stop run on a token with more than 25 minutes left" {
+  write_token "$(in_minutes 27)"
   run "$START"
   ((status == 0))
   [[ -s "$TERRAGRUNT_CALLS" ]]
-  write_token "$(in_minutes 25)"
+  write_token "$(in_minutes 27)"
   run "$STOP"
   ((status == 0))
 }

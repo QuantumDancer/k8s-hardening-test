@@ -69,8 +69,8 @@ session_cluster_state() {
 #
 # So that it sees a refresh the CLI would do anyway, the guard first makes one cheap call through
 # the profile (`sts get-caller-identity`) and only then reads `expiresAt`. This helps only partly:
-# the CLI refreshes only under 15 minutes left, and the default expected duration is 20, so a token
-# with 15 to 20 minutes left is still refused without the call having changed it.
+# the CLI refreshes only under 15 minutes left, and the default expected duration is 25, so a token
+# with 15 to 25 minutes left is still refused without the call having changed it.
 #
 # HYPOTHESIS, not verified: a login that reuses a browser's open access-portal session can get a
 # token capped at that session's end. Seen live: a token that expired 23 minutes after the login.
