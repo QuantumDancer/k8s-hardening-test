@@ -46,7 +46,6 @@
     managerFilePatterns: ["/^platform/ingress/.+\\.yaml$/", "/^teams/[^/]+/deploy/.+\\.ya?ml$/"],
   },
 
-  // TODO(#129): add groups for the OpenTofu providers and the Terragrunt sources.
   packageRules: [
     {
       // The four charts are tested only as a set, and each tag bump needs its digest and the image
@@ -54,6 +53,12 @@
       description: "Istio charts",
       matchPackageNames: ["ghcr.io/istio/release/charts/**"],
       groupName: "istio charts",
+    },
+    {
+      description: "OpenTofu providers. No group for module sources, Terragrunt's included: the only remote one is the Flux bootstrap module (the units' sources are local paths), and a module bump changes which resources are created, so it gets a pull request of its own.",
+      matchManagers: ["terraform"],
+      matchDepTypes: ["required_provider"],
+      groupName: "opentofu providers",
     },
     {
       description: "GitHub Actions, SHA-pinned",
