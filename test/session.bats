@@ -55,6 +55,9 @@ kubernetes_namespace_v1.bootstrap
     ;;
 esac
 [[ "$*" == *"-- destroy" ]] && echo destroy >>"$ORDER_CALLS"
+if [[ -n "${STUB_AWAIT_WATCHER:-}" ]]; then
+  for _ in {1..200}; do [[ -s "$WATCHER_CALLS" ]] && break; sleep 0.05; done
+fi
 exit "${STUB_TERRAGRUNT_EXIT:-0}"
 STUB
   export K8SHT_ORPHAN_CHECK_WAIT_SECONDS=0
@@ -109,12 +112,21 @@ exit 1
 STUB
   export KUBECTL_CALLS="$BATS_TEST_TMPDIR/kubectl-calls"
   : >"$KUBECTL_CALLS"
+  export WATCHER_CALLS="$BATS_TEST_TMPDIR/watcher-calls"
+  : >"$WATCHER_CALLS"
+  unset KUBECONFIG STUB_AWAIT_WATCHER
   unset STUB_KUBECTL_EXIT STUB_KUBECONFIG STUB_CLUSTERS STUB_WAIT_EXIT STUB_LAYERS STUB_INSTANCE_REF
   unset STUB_STATE_LIST STUB_STATE_RM_EXIT K8SHT_FLUX_REF K8SHT_FLUX_WAIT STUB_CONTEXTS STUB_CURRENT_CONTEXT
   unset STUB_SUSPEND_FLUX_EXIT STUB_SUSPEND_INSTANCE_EXIT STUB_SUSPEND_ROOT_EXIT STUB_DELETE_FAIL STUB_WEBHOOKS STUB_WEBHOOK_DELETE_EXIT
   cat >"$BATS_TEST_TMPDIR/bin/kubectl" <<'STUB'
 #!/usr/bin/env bash
-printf '%s\n' "$*" >>"$KUBECTL_CALLS"
+# Only the watchdog sets KUBECONFIG. Its first look may beat the stubbed run, so its calls have a
+# log of their own; test/session-watch.bats proves that none outlives the run (#120).
+if [[ -n "${KUBECONFIG:-}" ]]; then
+  printf '%s\n' "$*" >>"$WATCHER_CALLS"
+else
+  printf '%s\n' "$*" >>"$KUBECTL_CALLS"
+fi
 if [[ "$1 $2" == "config view" ]]; then
   printf '%s\n' "${STUB_KUBECONFIG:-{\"contexts\":[],\"users\":[]\}}"
   exit 0
@@ -714,6 +726,13 @@ LAYERS_READY='{"items":[
 @test "a successful stop removes the kubeconfig context and user that start made" {
   run "$STOP"
   ((status == 0))
+  assert_kubectl_calls $'config current-context\nconfig unset current-context\nconfig delete-context k8sht\nconfig delete-user k8sht'
+}
+
+@test "a watcher that looks during the destroy leaves the stop's own kubectl calls as they are" {
+  STUB_AWAIT_WATCHER=1 run "$STOP"
+  ((status == 0))
+  [[ -s "$WATCHER_CALLS" ]]
   assert_kubectl_calls $'config current-context\nconfig unset current-context\nconfig delete-context k8sht\nconfig delete-user k8sht'
 }
 
