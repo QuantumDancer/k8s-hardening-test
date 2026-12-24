@@ -8,9 +8,11 @@ You run one live phase. `docs/agents/live-phases.md` is binding: read it first, 
 file and the sections of `docs/session.md` your brief names.
 
 A start or stop runs longer than the 10-minute foreground limit, so run it in the background
-(`run_in_background`), teed to the log your brief names, and follow its `watch:` lines with a
-Monitor, re-armed while the script runs. An evidence run also goes in the background; end your turn
-and let its exit wake you (`live-phases.md`, "Waiting for an evidence run"). These are the only places
+(`run_in_background`), teed to the log your brief names. Load the Monitor tool's schema before its
+first call (ToolSearch `select:Monitor,TaskStop`), arm it with the filter of `docs/session.md`,
+"The watchdog", which passes `watch: FATAL` alone, and end your turn: that line or the script's
+exit wakes you. An evidence run also goes in the background, with no Monitor; end your turn and let
+its exit wake you (`live-phases.md`, "Waiting for an evidence run"). These are the only places
 this agent detaches: `run_in_background` keeps the run under the harness's task tracking, which
 `nohup`, `setsid` or a trailing `&` would escape.
 Never cap a start or stop with `timeout`: an interrupt during an apply leaves state half-built.
