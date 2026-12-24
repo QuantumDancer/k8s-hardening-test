@@ -8,12 +8,12 @@ bats = "1.14.0"
 rush = "0.11.1"
 trivy = "0.77.0"
 # OpenTofu 1.13.x needs Terragrunt 1.2.0 or later (docs.terragrunt.com/api/v1/compatibility/opentofu).
-opentofu = "1.13.11"
+opentofu = "1.13.12"
 terragrunt = "1.2.4"
 # kubectl stays within one minor of the cluster's Kubernetes version (infra/modules/cluster).
 # Kubescape is not in mise's registry, so its aqua backend is named.
 kubectl = "1.38.0"
-"aqua:kubescape/kubescape" = "4.0.21"
+"aqua:kubescape/kubescape" = "4.0.23"
 # The Kyverno CLI, for `kyverno apply` in `check:platform` (ADR 0008). The github backend, not the
 # registry's aqua one: mise 2026.10.25's aqua entry expects a release workflow identity
 # (release.yaml) that 1.20.0's assets no longer carry (release-publish.yaml), so its cosign check
@@ -24,7 +24,7 @@ kubectl = "1.38.0"
 # records no provenance check. Its checksum comes from mise-versions and equals the release's
 # checksums.txt (read 2026-12-08).
 flux2 = "2.10.2"
-cosign = "3.1.6"
+cosign = "3.1.7"
 oras = "1.5.0"
 # Each Go image's Dockerfile pins the same version.
 go = "1.27.5"
