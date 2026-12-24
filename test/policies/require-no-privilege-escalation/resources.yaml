@@ -59,6 +59,38 @@ spec:
       securityContext:
         allowPrivilegeEscalation: false
 ---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: unset-ephemeral
+  namespace: istio-system
+spec:
+  containers:
+    - name: discovery
+      image: docker.io/istio/pilot:1.32.1-distroless
+      securityContext:
+        allowPrivilegeEscalation: false
+  ephemeralContainers:
+    - name: debugger
+      image: docker.io/istio/pilot:1.32.1-distroless
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: explicit-false-ephemeral
+  namespace: istio-system
+spec:
+  containers:
+    - name: discovery
+      image: docker.io/istio/pilot:1.32.1-distroless
+      securityContext:
+        allowPrivilegeEscalation: false
+  ephemeralContainers:
+    - name: debugger
+      image: docker.io/istio/pilot:1.32.1-distroless
+      securityContext:
+        allowPrivilegeEscalation: false
+---
 apiVersion: batch/v1
 kind: Job
 metadata:

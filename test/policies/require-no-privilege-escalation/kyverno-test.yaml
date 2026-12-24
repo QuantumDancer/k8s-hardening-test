@@ -12,6 +12,7 @@ results:
     kind: Pod
     resources:
       - storefront/web
+      - istio-system/explicit-false-ephemeral
     result: pass
   - policy: require-no-privilege-escalation
     isValidatingPolicy: true
@@ -33,6 +34,7 @@ results:
       - storefront/explicit-true
       - storefront/other-context-field
       - storefront/unset-init
+      - istio-system/unset-ephemeral
     result: fail
   - policy: require-no-privilege-escalation
     isValidatingPolicy: true
