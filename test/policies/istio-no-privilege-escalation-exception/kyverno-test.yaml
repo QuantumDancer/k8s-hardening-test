@@ -3,12 +3,19 @@ kind: Test
 metadata:
   name: istio-no-privilege-escalation-exception
 policies:
+  - ../../../platform/policies/disallow-privileged-containers.yaml
   - ../../../platform/policies/require-no-privilege-escalation.yaml
 exceptions:
   - ../../../platform/policies/exceptions/istio-no-privilege-escalation.yaml
 resources:
   - resources.yaml
 results:
+  - policy: disallow-privileged-containers
+    isValidatingPolicy: true
+    kind: Pod
+    resources:
+      - istio-system/ztunnel-privileged-debug
+    result: fail
   - policy: require-no-privilege-escalation
     isValidatingPolicy: true
     kind: Pod

@@ -46,6 +46,18 @@ orphan check and `mise run evidence` passed their stubs, and the first live runs
 leftovers and three evidence bugs: the stubs had guessed the output shape. How to add a
 recording: `test/fixtures/README.md`.
 
+## A change to what a persona may do updates its check
+
+A persona's access is defined in the `access` layer (`platform/access/`), a team's RoleBindings
+(`platform/tenants/component/persona-access.yaml`), an AppProject role (`argocd-project.yaml`
+beside it), the Argo CD capability's role mapping (`infra/modules/argocd`), the access entry that
+maps its IAM role to a Kubernetes group (`infra/modules/cluster`) and its permission set
+(`infra/modules/identity`). A change there that alters what a persona may do updates, in the same
+change, that persona's expectations in `scripts/persona-check.sh` and its description in
+`docs/session.md`, section 3. Otherwise the mismatch surfaces in a live session and the check moves
+to the next one (#150). This is a review rule because whether a grant changes an expectation is a
+judgement.
+
 ## A change that departs from an ADR updates the ADR
 
 When code does something an ADR in `docs/adr/` decided against, or decides something the ADR left

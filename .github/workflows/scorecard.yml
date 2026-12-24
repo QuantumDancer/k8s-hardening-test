@@ -24,7 +24,7 @@ jobs:
           persist-credentials: false
       - uses: ossf/scorecard-action@23f22cd43608bae7a1f1fa2603d7314dee9538a5 # v2.6.0
         with:
-          results_file: results.sarif
-          results_format: sarif
+          # Both are required inputs. The file is deliberately not uploaded anywhere (ADR 0008).
+          results_file: results.json
+          results_format: json
           publish_results: true
-      # TODO(#128): upload results.sarif to code scanning, as ADR 0008 names.
