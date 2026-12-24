@@ -82,7 +82,7 @@ while IFS= read -r -d '' file; do
   while IFS=: read -r line _; do
     fail "$file:$line: deferred-work marker without an issue; file one and write it as <marker>(#<issue>)"
   done < <(grep -nP "(^|\\s)(#|//|/\\*).*\\b($marker)\\b(?!\\(#[0-9]+\\))" "$root/$file" || true)
-done < <(git -C "$root" ls-files -z)
+done < <(git -C "$root" ls-files -z --cached --others --exclude-standard)
 
 for file in "${!current[@]}"; do
   n=${current[$file]}
@@ -96,7 +96,7 @@ for file in "${!current[@]}"; do
 done
 for file in "${!allowed[@]}"; do
   if [[ -z "${current[$file]:-}" ]] && ((!update)); then
-    fail "$file: baseline ${allowed[$file]}, now 0 or untracked; run \`mise run comments:update\`"
+    fail "$file: baseline ${allowed[$file]}, now 0 or gone; run \`mise run comments:update\`"
   fi
 done
 if ((!update)); then

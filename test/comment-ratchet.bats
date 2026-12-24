@@ -33,6 +33,16 @@ setup() {
   [[ "$output" == *"scripts/b.sh: 1 prose comment lines, baseline 0"* ]]
 }
 
+@test "a new comment in a file Git does not track yet fails, unless it is ignored" {
+  printf '# new\necho plain\n' >"$ROOT/scripts/untracked.sh"
+  run "$CHECK" "$ROOT"
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"scripts/untracked.sh: 1 prose comment lines, baseline 0"* ]]
+  echo untracked.sh >"$ROOT/.git/info/exclude"
+  run "$CHECK" "$ROOT"
+  [ "$status" -eq 0 ]
+}
+
 @test "a deleted comment fails until the baseline is lowered" {
   printf '#!/usr/bin/env bash\n# why one\necho hi\n' >"$ROOT/scripts/a.sh"
   run "$CHECK" "$ROOT"
