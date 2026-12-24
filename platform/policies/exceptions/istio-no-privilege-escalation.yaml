@@ -14,6 +14,9 @@
 # guarantee also rests on who may create Pods in `istio-system`: the platform alone (teams hold no
 # rights there, and the Admin policy cuts their traffic to it).
 #
+# `validations` withholds the exemption from a Pod with an ephemeral container that may escalate
+# (#191), and its message replaces the policy's, which would name Istio's own container.
+#
 # Controls: CIS-EKSAM-1.1.0 4.2.5
 apiVersion: policies.kyverno.io/v1
 kind: PolicyException
@@ -33,3 +36,14 @@ spec:
           (object.kind == 'Pod' && has(object.metadata.ownerReferences) &&
             object.metadata.ownerReferences.exists(r,
               r.kind == 'DaemonSet' && r.name in ['ztunnel', 'istio-cni-node'])))
+  validations:
+    - expression: >-
+        object.spec.?ephemeralContainers.orValue([]).all(c,
+          c.?securityContext.?allowPrivilegeEscalation.orValue(true) == false)
+      messageExpression: >-
+        'CIS-EKSAM-1.1.0 4.2.5: ' + object.kind + ' ' + object.metadata.name +
+        ' has an ephemeral container without allowPrivilegeEscalation set to false (' +
+        object.spec.?ephemeralContainers.orValue([]).filter(c,
+          c.?securityContext.?allowPrivilegeEscalation.orValue(true) != false).map(c, c.name).join(', ') +
+        '); only Istio\'s own containers are exempt. Fix: use kubectl debug --profile=restricted, ' +
+        'or set securityContext.allowPrivilegeEscalation to false on the ephemeral container.'

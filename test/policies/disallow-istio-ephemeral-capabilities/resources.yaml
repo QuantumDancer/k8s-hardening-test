@@ -1,0 +1,215 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: ztunnel-x7k2p
+  namespace: istio-system
+spec:
+  containers:
+    - name: istio-proxy
+      image: docker.io/istio/ztunnel:1.32.1-distroless
+      securityContext:
+        allowPrivilegeEscalation: true
+        capabilities:
+          drop: [ALL]
+          add: [NET_ADMIN, SYS_ADMIN, NET_RAW]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: istio-cni-node-x7k2p
+  namespace: istio-system
+spec:
+  containers:
+    - name: install-cni
+      image: docker.io/istio/install-cni:1.32.1-distroless
+      securityContext:
+        capabilities:
+          drop: [ALL]
+          add: [NET_ADMIN, NET_RAW, SYS_PTRACE, SYS_ADMIN, DAC_OVERRIDE]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: ztunnel-restricted-debug
+  namespace: istio-system
+spec:
+  containers:
+    - name: istio-proxy
+      image: docker.io/istio/ztunnel:1.32.1-distroless
+      securityContext:
+        capabilities:
+          drop: [ALL]
+          add: [NET_ADMIN, SYS_ADMIN, NET_RAW]
+  ephemeralContainers:
+    - name: debugger
+      image: docker.io/istio/ztunnel:1.32.1-distroless
+      securityContext:
+        allowPrivilegeEscalation: false
+        runAsNonRoot: true
+        capabilities:
+          drop: [ALL]
+        seccompProfile:
+          type: RuntimeDefault
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: istio-cni-node-restricted-debug
+  namespace: istio-system
+spec:
+  containers:
+    - name: install-cni
+      image: docker.io/istio/install-cni:1.32.1-distroless
+      securityContext:
+        capabilities:
+          drop: [ALL]
+          add: [NET_ADMIN, NET_RAW, SYS_PTRACE, SYS_ADMIN, DAC_OVERRIDE]
+  ephemeralContainers:
+    - name: debugger
+      image: docker.io/istio/install-cni:1.32.1-distroless
+      securityContext:
+        allowPrivilegeEscalation: false
+        runAsNonRoot: true
+        capabilities:
+          drop: [ALL]
+        seccompProfile:
+          type: RuntimeDefault
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: ztunnel-empty-add-debug
+  namespace: istio-system
+spec:
+  containers:
+    - name: istio-proxy
+      image: docker.io/istio/ztunnel:1.32.1-distroless
+  ephemeralContainers:
+    - name: debugger
+      image: docker.io/istio/ztunnel:1.32.1-distroless
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          add: []
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: ztunnel-netadmin-debug
+  namespace: istio-system
+spec:
+  containers:
+    - name: istio-proxy
+      image: docker.io/istio/ztunnel:1.32.1-distroless
+      securityContext:
+        capabilities:
+          drop: [ALL]
+          add: [NET_ADMIN, SYS_ADMIN, NET_RAW]
+  ephemeralContainers:
+    - name: debugger
+      image: docker.io/istio/ztunnel:1.32.1-distroless
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          add: [NET_ADMIN, NET_RAW]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: istio-cni-node-sys-admin-debug
+  namespace: istio-system
+spec:
+  containers:
+    - name: install-cni
+      image: docker.io/istio/install-cni:1.32.1-distroless
+  ephemeralContainers:
+    - name: debugger
+      image: docker.io/istio/install-cni:1.32.1-distroless
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities:
+          drop: [ALL]
+          add: [SYS_ADMIN]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: istiod-mixed-debug
+  namespace: istio-system
+spec:
+  containers:
+    - name: discovery
+      image: docker.io/istio/pilot:1.32.1-distroless
+      securityContext:
+        allowPrivilegeEscalation: false
+  ephemeralContainers:
+    - name: compliant
+      image: docker.io/istio/pilot:1.32.1-distroless
+      securityContext:
+        allowPrivilegeEscalation: false
+    - name: debugger
+      image: docker.io/istio/pilot:1.32.1-distroless
+      securityContext:
+        capabilities:
+          add: [SYS_PTRACE]
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: netadmin-debug
+  namespace: flux-web
+spec:
+  containers:
+    - name: flux-web
+      image: registry.example/flux-web:1.0
+  ephemeralContainers:
+    - name: debugger
+      image: registry.example/flux-web:1.0
+      securityContext:
+        capabilities:
+          add: [NET_ADMIN]
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: ztunnel
+  namespace: istio-system
+spec:
+  selector:
+    matchLabels:
+      app: ztunnel
+  template:
+    metadata:
+      labels:
+        app: ztunnel
+    spec:
+      containers:
+        - name: istio-proxy
+          image: docker.io/istio/ztunnel:1.32.1-distroless
+          securityContext:
+            allowPrivilegeEscalation: true
+            capabilities:
+              drop: [ALL]
+              add: [NET_ADMIN, SYS_ADMIN, NET_RAW]
+---
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: istio-cni-node
+  namespace: istio-system
+spec:
+  selector:
+    matchLabels:
+      app: istio-cni-node
+  template:
+    metadata:
+      labels:
+        app: istio-cni-node
+    spec:
+      containers:
+        - name: install-cni
+          image: docker.io/istio/install-cni:1.32.1-distroless
+          securityContext:
+            capabilities:
+              drop: [ALL]
+              add: [NET_ADMIN, NET_RAW, SYS_PTRACE, SYS_ADMIN, DAC_OVERRIDE]

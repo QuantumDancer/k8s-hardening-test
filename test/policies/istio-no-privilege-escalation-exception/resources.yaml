@@ -67,6 +67,121 @@ spec:
 apiVersion: v1
 kind: Pod
 metadata:
+  name: ztunnel-compliant-debug
+  namespace: istio-system
+  ownerReferences:
+    - apiVersion: apps/v1
+      kind: DaemonSet
+      name: ztunnel
+      uid: 6a1c2f0e-0000-4000-8000-000000000019
+spec:
+  containers:
+    - name: istio-proxy
+      image: docker.io/istio/ztunnel:1.32.1-distroless
+      securityContext:
+        allowPrivilegeEscalation: true
+        privileged: false
+  ephemeralContainers:
+    - name: debugger
+      image: docker.io/istio/ztunnel:1.32.1-distroless
+      securityContext:
+        allowPrivilegeEscalation: false
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: istio-cni-node-compliant-debug
+  namespace: istio-system
+  ownerReferences:
+    - apiVersion: apps/v1
+      kind: DaemonSet
+      name: istio-cni-node
+      uid: 6a1c2f0e-0000-4000-8000-000000000020
+spec:
+  containers:
+    - name: install-cni
+      image: docker.io/istio/install-cni:1.32.1-distroless
+      securityContext:
+        privileged: false
+  ephemeralContainers:
+    - name: debugger
+      image: docker.io/istio/install-cni:1.32.1-distroless
+      securityContext:
+        allowPrivilegeEscalation: false
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: ztunnel-escalating-debug
+  namespace: istio-system
+  ownerReferences:
+    - apiVersion: apps/v1
+      kind: DaemonSet
+      name: ztunnel
+      uid: 6a1c2f0e-0000-4000-8000-000000000021
+spec:
+  containers:
+    - name: istio-proxy
+      image: docker.io/istio/ztunnel:1.32.1-distroless
+      securityContext:
+        allowPrivilegeEscalation: true
+        privileged: false
+  ephemeralContainers:
+    - name: debugger
+      image: docker.io/istio/ztunnel:1.32.1-distroless
+      securityContext:
+        allowPrivilegeEscalation: true
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: ztunnel-mixed-debug
+  namespace: istio-system
+  ownerReferences:
+    - apiVersion: apps/v1
+      kind: DaemonSet
+      name: ztunnel
+      uid: 6a1c2f0e-0000-4000-8000-000000000022
+spec:
+  containers:
+    - name: istio-proxy
+      image: docker.io/istio/ztunnel:1.32.1-distroless
+      securityContext:
+        allowPrivilegeEscalation: true
+        privileged: false
+  ephemeralContainers:
+    - name: compliant
+      image: docker.io/istio/ztunnel:1.32.1-distroless
+      securityContext:
+        allowPrivilegeEscalation: false
+    - name: debugger
+      image: docker.io/istio/ztunnel:1.32.1-distroless
+      securityContext:
+        runAsNonRoot: true
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: istio-cni-node-unset-debug
+  namespace: istio-system
+  ownerReferences:
+    - apiVersion: apps/v1
+      kind: DaemonSet
+      name: istio-cni-node
+      uid: 6a1c2f0e-0000-4000-8000-000000000023
+spec:
+  containers:
+    - name: install-cni
+      image: docker.io/istio/install-cni:1.32.1-distroless
+      securityContext:
+        privileged: false
+  ephemeralContainers:
+    - name: debugger
+      image: docker.io/istio/install-cni:1.32.1-distroless
+---
+apiVersion: v1
+kind: Pod
+metadata:
   name: istiod-6c9d7b8f5-x7k2p
   namespace: istio-system
   ownerReferences:

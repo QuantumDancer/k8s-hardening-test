@@ -22,7 +22,18 @@ results:
     resources:
       - istio-system/ztunnel-x7k2p
       - istio-system/istio-cni-node-x7k2p
+      - istio-system/ztunnel-compliant-debug
+      - istio-system/istio-cni-node-compliant-debug
     result: skip
+  - policy: require-no-privilege-escalation
+    isValidatingPolicy: true
+    kind: Pod
+    resources:
+      - istio-system/ztunnel-escalating-debug
+      - istio-system/ztunnel-mixed-debug
+      - istio-system/ztunnel-privileged-debug
+      - istio-system/istio-cni-node-unset-debug
+    result: fail
   - policy: require-no-privilege-escalation
     isValidatingPolicy: true
     kind: Pod
@@ -54,6 +65,38 @@ results:
       - istio-system/other-daemonset
     result: fail
 checks:
+  - match:
+      policy:
+        kind: ValidatingPolicy
+        metadata:
+          name: require-no-privilege-escalation
+      resource:
+        kind: Pod
+        metadata:
+          name: ztunnel-mixed-debug
+    assert:
+      status: fail
+      message: >-
+        CIS-EKSAM-1.1.0 4.2.5: Pod ztunnel-mixed-debug has an ephemeral container without
+        allowPrivilegeEscalation set to false (debugger); only Istio's own containers are exempt.
+        Fix: use kubectl debug --profile=restricted, or set
+        securityContext.allowPrivilegeEscalation to false on the ephemeral container.
+  - match:
+      policy:
+        kind: ValidatingPolicy
+        metadata:
+          name: require-no-privilege-escalation
+      resource:
+        kind: Pod
+        metadata:
+          name: istio-cni-node-unset-debug
+    assert:
+      status: fail
+      message: >-
+        CIS-EKSAM-1.1.0 4.2.5: Pod istio-cni-node-unset-debug has an ephemeral container without
+        allowPrivilegeEscalation set to false (debugger); only Istio's own containers are exempt.
+        Fix: use kubectl debug --profile=restricted, or set
+        securityContext.allowPrivilegeEscalation to false on the ephemeral container.
   - match:
       policy:
         kind: ValidatingPolicy

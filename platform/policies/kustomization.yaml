@@ -16,6 +16,7 @@ resources:
   - disallow-host-ipc.yaml
   - disallow-host-network.yaml
   - require-no-privilege-escalation.yaml
+  - disallow-istio-ephemeral-capabilities.yaml
   - restrict-ingress-ca-issuer.yaml
   - restrict-platform-image-repositories.yaml
   - restrict-team-image-repositories.yaml

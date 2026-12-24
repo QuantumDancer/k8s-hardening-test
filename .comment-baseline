@@ -89,6 +89,7 @@
 5 platform/policies/disallow-anp-platform-name.yaml
 9 platform/policies/disallow-host-pid.yaml
 2 platform/policies/disallow-image-volumes.yaml
+5 platform/policies/disallow-istio-ephemeral-capabilities.yaml
 10 platform/policies/disallow-mesh-opt-out.yaml
 14 platform/policies/disallow-node-exposing-services.yaml
 1 platform/policies/disallow-privileged-containers.yaml
@@ -96,7 +97,7 @@
 4 platform/policies/disallow-team-platform-pool.yaml
 2 platform/policies/disallow-team-pod-token-mount.yaml
 4 platform/policies/disallow-workloads-in-default.yaml
-16 platform/policies/exceptions/istio-no-privilege-escalation.yaml
+19 platform/policies/exceptions/istio-no-privilege-escalation.yaml
 9 platform/policies/exceptions/kube-bench-host-pid.yaml
 24 platform/policies/exceptions/netpol-node-debug.yaml
 5 platform/policies/namespaces/namespace-labels.yaml

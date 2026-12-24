@@ -1,0 +1,21 @@
+apiVersion: cli.kyverno.io/v1alpha1
+kind: Value
+metadata:
+  name: values
+namespaces:
+  - apiVersion: v1
+    kind: Namespace
+    metadata:
+      name: istio-system
+      labels:
+        kubernetes.io/metadata.name: istio-system
+        k8s-hardening-test/namespace-type: platform
+        k8s-hardening-test/owner: platform-engineering
+  - apiVersion: v1
+    kind: Namespace
+    metadata:
+      name: flux-web
+      labels:
+        kubernetes.io/metadata.name: flux-web
+        k8s-hardening-test/namespace-type: platform
+        k8s-hardening-test/owner: platform-engineering

@@ -1,0 +1,35 @@
+# PSA `privileged` on `istio-system` admits any capability, and `allowPrivilegeEscalation: false` does
+# not take SYS_ADMIN from a root container (the API server refuses that pair only when the capability
+# is spelled `CAP_SYS_ADMIN`). Istio's own containers are left alone: only ephemeral ones are read.
+# The namespace is a namespaceSelector, not a matchCondition, so that every Pod matched gets a
+# background result, which `mise run evidence` demands (#193).
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: disallow-istio-ephemeral-capabilities
+  annotations:
+    k8s-hardening-test/controls: "OWASP-K8S-2025 K01, CIS-EKSAM-1.1.0 4.2.5"
+spec:
+  validationActions: [Deny]
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods, pods/ephemeralcontainers]
+    namespaceSelector:
+      matchExpressions:
+        - key: kubernetes.io/metadata.name
+          operator: In
+          values: [istio-system]
+  variables:
+    - name: adding
+      expression: >-
+        object.spec.?ephemeralContainers.orValue([]).filter(c,
+          c.?securityContext.?capabilities.?add.orValue([]).size() > 0)
+  validations:
+    - expression: "variables.adding.size() == 0"
+      messageExpression: >-
+        'OWASP-K8S-2025 K01: ' + object.kind + ' ' + object.metadata.name + ' adds Linux capabilities to an ephemeral container (' +
+        variables.adding.map(c, c.name + ': ' + c.securityContext.capabilities.add.join(', ')).join('; ') +
+        '). Fix: remove securityContext.capabilities.add; kubectl debug --profile=restricted works, --profile=netadmin does not.'
