@@ -5,6 +5,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      prune-dry-run:
+        description: List what the prune job would delete, and delete nothing
+        type: boolean
+        default: false
 
 permissions: {}
 
@@ -31,7 +36,7 @@ jobs:
       - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
       - run: mise run check
 
-  # The only job with write and signing rights (ADR 0008). Besides the two pinned actions it runs
+  # The only job with signing rights (ADR 0008). Besides the two pinned actions it runs
   # only the four tools it installs, and no scanner, so no other tool holds these rights.
   publish:
     name: publish
@@ -115,8 +120,6 @@ jobs:
       # Push under the commit tag, sign that digest, and only then move the branch tag to it, so
       # the tag a cluster follows never points at an unsigned digest. scripts/session-lib.sh
       # compares the `--add-ignore-paths` paths to skip a republish; change them together.
-      #
-      # TODO(#127): old sha-<commit> tags and their signatures are never pruned.
       - name: Push, sign and tag the platform artifact
         env:
           BRANCH_TAG: ${{ steps.names.outputs.branch-tag }}
@@ -166,3 +169,34 @@ jobs:
             oras tag "$repository@$digest" "$BRANCH_TAG"
             echo "Published $REVISION as $repository@$digest, tagged $COMMIT_TAG and $BRANCH_TAG."
           done
+
+  # A job of its own, so that deleting is kept away from the signing identity (ADR 0008).
+  prune:
+    name: prune
+    needs: publish
+    if: github.ref == 'refs/heads/main' || inputs.prune-dry-run
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read # checkout
+      packages: write # delete package versions; the repository also needs the Admin role on each
+    env:
+      MISE_LOCKED: "1"
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          install_args: jq oras
+          cache: false # as in the publish job: these binaries run with the right to delete
+      # The packages are public, so `oras` reads the manifests without a login.
+      - name: Prune old artifact versions
+        env:
+          DRY_RUN: ${{ inputs.prune-dry-run }}
+        run: |
+          args=()
+          if [[ "$GITHUB_REF" == refs/heads/main && "$DRY_RUN" != true ]]; then
+            args=(--delete)
+          fi
+          scripts/prune-artifacts.sh "${args[@]}"

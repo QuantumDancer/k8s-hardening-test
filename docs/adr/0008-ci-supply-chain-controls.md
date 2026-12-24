@@ -29,14 +29,25 @@ Every other job starts from `permissions: {}`.
 
 As amended in increment 3 (#92), a second publish job delivers the **platform**: the publish
 workflow pushes `clusters/` and `platform/` as the signed **platform artifact** to GHCR, and the
-cluster's Flux verifies its cosign signature before applying anything. That job is the only one in
-its workflow holding `packages: write` and `id-token: write` (GHCR push and keyless signing). It
+cluster's Flux verifies its cosign signature before applying anything. That job holds
+`packages: write` and `id-token: write` (GHCR push and keyless signing), and is the only one in its
+workflow that can sign. It
 needs a check job that runs `mise run check`, and it installs only `flux`, `cosign` and `jq` from
 `mise.lock`, without the mise cache, so no binary restored from another run's cache signs. `main`
 publishes on every push; a work branch publishes only when someone dispatches the workflow for it,
 because a session runs that branch. Production would publish from `main` or release tags only,
 with Flux's verify subject pinned to that ref. Here the subject is pinned to the synced branch,
 which already rejects an artifact that another branch's run pushed under this branch's tag.
+
+As amended after increment 7 (#127), that workflow has a second job holding `packages: write`: the
+`prune` job, which runs after the publish job and deletes what is older than 14 days, longer than
+any session, from the platform and team artifact packages. A digest with a tag other than
+`sha-<commit>` stays with its signature, so every branch tag keeps what it points at. The job holds
+no `id-token: write`, so it cannot sign, and installs only `jq` and `oras` from `mise.lock`, without
+the mise cache; `gh` is the runner's own. It deletes on `main` only. A dry run lists the deletions
+from the workstation (`scripts/prune-artifacts.sh`) or from a dispatch with `prune-dry-run`. A
+separate job rather than a step of the publish job keeps deletion away from the signing identity.
+The team image packages are not pruned.
 
 ## Considered Options
 

@@ -449,7 +449,7 @@ gh workflow run publish.yml --ref <branch>
 ```
 
 Dispatch only when a session will sync that branch, never on every push: most pushes never reach
-a session, and each run takes CI time and leaves its tags in the package. The run checks the
+a session, and each run takes CI time and adds versions to the packages. The run checks the
 commit with `mise run check`, then pushes `clusters/` and `platform/` to
 `ghcr.io/quantumdancer/k8s-hardening-test-manifests` with the commit recorded as the revision,
 signs the digest with cosign keyless, and tags it `sha-<commit>` and with the branch name, `/`
@@ -490,6 +490,20 @@ DOCKER_CONFIG=$(mktemp -d) flux list artifacts oci://ghcr.io/quantumdancer/k8s-h
 ```
 
 `start.sh` refuses until both packages are public and current.
+
+**Old versions are pruned.** After publishing from `main`, the workflow's `prune` job deletes from
+these three packages every digest older than 14 days that has no tag but `sha-<commit>`, together
+with its signature (`scripts/prune-artifacts.sh`, ADR 0008). A branch tag's digest stays, also
+after its branch is deleted. List what would go, without deleting, from the workstation (needs
+`read:packages`; a few minutes) or from a dispatch on any branch:
+
+```sh
+mise exec -- scripts/prune-artifacts.sh
+gh workflow run publish.yml --ref <branch> -f prune-dry-run=true
+```
+
+The job deletes with the job token, so the repository needs the Admin role on each package
+(package settings, Manage Actions access).
 
 **Team images** are published from `main` only, never for a work branch: a push that changes an
 image's source (`teams/images.json`) builds, tests and scans it in `.github/workflows/image.yml`,
