@@ -129,7 +129,7 @@ case "$1 $2" in
     # What EC2 answered for a resource that was gone, where a session kept it.
     if [[ -z "$state" ]]; then
       case "$2" in
-        describe-instances) echo '{"Reservations": []}' && exit 0 ;;
+        describe-instances) cat "$RECORDINGS/ec2-describe-instances-gone.json" && exit 0 ;;
         describe-volumes) cat "$RECORDINGS/ec2-describe-volumes-managed-gone.json" && exit 0 ;;
         describe-network-interfaces) cat "$RECORDINGS/ec2-describe-network-interfaces-managed-gone.json" && exit 0 ;;
         describe-subnets) cat "$RECORDINGS/ec2-describe-subnets-gone.json" && exit 0 ;;

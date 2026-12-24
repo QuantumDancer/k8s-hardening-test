@@ -681,7 +681,8 @@ JSON
   printf '%s\n' "$reports" >"$CANNED/policy-reports.json"
 }
 
-# Stub, not recorded: only the fields the run reads; canned_policy_reports covers every policy here.
+# Stub, not recorded: #193 added these two calls after the last live session; capture both at the
+# next one. Only the fields the run reads, for policies canned_policy_reports covers.
 canned_background_policies() {
   jq -n '{apiVersion: "v1", kind: "List", items: [
     ("disallow-node-exposing-services" | {metadata: {name: .},
