@@ -293,3 +293,44 @@ STUB
   tick 0
   [[ -z "$output" ]]
 }
+
+# The stub kubectl is slow to answer, so the run ends while the watcher is in a call. It logs after
+# its delay, as a stray call would turn up in a later reader's log (#120).
+watched_run() { # watched_run <start|stop> [the stub kubectl's delay]
+  export DELAY=${2:-sleep 1} STARTED="$BATS_TEST_TMPDIR/started" LOGGED="$BATS_TEST_TMPDIR/logged"
+  : >"$LOGGED"
+  cat >"$BATS_TEST_TMPDIR/bin/kubectl" <<'STUB'
+#!/usr/bin/env bash
+echo $$ >"$STARTED"
+eval "$DELAY"
+echo "$*" >>"$LOGGED"
+echo '{"items":[]}'
+STUB
+  # Not `run`: it waits for every holder of its output pipe, an orphan included, and so hides one.
+  bash -c 'source "$1"; session_run_watched "$2" . bash -c "until [[ -e \$STARTED ]]; do sleep 0.05; done"' \
+    _ "$BATS_TEST_DIRNAME/../scripts/session-lib.sh" "$1" >"$BATS_TEST_TMPDIR/run.log" 2>&1
+}
+
+assert_no_watcher_call_left() {
+  local at_return
+  at_return=$(cat "$LOGGED")
+  run ! kill -0 "$(<"$STARTED")"
+  sleep 1.5
+  [[ "$(cat "$LOGGED")" == "$at_return" ]] || { printf 'logged after the return:\n%s\n' "$(cat "$LOGGED")" >&2 && return 1; }
+}
+
+@test "no kubectl of a start's watcher outlives session_run_watched" {
+  watched_run start
+  assert_no_watcher_call_left
+}
+
+@test "a kubectl that ignores TERM does not hang session_run_watched" {
+  watched_run start 'trap "" TERM; for _ in {1..300}; do sleep 0.1; done'
+  assert_no_watcher_call_left
+  ((SECONDS < 25))
+}
+
+@test "no kubectl of a stop's watcher outlives session_run_watched" {
+  watched_run stop
+  assert_no_watcher_call_left
+}

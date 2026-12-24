@@ -559,6 +559,28 @@ setup_file() { share_default_run; }
   [[ "$(cat "$capability")" != *"$IT_GROUP"* && "$(cat "$capability")" != *"$LEAD_GROUP"* && "$(cat "$capability")" != *associatedAt* ]]
 }
 
+# Stub, not recorded: no run has kept a DEGRADED or UPDATING answer, and none can be asked for; capture
+# one when a session shows it. The next two tests use it. Shape: botocore 2.44.1 (CapabilityStatus, CapabilityHealth, CapabilityIssue).
+@test "a DEGRADED Argo CD capability fails the run, naming its health issue, and writes no export for it" {
+  jq '.capability.status = "DEGRADED"
+    | .capability.health = {issues: [{code: "AccessDenied", message: "example denial on the argocd namespace"}]}' \
+    "$CANNED/describe-capability.json" >"$CANNED/degraded.json"
+  mv "$CANNED/degraded.json" "$CANNED/describe-capability.json"
+  run "$UNREDACTED"
+  echo "$output"
+  ((status != 0))
+  [[ "$output" == *"the Argo CD capability is DEGRADED, not ACTIVE: AccessDenied: example denial on the argocd namespace"* ]]
+  [[ ! -e "$REPO/evidence/aws/argocd-capability.json" ]]
+}
+
+@test "a capability that is not ACTIVE fails the run even without a health issue" {
+  jq '.capability.status = "UPDATING"' "$CANNED/describe-capability.json" >"$CANNED/updating.json"
+  mv "$CANNED/updating.json" "$CANNED/describe-capability.json"
+  run "$UNREDACTED"
+  ((status != 0))
+  [[ "$output" == *"the Argo CD capability is UPDATING, not ACTIVE: no health issue is reported"* ]]
+}
+
 @test "the node role export lists its attached and inline policies" {
   default_run
   ((status == 0))

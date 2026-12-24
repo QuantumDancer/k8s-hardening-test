@@ -15,7 +15,7 @@
 24 .github/workflows/image.yml
 19 .github/workflows/publish-image.yml
 41 .github/workflows/publish.yml
-2 .github/workflows/scorecard.yml
+3 .github/workflows/scorecard.yml
 4 .gitleaksignore
 11 .gitleaks.toml
 12 infra/modules/alerts/main.tf
@@ -158,8 +158,8 @@
 7 scripts/retro-digest.jq
 8 scripts/select-build-images.sh
 5 scripts/select-rescan-images.sh
-114 scripts/session-lib.sh
-10 scripts/session-status.sh
+118 scripts/session-lib.sh
+14 scripts/session-status.sh
 36 scripts/session-watch.sh
 18 scripts/start.sh
 13 scripts/state-passphrase.sh
@@ -174,7 +174,8 @@
 2 test/access-rbac.bats
 2 test/confidentiality-hooks.bats
 3 test/control-cross-check.bats
-13 test/evidence.bats
+4 test/ephemeral-containers.bats
+14 test/evidence.bats
 54 test/evidence-harness.sh
 13 test/evidence-probes.bats
 3 test/fixtures.bats
@@ -207,7 +208,7 @@
 18 test/runtime-info.bats
 2 test/select-rescan-images.bats
 23 test/session.bats
-18 test/session-watch.bats
+21 test/session-watch.bats
 4 test/state-passphrase.bats
 3 test/team-artifact.bats
 1 test/tenant-apps.bats

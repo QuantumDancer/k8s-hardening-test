@@ -112,6 +112,10 @@ SNS sends one confirmation email per Region (eu-central-1 and us-east-1). Click 
 subscription** in each. Until you do, the subscription is `PendingConfirmation` and no alert is
 delivered.
 
+`mise run session:status` reports each Region's subscription afterwards, so one that stayed pending
+or was removed later, through the unsubscribe link in an alert email for example, shows up there.
+For a missing one, apply this unit again and confirm the new email.
+
 Then re-plan with `terragrunt plan -detailed-exitcode`. Exit code 0 means no changes.
 
 Encrypted state is still a JSON envelope. Check it holds no readable resources:

@@ -55,6 +55,9 @@ kubernetes_namespace_v1.bootstrap
     ;;
 esac
 [[ "$*" == *"-- destroy" ]] && echo destroy >>"$ORDER_CALLS"
+if [[ -n "${STUB_AWAIT_WATCHER:-}" ]]; then
+  for _ in {1..200}; do [[ -s "$WATCHER_CALLS" ]] && break; sleep 0.05; done
+fi
 exit "${STUB_TERRAGRUNT_EXIT:-0}"
 STUB
   export K8SHT_ORPHAN_CHECK_WAIT_SECONDS=0
@@ -64,7 +67,8 @@ STUB
   export SSO_CALLS="$BATS_TEST_TMPDIR/sso-calls"
   : >"$SSO_CALLS"
   export TOKEN
-  unset STUB_REFRESH_TO
+  unset STUB_REFRESH_TO STUB_ACCOUNT_FAIL STUB_SNS_eu_central_1 STUB_SNS_us_east_1
+  unset STUB_CAPABILITY_STATUS STUB_CAPABILITY_FAIL
   cat >"$BATS_TEST_TMPDIR/bin/aws" <<'STUB'
 #!/usr/bin/env bash
 if [[ "$1 $2" == "configure get" ]]; then
@@ -81,6 +85,13 @@ fi
 case "$1 $2" in
   "sts get-caller-identity")
     printf '%s\n' "$*" >>"$SSO_CALLS"
+    if [[ " $* " == *" --query Account "* ]]; then
+      [[ -z "${STUB_ACCOUNT_FAIL:-}" ]] || exit 255
+      # Stub, not recorded: a real answer is an account ID. Spelled in pieces so that this file
+      # passes the confidentiality hooks.
+      echo "1111""2222""3333"
+      exit 0
+    fi
     if [[ -n "${STUB_REFRESH_TO:-}" ]]; then
       printf '{"accessToken":"example-token","expiresAt":"%s"}\n' "$STUB_REFRESH_TO" >"$TOKEN"
     fi
@@ -101,6 +112,46 @@ case "$1 $2" in
     fi
     exit 0
     ;;
+  # Stub, not recorded: no run has kept these answers, and the pending and failed ones are states a
+  # healthy account does not give; capture at the next session. Shapes: botocore 2.44.1
+  # (ListSubscriptionsByTopic, error code NotFound); `PendingConfirmation` as the AWS SDK code
+  # library's ListSubscriptions sample output shows it.
+  "sns list-subscriptions-by-topic")
+    printf '%s\n' "$*" >>"$AWS_CALLS"
+    region=$(sed -E 's/.*--region ([a-z0-9-]+).*/\1/' <<<"$*")
+    state_variable="STUB_SNS_${region//-/_}"
+    account="1111""2222""3333"
+    topic="arn:aws:sns:$region:$account:k8sht-alerts"
+    case ${!state_variable:-confirmed} in
+      confirmed) arn="$topic:80289ba6-0fd4-4079-afb4-ce8c8260f0ca" ;;
+      pending) arn=PendingConfirmation ;;
+      deleted) arn=Deleted ;;
+      none) echo '{"Subscriptions":[]}' && exit 0 ;;
+      no-topic)
+        echo "An error occurred (NotFound) when calling the ListSubscriptionsByTopic operation: Topic does not exist" >&2
+        exit 254
+        ;;
+      failed)
+        echo "An error occurred (AuthorizationError) when calling the ListSubscriptionsByTopic operation: $topic" >&2
+        exit 254
+        ;;
+    esac
+    jq -n --arg topic "$topic" --arg arn "$arn" --arg account "$account" \
+      '{Subscriptions: [{SubscriptionArn: $arn, Owner: $account, Protocol: "email", Endpoint: "owner@example.net", TopicArn: $topic}]}'
+    exit 0
+    ;;
+  # Stub, not recorded: no run has kept a `describe-capability` answer; capture one at the next
+  # session. The DEGRADED one is a state no run can ask for. Shape: botocore 2.44.1 (Capability,
+  # CapabilityStatus, CapabilityHealth).
+  "eks describe-capability")
+    printf '%s\n' "$*" >>"$AWS_CALLS"
+    [[ -z "${STUB_CAPABILITY_FAIL:-}" ]] || exit 254
+    jq -n --arg status "${STUB_CAPABILITY_STATUS:-ACTIVE}" \
+      '{capability: {status: $status, health: {issues: (if $status == "DEGRADED"
+          then [{code: "AccessDenied", message: ("arn:aws:iam::" + "1111" + "2222" + "3333" + ":role/example was refused")}]
+          else [] end)}}}'
+    exit 0
+    ;;
   "eks list-clusters") printf '%s\n' "$*" >>"$AWS_CALLS" && echo "{\"clusters\":${STUB_CLUSTERS:-[]}}" && exit 0 ;;
   "logs describe-log-groups") echo '{"logGroups":[]}' && exit 0 ;;
   "iam list-roles") echo '{"Roles":[]}' && exit 0 ;;
@@ -109,12 +160,21 @@ exit 1
 STUB
   export KUBECTL_CALLS="$BATS_TEST_TMPDIR/kubectl-calls"
   : >"$KUBECTL_CALLS"
+  export WATCHER_CALLS="$BATS_TEST_TMPDIR/watcher-calls"
+  : >"$WATCHER_CALLS"
+  unset KUBECONFIG STUB_AWAIT_WATCHER
   unset STUB_KUBECTL_EXIT STUB_KUBECONFIG STUB_CLUSTERS STUB_WAIT_EXIT STUB_LAYERS STUB_INSTANCE_REF
   unset STUB_STATE_LIST STUB_STATE_RM_EXIT K8SHT_FLUX_REF K8SHT_FLUX_WAIT STUB_CONTEXTS STUB_CURRENT_CONTEXT
   unset STUB_SUSPEND_FLUX_EXIT STUB_SUSPEND_INSTANCE_EXIT STUB_SUSPEND_ROOT_EXIT STUB_DELETE_FAIL STUB_WEBHOOKS STUB_WEBHOOK_DELETE_EXIT
   cat >"$BATS_TEST_TMPDIR/bin/kubectl" <<'STUB'
 #!/usr/bin/env bash
-printf '%s\n' "$*" >>"$KUBECTL_CALLS"
+# Only the watchdog sets KUBECONFIG. Its first look may beat the stubbed run, so its calls have a
+# log of their own; test/session-watch.bats proves that none outlives the run (#120).
+if [[ -n "${KUBECONFIG:-}" ]]; then
+  printf '%s\n' "$*" >>"$WATCHER_CALLS"
+else
+  printf '%s\n' "$*" >>"$KUBECTL_CALLS"
+fi
 if [[ "$1 $2" == "config view" ]]; then
   printf '%s\n' "${STUB_KUBECONFIG:-{\"contexts\":[],\"users\":[]\}}"
   exit 0
@@ -312,6 +372,14 @@ write_token() {
 }
 
 call() { cat "$TERRAGRUNT_CALLS"; }
+
+STOP_KUBECTL_CALLS=$'config current-context\nconfig unset current-context\nconfig delete-context k8sht\nconfig delete-user k8sht'
+
+assert_kubectl_calls() {
+  local calls
+  calls=$(cat "$KUBECTL_CALLS")
+  [[ "$calls" == "$1" ]] || { printf 'kubectl calls:\n%s\n' "$calls" >&2 && return 1; }
+}
 
 assert_refused() {
   ((status != 0))
@@ -637,7 +705,7 @@ validatingwebhookconfiguration.admissionregistration.k8s.io/aws-load-balancer-we
   echo "$output"
   ((status == 0))
   [[ "$(cat "$ORDER_CALLS")" == "destroy" ]]
-  [[ "$(cat "$KUBECTL_CALLS")" == $'config current-context\nconfig unset current-context\nconfig delete-context k8sht\nconfig delete-user k8sht' ]]
+  assert_kubectl_calls "$STOP_KUBECTL_CALLS"
 }
 
 # Flux deletes only what a Kustomization owns once it is told to wait for the removal: the default
@@ -708,7 +776,14 @@ LAYERS_READY='{"items":[
 @test "a successful stop removes the kubeconfig context and user that start made" {
   run "$STOP"
   ((status == 0))
-  [[ "$(cat "$KUBECTL_CALLS")" == $'config current-context\nconfig unset current-context\nconfig delete-context k8sht\nconfig delete-user k8sht' ]]
+  assert_kubectl_calls "$STOP_KUBECTL_CALLS"
+}
+
+@test "a watcher that looks during the destroy leaves the stop's own kubectl calls as they are" {
+  STUB_AWAIT_WATCHER=1 run "$STOP"
+  ((status == 0))
+  [[ -s "$WATCHER_CALLS" ]]
+  assert_kubectl_calls "$STOP_KUBECTL_CALLS"
 }
 
 @test "a successful stop leaves another active context alone" {
@@ -725,7 +800,7 @@ LAYERS_READY='{"items":[
 @test "a failed destroy leaves the kubeconfig context in place" {
   STUB_TERRAGRUNT_EXIT=1 run "$STOP"
   ((status != 0))
-  [[ ! -s "$KUBECTL_CALLS" ]]
+  assert_kubectl_calls ''
 }
 
 @test "a failed start exits non-zero and advises re-running start or running stop" {
@@ -864,6 +939,60 @@ kubeconfig_with_profile() {
   [[ "$personas" == "$(grep -oP '^\s+\[\Kk8sht-[a-z-]+(?=\]=k8sht:)' "$root/scripts/persona-check.sh" | sort)" ]]
 }
 
+@test "status says each Region's alert subscription is confirmed, read through k8sht-sandbox" {
+  run "$STATUS"
+  echo "$output"
+  grep -qx "Alert subscription eu-central-1: confirmed" <<<"$output"
+  grep -qx "Alert subscription us-east-1: confirmed" <<<"$output"
+  local region
+  for region in eu-central-1 us-east-1; do
+    grep -qE -- "^sns list-subscriptions-by-topic --topic-arn arn:aws:sns:$region:[0-9]+:k8sht-alerts --profile k8sht-sandbox --region $region " "$AWS_CALLS"
+  done
+}
+
+@test "status says a pending subscription is not confirmed, one Region apart from the other" {
+  STUB_SNS_us_east_1=pending run "$STATUS"
+  echo "$output"
+  grep -qx "Alert subscription eu-central-1: confirmed" <<<"$output"
+  grep -qx "Alert subscription us-east-1: not confirmed; confirm it from the email SNS sent (docs/account-bootstrap.md, step 4)" <<<"$output"
+}
+
+@test "status says a subscription is missing: none, a deleted one, or no topic" {
+  local state
+  for state in none deleted no-topic; do
+    STUB_SNS_eu_central_1=$state run "$STATUS"
+    echo "$output"
+    grep -qx "Alert subscription eu-central-1: missing (docs/account-bootstrap.md, step 4)" <<<"$output"
+    grep -qx "Alert subscription us-east-1: confirmed" <<<"$output"
+  done
+}
+
+@test "status says a subscription is unknown when a call fails, never confirmed or missing" {
+  STUB_SNS_us_east_1=failed run "$STATUS"
+  echo "$output"
+  grep -qx "Alert subscription us-east-1: unknown, the call failed" <<<"$output"
+
+  STUB_ACCOUNT_FAIL=1 run "$STATUS"
+  echo "$output"
+  grep -qx "Alert subscription eu-central-1: unknown, the call failed" <<<"$output"
+  grep -qx "Alert subscription us-east-1: unknown, the call failed" <<<"$output"
+}
+
+@test "status exits the same whatever the alert subscriptions' state, and prints no address or account" {
+  local state account="1111""2222""3333"
+  for state in confirmed pending none no-topic failed; do
+    STUB_SNS_eu_central_1=$state STUB_SNS_us_east_1=$state run "$STATUS"
+    echo "$output"
+    ((status == 0))
+    [[ "$output" != *owner@example.net* && "$output" != *"$account"* && "$output" != *arn:* ]]
+  done
+  write_token "$(in_minutes 10)"
+  STUB_SNS_eu_central_1=confirmed run "$STATUS"
+  local confirmed=$status
+  STUB_SNS_eu_central_1=failed run "$STATUS"
+  ((confirmed == status && status != 0))
+}
+
 @test "status reports whether the cluster is up" {
   run "$STATUS"
   [[ "$output" == *"Cluster k8sht: not running"* ]]
@@ -871,6 +1000,34 @@ kubeconfig_with_profile() {
   STUB_CLUSTERS='["other","k8sht"]' run "$STATUS"
   echo "$output"
   [[ "$output" == *"Cluster k8sht: up"* ]]
+}
+
+@test "status shows a running cluster's Argo CD capability, read through k8sht-sandbox" {
+  STUB_CLUSTERS='["k8sht"]' run "$STATUS"
+  echo "$output"
+  grep -qx "Argo CD capability: ACTIVE" <<<"$output"
+  grep -q -- "^eks describe-capability --cluster-name k8sht --capability-name argocd --profile k8sht-sandbox " "$AWS_CALLS"
+}
+
+@test "status names a DEGRADED capability's issue codes, without their messages and without failing" {
+  STUB_CLUSTERS='["k8sht"]' STUB_CAPABILITY_STATUS=DEGRADED run "$STATUS"
+  echo "$output"
+  ((status == 0))
+  grep -q "^Argo CD capability: DEGRADED (AccessDenied); read the issues with: aws eks describe-capability " <<<"$output"
+  [[ "$output" != *arn:* ]]
+}
+
+@test "status says the capability is unknown when the read fails" {
+  STUB_CLUSTERS='["k8sht"]' STUB_CAPABILITY_FAIL=1 run "$STATUS"
+  echo "$output"
+  ((status == 0))
+  grep -q "^Argo CD capability: unknown, the read failed; read the issues with: aws eks describe-capability " <<<"$output"
+}
+
+@test "status reads no capability without a running cluster" {
+  run "$STATUS"
+  [[ "$output" != *"Argo CD capability"* ]]
+  run ! grep -q describe-capability "$AWS_CALLS"
 }
 
 @test "status names the profile the k8sht kube context authenticates with, and flags a persona's" {

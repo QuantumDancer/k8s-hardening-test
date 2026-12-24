@@ -20,6 +20,7 @@ results:
     resources:
       - storefront/privileged
       - storefront/privileged-init
+      - istio-system/privileged-ephemeral
     result: fail
   - policy: disallow-privileged-containers
     isValidatingPolicy: true

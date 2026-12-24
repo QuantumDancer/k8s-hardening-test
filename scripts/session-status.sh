@@ -3,6 +3,8 @@
 # through the provisioner: each assumption of the provisioner emails the owner (ADR 0014), and a
 # status check is no session. The one exception is the FluxInstance's sync ref of a running
 # cluster (see "Flux sync ref" below).
+#
+# Controls: OWASP-K8S-2025 K10 (notices a provisioner alert that would not be delivered)
 set -euo pipefail
 
 script_dir=$(dirname "${BASH_SOURCE[0]}")
@@ -13,6 +15,38 @@ status=0
 
 newline=$'\n' refuses='start.sh would refuse. '
 exec {images_report}< <(if report=$(session_image_check); then echo "$report"; else echo "$refuses${report//$newline/$newline$refuses}"; fi)
+
+# `PendingConfirmation` in place of the ARN: AWS SDK code library, ListSubscriptions sample output.
+# The topic name and the Regions are those of infra/modules/alerts; change them together.
+alert_subscriptions() {
+  local account region fd answer state runbook='docs/account-bootstrap.md, step 4'
+  local -a regions=("$session_region" us-east-1) reads=()
+  account=$(aws sts get-caller-identity --profile k8sht-sandbox --query Account --output text 2>/dev/null) || account=''
+  for region in "${regions[@]}"; do
+    exec {fd}< <(
+      [[ -n "$account" ]] || exit 0
+      if answer=$(aws sns list-subscriptions-by-topic --topic-arn "arn:aws:sns:$region:$account:k8sht-alerts" \
+        --profile k8sht-sandbox --region "$region" --output json 2>&1); then
+        jq -r '[.Subscriptions[] | select(.Protocol == "email") | .SubscriptionArn]
+          | if any(startswith("arn:")) then "confirmed"
+            elif any(. == "PendingConfirmation") then "pending" else "missing" end' <<<"$answer"
+      elif [[ "$answer" == *"(NotFound)"* ]]; then
+        echo missing
+      fi
+    )
+    reads+=("$fd")
+  done
+  for n in "${!regions[@]}"; do
+    case $(cat <&"${reads[n]}") in
+      confirmed) state=confirmed ;;
+      pending) state="not confirmed; confirm it from the email SNS sent ($runbook)" ;;
+      missing) state="missing ($runbook)" ;;
+      *) state='unknown, the call failed' ;;
+    esac
+    echo "Alert subscription ${regions[n]}: $state"
+  done
+}
+exec {alerts_report}< <(alert_subscriptions)
 
 if sso_token_minutes; then
   echo "SSO token: $sso_minutes_left minutes left"
@@ -51,6 +85,8 @@ else
   echo "Persona test profiles: missing ${missing_profiles[*]}; their persona checks cannot run (docs/account-bootstrap.md, step 11)"
 fi
 
+cat <&"$alerts_report"
+
 cluster_up=false
 case $(session_cluster_state) in
   up)
@@ -60,6 +96,19 @@ case $(session_cluster_state) in
   not-running) echo "Cluster $session_cluster: not running" ;;
   *) echo "Cluster $session_cluster: unknown, the list call failed" ;;
 esac
+
+# The issues' messages are left out, so that the output holds no ARN.
+if [[ "$cluster_up" == true ]]; then
+  capability_read=(aws eks describe-capability --cluster-name "$session_cluster" --capability-name argocd
+    --profile k8sht-sandbox --region "$session_region")
+  if ! capability=$("${capability_read[@]}" --output json 2>/dev/null |
+    jq -er '.capability | .status + ([.health.issues[]?.code] | if . == [] then "" else " (\(join(", ")))" end)'); then
+    capability='unknown, the read failed'
+  fi
+  [[ "$capability" == ACTIVE ]] ||
+    capability+="; read the issues with: ${capability_read[*]} --query capability.health"
+  echo "Argo CD capability: $capability"
+fi
 
 # A persona's `update-kubeconfig` without its own --user-alias once overwrote the `k8sht` user, and
 # the evidence run then signed in as the persona; naming the profile shows it before a live step
