@@ -150,11 +150,11 @@
 21 scripts/mesh-check.sh
 30 scripts/netpol-node-log.sh
 3 scripts/offline-policies.sh
-66 scripts/orphan-check.sh
+73 scripts/orphan-check.sh
 73 scripts/persona-check.sh
 23 scripts/provisioner-credentials.sh
 5 scripts/push-team-artifact.sh
-22 scripts/redact.sh
+23 scripts/redact.sh
 7 scripts/retro-digest.jq
 8 scripts/select-build-images.sh
 5 scripts/select-rescan-images.sh
@@ -192,7 +192,7 @@
 4 test/mesh-check.bats
 7 test/netpol-node-log.bats
 10 test/network-policy.bats
-12 test/orphan-check.bats
+16 test/orphan-check.bats
 13 test/persona-check.bats
 3 test/policies/disallow-anp-ipblock/kyverno-test.yaml
 6 test/policies/disallow-node-exposing-services/kyverno-test.yaml

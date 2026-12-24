@@ -2,9 +2,10 @@
 # The EC2 response shapes and the singular `--filter` of DescribeNatGateways and DescribeFlowLogs
 # follow botocore's EC2 service model (2016-11-15).
 #
-# Stub, not recorded: every answer below is hand-written from the docs and botocore. Increment 2's
-# live runs returned real ones, but only trimmed fragments were committed, no raw response. Capture
-# at the next cluster session, into test/fixtures/aws/ (test/fixtures/README.md): the tagging API
+# The Auto Mode tests replay recordings of 2026-12-24 (test/fixtures/README.md names the calls).
+# Stub, not recorded: every other answer below is hand-written from the docs and botocore.
+# Increment 2's live runs returned real ones, but only trimmed fragments were committed, no raw
+# response. Replace them, under #76, with recordings in test/fixtures/aws/: the tagging API
 # (one GetResources per key filter), ec2 describe-instances, -nat-gateways, -vpc-endpoints,
 # -flow-logs, -subnets, -vpcs, -volumes, -security-groups, -spot-instance-requests and
 # -fleets (with a deleted-state fleet and the not-found error), iam list-roles, logs
@@ -13,11 +14,12 @@
 bats_require_minimum_version 1.5.0
 
 CHECK="$BATS_TEST_DIRNAME/../scripts/orphan-check.sh"
+RECORDINGS="$BATS_TEST_DIRNAME/fixtures/aws"
 ACCOUNT="fake-account"
 
 setup() {
   export CANNED="$BATS_TEST_TMPDIR/canned"
-  mkdir -p "$CANNED/tagging/eu-central-1" "$CANNED/tagging/us-east-1" "$CANNED/logs" "$CANNED/kms" "$CANNED/ec2"
+  mkdir -p "$CANNED/tagging/eu-central-1" "$CANNED/tagging/us-east-1" "$CANNED/logs" "$CANNED/kms" "$CANNED/ec2" "$CANNED/replay"
   export K8SHT_ORPHAN_CHECK_WAIT_SECONDS=0
   unset STUB_TAGGING_LAG
 
@@ -33,6 +35,16 @@ arg() {
   done
 }
 region=$(arg --region "$@")
+managed=""
+if [[ " $* " == *" --include-managed-resources "* ]]; then
+  case "$2" in
+    describe-instances | describe-volumes | describe-network-interfaces) managed=1 ;;
+    *)
+      echo "aws: error: Unknown options: --include-managed-resources" >&2
+      exit 252
+      ;;
+  esac
+fi
 case "$1 $2" in
   "resourcegroupstaggingapi get-resources")
     filter=$(arg --tag-filters "$@")
@@ -73,6 +85,10 @@ case "$1 $2" in
     # DescribeFleets has no ID filter: it takes the ID in --fleet-ids, and answers an ID it does
     # not know with an error (checked live on 2026-12-06).
     id=$(arg --fleet-ids "$@")
+    if [[ -e "$CANNED/replay/$id.json" ]]; then
+      cat "$CANNED/replay/$id.json"
+      exit 0
+    fi
     if [[ ! -e "$CANNED/ec2/$id" ]]; then
       echo "An error occurred (InvalidFleetId.NotFound) when calling the DescribeFleets operation" >&2
       exit 254
@@ -93,6 +109,18 @@ case "$1 $2" in
       exit 252
     fi
     id=${filter##*Values=}
+    # A recording is narrowed as EC2 would: to the ID asked for, without hidden resources unless
+    # the call passes the flag (seen live on 2026-12-24, #192).
+    if [[ -e "$CANNED/replay/$id.json" ]]; then
+      jq --arg id "$id" --arg managed "$managed" '
+        def listed: $managed != "" or .Operator.HiddenByDefault != true;
+        if has("Reservations") then
+          .Reservations |= (map(.Instances |= map(select(.InstanceId == $id and listed))) | map(select(.Instances != [])))
+        elif has("Volumes") then .Volumes |= map(select(.VolumeId == $id and listed))
+        else .NetworkInterfaces |= map(select(.NetworkInterfaceId == $id and listed))
+        end' "$CANNED/replay/$id.json"
+      exit 0
+    fi
     state=""
     [[ -e "$CANNED/ec2/$id" ]] && state=$(<"$CANNED/ec2/$id")
     case "$2" in
@@ -130,6 +158,19 @@ tagged() {
   jq --arg arn "$arn" --argjson tags "$tags" '.ResourceTagMappingList += [{ResourceARN: $arn, Tags: $tags}]' \
     "$file" >"$file.new"
   mv "$file.new" "$file"
+}
+
+replay() {
+  local recording=$1 id=$2
+  cp "$RECORDINGS/$recording.json" "$CANNED/replay/$id.json"
+}
+
+# A recording's account is a placeholder, so the ARN the check reads carries the test's own.
+auto_mode_arn() {
+  local type=$1 id=$2
+  local arn="arn:aws:ec2:eu-central-1:$ACCOUNT:$type/$id"
+  tagged eu-central-1 eks:eks-cluster-name "$arn" eks:eks-cluster-name=k8sht
+  echo "$arn"
 }
 
 log_group() {
@@ -328,4 +369,55 @@ log_group() {
   ((status == 1))
   [[ "$output" == *"$capability"* ]]
   [[ "$output" == *"$role"* ]]
+}
+
+@test "Auto Mode's instances, volumes and network interfaces are leftovers while they run, not once a stop removed them" {
+  local running="$RECORDINGS/ec2-describe-instances-managed-running.json"
+  local instance volume eni
+  instance=$(jq -r '.Reservations[0].Instances[0].InstanceId' "$running")
+  volume=$(jq -r '.Volumes[0].VolumeId' "$RECORDINGS/ec2-describe-volumes-managed-in-use.json")
+  eni=$(jq -r '.NetworkInterfaces[0].NetworkInterfaceId' "$RECORDINGS/ec2-describe-network-interfaces-managed-in-use.json")
+  replay ec2-describe-instances-managed-running "$instance"
+  replay ec2-describe-volumes-managed-in-use "$volume"
+  replay ec2-describe-network-interfaces-managed-in-use "$eni"
+  # The running node's recording lends its volume and interface IDs to two that are gone.
+  local terminated gone_volume gone_eni
+  terminated=$(jq -r --arg running "$instance" \
+    'first(.Reservations[].Instances[].InstanceId | select(. != $running))' \
+    "$RECORDINGS/ec2-describe-instances-managed-terminated.json")
+  gone_volume=$(jq -r '.Reservations[0].Instances[0].BlockDeviceMappings[0].Ebs.VolumeId' "$running")
+  gone_eni=$(jq -r '.Reservations[0].Instances[0].NetworkInterfaces[0].NetworkInterfaceId' "$running")
+  replay ec2-describe-instances-managed-terminated "$terminated"
+  replay ec2-describe-volumes-managed-gone "$gone_volume"
+  replay ec2-describe-network-interfaces-managed-gone "$gone_eni"
+
+  local live_arns gone_arns arn
+  live_arns=("$(auto_mode_arn instance "$instance")" "$(auto_mode_arn volume "$volume")"
+    "$(auto_mode_arn network-interface "$eni")")
+  gone_arns=("$(auto_mode_arn instance "$terminated")" "$(auto_mode_arn volume "$gone_volume")"
+    "$(auto_mode_arn network-interface "$gone_eni")")
+  run "$CHECK"
+  ((status == 1))
+  for arn in "${live_arns[@]}"; do [[ "$output" == *"$arn"* ]] || return 1; done
+  for arn in "${gone_arns[@]}"; do [[ "$output" != *"$arn"* ]] || return 1; done
+}
+
+@test "Auto Mode's instant fleet is a leftover while its managed instance runs, not once it is terminated" {
+  local fleet instance arn
+  fleet=$(jq -r '.Fleets[0].FleetId' "$RECORDINGS/ec2-describe-fleets-active-instant.json")
+  instance=$(jq -r '.Fleets[0].Instances[0].InstanceIds[0]' "$RECORDINGS/ec2-describe-fleets-active-instant.json")
+  replay ec2-describe-fleets-active-instant "$fleet"
+  arn=$(auto_mode_arn fleet "$fleet")
+  # The recorded instances are other fleets', so one of each state is given this fleet's ID.
+  jq --arg id "$instance" '.Reservations[0].Instances[0].InstanceId = $id' \
+    "$RECORDINGS/ec2-describe-instances-managed-running.json" >"$CANNED/replay/$instance.json"
+  run "$CHECK"
+  ((status == 1))
+  [[ "$output" == *"$arn"* ]]
+
+  jq --arg id "$instance" '.Reservations |= .[:1] | .Reservations[0].Instances |= .[:1]
+    | .Reservations[0].Instances[0].InstanceId = $id' \
+    "$RECORDINGS/ec2-describe-instances-managed-terminated.json" >"$CANNED/replay/$instance.json"
+  run "$CHECK"
+  ((status == 0))
 }
