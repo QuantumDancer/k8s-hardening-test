@@ -133,8 +133,8 @@ and fails naming it otherwise; the other layers' states are printed, not waited 
 `stop.sh` removes the `flux` unit from state instead of destroying it. While the cluster is up and
 the `k8sht` context exists, it also has Flux remove the platform layers first (ADR 0007): it
 suspends the `flux` layer, the `FluxInstance` and the root `flux-system` Kustomization, then
-deletes the `ingress`, `tenant-apps`, `tenants`, `mesh`, `platform-services`, `policies` and
-`kyverno` Kustomizations in reverse `dependsOn` order (`tenant-apps` before `tenants`, so that the
+deletes the `ingress`, `tenant-apps`, `tenants`, `mesh`, `platform-services`, `policies`,
+`kyverno` and `cert-manager-crds` Kustomizations in reverse `dependsOn` order (`tenant-apps` before `tenants`, so that the
 Applications' finalizers empty the team namespaces while their AppProjects exist), each
 waiting until what it applied is gone. Otherwise a PodDisruptionBudget such as Kyverno's would
 block the nodes' drain once the NodePools are gone, and the NodeClass destroy would time out. A
@@ -361,10 +361,14 @@ the cluster-name tags EKS and Auto Mode set to `k8sht`, the IAM roles on the `/k
 path, and the log groups under `/k8sht-session/` and `/aws/eks/k8sht/`. It ignores the account
 bootstrap (a `unit` tag under `_global/`), KMS keys in `PendingDeletion`, which stay listed for
 their 7-day window (ADR 0013), and EC2 resources that EC2 itself reports gone, deleted or
-terminated, which the tagging API keeps listing long after a destroy. It looks again for about two minutes while anything remains, since the tagging API lists a
-resource for a while after its deletion. Then it prints each leftover's ARN and exits 1; delete
-those by hand. Exit 2 means it could not search, for example after the sign-in expired. The
-script's header names the resource types it cannot see.
+terminated, which the tagging API keeps listing long after a destroy. EKS Auto Mode's instances,
+volumes and network interfaces are EC2 **managed resources**, hidden by default: a describe call
+answers as if they were gone unless it passes `--include-managed-resources`. The check passes it on
+the three calls that support it, and a look by hand needs it too. It looks again for about two
+minutes while anything remains, since the tagging API lists a resource for a while after its
+deletion. Then it prints each leftover's ARN and exits 1; delete those by hand. Exit 2 means it
+could not search, for example after the sign-in expired. The script's header names the resource
+types it cannot see.
 
 ## 5. Collect evidence
 

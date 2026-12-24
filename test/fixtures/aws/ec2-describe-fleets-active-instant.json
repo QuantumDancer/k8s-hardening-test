@@ -1,0 +1,987 @@
+{
+    "Fleets": [
+        {
+            "ActivityStatus": "fulfilled",
+            "CreateTime": "2026-12-23T12:46:53+00:00",
+            "FleetId": "fleet-0e3dbead-1286-4434-8e98-850847acc53e",
+            "FleetState": "active",
+            "ClientToken": "<client-token>",
+            "FulfilledCapacity": 1.0,
+            "FulfilledOnDemandCapacity": 1.0,
+            "LaunchTemplateConfigs": [
+                {
+                    "LaunchTemplateSpecification": {
+                        "LaunchTemplateName": "eks.amazonaws.com/10924235607052607535",
+                        "Version": "$Latest"
+                    },
+                    "Overrides": [
+                        {
+                            "InstanceType": "c6id.large",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.11655,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "c6id.large",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.11655,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "m6id.large",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.1428,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "m6id.large",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.1428,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "r6id.large",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.18165,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "r6id.large",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.18165,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "m6idn.large",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.18954,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "m6idn.large",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.18954,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        }
+                    ]
+                },
+                {
+                    "LaunchTemplateSpecification": {
+                        "LaunchTemplateName": "eks.amazonaws.com/16563050454472590335",
+                        "Version": "$Latest"
+                    },
+                    "Overrides": [
+                        {
+                            "InstanceType": "c8id.large",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.12821,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "c8id.large",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.12821,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "m8id.large",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.15708,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "m8id.large",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.15708,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "r8id.large",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.19982,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "r8id.large",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.19982,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        }
+                    ]
+                },
+                {
+                    "LaunchTemplateSpecification": {
+                        "LaunchTemplateName": "eks.amazonaws.com/3222008925072797208",
+                        "Version": "$Latest"
+                    },
+                    "Overrides": [
+                        {
+                            "InstanceType": "c8in.large",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.15498,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "c8in.large",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.15498,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "c8ine.large",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.19373,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "c8ine.large",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.19373,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        }
+                    ]
+                },
+                {
+                    "LaunchTemplateSpecification": {
+                        "LaunchTemplateName": "eks.amazonaws.com/67308114254914888",
+                        "Version": "$Latest"
+                    },
+                    "Overrides": [
+                        {
+                            "InstanceType": "c5a.xlarge",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.174,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "c5a.xlarge",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.174,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "c6a.xlarge",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.1746,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "c6a.xlarge",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.1746,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "c7i-flex.xlarge",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.19352,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "c7i-flex.xlarge",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.19352,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "c6i.xlarge",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.194,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "c6i.xlarge",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.194,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "c5.xlarge",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.194,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "c5.xlarge",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.194,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        }
+                    ]
+                },
+                {
+                    "LaunchTemplateSpecification": {
+                        "LaunchTemplateName": "eks.amazonaws.com/8890530242347034494",
+                        "Version": "$Latest"
+                    },
+                    "Overrides": [
+                        {
+                            "InstanceType": "c5ad.xlarge",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.2,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "c5ad.xlarge",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.2,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        }
+                    ]
+                },
+                {
+                    "LaunchTemplateSpecification": {
+                        "LaunchTemplateName": "eks.amazonaws.com/9712355344270538201",
+                        "Version": "$Latest"
+                    },
+                    "Overrides": [
+                        {
+                            "InstanceType": "c8i-flex.xlarge",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.20318,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "c8i-flex.xlarge",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.20318,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        }
+                    ]
+                },
+                {
+                    "LaunchTemplateSpecification": {
+                        "LaunchTemplateName": "eks.amazonaws.com/12679699369791412644",
+                        "Version": "$Latest"
+                    },
+                    "Overrides": [
+                        {
+                            "InstanceType": "c5a.large",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.087,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "c5a.large",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.087,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "c6a.large",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.0873,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "c6a.large",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.0873,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "c7i-flex.large",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.09676,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "c7i-flex.large",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.09676,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "c5.large",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.097,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "c5.large",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.097,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "c6i.large",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.097,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "c6i.large",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.097,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "c5ad.large",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.1,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "c5ad.large",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.1,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "c7i.large",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.10185,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "c7i.large",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.10185,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "m6a.large",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.1035,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "m6a.large",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.1035,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "m5a.large",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.104,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "m5a.large",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.104,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "c5d.large",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.111,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "c5d.large",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.111,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "m7i-flex.large",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.11471,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "m7i-flex.large",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.11471,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "m5.large",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.115,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "m5.large",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.115,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "m6i.large",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.115,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "m6i.large",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.115,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "c7a.large",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.11713,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "c7a.large",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.11713,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "m7i.large",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.12075,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "m7i.large",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.12075,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "c5n.large",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.123,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "c5n.large",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.123,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "m5ad.large",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.125,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "m5ad.large",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.125,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "c6in.large",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.12915,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "c6in.large",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.12915,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "m5d.large",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.136,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "m5d.large",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.136,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "r6a.large",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.1368,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "r6a.large",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.1368,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "r5a.large",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.137,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "r5a.large",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.137,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "m7a.large",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.13886,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "m7a.large",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.13886,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "m5n.large",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.141,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "m5n.large",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.141,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "r5.large",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.152,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "r5.large",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.152,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "r6i.large",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.152,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "r6i.large",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.152,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "r5ad.large",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.158,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "r5ad.large",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.158,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "r7i.large",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.1596,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "r7i.large",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.1596,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "m5dn.large",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.162,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "m5dn.large",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.162,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "m6in.large",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.16497,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "m6in.large",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.16497,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "r5d.large",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.173,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "r5d.large",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.173,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "r5n.large",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.178,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "r5n.large",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.178,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "r5b.large",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.178,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "r5b.large",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.178,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "r7a.large",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.18354,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "r7a.large",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.18354,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "m5zn.large",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.1979,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "m5zn.large",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.1979,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "r5dn.large",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.199,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "r5dn.large",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.199,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        }
+                    ]
+                },
+                {
+                    "LaunchTemplateSpecification": {
+                        "LaunchTemplateName": "eks.amazonaws.com/52682310958191309",
+                        "Version": "$Latest"
+                    },
+                    "Overrides": [
+                        {
+                            "InstanceType": "c8i-flex.large",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.10159,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "c8i-flex.large",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.10159,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "c8i.large",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.10694,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "c8i.large",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.10694,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "m8i-flex.large",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.12045,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "m8i-flex.large",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.12045,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "c8a.large",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.12299,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "c8a.large",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.12299,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "m8i.large",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.12679,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "m8i.large",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.12679,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "m8a.large",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.1458,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "m8a.large",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.1458,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "r8i-flex.large",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.1592,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "r8i-flex.large",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.1592,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "r8i.large",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.16758,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "r8i.large",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.16758,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "r8a.large",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.19272,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        },
+                        {
+                            "InstanceType": "r8a.large",
+                            "SubnetId": "subnet-03eb30832a1ee9965",
+                            "AvailabilityZone": "eu-central-1a",
+                            "Priority": 0.19272,
+                            "ImageId": "ami-0c28690c29da35aff"
+                        }
+                    ]
+                }
+            ],
+            "TargetCapacitySpecification": {
+                "TotalTargetCapacity": 1,
+                "OnDemandTargetCapacity": 0,
+                "SpotTargetCapacity": 0,
+                "DefaultTargetCapacityType": "on-demand"
+            },
+            "TerminateInstancesWithExpiration": false,
+            "Type": "instant",
+            "ValidFrom": "1970-01-01T00:00:00+00:00",
+            "ValidUntil": "1970-01-01T00:00:00+00:00",
+            "ReplaceUnhealthyInstances": false,
+            "OnDemandOptions": {
+                "AllocationStrategy": "lowest-price"
+            },
+            "Tags": [
+                {
+                    "Key": "eks:kubernetes-node-pool-name",
+                    "Value": "platform"
+                },
+                {
+                    "Key": "unit",
+                    "Value": "sandbox/eu-central-1/node-pools"
+                },
+                {
+                    "Key": "project",
+                    "Value": "k8s-hardening-test"
+                },
+                {
+                    "Key": "eks:eks-cluster-name",
+                    "Value": "k8sht"
+                },
+                {
+                    "Key": "eks:kubernetes-node-class-name",
+                    "Value": "k8sht"
+                },
+                {
+                    "Key": "aws:ec2:managed-launch",
+                    "Value": "eks-auto"
+                },
+                {
+                    "Key": "kubernetes.io/cluster/k8sht",
+                    "Value": "owned"
+                }
+            ],
+            "Errors": [],
+            "Instances": [
+                {
+                    "LaunchTemplateAndOverrides": {
+                        "LaunchTemplateSpecification": {
+                            "LaunchTemplateId": "lt-07ea13f314c5a73a2",
+                            "Version": "1"
+                        },
+                        "Overrides": {
+                            "InstanceType": "c5a.large",
+                            "SubnetId": "subnet-0fdf61db33ec8f78c",
+                            "AvailabilityZone": "eu-central-1b",
+                            "Priority": 0.087,
+                            "ImageId": "ami-0c28690c29da35aff",
+                            "AvailabilityZoneId": "euc1-az3"
+                        }
+                    },
+                    "Lifecycle": "on-demand",
+                    "InstanceIds": [
+                        "i-044fd86c17428e066"
+                    ],
+                    "InstanceType": "c5a.large"
+                }
+            ]
+        }
+    ]
+}

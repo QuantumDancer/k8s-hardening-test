@@ -22,6 +22,10 @@
 # KMS aliases and other untaggable resources; anything outside the two Regions; and anything
 # created untagged by something other than OpenTofu, EKS or Auto Mode.
 #
+# Auto Mode's instances, volumes and network interfaces are EC2 managed resources, hidden by
+# default: without `--include-managed-resources` a filter by ID answers with an empty list, as for
+# a resource that is gone (seen live on 2026-12-24, #192).
+#
 # Vendor formats, from the AWS API references: GetResources returns
 # `ResourceTagMappingList[].{ResourceARN, Tags[].{Key, Value}}`; ListRoles returns `Roles[].Arn`;
 # DescribeLogGroups returns both `arn`, with a trailing `:*`, and `logGroupArn`, without it and in
@@ -77,6 +81,9 @@ find_resources() {
 # the others vanish from their Describe call. DescribeVpcEndpoints answers in lower case although
 # the model's enum is capitalised, hence the comparison in lower case. DescribeLaunchTemplates has
 # no ID filter, so launch templates stay out of the table.
+#
+# The AWS CLI reference lists `--include-managed-resources` for describe-instances, -volumes and
+# -network-interfaces and for no other operation used here (checked on 2026-12-24).
 ec2_gone() {
   local arn=$1 region resource type id operation filter_flag=--filters filter query state
   region=$(cut -d: -f4 <<<"$arn")
@@ -114,11 +121,20 @@ ec2_gone() {
 
   # Spot requests end `closed`, `cancelled` or `failed` (botocore's SpotInstanceState) and stay
   # listed for a while after; `disabled` is a persistent request whose instance is stopped.
-  local gone_states="deleted terminated"
+  local gone_states="deleted terminated" managed=()
   case "$type" in
-    instance) operation=describe-instances filter=instance-id query='.Reservations[].Instances[].State.Name' ;;
-    volume) operation=describe-volumes filter=volume-id query='.Volumes[].State' ;;
-    network-interface) operation=describe-network-interfaces filter=network-interface-id query='.NetworkInterfaces[].Status' ;;
+    instance)
+      operation=describe-instances filter=instance-id query='.Reservations[].Instances[].State.Name'
+      managed=(--include-managed-resources)
+      ;;
+    volume)
+      operation=describe-volumes filter=volume-id query='.Volumes[].State'
+      managed=(--include-managed-resources)
+      ;;
+    network-interface)
+      operation=describe-network-interfaces filter=network-interface-id query='.NetworkInterfaces[].Status'
+      managed=(--include-managed-resources)
+      ;;
     subnet) operation=describe-subnets filter=subnet-id query='.Subnets[].State' ;;
     vpc) operation=describe-vpcs filter=vpc-id query='.Vpcs[].State' ;;
     natgateway) operation=describe-nat-gateways filter_flag=--filter filter=nat-gateway-id query='.NatGateways[].State' ;;
@@ -135,7 +151,7 @@ ec2_gone() {
     *) return 1 ;;
   esac
   state=$(aws ec2 "$operation" --profile k8sht-sandbox --region "$region" \
-    "$filter_flag" "Name=$filter,Values=$id" --output json | jq -r "$query | ascii_downcase") || return 1
+    "$filter_flag" "Name=$filter,Values=$id" "${managed[@]}" --output json | jq -r "$query | ascii_downcase") || return 1
   [[ -z "$state" || " $gone_states " == *" $state "* ]]
 }
 

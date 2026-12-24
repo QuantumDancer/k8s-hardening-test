@@ -60,7 +60,7 @@ if [[ -n "${STUB_AWAIT_WATCHER:-}" ]]; then
 fi
 exit "${STUB_TERRAGRUNT_EXIT:-0}"
 STUB
-  export K8SHT_ORPHAN_CHECK_WAIT_SECONDS=0
+  export K8SHT_ORPHAN_CHECK_WAIT_SECONDS=0 FIXTURES="$BATS_TEST_DIRNAME/fixtures"
   unset STUB_LEFTOVER
   export AWS_CALLS="$BATS_TEST_TMPDIR/aws-calls"
   : >"$AWS_CALLS"
@@ -104,16 +104,19 @@ case "$1 $2" in
     [[ " $* " == *" --kubeconfig "* ]] || printf '%s\n' "$*" >>"$AWS_CALLS"
     exit 0
     ;;
+  # Stub, not recorded: a leftover is a state each test makes up; test/orphan-check.bats replays the
+  # recorded answers.
   "resourcegroupstaggingapi get-resources")
     if [[ -n "${STUB_LEFTOVER:-}" ]]; then
       jq -n --arg arn "$STUB_LEFTOVER" '{ResourceTagMappingList: [{ResourceARN: $arn, Tags: []}]}'
     else
-      echo '{"ResourceTagMappingList":[]}'
+      cat "$FIXTURES/aws/resourcegroupstaggingapi-get-resources-none.json"
     fi
     exit 0
     ;;
   # Stub, not recorded: no run has kept these answers, and the pending and failed ones are states a
-  # healthy account does not give; capture at the next session. Shapes: botocore 2.44.1
+  # healthy account does not give; capture `aws sns list-subscriptions-by-topic` at the next session.
+  # Shapes: botocore 2.44.1
   # (ListSubscriptionsByTopic, error code NotFound); `PendingConfirmation` as the AWS SDK code
   # library's ListSubscriptions sample output shows it.
   "sns list-subscriptions-by-topic")
@@ -140,20 +143,21 @@ case "$1 $2" in
       '{Subscriptions: [{SubscriptionArn: $arn, Owner: $account, Protocol: "email", Endpoint: "owner@example.net", TopicArn: $topic}]}'
     exit 0
     ;;
-  # Stub, not recorded: no run has kept a `describe-capability` answer; capture one at the next
-  # session. The DEGRADED one is a state no run can ask for. Shape: botocore 2.44.1 (Capability,
-  # CapabilityStatus, CapabilityHealth).
+  # The recording of 2026-12-24. Stub, not recorded: the DEGRADED state and its issue, written onto
+  # it, and the failed read; no run can ask for either. Shape: botocore 2.44.1 (CapabilityHealth).
   "eks describe-capability")
     printf '%s\n' "$*" >>"$AWS_CALLS"
     [[ -z "${STUB_CAPABILITY_FAIL:-}" ]] || exit 254
-    jq -n --arg status "${STUB_CAPABILITY_STATUS:-ACTIVE}" \
-      '{capability: {status: $status, health: {issues: (if $status == "DEGRADED"
-          then [{code: "AccessDenied", message: ("arn:aws:iam::" + "1111" + "2222" + "3333" + ":role/example was refused")}]
-          else [] end)}}}'
+    jq --arg status "${STUB_CAPABILITY_STATUS:-ACTIVE}" '.capability.status = $status
+      | if $status == "DEGRADED" then .capability.health.issues =
+          [{code: "AccessDenied", message: ("arn:aws:iam::" + "1111" + "2222" + "3333" + ":role/example was refused")}]
+        else . end' "$FIXTURES/aws/eks-describe-capability.json"
     exit 0
     ;;
+  # Stub, not recorded: which clusters exist is what each test sets.
   "eks list-clusters") printf '%s\n' "$*" >>"$AWS_CALLS" && echo "{\"clusters\":${STUB_CLUSTERS:-[]}}" && exit 0 ;;
-  "logs describe-log-groups") echo '{"logGroups":[]}' && exit 0 ;;
+  "logs describe-log-groups") cat "$FIXTURES/aws/logs-describe-log-groups-none.json" && exit 0 ;;
+  # Stub, not recorded: the listing after a stop.sh was not kept; capture at the next session.
   "iam list-roles") echo '{"Roles":[]}' && exit 0 ;;
 esac
 exit 1
@@ -556,7 +560,8 @@ STOP_LAYERS='{"items":[
   {"metadata":{"name":"tenant-apps"},"spec":{"timeout":"10m","dependsOn":[{"name":"tenants"}]}},
   {"metadata":{"name":"mesh"},"spec":{"timeout":"5m","dependsOn":[{"name":"platform-services"}]}},
   {"metadata":{"name":"flux"},"spec":{"timeout":"10m"}},
-  {"metadata":{"name":"kyverno"},"spec":{"timeout":"10m"}},
+  {"metadata":{"name":"kyverno"},"spec":{"timeout":"10m","dependsOn":[{"name":"cert-manager-crds"}]}},
+  {"metadata":{"name":"cert-manager-crds"},"spec":{"timeout":"5m"}},
   {"metadata":{"name":"flux-system"},"spec":{"timeout":"10m"}},
   {"metadata":{"name":"platform-services"},"spec":{"timeout":"10m","dependsOn":[{"name":"policies"}]}},
   {"metadata":{"name":"access"},"spec":{"timeout":"5m"}},
@@ -567,7 +572,7 @@ STOP_LAYERS='{"items":[
   STUB_CLUSTERS='["k8sht"]' STUB_LAYERS="$STOP_LAYERS" run "$STOP"
   echo "$output"
   ((status == 0))
-  [[ "$(cat "$ORDER_CALLS")" == $'suspend-flux\nsuspend-instance\nsuspend-root\ndelete-tenant-apps\ndelete-tenants\ndelete-mesh\ndelete-platform-services\ndelete-policies\ndelete-kyverno\ndestroy' ]]
+  [[ "$(cat "$ORDER_CALLS")" == $'suspend-flux\nsuspend-instance\nsuspend-root\ndelete-tenant-apps\ndelete-tenants\ndelete-mesh\ndelete-platform-services\ndelete-policies\ndelete-kyverno\ndelete-cert-manager-crds\ndestroy' ]]
 }
 
 @test "stop suspends through the operator's reconcile annotation and the Kustomization's suspend field" {
@@ -651,7 +656,7 @@ STOP_LAYERS='{"items":[
   echo "$output"
   ((status == 0))
   [[ "$output" == *"policies"* && "$output" == *"warn"* ]]
-  [[ "$(cat "$ORDER_CALLS")" == $'suspend-flux\nsuspend-instance\nsuspend-root\ndelete-tenant-apps\ndelete-tenants\ndelete-mesh\ndelete-platform-services\ndelete-policies\ndelete-kyverno\ndestroy' ]]
+  [[ "$(cat "$ORDER_CALLS")" == $'suspend-flux\nsuspend-instance\nsuspend-root\ndelete-tenant-apps\ndelete-tenants\ndelete-mesh\ndelete-platform-services\ndelete-policies\ndelete-kyverno\ndelete-cert-manager-crds\ndestroy' ]]
 }
 
 @test "stop deletes Kyverno's webhook configurations after the layers, before the destroy, and no others" {
@@ -660,7 +665,7 @@ mutatingwebhookconfiguration.admissionregistration.k8s.io/kyverno-resource-mutat
 validatingwebhookconfiguration.admissionregistration.k8s.io/aws-load-balancer-webhook
 ' run "$STOP"
   ((status == 0))
-  [[ "$(cat "$ORDER_CALLS")" == $'suspend-flux\nsuspend-instance\nsuspend-root\ndelete-tenant-apps\ndelete-tenants\ndelete-mesh\ndelete-platform-services\ndelete-policies\ndelete-kyverno\ndelete-webhooks:validatingwebhookconfiguration.admissionregistration.k8s.io/kyverno-resource-validating-webhook-cfg mutatingwebhookconfiguration.admissionregistration.k8s.io/kyverno-resource-mutating-webhook-cfg\ndestroy' ]]
+  [[ "$(cat "$ORDER_CALLS")" == $'suspend-flux\nsuspend-instance\nsuspend-root\ndelete-tenant-apps\ndelete-tenants\ndelete-mesh\ndelete-platform-services\ndelete-policies\ndelete-kyverno\ndelete-cert-manager-crds\ndelete-webhooks:validatingwebhookconfiguration.admissionregistration.k8s.io/kyverno-resource-validating-webhook-cfg mutatingwebhookconfiguration.admissionregistration.k8s.io/kyverno-resource-mutating-webhook-cfg\ndestroy' ]]
 }
 
 @test "a webhook configuration that cannot be deleted is a warning, and the destroy still runs" {
@@ -712,7 +717,7 @@ validatingwebhookconfiguration.admissionregistration.k8s.io/aws-load-balancer-we
 # policy mirrors `prune` and does not wait, so the next layer's removal would start too early.
 @test "every pruned layer in the platform waits for termination, and access and flux do not" {
   local layer
-  for layer in kyverno policies platform-services tenants tenant-apps; do
+  for layer in cert-manager-crds kyverno policies platform-services tenants tenant-apps; do
     grep -qx '  deletionPolicy: WaitForTermination' "$BATS_TEST_DIRNAME/../clusters/sandbox/$layer.yaml"
   done
   run ! grep -l 'deletionPolicy' "$BATS_TEST_DIRNAME/../clusters/sandbox/access.yaml" "$BATS_TEST_DIRNAME/../clusters/sandbox/flux.yaml"

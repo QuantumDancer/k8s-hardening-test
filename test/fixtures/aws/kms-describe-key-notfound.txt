@@ -1,0 +1,2 @@
+
+aws: [ERROR]: An error occurred (NotFoundException) when calling the DescribeKey operation: Key 'arn:aws:kms:eu-central-1:<sandbox-account-id>:key/00000000-0000-0000-0000-<account-id>' does not exist

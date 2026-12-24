@@ -1,0 +1,51 @@
+{
+  "SpotInstanceRequests": [
+    {
+      "CreateTime": "2026-12-24T10:14:52+00:00",
+      "InstanceId": "i-046e060e1de1dd754",
+      "LaunchedAvailabilityZone": "eu-central-1a",
+      "LaunchedAvailabilityZoneId": "euc1-az2",
+      "ProductDescription": "Linux/UNIX",
+      "SpotInstanceRequestId": "sir-ktjj79rh",
+      "SpotPrice": "0.103500",
+      "State": "active",
+      "Status": {
+        "Code": "fulfilled",
+        "Message": "Your Spot request is fulfilled.",
+        "UpdateTime": "2026-12-24T10:22:37+00:00"
+      },
+      "Tags": [
+        {
+          "Key": "eks:kubernetes-node-pool-name",
+          "Value": "product"
+        },
+        {
+          "Key": "unit",
+          "Value": "sandbox/eu-central-1/node-pools"
+        },
+        {
+          "Key": "project",
+          "Value": "k8s-hardening-test"
+        },
+        {
+          "Key": "eks:eks-cluster-name",
+          "Value": "k8sht"
+        },
+        {
+          "Key": "eks:kubernetes-node-class-name",
+          "Value": "k8sht"
+        },
+        {
+          "Key": "aws:ec2:managed-launch",
+          "Value": "eks-auto"
+        },
+        {
+          "Key": "kubernetes.io/cluster/k8sht",
+          "Value": "owned"
+        }
+      ],
+      "Type": "one-time",
+      "InstanceInterruptionBehavior": "terminate"
+    }
+  ]
+}

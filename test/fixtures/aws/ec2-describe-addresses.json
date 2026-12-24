@@ -1,0 +1,29 @@
+{
+  "Addresses": [
+    {
+      "AllocationId": "eipalloc-09b7397fb165aa5b1",
+      "AssociationId": "eipassoc-0bb343752f75d3475",
+      "Domain": "vpc",
+      "NetworkInterfaceId": "eni-0e84a13a088c8708d",
+      "NetworkInterfaceOwnerId": "<sandbox-account-id>",
+      "PrivateIpAddress": "10.0.128.140",
+      "Tags": [
+        {
+          "Key": "Name",
+          "Value": "k8sht-session-nat"
+        },
+        {
+          "Key": "unit",
+          "Value": "sandbox/eu-central-1/network"
+        },
+        {
+          "Key": "project",
+          "Value": "k8s-hardening-test"
+        }
+      ],
+      "PublicIpv4Pool": "amazon",
+      "NetworkBorderGroup": "eu-central-1",
+      "PublicIp": "203.0.113.50"
+    }
+  ]
+}
