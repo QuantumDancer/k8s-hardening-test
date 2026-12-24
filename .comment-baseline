@@ -15,7 +15,7 @@
 24 .github/workflows/image.yml
 19 .github/workflows/publish-image.yml
 41 .github/workflows/publish.yml
-2 .github/workflows/scorecard.yml
+3 .github/workflows/scorecard.yml
 4 .gitleaksignore
 11 .gitleaks.toml
 12 infra/modules/alerts/main.tf
