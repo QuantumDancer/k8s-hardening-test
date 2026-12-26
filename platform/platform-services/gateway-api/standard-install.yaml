@@ -15,7 +15,7 @@
 # server-side apply takes them over and this file shows the same version.
 #
 # renovate: datasource=github-releases depName=kubernetes-sigs/gateway-api
-# gateway-api-version: v1.7.0
+# gateway-api-version: v1.7.1
 #
 # Controls: OWASP-K8S-2025 K04
 #
