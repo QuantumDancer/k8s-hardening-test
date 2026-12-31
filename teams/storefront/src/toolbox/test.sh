@@ -7,7 +7,7 @@ set -euo pipefail
 
 layout=${1:?usage: test.sh <layout-dir>}
 # renovate: datasource=docker depName=registry
-registry=3@sha256:5632e29d4a6e320ed59c1a137df0eb5180f5902d27f737f7ff0e337b5c4efa04
+registry=3@sha256:b16f50434f3fc0f545c4b340b166b0d80f229c027859729bff1407396d006586
 
 digest=$("$(dirname "${BASH_SOURCE[0]}")/../../../../scripts/layout-digest.sh" "$layout")
 server="toolbox-test-$$"
